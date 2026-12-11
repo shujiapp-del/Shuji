@@ -1,0 +1,1948 @@
+// Servidor de la app: cuentas, perfil básico y chat 1 a 1 en tiempo real.
+// Sin dependencias externas: solo Bun (servidor, SQLite, WebSocket y hash de contraseñas).
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, extname, join, resolve, sep } from "node:path";
+import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
+import { createGroupsSchema, registerGroups } from "./groups";
+import { createPremiumSchema, isPremium, premiumTier, registerPremium } from "./premium";
+import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
+import { createStoriesSchema, registerStories } from "./stories";
+import { createAnonSchema, registerAnon } from "./anon";
+import { createPostsSchema, registerPosts, SHARE_RE } from "./posts";
+import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, allowed, byId, byPurpose, sortByTheme } from "./catalog";
+import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
+import { registerPush } from "./push";
+
+export class HttpError extends Error {
+  constructor(public status: number, message: string) {
+    super(message);
+  }
+}
+
+export const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
+const HEX_RE = /^#[0-9a-fA-F]{6}$/;
+export const COVER_STYLES = COVERS.map((c) => c.id);
+export const PROFILE_VISIBILITY = ["everyone", "contacts"];
+const DAY = 86_400_000;
+/** Cuántos días lleváis hablando decide el color del vínculo y de la mascota. */
+const TIER_DAYS = [0, 7, 30, 90, 180, 365];
+/** Ropa de la mascota. Se desbloquea con el nivel del vínculo o con la mejor racha (nunca con dinero). */
+type Need = { level?: number; streak?: number };
+type Slot = "hat" | "face" | "neck" | "back" | "held";
+const PET_ITEMS: Record<Slot, { id: string; label: string; need: Need }[]> = {
+  hat: [
+    { id: "none", label: "Sin sombrero", need: {} },
+    { id: "beanie", label: "Gorro", need: { level: 1 } },
+    { id: "leaf", label: "Hoja", need: { level: 2 } },
+    { id: "cap", label: "Gorra", need: { level: 2 } },
+    { id: "party", label: "Fiesta", need: { level: 3 } },
+    { id: "flower", label: "Flor", need: { level: 3 } },
+    { id: "headphones", label: "Auriculares", need: { level: 4 } },
+    { id: "crown", label: "Corona", need: { level: 5 } },
+    { id: "wizard", label: "Mago", need: { level: 6 } },
+    { id: "halo", label: "Aureola", need: { streak: 30 } },
+  ],
+  face: [
+    { id: "none", label: "Sin nada", need: {} },
+    { id: "glasses", label: "Gafas", need: { level: 1 } },
+    { id: "freckles", label: "Pecas", need: { level: 2 } },
+    { id: "shades", label: "Gafas de sol", need: { level: 3 } },
+    { id: "mustache", label: "Bigote", need: { level: 4 } },
+    { id: "hearts", label: "Ojos de corazón", need: { level: 6 } },
+    { id: "blush", label: "Mejillas", need: { streak: 7 } },
+  ],
+  neck: [
+    { id: "none", label: "Sin nada", need: {} },
+    { id: "scarf", label: "Bufanda", need: { level: 2 } },
+    { id: "tie", label: "Corbata", need: { level: 3 } },
+    { id: "bandana", label: "Pañuelo", need: { level: 3 } },
+    { id: "bow", label: "Lazo", need: { level: 4 } },
+    { id: "pearls", label: "Perlas", need: { level: 5 } },
+    { id: "medal", label: "Medalla", need: { streak: 14 } },
+  ],
+  back: [
+    { id: "none", label: "Nada", need: {} },
+    { id: "backpack", label: "Mochila", need: { level: 2 } },
+    { id: "cape", label: "Capa", need: { level: 3 } },
+    { id: "wings", label: "Alas", need: { level: 5 } },
+  ],
+  held: [
+    { id: "none", label: "Nada", need: {} },
+    { id: "flower", label: "Flor", need: { level: 1 } },
+    { id: "balloon", label: "Globo", need: { level: 2 } },
+    { id: "icecream", label: "Helado", need: { level: 2 } },
+    { id: "wand", label: "Varita", need: { level: 4 } },
+    { id: "trophy", label: "Trofeo", need: { streak: 60 } },
+  ],
+};
+const REPORT_REASONS = ["spam", "acoso", "contenido", "derechos_autor", "suplantacion", "menor", "otro"];
+const PET_SLOTS: Slot[] = ["hat", "face", "neck", "back", "held"];
+/** Acciones que la mascota hace y que la otra persona ve al instante. */
+const PET_ACTIONS: { id: string; label: string; need: Need }[] = [
+  { id: "wave", label: "Saludar", need: {} },
+  { id: "jump", label: "Saltar", need: { level: 1 } },
+  { id: "dance", label: "Bailar", need: { level: 2 } },
+  { id: "spin", label: "Girar", need: { level: 3 } },
+  { id: "heart", label: "Corazones", need: { level: 4 } },
+  { id: "sparkle", label: "Destellos", need: { streak: 7 } },
+];
+/** Máximo de mensajes por día y por conversación que dan experiencia (para que no se pueda inflar). */
+const DAILY_XP_CAP = 20;
+const PERSON_SCALE = 10;
+const LINK_SCALE = 20;
+const SESSION_DAYS = 30;
+/** Foto de perfil: tamaño máximo en bytes y en píxeles (el navegador la reduce antes de subirla). */
+const AVATAR_MAX_BYTES = 512 * 1024;
+const AVATAR_MAX_PX = 1024;
+const JSON_MAX_BYTES = 64 * 1024;
+
+/** Reconoce PNG, JPEG y WebP por sus primeros bytes (no por lo que diga el nombre o la cabecera) y lee sus dimensiones. */
+export function imageInfo(b: Uint8Array): { mime: string; w: number; h: number } | null {
+  const u16 = (i: number) => (b[i] << 8) | b[i + 1];
+  const u32 = (i: number) => ((b[i] << 24) | (b[i + 1] << 16) | (b[i + 2] << 8) | b[i + 3]) >>> 0;
+  const le16 = (i: number) => b[i] | (b[i + 1] << 8);
+  const le24 = (i: number) => b[i] | (b[i + 1] << 8) | (b[i + 2] << 16);
+  if (b.length > 24 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47 && b[4] === 0x0d && b[5] === 0x0a && b[6] === 0x1a && b[7] === 0x0a) {
+    return { mime: "image/png", w: u32(16), h: u32(20) };
+  }
+  if (b.length > 4 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) {
+    let i = 2;
+    while (i + 9 < b.length) {
+      if (b[i] !== 0xff) return null;
+      const m = b[i + 1];
+      if (m === 0xff) { i += 1; continue; }
+      if (m === 0xd8 || m === 0x01 || (m >= 0xd0 && m <= 0xd7)) { i += 2; continue; }
+      if (m >= 0xc0 && m <= 0xcf && m !== 0xc4 && m !== 0xc8 && m !== 0xcc) return { mime: "image/jpeg", h: u16(i + 5), w: u16(i + 7) };
+      i += 2 + u16(i + 2);
+    }
+    return null;
+  }
+  const tag = (i: number, t: string) => b.length > i + 3 && String.fromCharCode(b[i], b[i + 1], b[i + 2], b[i + 3]) === t;
+  if (b.length > 30 && tag(0, "RIFF") && tag(8, "WEBP")) {
+    if (tag(12, "VP8 ")) return { mime: "image/webp", w: le16(26) & 0x3fff, h: le16(28) & 0x3fff };
+    if (tag(12, "VP8L")) {
+      const v = (b[21] | (b[22] << 8) | (b[23] << 16) | (b[24] << 24)) >>> 0;
+      return { mime: "image/webp", w: (v & 0x3fff) + 1, h: ((v >>> 14) & 0x3fff) + 1 };
+    }
+    if (tag(12, "VP8X")) return { mime: "image/webp", w: le24(24) + 1, h: le24(27) + 1 };
+  }
+  return null;
+}
+
+type Row = Record<string, any>;
+type WSData = { userId: number };
+
+export interface AppOptions {
+  dbPath: string;
+  webDir: string;
+  port?: number;
+  /** Dirección donde escucha (0.0.0.0 permite entrar desde otros dispositivos de la red). */
+  hostname?: string;
+  /** Intentos de registro o acceso por minuto y por conexión (por defecto 12). */
+  authAttemptsPerMinute?: number;
+  /** Premium en modo prueba (sin cobro real). Por defecto activado hasta conectar Google Play Billing. */
+  premiumTestMode?: boolean;
+  /** Personas a partir de las cuales un grupo es verificado (50 por defecto). */
+  groupVerifyAt?: number;
+  /** Carpeta de la biblioteca de música libre (catalogo.json + audios). */
+  /** Carpeta donde se guardan los vídeos de las publicaciones (por defecto, junto a la base de datos). */
+  mediaDir?: string;
+  /** Para pruebas: sustituye a fetch al consultar plataformas de música. */
+  fetchImpl?: typeof fetch;
+}
+
+function text(v: unknown, max: number): string {
+  if (typeof v !== "string") return "";
+  // quita caracteres de control salvo salto de línea y tabulación
+  return v.normalize("NFC").replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "").trim().slice(0, max);
+}
+
+export function openDb(path: string): Database {
+  if (path !== ":memory:") mkdirSync(dirname(path), { recursive: true });
+  const db = new Database(path, { create: true });
+  db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INTEGER PRIMARY KEY,
+      username TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      name TEXT NOT NULL,
+      pass TEXT NOT NULL,
+      bio TEXT NOT NULL DEFAULT '',
+      frame TEXT NOT NULL DEFAULT 'ring',
+      cover_style TEXT NOT NULL DEFAULT 'aurora',
+      cover_color TEXT NOT NULL DEFAULT '#4F5DF0',
+      created_at INTEGER NOT NULL,
+      last_seen INTEGER,
+      show_online INTEGER NOT NULL DEFAULT 1,
+      read_receipts INTEGER NOT NULL DEFAULT 1,
+      profile_visibility TEXT NOT NULL DEFAULT 'everyone',
+      ghost INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS profile_visits (
+      profile_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      visitor_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      last_at INTEGER NOT NULL,
+      count INTEGER NOT NULL DEFAULT 1,
+      PRIMARY KEY (profile_id, visitor_id)
+    );
+    CREATE TABLE IF NOT EXISTS pair_pets (
+      a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL DEFAULT 'Pipo',
+      hat TEXT NOT NULL DEFAULT 'none',
+      face TEXT NOT NULL DEFAULT 'none',
+      neck TEXT NOT NULL DEFAULT 'none',
+      back TEXT NOT NULL DEFAULT 'none',
+      held TEXT NOT NULL DEFAULT 'none',
+      PRIMARY KEY (a, b)
+    );
+    CREATE TABLE IF NOT EXISTS blocks (
+      blocker_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      blocked_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (blocker_id, blocked_id)
+    );
+    CREATE TABLE IF NOT EXISTS reports (
+      id INTEGER PRIMARY KEY,
+      reporter_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      target_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      message_id INTEGER,
+      message_body TEXT,
+      reason TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      status TEXT NOT NULL DEFAULT 'open',
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS avatars (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL,
+      data BLOB NOT NULL,
+      ver INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS cover_images (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL,
+      data BLOB NOT NULL,
+      ver INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS frame_images (
+      user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL,
+      data BLOB NOT NULL,
+      ver INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS client_errors (
+      id INTEGER PRIMARY KEY,
+      message TEXT NOT NULL,
+      detail TEXT NOT NULL DEFAULT '',
+      route TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS notices (
+      id INTEGER PRIMARY KEY,
+      title TEXT NOT NULL,
+      body TEXT NOT NULL,
+      link TEXT NOT NULL DEFAULT '',
+      pinned INTEGER NOT NULL DEFAULT 0,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_id, status);
+    CREATE INDEX IF NOT EXISTS idx_visits_profile ON profile_visits (profile_id, last_at);
+    CREATE TABLE IF NOT EXISTS sessions (
+      token_hash TEXT PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      expires_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS messages (
+      id INTEGER PRIMARY KEY,
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      sender INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      delivered_at INTEGER,
+      read_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages (a, b, id);
+    CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (sender, read_at);
+    CREATE TABLE IF NOT EXISTS voice_notes (
+      id INTEGER PRIMARY KEY,
+      token TEXT NOT NULL UNIQUE,
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      sender INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      mime TEXT NOT NULL,
+      data BLOB NOT NULL,
+      duration_ms INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS dm_calls (
+      id INTEGER PRIMARY KEY,
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      caller INTEGER NOT NULL,
+      video INTEGER NOT NULL DEFAULT 0,
+      status TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      ended_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_dm_calls_pair ON dm_calls (a, b, status);
+  `);
+  createGroupsSchema(db);
+  createPremiumSchema(db);
+  createStoriesSchema(db);
+  createAnonSchema(db);
+  createPostsSchema(db);
+  createExtrasSchema(db);
+  createBackgroundsSchema(db);
+  // Bases creadas antes de existir los ajustes de privacidad.
+  const cols = (db.query("PRAGMA table_info(users)").all() as Row[]).map((c) => c.name);
+  if (!cols.includes("show_online")) db.exec("ALTER TABLE users ADD COLUMN show_online INTEGER NOT NULL DEFAULT 1");
+  if (!cols.includes("read_receipts")) db.exec("ALTER TABLE users ADD COLUMN read_receipts INTEGER NOT NULL DEFAULT 1");
+  const petCols = (db.query("PRAGMA table_info(pair_pets)").all() as Row[]).map((c) => c.name);
+  if (!petCols.includes("back")) db.exec("ALTER TABLE pair_pets ADD COLUMN back TEXT NOT NULL DEFAULT 'none'");
+  if (!petCols.includes("held")) db.exec("ALTER TABLE pair_pets ADD COLUMN held TEXT NOT NULL DEFAULT 'none'");
+  if (!cols.includes("ghost")) db.exec("ALTER TABLE users ADD COLUMN ghost INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("profile_visibility")) db.exec("ALTER TABLE users ADD COLUMN profile_visibility TEXT NOT NULL DEFAULT 'everyone'");
+  if (!cols.includes("links")) db.exec("ALTER TABLE users ADD COLUMN links TEXT NOT NULL DEFAULT '[]'");
+  if (!cols.includes("terms_accepted_at")) db.exec("ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("vitrina_pins")) db.exec("ALTER TABLE users ADD COLUMN vitrina_pins TEXT NOT NULL DEFAULT '[]'");
+  if (!cols.includes("is_admin")) db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("birth_date")) db.exec("ALTER TABLE users ADD COLUMN birth_date TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("is_official")) db.exec("ALTER TABLE users ADD COLUMN is_official INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("theme_tag")) db.exec("ALTER TABLE users ADD COLUMN theme_tag TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("purpose")) db.exec("ALTER TABLE users ADD COLUMN purpose TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("purpose_data")) db.exec("ALTER TABLE users ADD COLUMN purpose_data TEXT NOT NULL DEFAULT '{}'");
+  if (!cols.includes("is_verified")) db.exec("ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("is_notable")) db.exec("ALTER TABLE users ADD COLUMN is_notable INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("account_type")) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'personal'");
+  if (!cols.includes("promoted_until")) db.exec("ALTER TABLE users ADD COLUMN promoted_until INTEGER");
+  // "Entregado": un tercer estado entre "Enviado" y "Visto", para bases creadas antes de que existiera.
+  const msgCols = (db.query("PRAGMA table_info(messages)").all() as Row[]).map((c) => c.name);
+  if (!msgCols.includes("delivered_at")) db.exec("ALTER TABLE messages ADD COLUMN delivered_at INTEGER");
+  // Si la base de datos ya tenía cuentas de antes de que existiera "is_admin", la primera persona
+  // que se registró (la que construye la aplicación) se convierte en administradora.
+  const anyAdmin = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").get() as Row).n > 0;
+  if (!anyAdmin) db.exec("UPDATE users SET is_admin = 1 WHERE id = (SELECT MIN(id) FROM users)");
+  ensureOfficialAccount(db);
+  return db;
+}
+
+/** Cuenta oficial de la app ("shuji"), verificada de fábrica, para anuncios o presencia de marca. Nadie puede iniciar sesión con ella: la contraseña es aleatoria y no se comunica. */
+function ensureOfficialAccount(db: Database) {
+  const exists = db.query("SELECT id FROM users WHERE username = 'shuji'").get() as Row | undefined;
+  if (exists) {
+    db.query("UPDATE users SET is_official = 1 WHERE id = ?").run(exists.id);
+    return;
+  }
+  const hash = sha256(crypto.randomUUID() + crypto.randomUUID());
+  db.query(
+    "INSERT INTO users (username, name, pass, bio, is_official, is_admin, created_at, terms_accepted_at, birth_date) VALUES (?, ?, ?, ?, 1, 0, ?, ?, ?)",
+  ).run("shuji", "Shuji", hash, "Cuenta oficial de Shuji. Novedades y avisos de la aplicación.", Date.now(), Date.now(), "2020-01-01");
+}
+
+const sha256 = (s: string) => new Bun.CryptoHasher("sha256").update(s).digest("hex");
+
+function getCookie(req: Request, name: string): string | null {
+  const header = req.headers.get("cookie") ?? "";
+  for (const part of header.split(";")) {
+    const i = part.indexOf("=");
+    if (i > 0 && part.slice(0, i).trim() === name) {
+      try {
+        return decodeURIComponent(part.slice(i + 1).trim());
+      } catch {
+        return null;
+      }
+    }
+  }
+  return null;
+}
+
+/** Limitador sencillo en memoria: máximo `max` eventos en `windowMs` por clave. */
+function makeLimiter(max: number, windowMs: number) {
+  const hits = new Map<string, number[]>();
+  return (key: string): boolean => {
+    const now = Date.now();
+    const list = (hits.get(key) ?? []).filter((t) => now - t < windowMs);
+    if (list.length >= max) {
+      hits.set(key, list);
+      return false;
+    }
+    list.push(now);
+    hits.set(key, list);
+    return true;
+  };
+}
+
+const SECURITY_HEADERS: Record<string, string> = {
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "same-origin",
+  "X-Frame-Options": "DENY",
+  "Content-Security-Policy":
+    // "img-src ... blob:" (11-dic): hace falta para previsualizar, antes de subirla, una imagen propia
+    // de icono/portada elegida en el formulario de creación de grupo (se muestra con un blob: URL
+    // local mientras no existe todavía el id del grupo al que subirla de verdad).
+    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
+    "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",
+};
+
+export function createApp(opts: AppOptions) {
+  const db = openDb(opts.dbPath);
+  const webDir = resolve(opts.webDir);
+  const sockets = new Map<number, Set<any>>();
+  const authLimit = makeLimiter(opts.authAttemptsPerMinute ?? 12, 60_000);
+  const sendLimit = makeLimiter(20, 10_000);
+  const reportLimit = makeLimiter(10, 3_600_000);
+  const photoLimit = makeLimiter(10, 3_600_000);
+  const errorLimit = makeLimiter(30, 3_600_000);
+  const voiceNoteLimit = makeLimiter(30, 3_600_000);
+  const callLimit = makeLimiter(15, 600_000);
+  const dummyHash = Bun.password.hashSync("contraseña-falsa-para-igualar-tiempos");
+
+  // ---------- utilidades ----------
+  const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
+    new Response(JSON.stringify(data), {
+      status,
+      headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store", ...SECURITY_HEADERS, ...headers },
+    });
+
+  const online = (id: number) => (sockets.get(id)?.size ?? 0) > 0;
+
+  function push(userId: number, payload: unknown) {
+    const set = sockets.get(userId);
+    if (!set) return;
+    const msg = JSON.stringify(payload);
+    for (const ws of set) ws.send(msg);
+  }
+
+  const userById = (id: number): Row | null => db.query("SELECT * FROM users WHERE id = ?").get(id) as Row | null;
+  const userByName = (name: string): Row | null =>
+    db.query("SELECT * FROM users WHERE username = ?").get(name.toLowerCase()) as Row | null;
+
+  const hasChat = (x: number, y: number) => {
+    const [a, b] = pair(x, y);
+    return !!db.query("SELECT 1 FROM messages WHERE a = ? AND b = ? LIMIT 1").get(a, b);
+  };
+
+  /** Bloqueos: `a` bloqueó a `b`. */
+  const hasBlocked = (a: number, b: number) => !!db.query("SELECT 1 FROM blocks WHERE blocker_id = ? AND blocked_id = ?").get(a, b);
+  const blockedEither = (x: number, y: number) => hasBlocked(x, y) || hasBlocked(y, x);
+  /** Se puede interactuar (mascota, acciones) si ya hablan y nadie bloqueó a nadie. */
+  const canInteract = (x: number, y: number) => hasChat(x, y) && !blockedEither(x, y);
+
+  /** En línea y última vez: se ve solo si las dos personas lo muestran (como en WhatsApp). */
+  const presenceVisible = (u: Row, viewer: Row | null) => !!viewer && (viewer.id === u.id || (u.show_online === 1 && viewer.show_online === 1 && !blockedEither(u.id, viewer.id)));
+  /** Visto: se ve solo si las dos personas tienen activada la confirmación de lectura. */
+  const receiptsVisible = (u: Row, viewer: Row) => u.read_receipts === 1 && viewer.read_receipts === 1;
+  const canSeeProfile = (u: Row, viewer: Row | null) => !!viewer && (viewer.id === u.id || u.profile_visibility === "everyone" || hasChat(u.id, viewer.id));
+
+  const coverVersion = (id: number): number | null => (db.query("SELECT ver FROM cover_images WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
+  const photoVersion = (id: number): number | null => (db.query("SELECT ver FROM avatars WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
+  const frameVersion = (id: number): number | null => (db.query("SELECT ver FROM frame_images WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
+
+  /** Portada de una persona; «photo» es su propia imagen de la galería (si la quitó, vuelve a Aurora). */
+  function coverOf(u: Row) {
+    const style = allowed(COVERS, u.cover_style, premiumTier(u)).id;
+    const ver = style === "photo" ? coverVersion(u.id) : null;
+    if (style === "photo" && !ver) return { style: "aurora", color: u.cover_color };
+    return { style, color: u.cover_color, image: ver ? `/api/cover/${u.username}?v=${ver}` : null };
+  }
+
+  /** Marco de la foto de perfil; «photo» es un diseño propio (igual que el icono/portada de un grupo): se
+   *  recorta en cuadrado y se pinta como anillo con una máscara CSS, no como una foto encima de la cara.
+   *  Si quitó la imagen, vuelve al marco por defecto («ring»). */
+  function frameOf(u: Row) {
+    const id = allowed(FRAMES, u.frame, premiumTier(u), 2).id;
+    const ver = id === "photo" ? frameVersion(u.id) : null;
+    if (id === "photo" && !ver) return { id: "ring", image: null };
+    return { id, image: ver ? `/api/frame-image/${u.username}?v=${ver}` : null };
+  }
+
+  // ---------- conexiones del perfil (enlaces a otras apps, como en Discord) ----------
+  const LINK_SITES: [RegExp, string][] = [
+    [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)tiktok\.com$/, "TikTok"],
+    [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube"], [/(^|\.)(x\.com|twitter\.com)$/, "X"],
+    [/(^|\.)twitch\.tv$/, "Twitch"], [/(^|\.)spotify\.com$/, "Spotify"],
+    [/(^|\.)(discord\.gg|discord\.com)$/, "Discord"], [/(^|\.)github\.com$/, "GitHub"],
+    [/(^|\.)(steampowered\.com|steamcommunity\.com)$/, "Steam"], [/(^|\.)(t\.me|telegram\.me)$/, "Telegram"],
+    [/(^|\.)facebook\.com$/, "Facebook"], [/(^|\.)reddit\.com$/, "Reddit"],
+    [/(^|\.)pinterest\.com$/, "Pinterest"], [/(^|\.)(wa\.me|whatsapp\.com)$/, "WhatsApp"],
+    [/(^|\.)soundcloud\.com$/, "SoundCloud"], [/(^|\.)roblox\.com$/, "Roblox"],
+  ];
+  const MAX_LINKS = 8;
+  const linksOf = (u: Row): Row[] => {
+    try {
+      const a = JSON.parse((u.links as string) ?? "[]");
+      return Array.isArray(a) ? a : [];
+    } catch {
+      return [];
+    }
+  };
+
+  /** Datos propios del propósito de cuenta, ya filtrados por lo que ese propósito realmente define
+   *  (si cambió de propósito, los campos viejos no se arrastran) y con el enlace principal solo si
+   *  sigue entre sus conexiones (si lo quitó, el botón cae de vuelta a mostrar la tarjeta de info). */
+  function purposeDataOf(u: Row): Row {
+    const p = byPurpose(u.purpose);
+    if (!p) return {};
+    let raw: Row = {};
+    try {
+      raw = JSON.parse((u.purpose_data as string) ?? "{}") ?? {};
+    } catch {}
+    const out: Row = {};
+    if (p.custom) {
+      const items = Array.isArray(raw.items) ? raw.items : [];
+      out.items = items
+        .filter((it: Row) => typeof it?.key === "string" && it.key && typeof it?.value === "string" && it.value)
+        .slice(0, CUSTOM_PURPOSE_MAX);
+    } else {
+      for (const f of p.fields) if (typeof raw[f.key] === "string" && raw[f.key]) out[f.key] = raw[f.key];
+    }
+    if (typeof raw.linkUrl === "string" && linksOf(u).some((l) => l.url === raw.linkUrl)) out.linkUrl = raw.linkUrl;
+    return out;
+  }
+  function parseLink(raw: Row): Row {
+    const urlText = typeof raw?.url === "string" ? raw.url.trim() : "";
+    let u: URL;
+    try {
+      u = new URL(/^[a-z]+:\/\//i.test(urlText) ? urlText : "https://" + urlText);
+    } catch {
+      throw new HttpError(400, "Revisa el enlace: no parece una dirección válida");
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new HttpError(400, "Solo se pueden enlazar direcciones web (https)");
+    if (u.username || u.password) throw new HttpError(400, "El enlace no puede llevar usuario ni contraseña");
+    if (!u.hostname.includes(".")) throw new HttpError(400, "Revisa el enlace: no parece una dirección válida");
+    if (u.toString().length > 300) throw new HttpError(400, "Ese enlace es demasiado largo");
+    const site = LINK_SITES.find(([re]) => re.test(u.hostname))?.[1] ?? null;
+    const label = text(raw?.label, 24) || site || u.hostname.replace(/^www\./, "");
+    return { label, url: u.toString(), site: site ?? "web" };
+  }
+
+  /** Check azul: por ahora solo lo da la administración a mano a personas reconocidas. Más adelante, cuando la
+   * app tenga gente de verdad usándola, se puede sumar un umbral automático por número de seguidores con un
+   * número que tenga sentido entonces (antes del lanzamiento, cualquier número sería arbitrario). */
+  function isNotable(u: Row): boolean {
+    return u.is_notable === 1;
+  }
+
+  /** Datos que una persona registrada puede ver de otra, según la privacidad de esa otra. */
+  function publicUser(u: Row, viewer: Row | null) {
+    const full = canSeeProfile(u, viewer);
+    const showPresence = presenceVisible(u, viewer);
+    const frameInfo = full ? frameOf(u) : { id: "none", image: null };
+    return {
+      username: u.username,
+      name: u.name,
+      bio: full ? u.bio : "",
+      premium: isPremium(u),
+      sponsored: isPromoted(u),
+      official: u.is_official === 1,
+      verified: u.is_verified === 1,
+      notable: isNotable(u),
+      theme: u.theme_tag || null,
+      accountType: u.account_type === "business" ? "business" : "personal",
+      purpose: u.purpose || null,
+      purposeData: full ? purposeDataOf(u) : {},
+      tier: premiumTier(u),
+      frame: frameInfo.id,
+      frameImage: frameInfo.image,
+      cover: full ? coverOf(u) : { style: "aurora", color: "#4F5DF0" },
+      photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
+      ...(full ? profileDecor(u) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
+      limited: !full,
+      links: full ? linksOf(u) : [],
+      presenceHidden: !showPresence,
+      online: showPresence && online(u.id),
+      lastSeen: showPresence && !online(u.id) ? u.last_seen : null,
+      createdAt: u.created_at,
+    };
+  }
+
+  // ---------- notas de voz en el chat 1 a 1 (como WhatsApp: un audio corto, propio del mensaje) ----------
+  const VOICE_NOTE_BYTES = 1.5 * 1024 * 1024; // más generoso que el sonido de un sticker (dura más)
+  const VOICE_NOTE_MS_MAX = 120_000; // 2 minutos
+  const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
+  const voiceTokenRe = /^[a-z0-9]{16}$/;
+  const newVoiceToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("");
+
+  /** Un mensaje «:stk:id:» es un sticker: debe existir y estar al alcance de quien lo envía. */
+  let checkShare: (msg: string, me: Row) => void = () => {};
+  /** Visibilidad de una publicación para "Compartir en tu historia" (se asigna más abajo, tras registrar posts.ts). */
+  let canSeePost: (postId: number, me: Row) => boolean = () => false;
+  /** Un mensaje «:story:id:» comparte una historia dentro de un chat (se asigna tras registrar stories.ts). */
+  const STORY_SHARE_RE = /^:story:(\d{1,9}):$/;
+  let canSeeStoryToShare: (storyId: number, me: Row) => boolean = () => false;
+  /** "Quién puede responder" a una historia: devuelve a quien la publicó, o null si no se puede (se asigna tras registrar stories.ts). */
+  let storyForReply: (storyId: number, me: Row) => Row | null = () => null;
+  /** Aviso push de verdad (llega aunque la app esté cerrada): se asigna tras registrar push.ts, más
+   *  abajo — se declara aquí para poder usarlo dentro de sendDirectMessage y la nota de voz. */
+  let sendPush: (userId: number, notif: { title: string; body?: string; url?: string; tag?: string }) => void = () => {};
+  function checkSticker(msg: string, me: Row) {
+    if (SHARE_RE.test(msg)) { checkShare(msg, me); return; }
+    const sharedStory = STORY_SHARE_RE.exec(msg);
+    if (sharedStory) { if (!canSeeStoryToShare(Number(sharedStory[1]), me)) throw new HttpError(404, "Esa historia ya no está disponible"); return; }
+    const custom = CUSTOM_STICKER_RE.exec(msg);
+    if (custom) {
+      if (!db.query("SELECT 1 FROM user_stickers WHERE token = ? AND hidden = 0").get(custom[1])) throw new HttpError(400, "Ese sticker ya no está disponible");
+      return;
+    }
+    const m = STICKER_RE.exec(msg);
+    if (!m) return;
+    const st = byId(STICKERS, m[1]);
+    if (!st) throw new HttpError(400, "Sticker no válido");
+    if (st.tier > premiumTier(me)) throw new HttpError(403, `Este sticker es parte de ${TIER_NAMES[st.tier]}`);
+  }
+
+  /** Para una reacción con sticker en una publicación: igual que checkSticker, pero nunca acepta compartir un post («:post:id:»). */
+  function checkReactionSticker(code: string, me: Row) {
+    const custom = CUSTOM_STICKER_RE.exec(code);
+    if (custom) {
+      if (!db.query("SELECT 1 FROM user_stickers WHERE token = ? AND hidden = 0").get(custom[1])) throw new HttpError(400, "Ese sticker ya no está disponible");
+      return;
+    }
+    const m = STICKER_RE.exec(code);
+    if (!m) throw new HttpError(400, "Sticker no válido");
+    const st = byId(STICKERS, m[1]);
+    if (!st) throw new HttpError(400, "Sticker no válido");
+    if (st.tier > premiumTier(me)) throw new HttpError(403, `Este sticker es parte de ${TIER_NAMES[st.tier]}`);
+  }
+
+  const selfUser = (u: Row) => ({
+    ...publicUser(u, u),
+    id: u.id,
+    level: personLevel(u.id),
+    premiumUntil: isPremium(u) ? u.premium_until : null,
+    privacy: { showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0 },
+    isAdmin: u.is_admin === 1,
+  });
+
+  // ---------- niveles, experiencia y rachas ----------
+  // Todo se calcula a partir de los mensajes: 1 punto por mensaje, con tope diario por conversación.
+  const levelInfo = (xp: number, scale: number) => {
+    const level = Math.floor(Math.sqrt(xp / scale)) + 1;
+    return { level, xp, from: scale * (level - 1) ** 2, to: scale * level ** 2 };
+  };
+
+  function personLevel(id: number) {
+    const rows = db.query("SELECT COUNT(*) AS n FROM messages WHERE sender = ? GROUP BY a, b, created_at / 86400000").all(id) as Row[];
+    return levelInfo(rows.reduce((t, r) => t + Math.min(r.n as number, DAILY_XP_CAP), 0), PERSON_SCALE);
+  }
+
+  /** Nivel de la pareja, racha, mejor racha y tiempo hablando (color del vínculo). */
+  function linkStats(x: number, y: number) {
+    const [a, b] = pair(x, y);
+    const rows = db.query("SELECT sender, created_at / 86400000 AS d, COUNT(*) AS n FROM messages WHERE a = ? AND b = ? GROUP BY sender, d").all(a, b) as Row[];
+    let xp = 0;
+    const senders = new Map<number, Set<number>>();
+    for (const r of rows) {
+      xp += Math.min(r.n as number, DAILY_XP_CAP);
+      const set = senders.get(r.d as number) ?? new Set<number>();
+      set.add(r.sender as number);
+      senders.set(r.d as number, set);
+    }
+    const both = (d: number) => (senders.get(d)?.size ?? 0) === 2;
+    const today = Math.floor(Date.now() / DAY);
+    let day = both(today) ? today : both(today - 1) ? today - 1 : null;
+    let streak = 0;
+    while (day !== null && both(day)) {
+      streak++;
+      day--;
+    }
+    // mejor racha de siempre (las mascotas y la ropa no se pierden al romper la racha)
+    const bothDays = [...senders.keys()].filter(both).sort((p, q) => p - q);
+    let best = 0;
+    let run = 0;
+    bothDays.forEach((d, i) => {
+      run = i > 0 && d === bothDays[i - 1] + 1 ? run + 1 : 1;
+      best = Math.max(best, run);
+    });
+    const first = rows.length ? Math.min(...rows.map((r) => r.d as number)) : today;
+    const days = Math.max(0, today - first);
+    const tier = TIER_DAYS.reduce((t, limit, i) => (days >= limit ? i : t), 0);
+    return { ...levelInfo(xp, LINK_SCALE), streak, best, days, tier, todayBoth: both(today) };
+  }
+
+  // ---------- mascota de la pareja ----------
+  const unlocked = (need: Need, link: { level: number; best: number }) => (need.level ?? 0) <= link.level && (need.streak ?? 0) <= link.best;
+
+  function petView(x: number, y: number) {
+    const [a, b] = pair(x, y);
+    const link = linkStats(x, y);
+    const row = (db.query("SELECT * FROM pair_pets WHERE a = ? AND b = ?").get(a, b) as Row | null) ?? { name: "Pipo", hat: "none", face: "none", neck: "none", back: "none", held: "none" };
+    const stage = link.best >= 100 ? "mythic" : link.best >= 30 ? "legend" : link.best >= 7 ? "grown" : link.best >= 3 ? "teen" : link.best >= 1 ? "baby" : "egg";
+    const mood = link.todayBoth ? "happy" : link.streak > 0 ? "waiting" : "sleepy";
+    const items = Object.fromEntries(
+      PET_SLOTS.map((slot) => [slot, PET_ITEMS[slot].map((it) => ({ id: it.id, label: it.label, need: it.need, unlocked: unlocked(it.need, link) }))]),
+    );
+    const actions = PET_ACTIONS.map((ac) => ({ id: ac.id, label: ac.label, need: ac.need, unlocked: unlocked(ac.need, link) }));
+    return { name: row.name, hat: row.hat, face: row.face, neck: row.neck, back: row.back, held: row.held, stage, mood, items, actions, link };
+  }
+
+  function createSession(userId: number, secure: boolean) {
+    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
+    const expires = Date.now() + SESSION_DAYS * 86_400_000;
+    db.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(sha256(token), userId, expires);
+    const cookie = `session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${secure ? "; Secure" : ""}`;
+    return cookie;
+  }
+
+  function authUser(req: Request): Row | null {
+    const token = getCookie(req, "session");
+    if (!token) return null;
+    return db
+      .query("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?")
+      .get(sha256(token), Date.now()) as Row | null;
+  }
+
+  const isSecure = (req: Request) => new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
+  const clientIp = (req: Request, server: any) => req.headers.get("x-forwarded-for")?.split(",")[0].trim() || server.requestIP(req)?.address || "x";
+
+  function sameOrigin(req: Request): boolean {
+    const origin = req.headers.get("origin");
+    if (!origin) return true;
+    try {
+      return new URL(origin).host === req.headers.get("host");
+    } catch {
+      return false;
+    }
+  }
+
+  async function body(req: Request): Promise<Row> {
+    if (Number(req.headers.get("content-length") ?? 0) > JSON_MAX_BYTES) throw new HttpError(413, "Datos demasiado grandes");
+    try {
+      const data = await req.json();
+      return data && typeof data === "object" ? data : {};
+    } catch {
+      throw new HttpError(400, "Datos no válidos");
+    }
+  }
+
+  const pair = (x: number, y: number) => (x < y ? [x, y] : [y, x]);
+
+  function messageView(m: Row, viewer: Row, other: Row) {
+    const mine = m.sender === viewer.id;
+    // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
+    // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
+    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer) };
+  }
+
+  /** Al conectar: todo lo que le mandaron mientras no tenía ninguna conexión abierta ya "llegó" de
+   *  verdad a su aparato. Se marca entregado y se avisa a quien lo mandó, por cada chat distinto. */
+  function flushDeliveries(userId: number) {
+    const rows = db.query("SELECT DISTINCT CASE WHEN a = ? THEN b ELSE a END AS sender FROM messages WHERE (a = ? OR b = ?) AND sender != ? AND delivered_at IS NULL").all(userId, userId, userId, userId) as Row[];
+    if (!rows.length) return;
+    const now = Date.now();
+    db.query("UPDATE messages SET delivered_at = ? WHERE (a = ? OR b = ?) AND sender != ? AND delivered_at IS NULL").run(now, userId, userId, userId);
+    const me = userById(userId);
+    if (!me) return;
+    for (const r of rows) push(r.sender as number, { t: "delivered", by: me.username });
+  }
+
+  // ---------- llamadas de voz/video 1 a 1 (mismo patrón que los canales de voz de grupo: malla WebRTC
+  // directa entre las dos personas, señalización relayada por el WebSocket, solo STUN) ----------
+  const hasActiveCall = (uid: number): boolean => !!db.query("SELECT 1 FROM dm_calls WHERE (a = ? OR b = ?) AND status != 'ended'").get(uid, uid);
+  function callOf(id: number, me: Row): Row {
+    const call = db.query("SELECT * FROM dm_calls WHERE id = ?").get(id) as Row | null;
+    if (!call || (call.a !== me.id && call.b !== me.id)) throw new HttpError(404, "Esa llamada ya no existe");
+    return call;
+  }
+  const otherOfCall = (call: Row, me: Row) => (call.a === me.id ? call.b : call.a) as number;
+  /** Termina en cascada cualquier llamada (sonando o activa) en la que estuviera esta persona, avisando al otro lado — para cuando se desconecta del todo o borra la cuenta. */
+  function endAllCallsForUser(uid: number) {
+    for (const call of db.query("SELECT * FROM dm_calls WHERE (a = ? OR b = ?) AND status != 'ended'").all(uid, uid) as Row[]) {
+      const other = call.a === uid ? (call.b as number) : (call.a as number);
+      db.query("UPDATE dm_calls SET status = 'ended', ended_at = ? WHERE id = ?").run(Date.now(), call.id);
+      push(other, { t: "call", event: "end", callId: call.id, reason: "disconnected" });
+    }
+  }
+
+  // ---------- rutas de la API ----------
+  type Ctx = { req: Request; url: URL; me: Row; params: string[]; server: any };
+  type Handler = (c: Ctx) => Promise<Response> | Response;
+  const routes: { method: string; re: RegExp; auth: boolean; fn: Handler }[] = [];
+  const route = (method: string, path: string, auth: boolean, fn: Handler) =>
+    routes.push({ method, re: new RegExp("^" + path.replace(/:[a-z]+/g, "([^/]+)") + "$"), auth, fn });
+
+  route("POST", "/api/register", false, async ({ req, server }) => {
+    if (!authLimit(clientIp(req, server))) throw new HttpError(429, "Demasiados intentos, espera un minuto");
+    const b = await body(req);
+    const username = text(b.username, 20).toLowerCase();
+    const name = text(b.name, 40);
+    const password = typeof b.password === "string" ? b.password : "";
+    if (!USERNAME_RE.test(username)) throw new HttpError(400, "El usuario debe tener 3 a 20 letras minúsculas, números, punto o guion bajo");
+    if (!name) throw new HttpError(400, "Escribe tu nombre");
+    if (password.length < 8 || password.length > 200) throw new HttpError(400, "La contraseña debe tener al menos 8 caracteres");
+    if (b.acceptedTerms !== true) throw new HttpError(400, "Para crear tu cuenta tienes que aceptar los términos y la política de privacidad");
+    const birthDate = typeof b.birthDate === "string" ? b.birthDate : "";
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(birthDate)) throw new HttpError(400, "Escribe tu fecha de nacimiento");
+    const bd = new Date(birthDate + "T00:00:00Z");
+    if (Number.isNaN(bd.getTime()) || bd.getUTCFullYear() < 1900 || bd.getTime() > Date.now()) throw new HttpError(400, "Esa fecha de nacimiento no es válida");
+    const ageMs = Date.now() - bd.getTime();
+    const age = ageMs / (365.25 * DAY);
+    if (age < 16) throw new HttpError(400, "Tienes que tener al menos 16 años para crear una cuenta");
+    if (userByName(username)) throw new HttpError(409, "Ese usuario ya existe");
+    const hash = await Bun.password.hash(password);
+    // La primera cuenta que se crea en toda la aplicación es la administradora (quien la está
+    // construyendo) — se cuenta sin la cuenta oficial "shuji" (que siempre existe de fábrica,
+    // creada por `ensureOfficialAccount` antes de que nadie se registre; si se contara, nunca
+    // habría un "primer" registro real y nadie llegaría a ser administradora sola).
+    const isFirst = (db.query("SELECT COUNT(*) AS n FROM users WHERE username != 'shuji'").get() as Row).n === 0;
+    const info = db
+      .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(username, name, hash, Date.now(), Date.now(), isFirst ? 1 : 0, birthDate);
+    const user = userById(Number(info.lastInsertRowid))!;
+    return json({ user: selfUser(user) }, 201, { "Set-Cookie": createSession(user.id, isSecure(req)) });
+  });
+
+  route("GET", "/api/health", false, () => json({ ok: true, time: Date.now() }));
+
+  // Errores que la app detecta en el navegador. Sin datos personales: solo el mensaje, la pantalla (sin parámetros) y la hora.
+  route("POST", "/api/errors", false, async ({ req, server }) => {
+    if (!errorLimit(clientIp(req, server))) throw new HttpError(429, "Demasiados avisos");
+    const b = await body(req);
+    const message = text(b.message, 300);
+    if (!message) throw new HttpError(400, "Falta el mensaje");
+    const route = text(b.route, 60).replace(/\/[^/#?]*\d[^/#?]*/g, "/…"); // quita identificadores
+    db.query("INSERT INTO client_errors (message, detail, route, created_at) VALUES (?, ?, ?, ?)").run(message, text(b.detail, 500), route, Date.now());
+    db.query("DELETE FROM client_errors WHERE id <= (SELECT MAX(id) FROM client_errors) - 2000").run(); // guarda solo los últimos 2000
+    return json({ ok: true }, 201);
+  });
+
+  route("POST", "/api/login", false, async ({ req, server }) => {
+    if (!authLimit(clientIp(req, server))) throw new HttpError(429, "Demasiados intentos, espera un minuto");
+    const b = await body(req);
+    const user = userByName(text(b.username, 20));
+    const password = typeof b.password === "string" ? b.password : "";
+    const ok = await Bun.password.verify(password, user ? user.pass : dummyHash);
+    if (!user || !ok) throw new HttpError(401, "Usuario o contraseña incorrectos");
+    return json({ user: selfUser(user) }, 200, { "Set-Cookie": createSession(user.id, isSecure(req)) });
+  });
+
+  route("POST", "/api/logout", false, ({ req }) => {
+    const token = getCookie(req, "session");
+    if (token) db.query("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
+    return json({ ok: true }, 200, { "Set-Cookie": "session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" });
+  });
+
+  route("GET", "/api/me", false, ({ req }) => {
+    const me = authUser(req);
+    return json({ user: me ? selfUser(me) : null });
+  });
+
+  /** Conexiones del perfil: cada persona decide qué enlaza, sin lista fija. */
+  route("PUT", "/api/me/links", true, async ({ req, me }) => {
+    const b = await body(req);
+    if (!Array.isArray(b.links)) throw new HttpError(400, "Enlaces no válidos");
+    if (b.links.length > MAX_LINKS) throw new HttpError(400, `Puedes enlazar hasta ${MAX_LINKS} sitios`);
+    const out = (b.links as Row[]).map(parseLink);
+    db.query("UPDATE users SET links = ? WHERE id = ?").run(JSON.stringify(out), me.id);
+    return json({ links: out });
+  });
+
+  route("PATCH", "/api/me", true, async ({ req, me }) => {
+    const b = await body(req);
+    const name = b.name === undefined ? me.name : text(b.name, 40);
+    if (!name) throw new HttpError(400, "El nombre no puede estar vacío");
+    const bio = b.bio === undefined ? me.bio : text(b.bio, 160);
+    const frame = b.frame === undefined ? me.frame : b.frame;
+    const fr = byId(FRAMES, frame);
+    if (!fr) throw new HttpError(400, "Marco no válido");
+    if (frame === "photo" && !frameVersion(me.id)) throw new HttpError(400, "Primero sube una imagen para tu marco");
+    if (frame !== me.frame && fr.tier > premiumTier(me)) throw new HttpError(403, `Este marco es parte de ${TIER_NAMES[fr.tier]}`);
+    if (frame !== me.frame && fr.unlock && personLevel(me.id).level < fr.unlock) {
+      throw new HttpError(403, `Este marco se desbloquea en el nivel ${fr.unlock}`);
+    }
+    let style = me.cover_style;
+    let color = me.cover_color;
+    if (b.cover !== undefined) {
+      const c = (b.cover ?? {}) as Row;
+      if (c.style !== undefined) {
+        if (!COVER_STYLES.includes(c.style)) throw new HttpError(400, "Portada no válida");
+        if (c.style === "photo" && !coverVersion(me.id)) throw new HttpError(400, "Primero sube una imagen para tu portada");
+        if (c.style !== me.cover_style && (byId(COVERS, c.style)?.tier ?? 0) > premiumTier(me)) throw new HttpError(403, "Esta portada es parte de Premium");
+        style = c.style;
+      }
+      if (c.color !== undefined) {
+        if (typeof c.color !== "string" || !HEX_RE.test(c.color)) throw new HttpError(400, "Color no válido");
+        color = c.color.toUpperCase();
+      }
+    }
+    let showOnline = me.show_online;
+    let receipts = me.read_receipts;
+    let visibility = me.profile_visibility;
+    let ghost = me.ghost;
+    let achievements = me.show_achievements;
+    if (b.privacy !== undefined) {
+      const p = (b.privacy ?? {}) as Row;
+      if (p.showOnline !== undefined) {
+        if (typeof p.showOnline !== "boolean") throw new HttpError(400, "Ajuste no válido");
+        showOnline = p.showOnline ? 1 : 0;
+      }
+      if (p.readReceipts !== undefined) {
+        if (typeof p.readReceipts !== "boolean") throw new HttpError(400, "Ajuste no válido");
+        receipts = p.readReceipts ? 1 : 0;
+      }
+      if (p.ghost !== undefined) {
+        if (typeof p.ghost !== "boolean") throw new HttpError(400, "Ajuste no válido");
+        ghost = p.ghost ? 1 : 0;
+      }
+      if (p.achievements !== undefined) {
+        if (typeof p.achievements !== "boolean") throw new HttpError(400, "Ajuste no válido");
+        achievements = p.achievements ? 1 : 0;
+      }
+      if (p.profile !== undefined) {
+        if (!PROFILE_VISIBILITY.includes(p.profile)) throw new HttpError(400, "Ajuste no válido");
+        visibility = p.profile;
+      }
+    }
+    let theme = me.theme_tag;
+    if (b.theme !== undefined) {
+      if (b.theme !== null && b.theme !== "" && !THEME_IDS.includes(b.theme)) throw new HttpError(400, "Tema no válido");
+      theme = b.theme || "";
+    }
+    let purpose = me.purpose;
+    let purposeData = me.purpose_data;
+    if (b.purpose !== undefined) {
+      if (b.purpose !== null && b.purpose !== "" && !PURPOSE_IDS.includes(b.purpose)) throw new HttpError(400, "Propósito no válido");
+      purpose = b.purpose || "";
+      if (!purpose) purposeData = "{}"; // sin propósito, no se arrastran datos sueltos
+    }
+    if (b.purposeData !== undefined) {
+      const p = byPurpose(purpose);
+      if (!p) throw new HttpError(400, "Primero elige un propósito de cuenta");
+      const raw = (b.purposeData ?? {}) as Row;
+      const out: Row = {};
+      if (p.custom) {
+        const items = Array.isArray(raw.items) ? raw.items : [];
+        const outItems: Row[] = [];
+        for (const it of items) {
+          const key = text((it as Row)?.key, CUSTOM_KEY_MAX);
+          const value = text((it as Row)?.value, CUSTOM_VALUE_MAX);
+          if (key && value) outItems.push({ key, value });
+          if (outItems.length >= CUSTOM_PURPOSE_MAX) break;
+        }
+        out.items = outItems;
+      } else {
+        for (const f of p.fields) {
+          const v = text(raw[f.key], f.max);
+          if (v) out[f.key] = v;
+        }
+      }
+      if (raw.linkUrl !== undefined && raw.linkUrl !== null && raw.linkUrl !== "") {
+        if (!linksOf(me).some((l) => l.url === raw.linkUrl)) throw new HttpError(400, "Ese enlace no está entre tus conexiones");
+        out.linkUrl = raw.linkUrl;
+      }
+      purposeData = JSON.stringify(out);
+    }
+    let accountType = (me.account_type as string) || "personal";
+    if (b.accountType !== undefined) {
+      if (!ACCOUNT_TYPES.includes(b.accountType)) throw new HttpError(400, "Tipo de cuenta no válido");
+      accountType = b.accountType;
+    }
+    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ? WHERE id = ?").run(name, bio, frame, style, color, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, me.id);
+    if (showOnline !== me.show_online) notifyPresence(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  /** Borrar la cuenta y todos sus datos (lo pide Google Play). Pide la contraseña para evitar borrados por error o robo de sesión. */
+  route("DELETE", "/api/me", true, async ({ req, me, server }) => {
+    if (!authLimit(clientIp(req, server))) throw new HttpError(429, "Demasiados intentos, espera un minuto");
+    const b = await body(req);
+    const password = typeof b.password === "string" ? b.password : "";
+    if (!(await Bun.password.verify(password, me.pass))) throw new HttpError(403, "La contraseña no es correcta");
+    groupsApi.leaveAllVoiceEverywhere(me.id); // avisar a quien siguiera con ella en una llamada, antes de que la cascada borre las filas
+    endAllCallsForUser(me.id); // igual, pero para una llamada 1 a 1 en curso
+    db.transaction(() => {
+      // los grupos que lideraba pasan a la persona más antigua; si no queda nadie, se cierran
+      for (const g of db.query("SELECT id FROM groups WHERE owner_id = ?").all(me.id) as Row[]) {
+        const next = db.query("SELECT user_id FROM group_members WHERE group_id = ? AND user_id != ? ORDER BY joined_at, user_id LIMIT 1").get(g.id, me.id) as Row | null;
+        if (next) db.query("UPDATE groups SET owner_id = ? WHERE id = ?").run(next.user_id, g.id);
+        else db.query("DELETE FROM groups WHERE id = ?").run(g.id);
+      }
+      db.query("DELETE FROM messages WHERE a = ?1 OR b = ?1").run(me.id);
+      db.query("DELETE FROM pair_pets WHERE a = ?1 OR b = ?1").run(me.id);
+      db.query("DELETE FROM users WHERE id = ?").run(me.id); // el resto se borra en cascada (sesiones, foto, bloqueos, visitas, denuncias, grupos…)
+    })();
+    for (const ws of sockets.get(me.id) ?? []) {
+      try {
+        ws.close();
+      } catch {}
+    }
+    sockets.delete(me.id);
+    return json({ ok: true }, 200, { "Set-Cookie": "session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" });
+  });
+
+  route("PUT", "/api/me/avatar", true, async ({ req, me }) => {
+    if (!photoLimit(String(me.id))) throw new HttpError(429, "Has cambiado la foto muchas veces, espera un poco");
+    if (Number(req.headers.get("content-length") ?? 0) > AVATAR_MAX_BYTES) throw new HttpError(413, "La foto pesa demasiado (máximo 512 KB)");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) throw new HttpError(400, "No se recibió ninguna foto");
+    if (bytes.length > AVATAR_MAX_BYTES) throw new HttpError(413, "La foto pesa demasiado (máximo 512 KB)");
+    const info = imageInfo(bytes);
+    if (!info) throw new HttpError(415, "Usa una imagen PNG, JPG o WebP");
+    if (!info.w || !info.h || info.w > AVATAR_MAX_PX || info.h > AVATAR_MAX_PX) throw new HttpError(400, `La foto no puede pasar de ${AVATAR_MAX_PX} píxeles de lado`);
+    db.query("INSERT INTO avatars (user_id, mime, data, ver) VALUES (?1, ?2, ?3, 1) ON CONFLICT(user_id) DO UPDATE SET mime = ?2, data = ?3, ver = avatars.ver + 1").run(me.id, info.mime, bytes);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  route("DELETE", "/api/me/avatar", true, ({ me }) => {
+    db.query("DELETE FROM avatars WHERE user_id = ?").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  // ---------- portada con imagen propia (de la galería) ----------
+  const COVER_MAX_BYTES = 700 * 1024;
+  const COVER_MAX_PX = 2400;
+  const coverLimit = makeLimiter(10, 3_600_000);
+  route("PUT", "/api/me/cover", true, async ({ req, me }) => {
+    if (!coverLimit(String(me.id))) throw new HttpError(429, "Has cambiado la portada muchas veces, espera un poco");
+    if (Number(req.headers.get("content-length") ?? 0) > COVER_MAX_BYTES) throw new HttpError(413, "La imagen pesa demasiado (máximo 700 KB)");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) throw new HttpError(400, "No se recibió ninguna imagen");
+    if (bytes.length > COVER_MAX_BYTES) throw new HttpError(413, "La imagen pesa demasiado (máximo 700 KB)");
+    const info = imageInfo(bytes);
+    if (!info) throw new HttpError(415, "Usa una imagen PNG, JPG o WebP");
+    if (!info.w || !info.h || info.w > COVER_MAX_PX || info.h > COVER_MAX_PX) throw new HttpError(400, `La imagen no puede pasar de ${COVER_MAX_PX} píxeles de lado`);
+    db.query("INSERT INTO cover_images (user_id, mime, data, ver) VALUES (?1, ?2, ?3, 1) ON CONFLICT(user_id) DO UPDATE SET mime = ?2, data = ?3, ver = cover_images.ver + 1").run(me.id, info.mime, bytes);
+    db.query("UPDATE users SET cover_style = 'photo' WHERE id = ?").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  route("DELETE", "/api/me/cover", true, ({ me }) => {
+    db.query("DELETE FROM cover_images WHERE user_id = ?").run(me.id);
+    db.query("UPDATE users SET cover_style = 'aurora' WHERE id = ? AND cover_style = 'photo'").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  route("GET", "/api/cover/:username", true, ({ params, me }) => {
+    const u = userByName(params[0]);
+    if (!u || (u.id !== me.id && (blockedEither(u.id, me.id) || !canSeeProfile(u, me)))) throw new HttpError(404, "No existe");
+    const row = db.query("SELECT mime, data FROM cover_images WHERE user_id = ?").get(u.id) as Row | null;
+    if (!row) throw new HttpError(404, "No existe");
+    return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
+  });
+
+  // ---------- marco de la foto con imagen propia (mismo patrón que la portada; gratis, como el icono/portada de un grupo) ----------
+  const FRAME_MAX_BYTES = 400 * 1024;
+  const FRAME_MAX_PX = 1024;
+  const frameLimit = makeLimiter(10, 3_600_000);
+  route("PUT", "/api/me/frame-image", true, async ({ req, me }) => {
+    if (!frameLimit(String(me.id))) throw new HttpError(429, "Has cambiado el marco muchas veces, espera un poco");
+    if (Number(req.headers.get("content-length") ?? 0) > FRAME_MAX_BYTES) throw new HttpError(413, `La imagen pesa demasiado (máximo ${FRAME_MAX_BYTES / 1024} KB)`);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) throw new HttpError(400, "No se recibió ninguna imagen");
+    if (bytes.length > FRAME_MAX_BYTES) throw new HttpError(413, `La imagen pesa demasiado (máximo ${FRAME_MAX_BYTES / 1024} KB)`);
+    const info = imageInfo(bytes);
+    if (!info) throw new HttpError(415, "Usa una imagen PNG, JPG o WebP");
+    if (!info.w || !info.h || info.w > FRAME_MAX_PX || info.h > FRAME_MAX_PX) throw new HttpError(400, `La imagen no puede pasar de ${FRAME_MAX_PX} píxeles de lado`);
+    db.query("INSERT INTO frame_images (user_id, mime, data, ver) VALUES (?1, ?2, ?3, 1) ON CONFLICT(user_id) DO UPDATE SET mime = ?2, data = ?3, ver = frame_images.ver + 1").run(me.id, info.mime, bytes);
+    db.query("UPDATE users SET frame = 'photo' WHERE id = ?").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  route("DELETE", "/api/me/frame-image", true, ({ me }) => {
+    db.query("DELETE FROM frame_images WHERE user_id = ?").run(me.id);
+    db.query("UPDATE users SET frame = 'ring' WHERE id = ? AND frame = 'photo'").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  route("GET", "/api/frame-image/:username", true, ({ params, me }) => {
+    const u = userByName(params[0]);
+    if (!u || (u.id !== me.id && (blockedEither(u.id, me.id) || !canSeeProfile(u, me)))) throw new HttpError(404, "No existe");
+    const row = db.query("SELECT mime, data FROM frame_images WHERE user_id = ?").get(u.id) as Row | null;
+    if (!row) throw new HttpError(404, "No existe");
+    return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
+  });
+
+  route("GET", "/api/avatar/:username", true, ({ params, me }) => {
+    const u = userByName(params[0]);
+    if (!u || (u.id !== me.id && (blockedEither(u.id, me.id) || !canSeeProfile(u, me)))) throw new HttpError(404, "No existe");
+    const row = db.query("SELECT mime, data FROM avatars WHERE user_id = ?").get(u.id) as Row | null;
+    if (!row) throw new HttpError(404, "No existe");
+    return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
+  });
+
+  route("GET", "/api/users", true, ({ url, me }) => {
+    const q = text(url.searchParams.get("q"), 30).toLowerCase().replace(/[%_\\]/g, "");
+    if (q.length < 2) return json({ users: [] });
+    const rows = db
+      .query(
+        `SELECT * FROM users WHERE id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR lower(name) LIKE ?3 ESCAPE '\\')
+         AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1) AND id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+         ORDER BY (promoted_until IS NOT NULL AND promoted_until > ?4) DESC, username LIMIT 12`,
+      )
+      .all(me.id, q + "%", "%" + q + "%", Date.now()) as Row[];
+    return json({ users: rows.map((r) => publicUser(r, me)) });
+  });
+
+  // ---------- gente que quizás conozcas: por amigos en común o grupos en común (gratis, sin nada externo) ----------
+  route("GET", "/api/users/suggestions", true, ({ me }) => {
+    const rows = db
+      .query(
+        `SELECT u.*, COALESCE(mf.cnt, 0) AS mutual_follows, COALESCE(sg.cnt, 0) AS shared_groups
+         FROM users u
+         LEFT JOIN (
+           SELECT f2.followed_id AS id, COUNT(*) AS cnt
+           FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followed_id
+           WHERE f1.follower_id = ?1
+           GROUP BY f2.followed_id
+         ) mf ON mf.id = u.id
+         LEFT JOIN (
+           SELECT gm2.user_id AS id, COUNT(*) AS cnt
+           FROM group_members gm1 JOIN group_members gm2 ON gm2.group_id = gm1.group_id
+           WHERE gm1.user_id = ?1
+           GROUP BY gm2.user_id
+         ) sg ON sg.id = u.id
+         WHERE u.id != ?1
+           AND u.id NOT IN (SELECT followed_id FROM follows WHERE follower_id = ?1)
+           AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1)
+           AND u.id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+           AND (COALESCE(mf.cnt, 0) > 0 OR COALESCE(sg.cnt, 0) > 0)
+         ORDER BY (COALESCE(mf.cnt, 0) * 2 + COALESCE(sg.cnt, 0)) DESC, u.id DESC
+         LIMIT 20`,
+      )
+      .all(me.id) as Row[];
+    const sampleMutual = (uid: number) =>
+      (db
+        .query(
+          `SELECT u2.name AS name FROM follows f1
+           JOIN follows f2 ON f2.follower_id = f1.followed_id AND f2.followed_id = ?2
+           JOIN users u2 ON u2.id = f1.followed_id
+           WHERE f1.follower_id = ?1 LIMIT 1`,
+        )
+        .get(me.id, uid) as Row | null)?.name as string | undefined;
+    const sampleGroup = (uid: number) =>
+      (db
+        .query(
+          `SELECT g.name AS name FROM group_members gm1
+           JOIN group_members gm2 ON gm2.group_id = gm1.group_id AND gm2.user_id = ?2
+           JOIN groups g ON g.id = gm1.group_id
+           WHERE gm1.user_id = ?1 LIMIT 1`,
+        )
+        .get(me.id, uid) as Row | null)?.name as string | undefined;
+    // Perfiles que pagaron por promocionarse: aparecen primero, marcados "Patrocinado" — hasta 3,
+    // sin importar si hay o no conexión en común (eso es justamente lo que compran: alcance fuera
+    // de su red). No pisan ni duplican a quien ya saliera por conexión real.
+    const alreadyShown = new Set(rows.map((r) => r.id as number));
+    const sponsoredRows = (db
+      .query(
+        `SELECT * FROM users WHERE id != ?1 AND promoted_until IS NOT NULL AND promoted_until > ?2
+         AND id NOT IN (SELECT followed_id FROM follows WHERE follower_id = ?1)
+         AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1)
+         AND id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+         ORDER BY promoted_until DESC LIMIT 3`,
+      )
+      .all(me.id, Date.now()) as Row[]).filter((r) => !alreadyShown.has(r.id as number));
+    return json({
+      suggestions: [
+        ...sponsoredRows.map((r) => ({ user: publicUser(r, me), mutualFollows: 0, sharedGroups: 0, sampleMutual: null, sampleGroup: null })),
+        ...rows.map((r) => ({
+          user: publicUser(r, me),
+          mutualFollows: r.mutual_follows as number,
+          sharedGroups: r.shared_groups as number,
+          sampleMutual: (r.mutual_follows as number) > 0 ? (sampleMutual(r.id as number) ?? null) : null,
+          sampleGroup: (r.shared_groups as number) > 0 ? (sampleGroup(r.id as number) ?? null) : null,
+        })),
+      ],
+    });
+  });
+
+  route("GET", "/api/users/:username", true, ({ params, me }) => {
+    const u = userByName(decodeURIComponent(params[0]));
+    if (!u || hasBlocked(u.id, me.id)) throw new HttpError(404, "No encontramos a esa persona");
+    const blockedByMe = hasBlocked(me.id, u.id);
+    // Visita al perfil: no cuenta la propia, ni la de quien está en modo fantasma, ni si hay un bloqueo.
+    if (u.id !== me.id && me.ghost !== 1 && !blockedByMe) {
+      db.query(
+        "INSERT INTO profile_visits (profile_id, visitor_id, last_at, count) VALUES (?1, ?2, ?3, 1) ON CONFLICT (profile_id, visitor_id) DO UPDATE SET last_at = ?3, count = count + 1",
+      ).run(u.id, me.id, Date.now());
+    }
+    return json({ user: { ...publicUser(u, me), level: personLevel(u.id), blocked: blockedByMe } });
+  });
+
+  // ---------- vitrina de logros: junta insignias y roles de todos los grupos en un solo sitio ----------
+  route("GET", "/api/users/:username/vitrina", true, ({ params, me }) => {
+    const u = userByName(decodeURIComponent(params[0]));
+    if (!u || hasBlocked(u.id, me.id) || hasBlocked(me.id, u.id)) throw new HttpError(404, "No encontramos a esa persona");
+    const mine = u.id === me.id;
+    if (!mine && u.show_achievements === 0) return json({ level: personLevel(u.id).level, badges: [], roles: [], pins: [], mine, hidden: true });
+    const badges = db
+      .query(
+        `SELECT gb.id, gb.name, gb.emoji, gb.color, g.id AS group_id, g.name AS group_name, ga.created_at
+         FROM group_awards ga
+         JOIN group_badges gb ON gb.id = ga.badge_id
+         JOIN groups g ON g.id = ga.group_id
+         JOIN group_members gm ON gm.group_id = ga.group_id AND gm.user_id = ga.user_id
+         WHERE ga.user_id = ?
+         ORDER BY ga.created_at DESC`,
+      )
+      .all(u.id) as Row[];
+    const roles = db
+      .query(
+        `SELECT gr.id, gr.name, gr.color, g.id AS group_id, g.name AS group_name
+         FROM group_member_roles gmr
+         JOIN group_roles gr ON gr.id = gmr.role_id
+         JOIN groups g ON g.id = gmr.group_id
+         JOIN group_members gm ON gm.group_id = gmr.group_id AND gm.user_id = gmr.user_id
+         WHERE gmr.user_id = ?
+         ORDER BY gr.pos ASC`,
+      )
+      .all(u.id) as Row[];
+    let pins: string[] = [];
+    try {
+      const parsed = JSON.parse((u.vitrina_pins as string) || "[]");
+      if (Array.isArray(parsed)) pins = parsed.filter((x) => typeof x === "string");
+    } catch {}
+    return json({
+      level: personLevel(u.id).level,
+      badges: badges.map((b) => ({ key: `b:${b.id}`, name: b.name, emoji: b.emoji, color: b.color, groupId: b.group_id as number, groupName: b.group_name as string, at: b.created_at as number })),
+      roles: roles.map((r) => ({ key: `r:${r.group_id}:${r.id}`, name: r.name, color: r.color, groupId: r.group_id as number, groupName: r.group_name as string })),
+      pins,
+      mine,
+      hidden: false,
+    });
+  });
+
+  route("PUT", "/api/me/vitrina-pins", true, async ({ req, me }) => {
+    const b = await body(req);
+    if (!Array.isArray(b.pins)) throw new HttpError(400, "Lista no válida");
+    const seen = new Set<string>();
+    const pins: string[] = [];
+    for (const raw of b.pins) {
+      if (typeof raw !== "string" || seen.has(raw)) continue;
+      const mBadge = /^b:(\d+)$/.exec(raw);
+      const mRole = /^r:(\d+):(\d+)$/.exec(raw);
+      if (mBadge) {
+        const ok = db.query("SELECT 1 FROM group_awards WHERE badge_id = ? AND user_id = ?").get(Number(mBadge[1]), me.id);
+        if (!ok) continue;
+      } else if (mRole) {
+        const ok = db.query("SELECT 1 FROM group_member_roles WHERE group_id = ? AND role_id = ? AND user_id = ?").get(Number(mRole[1]), Number(mRole[2]), me.id);
+        if (!ok) continue;
+      } else continue;
+      seen.add(raw);
+      pins.push(raw);
+      if (pins.length >= 6) break;
+    }
+    db.query("UPDATE users SET vitrina_pins = ? WHERE id = ?").run(JSON.stringify(pins), me.id);
+    return json({ pins });
+  });
+
+  // ---------- bloquear y denunciar ----------
+  route("POST", "/api/users/:username/block", true, ({ me, params }) => {
+    const u = userByName(decodeURIComponent(params[0]));
+    if (!u) throw new HttpError(404, "No encontramos a esa persona");
+    if (u.id === me.id) throw new HttpError(400, "No puedes bloquearte a ti mismo");
+    db.query("INSERT OR IGNORE INTO blocks (blocker_id, blocked_id, created_at) VALUES (?, ?, ?)").run(me.id, u.id, Date.now());
+    notifyPresence(me.id);
+    return json({ blocked: true });
+  });
+
+  route("DELETE", "/api/users/:username/block", true, ({ me, params }) => {
+    const u = userByName(decodeURIComponent(params[0]));
+    if (!u) throw new HttpError(404, "No encontramos a esa persona");
+    db.query("DELETE FROM blocks WHERE blocker_id = ? AND blocked_id = ?").run(me.id, u.id);
+    notifyPresence(me.id);
+    return json({ blocked: false });
+  });
+
+  route("GET", "/api/blocks", true, ({ me }) => {
+    const rows = db.query("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ? ORDER BY created_at DESC").all(me.id) as Row[];
+    const users = rows.flatMap((r) => {
+      const u = userById(r.blocked_id as number);
+      return u ? [{ username: u.username, name: u.name, since: r.created_at }] : [];
+    });
+    return json({ blocks: users });
+  });
+
+  route("POST", "/api/reports", true, async ({ req, me }) => {
+    if (!reportLimit(String(me.id))) throw new HttpError(429, "Has enviado muchas denuncias seguidas, espera un poco");
+    const b = await body(req);
+    const target = userByName(text(b.username, 20));
+    if (!target) throw new HttpError(404, "No encontramos a esa persona");
+    if (target.id === me.id) throw new HttpError(400, "No puedes denunciarte a ti mismo");
+    if (!REPORT_REASONS.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
+    let messageId: number | null = null;
+    let messageBody: string | null = null;
+    if (b.messageId !== undefined && b.messageId !== null) {
+      const [x, y] = pair(me.id, target.id);
+      const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ? AND sender = ?").get(Number(b.messageId) || 0, x, y, target.id) as Row | null;
+      if (!m) throw new HttpError(400, "Ese mensaje no es de esa persona");
+      messageId = m.id as number;
+      messageBody = m.body as string;
+    }
+    db.query("INSERT INTO reports (reporter_id, target_id, message_id, message_body, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(me.id, target.id, messageId, messageBody, b.reason, text(b.detail, 300), Date.now());
+    return json({ ok: true }, 201);
+  });
+
+  // ---------- panel de administración: ver y resolver denuncias ----------
+  const mustBeAdmin = (me: Row) => {
+    if (me.is_admin !== 1) throw new HttpError(403, "No tienes acceso a la administración");
+  };
+  route("GET", "/api/admin/reports", true, ({ me, url }) => {
+    mustBeAdmin(me);
+    const status = url.searchParams.get("status") === "all" ? null : (url.searchParams.get("status") ?? "open");
+    const whereUser = status ? "WHERE status = ?" : "";
+    const userReports = (status ? db.query(`SELECT * FROM reports ${whereUser} ORDER BY created_at DESC LIMIT 200`).all(status) : db.query(`SELECT * FROM reports ORDER BY created_at DESC LIMIT 200`).all()) as Row[];
+    const groupReports = (
+      status ? db.query(`SELECT * FROM group_reports WHERE status = ? ORDER BY created_at DESC LIMIT 200`).all(status) : db.query(`SELECT * FROM group_reports ORDER BY created_at DESC LIMIT 200`).all()
+    ) as Row[];
+    const items = [
+      ...userReports.map((r) => {
+        const reporter = userById(r.reporter_id as number);
+        const target = userById(r.target_id as number);
+        return {
+          kind: "user" as const,
+          id: r.id as number,
+          reporter: reporter ? reporter.username : "(cuenta borrada)",
+          target: target ? target.username : "(cuenta borrada)",
+          reason: r.reason as string,
+          detail: (r.detail as string) || "",
+          messageBody: (r.message_body as string) || null,
+          status: r.status as string,
+          createdAt: r.created_at as number,
+        };
+      }),
+      ...groupReports.map((r) => {
+        const reporter = userById(r.reporter_id as number);
+        const group = db.query("SELECT name FROM groups WHERE id = ?").get(r.group_id) as Row | null;
+        return {
+          kind: "group" as const,
+          id: r.id as number,
+          reporter: reporter ? reporter.username : "(cuenta borrada)",
+          target: group ? group.name : "(grupo borrado)",
+          reason: r.reason as string,
+          detail: "",
+          messageBody: null,
+          status: r.status as string,
+          createdAt: r.created_at as number,
+        };
+      }),
+    ].sort((a, b) => b.createdAt - a.createdAt);
+    return json({ reports: items });
+  });
+
+  route("POST", "/api/admin/reports/:kind/:id/resolve", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const kind = params[0];
+    const id = Number(params[1]);
+    const b = await body(req);
+    const action = b.action === "dismissed" ? "dismissed" : "resolved";
+    if (kind === "user") {
+      if (!db.query("SELECT 1 FROM reports WHERE id = ?").get(id)) throw new HttpError(404, "No encontramos esa denuncia");
+      db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
+    } else if (kind === "group") {
+      if (!db.query("SELECT 1 FROM group_reports WHERE id = ?").get(id)) throw new HttpError(404, "No encontramos esa denuncia");
+      db.query("UPDATE group_reports SET status = ? WHERE id = ?").run(action, id);
+    } else {
+      throw new HttpError(400, "Tipo de denuncia no válido");
+    }
+    return json({ ok: true });
+  });
+
+  // ---------- panel de administración: cuentas oficiales ----------
+  /** Buscar una cuenta por usuario, para dar/quitar cualquiera de los 3 sellos desde un solo sitio
+   * (panel "Sellos" unificado, en vez de 3 pestañas/buscadores separados) — a diferencia de
+   * `GET /api/users/:username`, esto no registra una visita al perfil (no tiene sentido anotar que
+   * la administración "visitó" un perfil solo por buscarlo aquí). */
+  route("GET", "/api/admin/lookup/:username", true, ({ me, params }) => {
+    mustBeAdmin(me);
+    const u = userByName(decodeURIComponent(params[0]));
+    if (!u) throw new HttpError(404, "No encontramos a esa persona");
+    return json({ user: publicUser(u, me) });
+  });
+
+  route("GET", "/api/admin/officials", true, ({ me }) => {
+    mustBeAdmin(me);
+    const rows = db.query("SELECT * FROM users WHERE is_official = 1 ORDER BY username").all() as Row[];
+    return json({ officials: rows.map((u) => publicUser(u, me)) });
+  });
+
+  route("POST", "/api/admin/officials/:username", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const target = userByName(decodeURIComponent(params[0]));
+    if (!target) throw new HttpError(404, "No encontramos a esa persona");
+    const b = await body(req);
+    db.query("UPDATE users SET is_official = ? WHERE id = ?").run(b.on ? 1 : 0, target.id);
+    return json({ ok: true, user: publicUser(userById(target.id)!, me) });
+  });
+
+  // ---------- panel de administración: verificación personal (sello distinto del de cuentas oficiales) ----------
+  route("GET", "/api/admin/verified", true, ({ me }) => {
+    mustBeAdmin(me);
+    const rows = db.query("SELECT * FROM users WHERE is_verified = 1 ORDER BY username").all() as Row[];
+    return json({ verified: rows.map((u) => publicUser(u, me)) });
+  });
+
+  route("POST", "/api/admin/verified/:username", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const target = userByName(decodeURIComponent(params[0]));
+    if (!target) throw new HttpError(404, "No encontramos a esa persona");
+    const b = await body(req);
+    db.query("UPDATE users SET is_verified = ? WHERE id = ?").run(b.on ? 1 : 0, target.id);
+    return json({ ok: true, user: publicUser(userById(target.id)!, me) });
+  });
+
+  // ---------- panel de administración: check azul "destacada" (a mano para personas reconocidas; también se gana solo al pasar NOTABLE_FOLLOWERS_THRESHOLD seguidores) ----------
+  route("GET", "/api/admin/notable", true, ({ me }) => {
+    mustBeAdmin(me);
+    const rows = db.query("SELECT * FROM users WHERE is_notable = 1 ORDER BY username").all() as Row[];
+    return json({ notable: rows.map((u) => publicUser(u, me)) });
+  });
+
+  route("POST", "/api/admin/notable/:username", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const target = userByName(decodeURIComponent(params[0]));
+    if (!target) throw new HttpError(404, "No encontramos a esa persona");
+    const b = await body(req);
+    db.query("UPDATE users SET is_notable = ? WHERE id = ?").run(b.on ? 1 : 0, target.id);
+    return json({ ok: true, user: publicUser(userById(target.id)!, me) });
+  });
+
+  // ---------- parte informativa: avisos de la cuenta oficial "Shuji" (los escribe la administración) ----------
+  const noticeView = (r: Row) => ({ id: r.id, title: r.title, body: r.body, link: r.link || null, pinned: r.pinned === 1, at: r.created_at });
+  function parseNoticeLink(raw: unknown): string {
+    const urlText = typeof raw === "string" ? raw.trim() : "";
+    if (!urlText) return "";
+    let u: URL;
+    try {
+      u = new URL(/^[a-z]+:\/\//i.test(urlText) ? urlText : "https://" + urlText);
+    } catch {
+      throw new HttpError(400, "Revisa el enlace: no parece una dirección válida");
+    }
+    if (u.protocol !== "https:" && u.protocol !== "http:") throw new HttpError(400, "Solo se pueden enlazar direcciones web (https)");
+    if (!u.hostname.includes(".") || u.toString().length > 300) throw new HttpError(400, "Revisa el enlace: no parece una dirección válida");
+    return u.toString();
+  }
+  route("GET", "/api/notices", true, () => {
+    const rows = db.query("SELECT * FROM notices ORDER BY pinned DESC, created_at DESC LIMIT 30").all() as Row[];
+    return json({ notices: rows.map(noticeView) });
+  });
+  route("GET", "/api/admin/notices", true, ({ me }) => {
+    mustBeAdmin(me);
+    const rows = db.query("SELECT * FROM notices ORDER BY pinned DESC, created_at DESC LIMIT 100").all() as Row[];
+    return json({ notices: rows.map(noticeView) });
+  });
+  route("POST", "/api/admin/notices", true, async ({ req, me }) => {
+    mustBeAdmin(me);
+    const b = await body(req);
+    const title = text(b.title, 80);
+    const bodyText = text(b.body, 500);
+    if (!title || !bodyText) throw new HttpError(400, "Escribe un título y un texto");
+    const link = parseNoticeLink(b.link);
+    const id = db.query("INSERT INTO notices (title, body, link, created_at) VALUES (?, ?, ?, ?)").run(title, bodyText, link, Date.now()).lastInsertRowid as number;
+    return json({ notice: noticeView(db.query("SELECT * FROM notices WHERE id = ?").get(id) as Row) }, 201);
+  });
+  route("PATCH", "/api/admin/notices/:id", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const row = db.query("SELECT * FROM notices WHERE id = ?").get(Number(params[0])) as Row | null;
+    if (!row) throw new HttpError(404, "No encontramos ese aviso");
+    const b = await body(req);
+    const title = b.title !== undefined ? text(b.title, 80) : row.title;
+    const bodyText = b.body !== undefined ? text(b.body, 500) : row.body;
+    if (!title || !bodyText) throw new HttpError(400, "Escribe un título y un texto");
+    const link = b.link !== undefined ? parseNoticeLink(b.link) : row.link;
+    const pinned = typeof b.pinned === "boolean" ? (b.pinned ? 1 : 0) : row.pinned;
+    db.query("UPDATE notices SET title = ?, body = ?, link = ?, pinned = ? WHERE id = ?").run(title, bodyText, link, pinned, row.id);
+    return json({ notice: noticeView(db.query("SELECT * FROM notices WHERE id = ?").get(row.id) as Row) });
+  });
+  route("DELETE", "/api/admin/notices/:id", true, ({ me, params }) => {
+    mustBeAdmin(me);
+    const r = db.query("DELETE FROM notices WHERE id = ?").run(Number(params[0]));
+    if (!r.changes) throw new HttpError(404, "No encontramos ese aviso");
+    return json({ ok: true });
+  });
+
+  /** Quién ha visitado tu perfil. Con el modo fantasma activado no ves esta lista (a cambio, nadie ve tus visitas). */
+  route("GET", "/api/visits", true, ({ me }) => {
+    if (me.ghost === 1) return json({ ghost: true, visits: [] });
+    const rows = db
+      .query("SELECT visitor_id, last_at, count FROM profile_visits WHERE profile_id = ? ORDER BY last_at DESC LIMIT 50")
+      .all(me.id) as Row[];
+    const visits = rows.flatMap((r) => {
+      const v = userById(r.visitor_id as number);
+      return v && !blockedEither(me.id, v.id) ? [{ user: publicUser(v, me), at: r.last_at, count: r.count }] : [];
+    });
+    return json({ ghost: false, visits });
+  });
+
+  route("GET", "/api/chats/:username/pet", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || !canInteract(me.id, other.id)) throw new HttpError(404, "Primero escribíos algo para tener mascota");
+    return json({ pet: petView(me.id, other.id) });
+  });
+
+  route("PUT", "/api/chats/:username/pet", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || !canInteract(me.id, other.id)) throw new HttpError(404, "Primero escribíos algo para tener mascota");
+    const b = await body(req);
+    const current = petView(me.id, other.id);
+    const name = b.name === undefined ? current.name : text(b.name, 16);
+    if (!name) throw new HttpError(400, "La mascota necesita un nombre");
+    const next: Record<string, string> = Object.fromEntries(PET_SLOTS.map((slot) => [slot, current[slot]]));
+    for (const slot of PET_SLOTS) {
+      if (b[slot] === undefined) continue;
+      const item = PET_ITEMS[slot].find((it) => it.id === b[slot]);
+      if (!item) throw new HttpError(400, "Prenda no válida");
+      if (item.id !== current[slot] && !unlocked(item.need, current.link)) throw new HttpError(403, "Todavía no está desbloqueada");
+      next[slot] = item.id;
+    }
+    const [x, y] = pair(me.id, other.id);
+    db.query(
+      "INSERT INTO pair_pets (a, b, name, hat, face, neck, back, held) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8) ON CONFLICT (a, b) DO UPDATE SET name = ?3, hat = ?4, face = ?5, neck = ?6, back = ?7, held = ?8",
+    ).run(x, y, name, next.hat, next.face, next.neck, next.back, next.held);
+    push(other.id, { t: "pet", from: me.username });
+    return json({ pet: petView(me.id, other.id) });
+  });
+
+  route("POST", "/api/chats/:username/pet/act", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || !canInteract(me.id, other.id)) throw new HttpError(404, "Primero escribíos algo para tener mascota");
+    const b = await body(req);
+    const action = PET_ACTIONS.find((ac) => ac.id === b.action);
+    if (!action) throw new HttpError(400, "Acción no válida");
+    if (!unlocked(action.need, linkStats(me.id, other.id))) throw new HttpError(403, "Todavía no está desbloqueada");
+    push(other.id, { t: "petact", from: me.username, action: action.id });
+    return json({ ok: true });
+  });
+
+  route("GET", "/api/chats", true, ({ me }) => {
+    const last = db
+      .query(
+        `SELECT m.* FROM messages m
+         JOIN (SELECT a, b, MAX(id) AS mid FROM messages WHERE a = ?1 OR b = ?1 GROUP BY a, b) l ON m.id = l.mid
+         ORDER BY m.id DESC`,
+      )
+      .all(me.id) as Row[];
+    const unreadRows = db
+      .query("SELECT sender, COUNT(*) AS n FROM messages WHERE (a = ?1 OR b = ?1) AND sender != ?1 AND read_at IS NULL GROUP BY sender")
+      .all(me.id) as Row[];
+    const unread = new Map(unreadRows.map((r) => [r.sender as number, r.n as number]));
+    const chats = last.map((m) => {
+      const other = userById(m.a === me.id ? m.b : m.a)!;
+      return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0 };
+    });
+    return json({ chats });
+  });
+
+  route("GET", "/api/chats/:username/messages", true, ({ url, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, b] = pair(me.id, other.id);
+    const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+    const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
+    const rows = db.query("SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? ORDER BY id DESC LIMIT ?").all(a, b, before, limit) as Row[];
+    rows.reverse();
+    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id) });
+  });
+
+  /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
+   *  a una historia (que no pasa por checkSticker, porque no es un sticker/compartido, es texto libre). */
+  function sendDirectMessage(me: Row, other: Row, msg: string) {
+    const [a, bb] = pair(me.id, other.id);
+    const before = { self: personLevel(me.id).level, link: linkStats(me.id, other.id).level };
+    // al responder, lo anterior de la otra persona queda como leído
+    const seen = db.query("UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL").run(Date.now(), a, bb, other.id);
+    if (seen.changes > 0 && receiptsVisible(me, other)) push(other.id, { t: "read", by: me.username });
+    // si ya está conectada (una pestaña abierta de verdad), el mensaje "llega" al momento; si no,
+    // queda sin entregar hasta que abra la app y conecte (ver flushDeliveries, al conectar)
+    const deliveredAt = online(other.id) ? Date.now() : null;
+    // Si no tiene la app abierta en ningún aparato en este instante, además del evento en vivo
+    // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
+    // donde no haría falta es si ya se iba a enterar al momento de todas formas.
+    if (!deliveredAt) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
+    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt);
+    const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
+    push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
+    const link = linkStats(me.id, other.id);
+    const self = personLevel(me.id);
+    const levelUp = { self: self.level > before.self ? self.level : null, link: link.level > before.link ? link.level : null };
+    push(other.id, { t: "link", from: me.username, link, levelUp: levelUp.link });
+    return { message: messageView(row, me, other), link, level: self, levelUp };
+  }
+
+  route("POST", "/api/chats/:username/messages", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (other.id === me.id) throw new HttpError(400, "No puedes escribirte a ti mismo");
+    if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
+    if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar el mensaje");
+    const b = await body(req);
+    const msg = text(b.body, 2000);
+    if (!msg) throw new HttpError(400, "El mensaje está vacío");
+    checkSticker(msg, me);
+    return json(sendDirectMessage(me, other, msg), 201);
+  });
+
+  /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta
+   *  comprobar "quién puede responder" de esa historia en concreto, no solo bloqueos. El texto llega
+   *  en bruto (sin el prefijo "↩ Tu historia:"), que añade el propio servidor al guardar el mensaje. */
+  route("POST", "/api/stories/:id/reply", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const storyId = Number(params[0]);
+    const other = storyForReply(storyId, me);
+    if (!other) throw new HttpError(403, "No se puede responder a esta historia");
+    if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
+    if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar el mensaje");
+    const b = await body(req);
+    const t = text(b.text, 300);
+    if (!t) throw new HttpError(400, "Escribe algo para responder");
+    return json(sendDirectMessage(me, other, `↩ Tu historia: ${t}`), 201);
+  });
+
+  /** Nota de voz: un audio corto grabado con el micrófono, como mensaje propio del chat (no un sticker). */
+  route("PUT", "/api/chats/:username/voice", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    if (!voiceNoteLimit(String(me.id))) throw new HttpError(429, "Has mandado muchas notas de voz seguidas, espera un poco");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (other.id === me.id) throw new HttpError(400, "No puedes escribirte a ti mismo");
+    if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
+    if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar el mensaje");
+    const ctype = (req.headers.get("content-type") ?? "").toLowerCase();
+    if (!ctype.startsWith("audio/")) throw new HttpError(415, "Debe ser un audio");
+    if (Number(req.headers.get("content-length") ?? 0) > VOICE_NOTE_BYTES) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(VOICE_NOTE_BYTES / 1024)} KB)`);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (!bytes.length) throw new HttpError(400, "No se recibió ningún audio");
+    if (bytes.length > VOICE_NOTE_BYTES) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(VOICE_NOTE_BYTES / 1024)} KB)`);
+    const dur = Number(req.headers.get("x-voice-duration-ms") ?? NaN);
+    if (!Number.isFinite(dur) || dur <= 0 || dur > VOICE_NOTE_MS_MAX + 500) throw new HttpError(400, `La nota de voz no puede durar más de ${VOICE_NOTE_MS_MAX / 1000} segundos`);
+    const token = newVoiceToken();
+    const [a, bb] = pair(me.id, other.id);
+    db.query("INSERT INTO voice_notes (token, a, b, sender, mime, data, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(token, a, bb, me.id, ctype, bytes, Math.round(dur), Date.now());
+    const msg = `:voice:${token}:${Math.round(dur)}:`;
+    const before = { self: personLevel(me.id).level, link: linkStats(me.id, other.id).level };
+    const seen = db.query("UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL").run(Date.now(), a, bb, other.id);
+    if (seen.changes > 0 && receiptsVisible(me, other)) push(other.id, { t: "read", by: me.username });
+    // si ya está conectada (una pestaña abierta de verdad), el mensaje "llega" al momento; si no,
+    // queda sin entregar hasta que abra la app y conecte (ver flushDeliveries, al conectar)
+    const deliveredAt = online(other.id) ? Date.now() : null;
+    // Si no tiene la app abierta en ningún aparato en este instante, además del evento en vivo
+    // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
+    // donde no haría falta es si ya se iba a enterar al momento de todas formas.
+    if (!deliveredAt) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
+    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt);
+    const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
+    push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
+    const link = linkStats(me.id, other.id);
+    const self = personLevel(me.id);
+    const levelUp = { self: self.level > before.self ? self.level : null, link: link.level > before.link ? link.level : null };
+    push(other.id, { t: "link", from: me.username, link, levelUp: levelUp.link });
+    return json({ message: messageView(row, me, other), link, level: self, levelUp }, 201);
+  });
+  /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación. */
+  route("GET", "/api/voice-note/:token", true, ({ params, me }) => {
+    if (!voiceTokenRe.test(params[0])) throw new HttpError(404, "No encontramos esa nota de voz");
+    const v = db.query("SELECT * FROM voice_notes WHERE token = ?").get(params[0]) as Row | null;
+    if (!v || (v.a !== me.id && v.b !== me.id)) throw new HttpError(404, "No encontramos esa nota de voz");
+    return new Response(v.data as Uint8Array, { headers: { "Content-Type": v.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" } });
+  });
+
+  // ---------- llamadas de voz/video 1 a 1 ----------
+  /** Iniciar una llamada: solo si ninguna de las dos personas tiene ya otra llamada sonando o activa. */
+  route("POST", "/api/chats/:username/call", true, async ({ req, me, params }) => {
+    if (!callLimit(String(me.id))) throw new HttpError(429, "Has llamado muchas veces seguidas, espera un poco");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (other.id === me.id) throw new HttpError(400, "No puedes llamarte a ti misma");
+    if (blockedEither(me.id, other.id)) throw new HttpError(403, "No podéis llamaros");
+    if (hasActiveCall(me.id)) throw new HttpError(409, "Ya tienes una llamada en curso");
+    if (hasActiveCall(other.id)) throw new HttpError(409, `${other.name} ya está en otra llamada`);
+    const b = await body(req);
+    const video = b.video === true ? 1 : 0;
+    const [a, bb] = pair(me.id, other.id);
+    const info = db.query("INSERT INTO dm_calls (a, b, caller, video, status, created_at) VALUES (?, ?, ?, ?, 'ringing', ?)").run(a, bb, me.id, video, Date.now());
+    const callId = Number(info.lastInsertRowid);
+    push(other.id, { t: "call", event: "ring", callId, from: me.username, name: me.name, photo: photoVersion(me.id) ? `/api/avatar/${me.username}?v=${photoVersion(me.id)}` : null, video: video === 1 });
+    return json({ callId, status: "ringing" }, 201);
+  });
+  /** Quien recibe la llamada la acepta: a partir de aquí, quien llamó manda la oferta WebRTC por «signal». */
+  route("POST", "/api/chats/:username/call/:id/accept", true, ({ params, me }) => {
+    const call = callOf(Number(params[1]), me);
+    if (call.status !== "ringing") throw new HttpError(409, "Esa llamada ya no está sonando");
+    if (call.caller === me.id) throw new HttpError(403, "No puedes aceptar tu propia llamada");
+    db.query("UPDATE dm_calls SET status = 'active' WHERE id = ?").run(call.id);
+    push(otherOfCall(call, me), { t: "call", event: "accept", callId: call.id });
+    return json({ ok: true });
+  });
+  /** Rechazar una llamada que está sonando (o que quien llamó cancela antes de que la acepten). */
+  route("POST", "/api/chats/:username/call/:id/decline", true, ({ params, me }) => {
+    const call = callOf(Number(params[1]), me);
+    if (call.status !== "ringing") throw new HttpError(409, "Esa llamada ya no está sonando");
+    db.query("UPDATE dm_calls SET status = 'ended', ended_at = ? WHERE id = ?").run(Date.now(), call.id);
+    push(otherOfCall(call, me), { t: "call", event: "end", callId: call.id, reason: call.caller === me.id ? "canceled" : "declined" });
+    return json({ ok: true });
+  });
+  /** Colgar una llamada ya activa (cualquiera de las dos puede hacerlo). */
+  route("POST", "/api/chats/:username/call/:id/hangup", true, ({ params, me }) => {
+    const call = callOf(Number(params[1]), me);
+    if (call.status === "ended") return json({ ok: true });
+    db.query("UPDATE dm_calls SET status = 'ended', ended_at = ? WHERE id = ?").run(Date.now(), call.id);
+    push(otherOfCall(call, me), { t: "call", event: "end", callId: call.id, reason: "hangup" });
+    return json({ ok: true });
+  });
+  /** Relé de señalización WebRTC (oferta/respuesta/candidatos ICE) entre las dos personas de la llamada. */
+  route("POST", "/api/chats/:username/call/:id/signal", true, async ({ req, params, me }) => {
+    const call = callOf(Number(params[1]), me);
+    if (call.status === "ended") throw new HttpError(404, "Esa llamada ya terminó");
+    const b = await body(req);
+    push(otherOfCall(call, me), { t: "callsignal", callId: call.id, from: me.id, data: b.data });
+    return json({ ok: true });
+  });
+
+  route("POST", "/api/chats/:username/read", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, b] = pair(me.id, other.id);
+    // leerlo implica que de verdad llegó a este aparato, así que de paso se marca "entregado" si por
+    // lo que sea no se había marcado ya (p. ej. se leyó justo al conectar, antes del aviso de arriba)
+    const now = Date.now();
+    db.query("UPDATE messages SET delivered_at = ? WHERE a = ? AND b = ? AND sender = ? AND delivered_at IS NULL").run(now, a, b, other.id);
+    const res = db.query("UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL").run(now, a, b, other.id);
+    if (res.changes > 0 && receiptsVisible(me, other)) push(other.id, { t: "read", by: me.username });
+    return json({ read: res.changes });
+  });
+
+  // ---------- fondos de chat (server/backgrounds.ts): mismos para 1 a 1 y grupos ----------
+  const mediaDir = opts.mediaDir ?? join(dirname(opts.dbPath === ":memory:" ? join(tmpdir(), "app-mem") : opts.dbPath), "media" + (opts.dbPath === ":memory:" ? "-" + process.pid + "-" + Date.now() : ""));
+  const bg = registerBackgrounds({ db, HttpError, makeLimiter, imageInfo, mediaDir });
+  const pairKey = (x: number, y: number) => pair(x, y).join("-");
+  const reportBg = (reporterId: number, targetId: number, detail: string, b: Row) => {
+    if (!REPORT_REASONS.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
+    db.query("INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(reporterId, targetId, detail, b.reason, text(b.detail, 300), Date.now());
+  };
+
+  route("GET", "/api/bg/presets", true, () => json({ presets: CHAT_BG_PRESETS, imageMaxKb: Math.round(BG_IMAGE_MAX_BYTES / 1024), videoMaxMb: Math.round(BG_VIDEO_MAX_BYTES / 1048576) }));
+
+  route("GET", "/api/chats/:username/background", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    return json({ background: bg.getView("dm", pairKey(me.id, other.id)) });
+  });
+  route("PUT", "/api/chats/:username/background", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (blockedEither(me.id, other.id)) throw new HttpError(403, "No podéis compartir fondo de chat");
+    if (!bg.setLimit(String(me.id))) throw new HttpError(429, "Has cambiado el fondo muchas veces, espera un poco");
+    const b = await body(req);
+    const id = bg.validatePreset(b.preset, premiumTier(me));
+    bg.setPreset("dm", pairKey(me.id, other.id), id, me.id);
+    push(other.id, { t: "bg", scope: "dm", with: me.username });
+    return json({ background: bg.getView("dm", pairKey(me.id, other.id)) });
+  });
+  route("POST", "/api/chats/:username/background/upload", true, async ({ req, url, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (blockedEither(me.id, other.id)) throw new HttpError(403, "No podéis compartir fondo de chat");
+    if (!bg.setLimit(String(me.id))) throw new HttpError(429, "Has cambiado el fondo muchas veces, espera un poco");
+    const up = await bg.readUpload(req, url.searchParams.get("kind"));
+    const skey = pairKey(me.id, other.id);
+    if (up.isVideo) bg.setVideo("dm", skey, up.mime, up.ext, up.bytes, me.id);
+    else bg.setImage("dm", skey, up.mime, up.bytes, me.id);
+    push(other.id, { t: "bg", scope: "dm", with: me.username });
+    return json({ background: bg.getView("dm", skey) }, 201);
+  });
+  route("DELETE", "/api/chats/:username/background", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    bg.clear("dm", pairKey(me.id, other.id));
+    push(other.id, { t: "bg", scope: "dm", with: me.username });
+    return json({ ok: true });
+  });
+  route("GET", "/api/bg/dm/:skey/media", true, ({ req, me, params }) => {
+    const skey = decodeURIComponent(params[0]);
+    const [a, b2] = skey.split("-").map(Number);
+    if (![a, b2].includes(me.id)) throw new HttpError(404, "No hay fondo");
+    return bg.mediaResponse(req, "dm", skey);
+  });
+  route("POST", "/api/chats/:username/background/report", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const skey = pairKey(me.id, other.id);
+    const setBy = bg.who("dm", skey);
+    if (!setBy) throw new HttpError(404, "No hay fondo que denunciar");
+    const b = await body(req);
+    reportBg(me.id, setBy, `Fondo del chat con @${other.username}`, b);
+    return json({ ok: true });
+  });
+
+  // ---------- grupos (server/groups.ts) ----------
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
+
+  // ---------- estilo del perfil y notas (server/extras.ts) ----------
+  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
+
+  // ---------- Premium (server/premium.ts) ----------
+  registerPremium({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, selfUser, blockedEither, makeLimiter, testMode: opts.premiumTestMode ?? true });
+
+  // ---------- Promoción de pago del propio perfil (server/promotion.ts; ver también groups.ts para grupos) ----------
+  route("GET", "/api/promotion", true, ({ me }) => {
+    const u = userById(me.id)!;
+    return json({ promotion: { active: isPromoted(u), until: isPromoted(u) ? u.promoted_until : null, plans: PROMO_PLANS, testMode: opts.premiumTestMode ?? true } });
+  });
+  route("POST", "/api/promotion/activate", true, async ({ req, me }) => {
+    if (!(opts.premiumTestMode ?? true)) throw new HttpError(403, "Los pagos todavía no están activados");
+    const b = await body(req);
+    const days = promoDays(b.plan);
+    if (!days) throw new HttpError(400, "Plan no válido");
+    const u = userById(me.id)!;
+    const base = Math.max(Date.now(), u.promoted_until ?? 0);
+    db.query("UPDATE users SET promoted_until = ? WHERE id = ?").run(base + days * PROMO_DAY_MS, me.id);
+    const updated = userById(me.id)!;
+    return json({ promotion: { active: isPromoted(updated), until: updated.promoted_until, plans: PROMO_PLANS, testMode: opts.premiumTestMode ?? true } });
+  });
+
+  // ---------- historias de 24 h (server/stories.ts) ----------
+  {
+    const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir });
+    canSeeStoryToShare = storiesApi.canSeeStory;
+    storyForReply = storiesApi.storyForReply;
+  }
+
+  // ---------- mensajes anónimos (server/anon.ts) ----------
+  registerAnon({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userByName, blockedEither, makeLimiter });
+
+  // ---------- notificaciones push de verdad, aunque la app esté cerrada (server/push.ts) ----------
+  ({ sendPush } = registerPush({ db, route, json: (d, st) => json(d, st), body, text, HttpError, makeLimiter }));
+
+  // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
+  {
+    const postsApi = registerPosts({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir });
+    checkShare = postsApi.checkShare;
+    canSeePost = postsApi.canSeePost;
+  }
+
+  // ---------- presencia ----------
+  function notifyPresence(userId: number) {
+    const u = userById(userId);
+    if (!u) return;
+    const partners = db
+      .query("SELECT DISTINCT CASE WHEN a = ?1 THEN b ELSE a END AS other FROM messages WHERE a = ?1 OR b = ?1")
+      .all(userId) as Row[];
+    for (const p of partners) {
+      const viewer = userById(p.other as number);
+      if (!viewer) continue;
+      const v = publicUser(u, viewer);
+      push(viewer.id, { t: "presence", user: u.username, online: v.online, lastSeen: v.lastSeen, hidden: v.presenceHidden });
+    }
+  }
+
+  // ---------- archivos estáticos ----------
+  async function serveStatic(pathname: string): Promise<Response> {
+    if (pathname === "/favicon.ico") pathname = "/icons/icon-192.png";
+    const hasExt = extname(pathname) !== "";
+    const rel = pathname === "/" || !hasExt ? "/index.html" : pathname;
+    const full = resolve(webDir, "." + rel);
+    if (full !== webDir && !full.startsWith(webDir + sep)) return new Response("No encontrado", { status: 404 });
+    const file = Bun.file(full);
+    if (!(await file.exists())) return new Response("No encontrado", { status: 404 });
+    return new Response(file, { headers: { "Cache-Control": "no-cache", ...SECURITY_HEADERS } });
+  }
+
+  // ---------- servidor ----------
+  const BIG_UPLOADS: [string, RegExp][] = [
+    ["PUT", /^\/api\/posts$/],
+    ["PUT", /^\/api\/stories\/video$/],
+    ["POST", /^\/api\/chats\/[^/]+\/background\/upload$/],
+    ["POST", /^\/api\/groups\/[^/]+\/background\/upload$/],
+  ];
+  const server = Bun.serve<WSData, undefined>({
+    port: opts.port ?? 0,
+    hostname: opts.hostname ?? "127.0.0.1",
+    maxRequestBodySize: 32 * 1024 * 1024,
+    async fetch(req, srv) {
+      const url = new URL(req.url);
+      try {
+        if (url.pathname === "/ws") {
+          if (!sameOrigin(req)) return new Response("Origen no permitido", { status: 403 });
+          const user = authUser(req);
+          if (!user) return new Response("No autorizado", { status: 401 });
+          return srv.upgrade(req, { data: { userId: user.id } }) ? undefined : new Response("No se pudo abrir el canal", { status: 400 });
+        }
+        if (url.pathname.startsWith("/api/")) {
+          const method = req.method;
+          if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) throw new HttpError(403, "Origen no permitido");
+          // Solo las subidas de vídeo/imagen grande admiten cuerpos de más de 1 MB (cada ruta aplica luego su propio
+          // tope: publicaciones 30 MB, historias en vídeo 30 MB, fondos de chat 3 MB imagen / 20 MB vídeo); el resto,
+          // 1 MB como máximo y siempre con tamaño declarado. Antes solo estaba "/api/posts", así que los fondos de
+          // chat de más de 1 MB se rechazaban aquí aunque su propio límite fuera mayor.
+          if (method !== "GET" && method !== "HEAD" && !BIG_UPLOADS.some(([m, re]) => m === method && re.test(url.pathname))) {
+            const cl = req.headers.get("content-length");
+            if (Number(cl ?? 0) > 1024 * 1024 || (cl === null && req.headers.has("transfer-encoding"))) throw new HttpError(413, "Datos demasiado grandes");
+          }
+          for (const r of routes) {
+            const m = r.re.exec(url.pathname);
+            // HEAD se responde con la misma ruta que GET, sin cuerpo (semántica estándar de HTTP).
+            if (!m || (r.method !== method && !(method === "HEAD" && r.method === "GET"))) continue;
+            const me = r.auth ? authUser(req) : null;
+            if (r.auth && !me) throw new HttpError(401, "Inicia sesión para continuar");
+            const res = await r.fn({ req, url, me: me as Row, params: m.slice(1), server: srv });
+            if (method === "HEAD") return new Response(null, { status: res.status, headers: res.headers });
+            return res;
+          }
+          throw new HttpError(404, "No existe");
+        }
+        if (req.method !== "GET" && req.method !== "HEAD") return new Response("No permitido", { status: 405 });
+        return await serveStatic(url.pathname);
+      } catch (e) {
+        if (e instanceof HttpError) return json({ error: e.message }, e.status);
+        console.error(e);
+        return json({ error: "Algo salió mal" }, 500);
+      }
+    },
+    websocket: {
+      idleTimeout: 120,
+      open(ws) {
+        const id = ws.data.userId;
+        const set = sockets.get(id) ?? new Set();
+        const first = set.size === 0;
+        set.add(ws);
+        sockets.set(id, set);
+        if (first) { notifyPresence(id); flushDeliveries(id); }
+      },
+      message(ws, raw) {
+        let data: Row;
+        try {
+          data = JSON.parse(String(raw));
+        } catch {
+          return;
+        }
+        if (data.t === "typing" && typeof data.to === "string") {
+          const me = userById(ws.data.userId);
+          const other = userByName(data.to);
+          if (me && other) push(other.id, { t: "typing", from: me.username });
+        }
+      },
+      close(ws) {
+        const id = ws.data.userId;
+        const set = sockets.get(id);
+        if (!set) return;
+        set.delete(ws);
+        if (set.size === 0) {
+          sockets.delete(id);
+          db.query("UPDATE users SET last_seen = ? WHERE id = ?").run(Date.now(), id);
+          groupsApi.leaveAllVoiceEverywhere(id);
+          endAllCallsForUser(id);
+          notifyPresence(id);
+        }
+      },
+    },
+  });
+
+  return {
+    server,
+    db,
+    mediaDir,
+    port: server.port,
+    stop() {
+      server.stop(true);
+      db.close();
+    },
+  };
+}

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" preserveAspectRatio="xMidYMid slice">
+<style>
+  .b{fill:none;stroke:#BFE9FF;stroke-width:1.6;stroke-opacity:.75;animation:up 5s linear infinite}
+  .b i{}
+  .b1{animation-delay:0s}.b2{animation-delay:1.3s}.b3{animation-delay:2.4s}.b4{animation-delay:3.1s}.b5{animation-delay:4.3s}.b6{animation-delay:5.2s}
+  @keyframes up{0%{transform:translateY(0);opacity:0}8%{opacity:.9}85%{opacity:.9}100%{transform:translateY(-300px);opacity:0}}
+  .shine{fill:#fff;opacity:.5}
+  @media (prefers-reduced-motion: reduce){.b{animation:none;opacity:.4}}
+</style>
+<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0A3350"/><stop offset=".65" stop-color="#0E4C6E"/><stop offset="1" stop-color="#10617F"/></linearGradient></defs>
+<rect width="700" height="240" fill="url(#sea)"/>
+<g class="b b1"><circle cx="90" cy="260" r="9"/><circle class="shine" cx="86" cy="256" r="2"/></g>
+<g class="b b2"><circle cx="220" cy="275" r="6"/><circle class="shine" cx="217" cy="272" r="1.5"/></g>
+<g class="b b3"><circle cx="340" cy="265" r="11"/><circle class="shine" cx="335" cy="260" r="2.4"/></g>
+<g class="b b4"><circle cx="460" cy="280" r="7"/><circle class="shine" cx="457" cy="277" r="1.6"/></g>
+<g class="b b5"><circle cx="570" cy="268" r="9"/><circle class="shine" cx="566" cy="264" r="2"/></g>
+<g class="b b6"><circle cx="650" cy="282" r="5"/><circle class="shine" cx="648" cy="280" r="1.2"/></g>
+<g class="b b2"><circle cx="150" cy="270" r="4"/><circle class="shine" cx="148" cy="268" r="1"/></g>
+<g class="b b4"><circle cx="290" cy="272" r="5"/><circle class="shine" cx="288" cy="270" r="1.2"/></g>
+<g class="b b1"><circle cx="400" cy="278" r="4"/><circle class="shine" cx="398" cy="276" r="1"/></g>
+<g class="b b5"><circle cx="520" cy="274" r="6"/><circle class="shine" cx="517" cy="271" r="1.4"/></g>
+<g class="b b3"><circle cx="610" cy="276" r="4"/><circle class="shine" cx="608" cy="274" r="1"/></g>
+<ellipse cx="350" cy="8" rx="420" ry="44" fill="#BFE9FF" opacity=".10"/>
+</svg>

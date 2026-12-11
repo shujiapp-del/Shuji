@@ -1,0 +1,1088 @@
+// Pantallas: perfil (propio y de otras personas) y editar perfil.
+import { postsSection, profileSocial } from './views-feed.js';
+import { ApiError, api, bus, disconnect, getDecor, invalidateDecor, store, upload } from './core.js';
+import { openCropper } from './cropper.js';
+import { openOverlayEditor } from './overlay-editor.js';
+import { openReport, setBlocked } from './safety.js';
+import { coverThumb } from './covers2.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
+import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
+import { openGiftSheet } from './views-premium.js';
+import { disablePush, enablePush, pushStatus } from './push.js';
+import { openSheet } from './views-groups.js';
+import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
+import { archiveRow } from './views-archive.js';
+import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
+import { highlightsRow } from './views-stories.js';
+import { linksChips, linksRow, openExternal } from './views-links.js';
+
+const COLORS = ['#4F5DF0', '#FFC83D', '#3DDC84', '#FF6FA8', '#4FD1FF', '#C9CCD6'];
+const COLOR_NAMES = ['Índigo', 'Dorado', 'Verde', 'Rosa', 'Cian', 'Plata'];
+
+/** Portada con el efecto animado del perfil encima. */
+function styledCover(user) {
+  const el = cover(user.cover);
+  const fx = effectLayer(user.effect);
+  if (fx) el.append(fx);
+  return el;
+}
+
+/** La placa: la portada enmarcada (con el corte grande del shuriken arriba a la derecha). */
+const plate = (coverEl) => h('div', { class: 'pplate' }, coverEl);
+
+/** Cabecera del perfil: la foto y el nombre forman un solo bloque (la foto montada sobre el borde de
+ *  la portada y el nombre a su lado, siempre por debajo); debajo, a todo lo ancho, la bio y una línea
+ *  con el nivel y el estado. */
+function headCard(user, self, extras = {}) {
+  const status = self || user.presenceHidden ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, h('i'), lastSeenText(user));
+  const level = user.level && h('div', { class: 'levelrow' }, levelPill(user.level, 'Nivel'), levelBar(user.level), self && h('span', { class: 'hint' }, `${user.level.to - user.level.xp} para el nivel ${user.level.level + 1}`));
+  return h(
+    'div',
+    { class: 'profile-head' },
+    avatar(user, { size: 96, framed: true }),
+    h('div', { class: 'pid' },
+      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#4F5DF0' } }, ...nameWithMarks(user.name, user)),
+      h('div', { class: 'handle' }, `@${user.username}`)),
+    extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false })),
+    user.bio ? h('p', { class: 'bio' }, user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
+    (level || status) && h('div', { class: 'pmeta' }, level, status),
+    extras.stickerRow,
+    user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
+  );
+}
+
+/** Botón protagonista + tira de datos del propósito de cuenta (negocios, música, gaming, deportes):
+ *  no es decoración, de verdad ayuda — abre el enlace principal si hay uno, o muestra una tarjeta con los datos. */
+function purposeCard(root, user, purposes) {
+  const p = (purposes ?? []).find((x) => x.id === user.purpose);
+  if (!p) return null;
+  const data = user.purposeData ?? {};
+  // Propósito "Otro": sin campos fijos — los pares etiqueta/valor los escribió la propia persona.
+  const filled = p.custom
+    ? (Array.isArray(data.items) ? data.items : []).map((it) => ({ key: it.key, label: it.key, value: it.value }))
+    : p.fields.filter((f) => data[f.key]).map((f) => ({ key: f.key, label: f.label, value: data[f.key] }));
+  const strip = filled.length
+    ? h('p', { class: 'hint purpose-strip' }, `${p.emoji} `, filled.map((f, i) => `${i ? ' · ' : ''}${f.value}`).join(''))
+    : null;
+  const openInfo = () => openSheet(root, p.label, h('div', { class: 'stack' },
+    filled.length
+      ? filled.map((f) => h('div', { class: 'row', style: { cursor: 'default' } }, h('div', { class: 'body' }, h('div', { class: 'name' }, f.label), h('div', { class: 'sub' }, f.value))))
+      : h('p', { class: 'hint' }, 'Esta persona todavía no completó los datos.'),
+  ));
+  const btn = h('button', { class: 'btn primary block purpose-cta', type: 'button', onClick: () => (data.linkUrl ? openExternal(root, { url: data.linkUrl, label: p.label }) : openInfo()) },
+    h('span', { 'aria-hidden': 'true' }, p.emoji), data.linkUrl ? p.ctaWithLink : p.ctaInfo);
+  return h('div', { class: 'purpose-block' }, strip, btn);
+}
+
+const BADGE_LABELS = { pioneer: 'Pionero', voice: 'Voz del grupo', veteran: 'Veterano', star: 'Estrella' };
+
+/** Vitrina de logros: junta insignias y roles de todos los grupos en un solo sitio del perfil, con hasta 6 destacados. */
+function vitrinaSection(user, self) {
+  const box = h('div', { class: 'ach vitrina' });
+  let data = null;
+  let busy = false;
+
+  const chip = (item) =>
+    item.isBadge
+      ? h('span', { class: 'gaward', style: { '--c': item.color }, title: `${item.name} · ${item.groupName}` }, h('i', null, item.emoji), item.name)
+      : h('span', { class: 'grole', style: { '--c': item.color }, title: item.groupName }, item.name);
+
+  async function togglePin(item) {
+    if (busy || !data) return;
+    const pinned = data.pins.includes(item.key);
+    if (!pinned && data.pins.length >= 6) {
+      toast('Como mucho 6 destacados. Quita uno para fijar otro.', true);
+      return;
+    }
+    busy = true;
+    try {
+      const pins = pinned ? data.pins.filter((k) => k !== item.key) : [...data.pins, item.key];
+      const r = await api('PUT', '/api/me/vitrina-pins', { pins });
+      data.pins = r.pins;
+      paint();
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      busy = false;
+    }
+  }
+
+  function paint() {
+    if (!data) return;
+    if (data.hidden) {
+      box.replaceChildren(self ? null : h('div', { class: 'ach hidden' }, icon('lock', 22), `${user.name} prefiere no mostrar su vitrina`));
+      return;
+    }
+    const items = [...data.badges.map((b) => ({ ...b, isBadge: true })), ...data.roles.map((r) => ({ ...r, isBadge: false }))];
+    const pinnedItems = data.pins.map((k) => items.find((i) => i.key === k)).filter(Boolean);
+    // sin nada que enseñar no se pinta una caja vacía: a otras personas solo les sale si hay destacados,
+    // y a ti solo si ya tienes algo que destacar (si no, "Tus logros" de más abajo explica cómo conseguirlo)
+    if (!pinnedItems.length && (!self || !items.length)) {
+      box.replaceChildren();
+      return;
+    }
+    box.replaceChildren(
+      h('h3', null, h('span', null, 'Vitrina de logros'), self && h('span', { class: 'hint' }, `${data.pins.length}/6 destacados`)),
+      pinnedItems.length
+        ? h('div', { class: 'vitrina-pinned' }, ...pinnedItems.map(chip))
+        : h('p', { class: 'hint' }, self ? (items.length ? 'Toca una insignia o rol de abajo para destacarlo aquí (hasta 6).' : 'Consigue insignias o roles en tus grupos para destacarlos aquí.') : 'Sin destacados todavía.'),
+      self && items.length
+        ? h(
+            'div',
+            { class: 'vitrina-all' },
+            ...items.map((item) => {
+              const pinned = data.pins.includes(item.key);
+              return h('button', { class: `vitrina-pick${pinned ? ' on' : ''}`, type: 'button', 'aria-pressed': String(pinned), title: pinned ? 'Quitar de destacados' : 'Fijar como destacado', onClick: () => togglePin(item) }, chip(item), icon('star', 13));
+            }),
+          )
+        : null,
+    );
+  }
+
+  api('GET', `/api/users/${encodeURIComponent(user.username)}/vitrina`).then((d) => { data = d; paint(); }).catch(() => {});
+  return box;
+}
+
+export async function profileView(root, username) {
+  const self = !username || username === store.me.username;
+  let user = store.me;
+  if (!self) {
+    try {
+      ({ user } = await api('GET', `/api/users/${encodeURIComponent(username)}`));
+    } catch (err) {
+      root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Perfil')), h('div', { class: 'empty' }, h('h2', null, 'No encontramos esa cuenta'), h('p', null, err.message)));
+      return;
+    }
+  }
+
+  const head = h('div');
+  const purposeBox = h('div');
+  const social = profileSocial(user, self);
+  const conns = linksChips(user, root);
+  let note = null;
+  let catalog = [];
+  let purposes = [];
+  const paint = () => {
+    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }));
+    purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
+  };
+  paint();
+  // nota, stickers, propósito y logros llegan un instante después (no frenan la pantalla)
+  const achBox = h('div');
+  getDecor().then((d) => { catalog = d.stickers; purposes = d.purposes ?? []; paint(); }).catch(() => {});
+  api('GET', `/api/users/${encodeURIComponent(user.username)}/note`).then((d) => { note = d.note; paint(); }).catch(() => {});
+  loadAchievements();
+
+  async function loadAchievements() {
+    try {
+      const data = await api('GET', `/api/users/${encodeURIComponent(user.username)}/achievements`);
+      paintAchievements(data);
+    } catch {}
+  }
+
+  function paintAchievements(data) {
+    if (data.hidden) {
+      achBox.replaceChildren(self ? null : h('div', { class: 'ach hidden' }, icon('lock', 22), `${user.name} prefiere no mostrar sus logros`));
+      return;
+    }
+    const visible = store.me.privacy?.achievements !== false;
+    const toggle = self && h('button', { class: 'chip ach-toggle', type: 'button', 'aria-pressed': String(visible), onClick: async () => {
+      try {
+        const { user: me } = await api('PATCH', '/api/me', { privacy: { achievements: !visible } });
+        store.me = me;
+        toast(me.privacy.achievements ? 'Tus logros se ven' : 'Tus logros están ocultos');
+        loadAchievements();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    } }, icon(visible ? 'eye' : 'eyeoff', 16), visible ? 'Visibles' : 'Ocultos');
+    const header = h('h3', null, h('span', null, self ? 'Tus logros' : 'Logros en grupos que compartís'), toggle);
+    if (!data.groups.length) {
+      // vacío: a otras personas no se les enseña nada; a ti, una sola línea que explica cómo conseguirlos
+      achBox.replaceChildren(self ? h('div', { class: 'ach compact' },
+        h('span', { class: 'ach-ic', 'aria-hidden': 'true' }, icon('award', 20)),
+        h('div', { class: 'body' }, h('b', null, 'Tus logros'), h('span', null, visible ? 'Se consiguen participando en tus grupos.' : 'Ocultos: nadie más los ve.')),
+        toggle) : '');
+      return;
+    }
+    const rows =data.groups.map((g) => h('div', { class: 'ach-g' }, h('span', { class: 'gicon', style: { '--s': '40px', '--g': g.group.color } }, h('span', null, g.group.icon)), h('div', { class: 'body' }, h('div', { class: 'gname' }, g.group.name, verifiedMark(g.group), h('span', { class: 'lvl mini', style: { '--tier': g.group.color } }, `Nv ${g.level}`)), (g.awards.length || g.badges.length || g.role !== 'member') ? h('div', { class: 'tags' }, g.role === 'owner' && h('span', { class: 'gbadge' }, 'Creó el grupo'), g.role === 'admin' && h('span', { class: 'gbadge' }, 'Administrador'), ...g.awards.map((a) => awardChip(a)), ...g.badges.filter((b) => b !== 'founder').map((b) => h('span', { class: 'gbadge' }, BADGE_LABELS[b] ?? b))) : null)));
+    achBox.replaceChildren(h('div', { class: 'ach' }, header, rows.length ? rows : h('p', { class: 'hint' }, self ? 'Aún no tienes logros. Participa en grupos y la administración puede darte insignias.' : 'No hay logros en grupos que compartáis.'), self && !visible && h('p', { class: 'hint' }, 'Nadie más ve tus logros mientras estén ocultos.')));
+  }
+
+  let anonOpen = false;
+  let storyHidden = false;
+  // Una sola fila con jerarquía, como en Instagram/X: seguir (principal) y mensaje (secundario) a lo
+  // ancho, regalar como botón propio, y lo que se usa poco o es delicado (anónimo, denunciar,
+  // bloquear, ocultar historia) dentro de "⋯" — antes eran cuatro botones iguales más dos enlaces sueltos.
+  function otherActions() {
+    const box = h('div');
+    const toggleBlock = async () => {
+      try {
+        user = { ...user, blocked: await setBlocked(user, !user.blocked) };
+        toast(user.blocked ? `Has bloqueado a ${user.name}` : `Has desbloqueado a ${user.name}`);
+        paint();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    const toggleStoryHide = async () => {
+      try {
+        const want = !storyHidden;
+        await api(want ? 'POST' : 'DELETE', `/api/stories/hidden/${encodeURIComponent(user.username)}`);
+        storyHidden = want;
+        toast(want ? `${user.name} ya no verá tus historias` : `${user.name} vuelve a ver tus historias`);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    const openMore = () => {
+      let close = () => {};
+      const item = (ic, label, run, danger = false) => h('button', { class: `menu-item${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); run(); } }, icon(ic, 20), label);
+      close = openSheet(root, user.name, h('div', { class: 'prof-more' },
+        !user.blocked && anonOpen && item('lock', 'Mensaje anónimo', () => openAnonSend(root, user)),
+        !user.blocked && item('eyeoff', storyHidden ? 'Dejar de ocultar tu historia' : 'Ocultar tu historia a esta persona', toggleStoryHide),
+        item('flag', 'Denunciar', () => openReport(root, user)),
+        item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked),
+      ));
+    };
+    const paint = () => {
+      box.replaceChildren(
+        h('div', { class: 'actions prof-actions' },
+          user.blocked ? h('button', { class: 'btn primary', type: 'button', onClick: toggleBlock }, icon('block', 18), 'Desbloquear') : social.followBtn,
+          h('a', { class: 'btn soft', href: `#/chat/${encodeURIComponent(user.username)}` }, icon('chat', 18), user.blocked ? 'Ver chat' : 'Mensaje'),
+          !user.blocked && h('button', { class: 'btn soft icon-only gift', type: 'button', 'aria-label': 'Regalar Premium', title: 'Regalar Premium', onClick: () => openGiftSheet(root, user) }, icon('gift', 20)),
+          h('button', { class: 'btn soft icon-only', type: 'button', 'aria-label': 'Más opciones', title: 'Más opciones', onClick: openMore }, icon('more', 20)),
+        ),
+      );
+    };
+    paint();
+    anonOpenFor(user.username).then((o) => { if (o) { anonOpen = true; paint(); } });
+    api('GET', `/api/stories/hidden/${encodeURIComponent(user.username)}`).then((r) => { storyHidden = !!r.hidden; }).catch(() => {});
+    return box;
+  }
+
+  const actions = self
+    ? h(
+        'div',
+        { class: 'actions prof-actions' },
+        h('a', { class: 'btn soft', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
+        h(
+          'button',
+          {
+            class: 'btn soft compact',
+            type: 'button',
+            onClick: async () => {
+              await api('POST', '/api/logout').catch(() => {});
+              disconnect();
+              store.me = null;
+              store.chats = [];
+              store.groups = [];
+              bus.emit('logout');
+            },
+          },
+          icon('logout', 18),
+          'Salir',
+        ),
+      )
+    : otherActions();
+
+  // Tarjeta que agrupa propósito, cifras, conexiones y acciones: antes quedaban sueltas sobre el
+  // fondo, con mucho negro vacío entre la portada y las publicaciones; ahora es un solo bloque con
+  // fondo propio (6-dic, a pedido explícito: "hay que expandir las cosas, se ve muy feo").
+  const card = h('div', { class: 'profile-card' }, purposeBox, social.stats, conns.el, actions);
+  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox, ...(self ? [h('a', { class: 'row setting', href: '#/perfil/nota' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Mi nota'), h('div', { class: 'sub' }, 'Texto corto, música o GIF que dura 24 horas')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/premium' }, h('span', { class: 'pstar', style: { 'font-size': '20px', margin: '0' } }, '✦'), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Premium'), h('div', { class: 'sub' }, store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/promocion' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Promoción'), h('div', { class: 'sub' }, store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/visitas' }, icon('user', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Visitas a tu perfil'), h('div', { class: 'sub' }, 'Quién ha entrado a verlo')))] : []), ...(self ? [archiveRow()] : []), ...(self ? [anonRow()] : []), ...(self ? [linksRow(root, (l) => { user = { ...user, links: l }; conns.paint(l); })] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/tema' }, icon('theme', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Tema'), h('div', { class: 'sub' }, 'Oscuro, claro y color de acento')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/privacidad' }, icon('lock', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Privacidad'), h('div', { class: 'sub' }, 'En línea, última vez, lectura y quién ve tu perfil')))] : []), ...(self && store.me.isAdmin ? [h('a', { class: 'row setting', href: '#/perfil/admin' }, icon('shield', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Administración'), h('div', { class: 'sub' }, 'Ver y resolver denuncias')))] : []));
+
+  // la presencia de otras personas se actualiza en vivo
+  if (!self) {
+    return bus.on('presence', (ev) => {
+      if (ev.user === user.username) {
+        user = { ...user, online: ev.online, lastSeen: ev.lastSeen, presenceHidden: !!ev.hidden };
+        paint();
+      }
+    });
+  }
+}
+
+export function editView(root) {
+  const draft = {
+    name: store.me.name,
+    bio: store.me.bio,
+    frame: store.me.frame,
+    frameImage: store.me.frameImage ?? null,
+    cover: { ...store.me.cover },
+    effect: store.me.effect ?? 'none',
+    stickers: [...(store.me.stickers ?? [])],
+    nameStyle: store.me.nameStyle ?? 'none',
+    nameColor: store.me.nameColor ?? null,
+    theme: store.me.theme ?? '',
+    accountType: store.me.accountType ?? 'personal',
+    purpose: store.me.purpose ?? '',
+    purposeData: { ...(store.me.purposeData ?? {}) },
+  };
+  let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
+  const myTier = store.me.tier ?? 0;
+  const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
+
+  const preview = h('div');
+  const coverBox = h('div');
+  const headBox = h('div');
+  preview.append(coverBox, headBox);
+  const paintCover = () => coverBox.replaceChildren(plate(styledCover({ cover: draft.cover, effect: draft.effect })));
+  // Tocar la foto cambia la foto directamente (como Instagram/TikTok), con una insignia de cámara
+  // superpuesta — en vez de depender solo del botón de texto "Elegir foto" de la tarjeta de abajo
+  // (11-dic, modernización pedida, sin quitar ese botón: sigue ahí para "Quitar foto" y por claridad).
+  const paintHead = () => headBox.replaceChildren(h('div', { class: 'profile-head' },
+    h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
+      avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
+      h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),
+    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
+  const paintPreview = () => {
+    paintCover();
+    paintHead();
+  };
+
+  const myLevel = store.me.level?.level ?? 1;
+  const group = (items, current, onPick, labels, unlock = {}, premium = []) =>
+    h(
+      'div',
+      { class: 'chips', role: 'group' },
+      items.map((id) =>
+        h('button', { class: 'chip', type: 'button', disabled: ((unlock[id] ?? 0) > myLevel || (premium.includes(id) && !store.me.premium)) && current() !== id ? true : null, 'aria-pressed': String(current() === id), onClick: (e) => {
+          onPick(id);
+          for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
+          paintPreview();
+        } }, (unlock[id] ?? 0) > myLevel ? `${labels[id]} · Nv ${unlock[id]}` : premium.includes(id) && !store.me.premium ? `${labels[id]} · Premium` : labels[id]),
+      ),
+    );
+
+  const nameInput = h('input', { class: 'input', id: 'e-name', maxlength: '40', value: draft.name, onInput: (e) => { draft.name = e.target.value; paintHead(); } });
+  const bio = h('textarea', { class: 'input', id: 'e-bio', maxlength: '160', rows: '3', onInput: (e) => { draft.bio = e.target.value; counter.textContent = `${e.target.value.length}/160`; } });
+  bio.value = draft.bio;
+  const counter = h('p', { class: 'hint' }, `${draft.bio.length}/160`);
+
+  // La foto se sube al elegirla (no espera a "Guardar cambios").
+  const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr-only', id: 'e-photo', tabindex: '-1' });
+  const photoBtn = h('button', { class: 'btn line', type: 'button', onClick: () => fileInput.click() }, 'Elegir foto');
+  const removeBtn = h('button', { class: 'btn danger', type: 'button', onClick: async () => {
+    try {
+      const { user } = await api('DELETE', '/api/me/avatar');
+      store.me = user;
+      paintPhoto();
+      toast('Foto quitada');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  } }, 'Quitar foto');
+  const paintPhoto = () => {
+    removeBtn.hidden = !store.me.photo;
+    photoBtn.textContent = store.me.photo ? 'Cambiar foto' : 'Elegir foto';
+    paintPreview();
+  };
+  const uploadAvatarBlob = async (blob) => {
+    try {
+      const { user } = await upload('PUT', '/api/me/avatar', blob);
+      store.me = user;
+      toast('Foto actualizada');
+    } catch (err) {
+      toast(err.message, true);
+    } finally {
+      photoBtn.disabled = false;
+      paintPhoto();
+    }
+  };
+  fileInput.addEventListener('change', async () => {
+    const file = fileInput.files?.[0];
+    fileInput.value = '';
+    if (!file) return;
+    photoBtn.disabled = true;
+    try {
+      const blob = await openCropper(file, { aspect: 1, outW: 512, outH: 512, round: true, title: 'Ajusta tu foto', maxBytes: 500 * 1024 });
+      if (!blob) { photoBtn.disabled = false; return; }
+      const bmp = await createImageBitmap(blob);
+      photoBtn.disabled = false;
+      openOverlayEditor(bmp, {
+        title: 'Edita tu foto de perfil', doneLabel: 'Usar foto', imageMaxKb: 480,
+        onDone: (outBlob) => { photoBtn.disabled = true; uploadAvatarBlob(outBlob); },
+        onCancel: () => { photoBtn.disabled = true; uploadAvatarBlob(blob); },
+      });
+    } catch (err) {
+      toast(err.message, true);
+      photoBtn.disabled = false;
+    }
+  });
+
+  const swatches = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color de la portada' });
+  const paintSwatches = () => {
+    swatches.replaceChildren(
+      ...COLORS.map((c, i) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': COLOR_NAMES[i], 'aria-pressed': String(draft.cover.color.toUpperCase() === c), onClick: () => { draft.cover.color = c; paintSwatches(); paintPreview(); } })),
+      h('label', { class: 'swatch custom', 'aria-pressed': String(!COLORS.includes(draft.cover.color.toUpperCase())) }, h('span', { class: 'sr-only' }, 'Elegir otro color'), h('input', { type: 'color', value: draft.cover.color.toLowerCase(), onInput: (e) => { draft.cover.color = e.target.value.toUpperCase(); paintPreview(); }, onChange: paintSwatches })),
+    );
+  };
+
+  const error = h('p', { class: 'error', role: 'alert' });
+  const save = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
+    error.textContent = '';
+    save.disabled = true;
+    try {
+      const { effect, stickers, nameStyle, nameColor, ...profile } = draft;
+      if (!profile.purpose) delete profile.purposeData; // sin propósito elegido, no hay datos que mandar
+      let { user } = await api('PATCH', '/api/me', profile);
+      if (effect !== (store.me.effect ?? 'none') || nameStyle !== (store.me.nameStyle ?? 'none') || nameColor !== (store.me.nameColor ?? null) || JSON.stringify(stickers) !== JSON.stringify(store.me.stickers ?? [])) ({ user } = await api('PATCH', '/api/me/decor', { effect, stickers, nameStyle, nameColor }));
+      if (profile.theme !== (store.me.theme ?? '')) invalidateDecor();
+      store.me = user;
+      toast('Perfil guardado');
+      location.hash = '#/perfil';
+    } catch (err) {
+      error.textContent = err.message;
+      save.disabled = false;
+    }
+  } }, 'Guardar cambios');
+
+  // marcos, efectos, nombres y stickers: el catálogo llega del servidor (así se pueden añadir más sin tocar la app)
+  const covers = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Portada' });
+  const frames = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Marco de la foto' });
+  const effects = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Efecto del perfil' });
+  const nameStyles = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Estilo del nombre' });
+  const nameColorRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color exacto del nombre' });
+  const themes = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Tu temática' });
+  const coverFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+  const coverBtn = h('button', { class: 'chip', type: 'button', onClick: () => coverFile.click() }, icon('plus', 16), 'Subir imagen de la galería');
+  const coverDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
+    try {
+      const { user } = await api('DELETE', '/api/me/cover');
+      store.me = user;
+      if (draft.cover.style === 'photo') draft.cover.style = 'aurora';
+      draft.cover.image = null;
+      paintDecor(); paintPreview();
+      toast('Imagen quitada');
+    } catch (err) { toast(err.message, true); }
+  } }, 'Quitar imagen');
+  const uploadCoverBlob = async (blob) => {
+    try {
+      const { user } = await upload('PUT', '/api/me/cover', blob);
+      store.me = user;
+      draft.cover.style = 'photo';
+      draft.cover.image = user.cover.image;
+      paintDecor(); paintPreview();
+      toast('Imagen de portada puesta');
+    } catch (err) { toast(err.message, true); }
+    finally { coverBtn.disabled = false; }
+  };
+  coverFile.addEventListener('change', async () => {
+    const file = coverFile.files?.[0];
+    coverFile.value = '';
+    if (!file) return;
+    coverBtn.disabled = true;
+    try {
+      const blob = await openCropper(file, { aspect: 1200 / 500, outW: 1200, outH: 500, title: 'Ajusta tu portada' });
+      if (!blob) { coverBtn.disabled = false; return; }
+      const bmp = await createImageBitmap(blob);
+      coverBtn.disabled = false;
+      openOverlayEditor(bmp, {
+        title: 'Edita tu portada', doneLabel: 'Usar portada', imageMaxKb: 680,
+        onDone: (outBlob) => { coverBtn.disabled = true; uploadCoverBlob(outBlob); },
+        onCancel: () => { coverBtn.disabled = true; uploadCoverBlob(blob); },
+      });
+    } catch (err) { toast(err.message, true); coverBtn.disabled = false; }
+  });
+  const frameFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
+  const frameBtn = h('button', { class: 'chip', type: 'button', onClick: () => frameFile.click() }, icon('plus', 16), 'Subir tu propio marco');
+  const frameDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
+    try {
+      const { user } = await api('DELETE', '/api/me/frame-image');
+      store.me = user;
+      if (draft.frame === 'photo') draft.frame = 'ring';
+      draft.frameImage = null;
+      paintDecor(); paintPreview();
+      toast('Marco quitado');
+    } catch (err) { toast(err.message, true); }
+  } }, 'Quitar marco propio');
+  frameFile.addEventListener('change', async () => {
+    const file = frameFile.files?.[0];
+    frameFile.value = '';
+    if (!file) return;
+    frameBtn.disabled = true;
+    try {
+      const blob = await openCropper(file, { aspect: 1, outW: 240, outH: 240, round: false, title: 'Ajusta tu marco' });
+      if (!blob) return;
+      const { user } = await upload('PUT', '/api/me/frame-image', blob);
+      store.me = user;
+      draft.frame = 'photo';
+      draft.frameImage = user.frameImage;
+      paintDecor(); paintPreview();
+      toast('Marco puesto');
+    } catch (err) { toast(err.message, true); }
+    finally { frameBtn.disabled = false; }
+  });
+  const picker = h('div', { class: 'stickers pick', role: 'group', 'aria-label': 'Stickers' });
+  const stickCount = h('p', { class: 'hint', style: { 'margin-top': '8px' } });
+  const tag = () => null; // los de pago se ven con candado, sin etiquetas
+  /** Una opción del catálogo: bloqueada si es de otro plan (sigue visible para que se vea lo que hay). */
+  const chip = (it, current, onPick, extra) => {
+    const need = it.unlock && it.unlock > myLevel;
+    const locked = ((it.tier ?? 0) > myTier || need) && current !== it.id;
+    return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), onClick: () => {
+      if (need && current !== it.id) return toast(`Se desbloquea en el nivel ${it.unlock}. Subes hablando con la gente`, true);
+      if (locked) return lockedMsg(it.tier);
+      onPick(it.id);
+    } }, extra ?? it.label, need ? h('em', null, `Nv ${it.unlock}`) : locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒'));
+  };
+  /** Portada como miniatura redonda con su nombre debajo (se entiende de un vistazo). */
+  const myImage = () => draft.cover.image || store.me.cover?.image || null;
+  const myFrameImage = () => draft.frameImage || store.me.frameImage || null;
+  const thumb = (it, current, onPick) => {
+    const locked = (it.tier ?? 0) > myTier && current !== it.id;
+    const own = it.id === 'photo';
+    const bgImg = own && myImage() ? `center / cover url("${myImage()}")` : null;
+    return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? lockedMsg(it.tier) : own && !myImage() ? coverFile.click() : onPick(it.id)) },
+      h('span', { class: `disc${own && !bgImg ? ' add' : ''}`, style: { background: bgImg ?? (own ? '' : coverThumb(it.id)) } }, own && !bgImg && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
+      h('small', null, it.label));
+  };
+  const paintDecor = () => {
+    coverDel.hidden = !myImage();
+    frameDel.hidden = !myFrameImage();
+    covers.replaceChildren(...catalog.covers.map((c) => thumb(c, draft.cover.style, (id) => { draft.cover.style = id; paintDecor(); paintPreview(); })));
+    frames.replaceChildren(...catalog.frames.map((f) => chip(f, draft.frame, (id) => {
+      if (f.id === 'photo' && !myFrameImage()) return frameFile.click();
+      draft.frame = id; paintDecor(); paintPreview();
+    })));
+    effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); })));
+    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color } }, n.label))));
+    // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
+    // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.
+    const nameColorLocked = myTier < catalog.nameColorTier;
+    nameColorRow.replaceChildren(
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.nameColor), onClick: () => { draft.nameColor = null; paintDecor(); paintHead(); } }, 'Igual que tu portada'),
+      h('label', { class: `swatch custom${nameColorLocked ? ' locked' : ''}`, 'aria-pressed': String(!!draft.nameColor) },
+        h('span', { class: 'sr-only' }, 'Elegir el color exacto del nombre'),
+        nameColorLocked
+          ? null
+          : h('input', { type: 'color', value: (draft.nameColor || draft.cover.color).toLowerCase(), onInput: (e) => { draft.nameColor = e.target.value.toUpperCase(); paintDecor(); paintHead(); } }),
+        nameColorLocked && h('span', { class: 'lock', 'aria-label': 'Con Premium Plus' }, '🔒')),
+      nameColorLocked && h('button', { class: 'chip', type: 'button', onClick: () => lockedMsg(catalog.nameColorTier) }, `Elegir color exacto · ${catalog.tierNames?.[catalog.nameColorTier] ?? 'Premium Plus'}`),
+    );
+    themes.replaceChildren(
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.theme), onClick: () => { draft.theme = ''; paintDecor(); } }, 'Sin temática'),
+      ...(catalog.themes ?? []).map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.theme === t.id), onClick: () => {
+        draft.theme = t.id;
+        // al elegir un tema se nota de una vez: se aplican ya la portada y el efecto que más combinan (se pueden cambiar debajo)
+        const topCover = catalog.themeCovers?.[t.id]?.find((id) => catalog.covers.some((c) => c.id === id));
+        const topEffect = catalog.themeEffects?.[t.id]?.find((id) => catalog.effects.some((e) => e.id === id));
+        if (topCover) draft.cover.style = topCover;
+        if (topEffect) draft.effect = topEffect;
+        paintDecor(); paintPreview();
+        toast(`Portada y efecto puestos a juego con ${t.label}. Puedes cambiarlos abajo.`);
+      } }, `${t.emoji} ${t.label}`)),
+    );
+    const full = draft.stickers.length >= catalog.maxStickers;
+    const packs = [...new Set(catalog.stickers.map((x) => x.pack))];
+    picker.replaceChildren(...packs.flatMap((pk) => [h('p', { class: 'pack' }, pk), ...catalog.stickers.filter((x) => x.pack === pk).map((st) => {
+      const on = draft.stickers.includes(st.id);
+      const locked = st.tier > myTier && !on;
+      return stickerEl(st, { pressed: on, locked, disabled: full && !on && !locked, onClick: () => { if (locked) return lockedMsg(st.tier); draft.stickers = on ? draft.stickers.filter((x) => x !== st.id) : [...draft.stickers, st.id]; paintDecor(); paintHead(); } });
+    })]));
+    stickCount.textContent = `${draft.stickers.length} de ${catalog.maxStickers}. Se ven en tu perfil, con movimiento. Los de 🔒 son de Premium.`;
+  };
+  getDecor().then((d) => { catalog = d; paintDecor(); paintPreview(); paintPurpose(); }).catch(() => {});
+
+  // ---- tipo de cuenta: Personal o Negocio, solo una etiqueta visual junto al nombre (se puede cambiar cuando quieras) ----
+  const accountTypeChips = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Tipo de cuenta' });
+  const paintAccountType = () => accountTypeChips.replaceChildren(
+    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'personal'), onClick: () => { draft.accountType = 'personal'; paintAccountType(); } }, 'Personal'),
+    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'business'), onClick: () => { draft.accountType = 'business'; paintAccountType(); } }, '💼 Negocio'),
+  );
+  paintAccountType();
+
+  // ---- propósito de cuenta: no es decoración, da datos propios y un botón que ayuda de verdad ----
+  const purposeChips = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Propósito de tu cuenta' });
+  const purposeFields = h('div', { class: 'stack', style: { 'margin-top': '12px' } });
+  function paintPurpose() {
+    purposeChips.replaceChildren(
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.purpose), onClick: () => { draft.purpose = ''; draft.purposeData = {}; paintPurpose(); } }, 'Ninguno'),
+      ...(catalog.purposes ?? []).map((p) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.purpose === p.id), onClick: () => {
+        draft.purpose = p.id;
+        draft.purposeData = {};
+        paintPurpose();
+        toast(`Completa los datos de abajo: aparecerá un botón de "${p.ctaInfo}" en tu perfil.`);
+      } }, `${p.emoji} ${p.label}`)),
+    );
+    const p = (catalog.purposes ?? []).find((x) => x.id === draft.purpose);
+    if (!p) { purposeFields.replaceChildren(); return; }
+    const myLinks = store.me.links ?? [];
+    const linkField = myLinks.length
+      ? h('label', { class: 'field' }, h('span', null, 'Enlace principal (lo abre el botón)'),
+          h('select', { class: 'input', onChange: (e) => { draft.purposeData = { ...draft.purposeData, linkUrl: e.target.value || undefined }; } },
+            h('option', { value: '', selected: !draft.purposeData.linkUrl }, 'Ninguno — el botón muestra una tarjeta con tus datos'),
+            ...myLinks.map((l) => h('option', { value: l.url, selected: draft.purposeData.linkUrl === l.url }, l.label))))
+      : h('p', { class: 'hint' }, 'Si enlazas una de tus "Conexiones" (más abajo), puedes elegirla aquí para que el botón de tu perfil abra justo eso.');
+    if (p.custom) {
+      // Propósito "Otro": sin campos fijos, la persona escribe sus propias etiquetas y valores (hasta 4).
+      const items = Array.isArray(draft.purposeData.items) ? draft.purposeData.items.map((it) => ({ key: it.key ?? '', value: it.value ?? '' })) : [];
+      draft.purposeData = { ...draft.purposeData, items };
+      purposeFields.replaceChildren(
+        ...items.map((it, i) => h('div', { class: 'row', style: { gap: '8px', 'align-items': 'center' } },
+          h('input', { class: 'input', style: { flex: '1' }, maxlength: '30', placeholder: 'Etiqueta (ej. Horario)', value: it.key, onInput: (e) => { items[i].key = e.target.value; } }),
+          h('input', { class: 'input', style: { flex: '2' }, maxlength: '80', placeholder: 'Valor (ej. Lun-Vie 9 a 18)', value: it.value, onInput: (e) => { items[i].value = e.target.value; } }),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar este dato', onClick: () => { items.splice(i, 1); paintPurpose(); } }, icon('close', 16)),
+        )),
+        items.length < 4 ? h('button', { class: 'chip', type: 'button', onClick: () => { items.push({ key: '', value: '' }); paintPurpose(); } }, '+ Añadir dato') : null,
+        linkField,
+        h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Escribe tus propias etiquetas (ej. "Horario", "Idiomas") y sus valores — hasta 4 datos.'),
+      );
+      return;
+    }
+    purposeFields.replaceChildren(
+      ...p.fields.map((f) => h('label', { class: 'field' }, h('span', null, f.label),
+        h('input', { class: 'input', maxlength: String(f.max), placeholder: f.placeholder, value: draft.purposeData[f.key] ?? '', onInput: (e) => { draft.purposeData = { ...draft.purposeData, [f.key]: e.target.value }; } }))),
+      linkField,
+    );
+  }
+  paintPurpose();
+
+  paintPhoto();
+  paintSwatches();
+
+  // pestañas: Perfil · Estilo · Stickers (en vez de una página larguísima)
+  const TABS = [['basic', 'Perfil'], ['style', 'Estilo'], ['stick', 'Stickers']];
+  const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Qué quieres cambiar' });
+  const showTab = (id) => {
+    for (const [k] of TABS) root.querySelector(`.tab-${k}`)?.toggleAttribute('hidden', k !== id);
+    tabs.replaceChildren(...TABS.map(([k, label]) => h('button', { class: 'seg-btn', role: 'tab', type: 'button', 'aria-selected': String(k === id), onClick: () => showTab(k) }, label)));
+  };
+
+  // Secciones agrupadas en tarjetas con fondo propio (mismo patrón que la tarjeta del perfil desde
+  // el 6-dic), con un icono junto a cada título para que se lea de un vistazo — pedido el 11-dic
+  // ("modernizarlo... un sistema moderno, que llegue a las expectativas de la actualidad"),
+  // reorganizando y modernizando el aspecto sin quitar ninguna función ni opción existente.
+  const sec = (iconName, text) => h('div', { class: 'section-label with-icon' }, icon(iconName, 14), text);
+
+  root.append(
+    h('header', { class: 'top has-back float', style: { position: 'absolute', 'z-index': '2', left: '0', top: '0' } }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil', style: { background: 'rgba(11,11,15,.6)' } }, icon('back'))),
+    preview,
+    h(
+      'div',
+      { class: 'pad', style: { 'padding-bottom': '32px' } },
+      tabs,
+      h('div', { class: 'tab-basic' },
+        h('div', { class: 'edit-card' },
+          sec('image', 'Foto'),
+          h('div', { class: 'photo-row' }, photoBtn, removeBtn, fileInput),
+          h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'Toca tu foto arriba, o PNG/JPG/WebP aquí. Se recorta en cuadrado y se reduce sola.')),
+        h('div', { class: 'edit-card' },
+          sec('user', 'Nombre y bio'),
+          h('label', { class: 'field', for: 'e-name' }, h('span', null, 'Nombre'), nameInput),
+          h('label', { class: 'field', for: 'e-bio', style: { 'margin-top': '14px' } }, h('span', null, 'Sobre ti'), bio, counter)),
+        h('div', { class: 'edit-card' },
+          sec('compass', 'Tipo de cuenta'),
+          accountTypeChips,
+          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Negocio solo agrega una etiqueta discreta junto a tu nombre — lo eliges tú, nunca se detecta solo. Puedes cambiarlo cuando quieras.')),
+        h('div', { class: 'edit-card' },
+          sec('sparkle', 'Propósito de tu cuenta'),
+          purposeChips,
+          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Si tienes un negocio, haces música, streameas o llevas un equipo, elige qué eres: se agregan tus propios datos y un botón en tu perfil que ayuda de verdad (no solo decoración).'),
+          purposeFields)),
+      h('div', { class: 'tab-style' },
+        h('div', { class: 'edit-card' },
+          sec('theme', 'Temática'),
+          themes,
+          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Según lo que elijas, verás antes portadas y efectos que combinan con eso.')),
+        h('div', { class: 'edit-card' },
+          sec('cover', 'Portada'),
+          covers,
+          h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverDel, coverFile),
+          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya (PNG, JPG o WebP): se recorta en panorámica y se reduce sola.'),
+          sec('gem', 'Color'),
+          swatches),
+        h('div', { class: 'edit-card' },
+          sec('frame', 'Marco de la foto'),
+          frames,
+          h('div', { class: 'chips', style: { 'margin-top': '10px' } }, frameBtn, frameDel, frameFile),
+          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.'),
+          myLevel < 3 && h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'Subes de nivel hablando con la gente. Los estilos nuevos se desbloquean con el nivel.')),
+        h('div', { class: 'edit-card' },
+          sec('boost', 'Efecto del perfil'),
+          effects,
+          sec('font', 'Estilo del nombre'),
+          nameStyles,
+          h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Por defecto, un estilo con color usa el mismo color que tu portada. Con Premium Plus puedes elegir un color distinto solo para tu nombre.'),
+          nameColorRow)),
+      h('div', { class: 'tab-stick' },
+        h('div', { class: 'edit-card' },
+          sec('sticker', 'Stickers'),
+          picker, stickCount)),
+      error,
+      h('div', { style: { 'margin-top': '16px' } }, save),
+    ),
+  );
+  showTab('basic');
+}
+
+// ---------- privacidad ----------
+// ---------- tema ----------
+export function themeView(root) {
+  const modeRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Modo' });
+  const paintMode = () => modeRow.replaceChildren(
+    ...THEMES.map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(getTheme() === t.id), onClick: () => { setTheme(t.id); paintMode(); } }, t.label)),
+  );
+  paintMode();
+
+  const accentRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color de acento' });
+  const paintAccent = () => accentRow.replaceChildren(
+    ...ACCENTS.map((a) => h('button', { class: 'swatch', type: 'button', style: { '--c': a.color }, 'aria-label': a.label, 'aria-pressed': String(getAccent() === a.id), onClick: () => { setAccent(a.id); paintAccent(); } })),
+  );
+  paintAccent();
+
+  root.append(
+    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Tema')),
+    h(
+      'div',
+      { class: 'pad' },
+      h('p', { class: 'hint', style: { 'margin-bottom': '8px' } }, 'El shuriken y el morado son la marca de Shuji y no cambian. Esto solo cambia cómo ves la app tú.'),
+      h('div', { class: 'section-label', style: { padding: '8px 0' } }, 'Modo'),
+      modeRow,
+      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Color de acento'),
+      accentRow,
+      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Se guarda en este dispositivo.'),
+    ),
+  );
+}
+
+export function privacyView(root) {
+  const p = () => store.me.privacy;
+  const list = h('div', { class: 'settings' });
+
+  async function save(change, undo) {
+    try {
+      const { user } = await api('PATCH', '/api/me', { privacy: change });
+      store.me = user;
+      toast('Guardado');
+    } catch (err) {
+      undo();
+      toast(err.message, true);
+    }
+  }
+
+  const toggle = (id, title, text, key) => {
+    const btn = h('button', { class: 'switch', type: 'button', role: 'switch', id, 'aria-checked': String(p()[key]), 'aria-labelledby': `${id}-t`, onClick: () => {
+      const next = !(btn.getAttribute('aria-checked') === 'true');
+      btn.setAttribute('aria-checked', String(next));
+      save({ [key]: next }, () => btn.setAttribute('aria-checked', String(!next)));
+    } }, h('i'));
+    return h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name', id: `${id}-t` }, title), h('div', { class: 'sub wrap' }, text)), btn);
+  };
+
+  // Notificaciones push: a diferencia del resto de esta pantalla, no es un ajuste de la cuenta
+  // (no vive en store.me.privacy) — es por aparato/navegador, igual que WhatsApp Web: este mismo
+  // interruptor, abierto en el móvil, puede estar apagado y encendido a la vez que en el portátil.
+  const pushSwitch = h('button', { class: 'switch', type: 'button', role: 'switch', id: 'p-push', 'aria-checked': 'false', 'aria-labelledby': 'p-push-t' }, h('i'));
+  const pushSub = h('div', { class: 'sub wrap' }, 'Recibe un aviso de mensajes nuevos aunque tengas la app cerrada, en este aparato.');
+  const paintPush = (st) => {
+    pushSwitch.setAttribute('aria-checked', String(st.subscribed));
+    pushSwitch.disabled = !st.supported || st.permission === 'denied';
+    pushSub.textContent = !st.supported
+      ? 'Este navegador no admite avisos push.'
+      : st.permission === 'denied'
+        ? 'Bloqueaste los avisos para esta app — actívalos en los ajustes del sitio, en tu navegador.'
+        : 'Recibe un aviso de mensajes nuevos aunque tengas la app cerrada, en este aparato.';
+  };
+  pushSwitch.onclick = async () => {
+    const wantOn = pushSwitch.getAttribute('aria-checked') !== 'true';
+    pushSwitch.disabled = true;
+    try {
+      if (wantOn) await enablePush(); else await disablePush();
+      pushSwitch.setAttribute('aria-checked', String(wantOn));
+      toast(wantOn ? 'Notificaciones activadas en este aparato' : 'Notificaciones desactivadas en este aparato');
+    } catch (err) { toast(err.message, true); }
+    pushSwitch.disabled = false;
+  };
+  pushStatus().then(paintPush);
+  const pushRow = h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name', id: 'p-push-t' }, 'Notificaciones en este aparato'), pushSub), pushSwitch);
+
+  const who = h('div', { class: 'chips', role: 'group', 'aria-label': 'Quién ve tu perfil completo' });
+  const paintWho = () =>
+    who.replaceChildren(
+      ...[['everyone', 'Todo el mundo'], ['contacts', 'Solo con quien hablo']].map(([id, label]) =>
+        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(p().profile === id), onClick: () => {
+          const before = p().profile;
+          store.me.privacy.profile = id;
+          paintWho();
+          save({ profile: id }, () => { store.me.privacy.profile = before; paintWho(); });
+        } }, label),
+      ),
+    );
+  paintWho();
+
+  root.append(
+    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Privacidad')),
+    h(
+      'div',
+      { class: 'pad' },
+      h('p', { class: 'hint', style: { 'margin-bottom': '8px' } }, 'Tú decides qué se ve. Si ocultas algo, tampoco ves lo mismo de las demás personas.'),
+      toggle('p-online', 'Mostrar cuando estoy en línea', 'Incluye la última vez que te conectaste.', 'showOnline'),
+      toggle('p-read', 'Confirmación de lectura', 'Muestra "Visto" cuando lees un mensaje.', 'readReceipts'),
+      toggle('p-ach', 'Mostrar mis logros', 'Las insignias y niveles de tus grupos se ven en tu perfil y en la lista de miembros. Si lo ocultas, solo tú los ves.', 'achievements'),
+      toggle('p-ghost', 'Modo fantasma', 'Mira perfiles sin dejar rastro. A cambio, tú tampoco ves quién visita el tuyo.', 'ghost'),
+      pushRow,
+      h('a', { class: 'row setting', href: '#/perfil/bloqueados', style: { padding: '14px 0', 'border-top': '1px solid var(--line-soft)', margin: '8px 0 0' } }, icon('block', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Personas bloqueadas'), h('div', { class: 'sub' }, 'Ver y desbloquear'))),
+      h('a', { class: 'row setting', href: '#/perfil/historia-oculta', style: { padding: '14px 0', 'border-bottom': '1px solid var(--line-soft)', margin: '0 0 8px' } }, icon('eyeoff', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Personas a las que ocultas tu historia'), h('div', { class: 'sub' }, 'Dejan de ver todas tus historias'))),
+      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién ve tu perfil completo'),
+      who,
+      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Las demás personas siempre verán tu nombre y usuario para poder encontrarte.'),
+      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Documentos legales'),
+      h('a', { class: 'row setting', href: '/terminos.html', target: '_blank', rel: 'noopener' }, icon('info', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Términos de uso'), h('div', { class: 'sub' }, 'Lo que puedes y no puedes hacer en la app'))),
+      h('a', { class: 'row setting', href: '/privacidad.html', target: '_blank', rel: 'noopener' }, icon('info', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Política de privacidad'), h('div', { class: 'sub' }, 'Qué datos guardamos y para qué'))),
+      h('button', { class: 'btn danger block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => openDeleteSheet(root) }, 'Borrar mi cuenta'),
+    ),
+  );
+}
+
+/** Borrar la cuenta: pide la contraseña y explica qué se pierde. */
+function openDeleteSheet(root) {
+  const error = h('p', { class: 'error', role: 'alert' });
+  const pass = h('input', { class: 'input', id: 'del-pass', type: 'password', autocomplete: 'current-password', placeholder: 'Tu contraseña' });
+  const go = h('button', { class: 'btn danger-solid block', type: 'button', onClick: async () => {
+    go.disabled = true;
+    error.textContent = '';
+    try {
+      await api('DELETE', '/api/me', { password: pass.value });
+      close();
+      disconnect();
+      store.me = null;
+      store.chats = [];
+      store.groups = [];
+      bus.emit('logout');
+    } catch (err) {
+      error.textContent = err.message;
+      go.disabled = false;
+    }
+  } }, 'Borrar para siempre');
+  const close = openSheet(root, 'Borrar mi cuenta', h('div', null, h('p', { class: 'hint', style: { margin: '4px 0 14px', 'line-height': '1.5' } }, 'Se borran tu perfil, tu foto, tus mensajes, tus insignias y tu lugar en los grupos. Los grupos que diriges pasan a otra persona. No se puede deshacer.'), h('label', { class: 'field', for: 'del-pass' }, h('span', null, 'Escribe tu contraseña para confirmar'), pass), error, h('div', { style: { 'margin-top': '16px' } }, go), h('button', { class: 'btn line block', type: 'button', style: { 'margin-top': '10px' }, onClick: () => close() }, 'Cancelar')));
+  pass.focus();
+}
+
+// ---------- visitas ----------
+export async function visitsView(root) {
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Visitas')));
+  const list = h('div', { class: 'list' });
+  root.append(list);
+  let data;
+  try {
+    data = await api('GET', '/api/visits');
+  } catch (err) {
+    list.append(h('p', { class: 'error pad' }, err.message));
+    return;
+  }
+  if (data.ghost) {
+    list.append(h('div', { class: 'empty' }, h('h2', null, 'Modo fantasma activado'), h('p', null, 'Mientras esté activado, nadie ve tus visitas y tú tampoco ves las de tu perfil.'), h('a', { class: 'btn primary', href: '#/perfil/privacidad' }, 'Ir a Privacidad')));
+    return;
+  }
+  if (data.visits.length === 0) {
+    list.append(h('div', { class: 'empty' }, h('h2', null, 'Todavía no hay visitas'), h('p', null, 'Cuando alguien entre a tu perfil, aparecerá aquí.')));
+    return;
+  }
+  for (const v of data.visits) {
+    list.append(
+      h(
+        'a',
+        { class: 'row', href: `#/u/${encodeURIComponent(v.user.username)}` },
+        avatar(v.user, { size: 52 }),
+        h('div', { class: 'body' }, h('div', { class: 'name' }, v.user.name), h('div', { class: 'sub' }, `${dayLabel(v.at)} a las ${hour(v.at)}${v.count > 1 ? ` · ${v.count} veces` : ''}`)),
+      ),
+    );
+  }
+}
+
+// ---------- personas bloqueadas ----------
+export async function blockedView(root) {
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Bloqueados')));
+  const list = h('div', { class: 'list' });
+  root.append(list);
+  let data;
+  try {
+    data = await api('GET', '/api/blocks');
+  } catch (err) {
+    list.append(h('p', { class: 'error pad' }, err.message));
+    return;
+  }
+  const paint = () => {
+    list.replaceChildren();
+    if (data.blocks.length === 0) {
+      list.append(h('div', { class: 'empty' }, h('h2', null, 'No has bloqueado a nadie'), h('p', null, 'Las personas que bloquees aparecerán aquí y podrás desbloquearlas cuando quieras.')));
+      return;
+    }
+    for (const u of data.blocks) {
+      list.append(
+        h(
+          'div',
+          { class: 'row' },
+          avatar(u, { size: 48 }),
+          h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)),
+          h('button', { class: 'chip', type: 'button', onClick: async () => {
+            try {
+              await setBlocked(u, false);
+              data.blocks = data.blocks.filter((x) => x.username !== u.username);
+              toast(`Has desbloqueado a ${u.name}`);
+              paint();
+            } catch (err) {
+              toast(err.message, true);
+            }
+          } }, 'Desbloquear'),
+        ),
+      );
+    }
+  };
+  paint();
+}
+
+// ---------- personas a las que ocultas tu historia ----------
+export async function hiddenStoriesView(root) {
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Historia oculta')));
+  const list = h('div', { class: 'list' });
+  root.append(h('p', { class: 'hint pad', style: { 'padding-bottom': '0' } }, 'Estas personas no ven ninguna de tus historias, ni las que ya publicaste ni las nuevas, aunque las menciones en ellas.'), list);
+  let data;
+  try {
+    data = await api('GET', '/api/stories/hidden');
+  } catch (err) {
+    list.append(h('p', { class: 'error pad' }, err.message));
+    return;
+  }
+  const paint = () => {
+    list.replaceChildren();
+    if (data.people.length === 0) {
+      list.append(h('div', { class: 'empty' }, h('h2', null, 'No le ocultas tu historia a nadie'), h('p', null, 'Desde el perfil de cualquier persona puedes ocultarle tu historia, y aparecerá aquí.')));
+      return;
+    }
+    for (const u of data.people) {
+      list.append(
+        h(
+          'div',
+          { class: 'row' },
+          avatar(u, { size: 48 }),
+          h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)),
+          h('button', { class: 'chip', type: 'button', onClick: async () => {
+            try {
+              await api('DELETE', `/api/stories/hidden/${encodeURIComponent(u.username)}`);
+              data.people = data.people.filter((x) => x.username !== u.username);
+              toast(`${u.name} ya puede ver tu historia`);
+              paint();
+            } catch (err) {
+              toast(err.message, true);
+            }
+          } }, 'Dejar de ocultar'),
+        ),
+      );
+    }
+  };
+  paint();
+}
+
+// ---------- mi nota (como las notas de Instagram: dura 24 horas) ----------
+export async function noteView(root) {
+  let note = null;
+  try {
+    ({ mine: note } = await api('GET', '/api/notes'));
+  } catch (err) {
+    root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mi nota')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir tu nota'), h('p', null, err.message)));
+    return;
+  }
+  const d = await getDecor().catch(() => ({ note: { max: 60, gifMaxKb: 700 } }));
+  const draft = { text: note?.text ?? '', title: note?.music?.title ?? '', artist: note?.music?.artist ?? '', url: note?.music?.url ?? '' };
+  let gif = note?.gif ?? null;
+  const preview = h('div', { class: 'note-prev' });
+  const error = h('p', { class: 'error', role: 'alert' });
+  const counter = h('p', { class: 'hint' });
+
+  const draftNote = () => ({ text: draft.text.trim(), mentions: [...draft.text.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1].toLowerCase()), music: draft.title.trim() ? { title: draft.title.trim(), artist: draft.artist.trim(), url: '' } : null, gif });
+  const paint = () => {
+    const n = draftNote();
+    preview.replaceChildren(n.text || n.music || n.gif ? noteBubble(n, { big: true }) : h('p', { class: 'hint' }, 'Así se verá tu nota'));
+    counter.textContent = `${draft.text.length}/${d.note.max}`;
+    share.disabled = !(n.text || n.music || n.gif);
+  };
+
+  const text = h('input', { class: 'input', id: 'n-text', maxlength: String(d.note.max), placeholder: '¿Qué te pasa por la cabeza? Usa @ para mencionar', autocomplete: 'off', value: draft.text, onInput: (e) => { draft.text = e.target.value; paint(); } });
+  const title = h('input', { class: 'input', id: 'n-title', maxlength: '40', placeholder: 'Canción', value: draft.title, autocomplete: 'off', onInput: (e) => { draft.title = e.target.value; paint(); } });
+  const artist = h('input', { class: 'input', id: 'n-artist', maxlength: '30', placeholder: 'Artista (opcional)', value: draft.artist, autocomplete: 'off', onInput: (e) => { draft.artist = e.target.value; } });
+  const url = h('input', { class: 'input', id: 'n-url', maxlength: '300', type: 'url', inputmode: 'url', placeholder: 'Enlace de Spotify, YouTube, Apple Music… (opcional)', value: draft.url, autocomplete: 'off', onInput: (e) => { draft.url = e.target.value; } });
+
+  const file = h('input', { type: 'file', accept: 'image/gif', class: 'sr-only', id: 'n-gif', tabindex: '-1' });
+  const gifBtn = h('button', { class: 'btn line', type: 'button', onClick: () => file.click() });
+  const gifDel = h('button', { class: 'btn danger', type: 'button', onClick: async () => {
+    try {
+      await api('DELETE', '/api/me/note/gif');
+      gif = null;
+      paintGif();
+      paint();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  } }, 'Quitar GIF');
+  const paintGif = () => {
+    gifBtn.textContent = gif ? 'Cambiar GIF' : 'Subir un GIF';
+    gifDel.hidden = !gif;
+  };
+  file.addEventListener('change', async () => {
+    const f = file.files?.[0];
+    file.value = '';
+    if (!f) return;
+    gifBtn.disabled = true;
+    error.textContent = '';
+    try {
+      if (f.type !== 'image/gif') throw new Error('Usa un archivo GIF');
+      if (f.size > d.note.gifMaxKb * 1024) throw new Error(`El GIF pesa demasiado (máximo ${d.note.gifMaxKb} KB)`);
+      const res = await upload('PUT', '/api/me/note/gif', f);
+      gif = res.note?.gif ?? null;
+      paintGif();
+      paint();
+    } catch (err) {
+      error.textContent = err.message;
+    } finally {
+      gifBtn.disabled = false;
+    }
+  });
+
+  const share = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
+    share.disabled = true;
+    error.textContent = '';
+    try {
+      const music = draft.title.trim() ? { title: draft.title, artist: draft.artist, url: draft.url.trim() } : null;
+      await api('PUT', '/api/me/note', { text: draft.text, music });
+      toast('Nota compartida. Dura 24 horas.');
+      location.hash = '#/';
+    } catch (err) {
+      error.textContent = err.message;
+      share.disabled = false;
+    }
+  } }, 'Compartir nota');
+  const del = h('button', { class: 'btn danger block', type: 'button', onClick: async () => {
+    try {
+      await api('DELETE', '/api/me/note');
+      toast('Nota borrada');
+      location.hash = '#/perfil';
+    } catch (err) {
+      toast(err.message, true);
+    }
+  } }, 'Borrar mi nota');
+
+  paintGif();
+  paint();
+  root.append(
+    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mi nota')),
+    h(
+      'div',
+      { class: 'pad', style: { 'padding-bottom': '32px' } },
+      h('div', { class: 'note-stage' }, avatar(store.me, { size: 84, framed: true }), preview),
+      h('label', { class: 'field', for: 'n-text' }, h('span', null, 'Texto'), text),
+      counter,
+      h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'Música'),
+      h('div', { class: 'stack' }, title, artist, url),
+      h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'No se sube audio: se enseña el título con un ecualizador y, si pones enlace, quien lo toque lo abre en esa app.'),
+      h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'GIF'),
+      h('div', { class: 'photo-row' }, gifBtn, gifDel, file),
+      h('p', { class: 'hint', style: { 'margin-top': '8px' } }, `Hasta ${d.note.gifMaxKb} KB y 480 píxeles de lado.`),
+      error,
+      h('div', { style: { 'margin-top': '18px', display: 'grid', gap: '8px' } }, share, note && del),
+      h('p', { class: 'hint', style: { 'margin-top': '14px' } }, 'La nota la ve la gente con quien hablas y quien menciones, y desaparece sola a las 24 horas.'),
+    ),
+  );
+}

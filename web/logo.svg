@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Estrella blanca lisa (9-dic, corregido): la persona pidió explícitamente "estrella blanca
+       como la idea que mande" — se vuelve al mismo tratamiento ya usado y aprobado en icon.svg
+       (blanco liso, sin degradado de gema), en vez de la versión con facetas moradas que se
+       probó antes en esta misma pasada. -->
+  <g transform="translate(256 256) scale(4.9)" fill="#ffffff">
+    <path d="M0 -47 L14 -14 L0 -2 Z"/>
+    <path d="M0 -47 L-14 -14 L0 -2 Z"/>
+    <path d="M47 0 L14 14 L2 0 Z"/>
+    <path d="M47 0 L14 -14 L2 0 Z"/>
+    <path d="M0 47 L-14 14 L0 2 Z"/>
+    <path d="M0 47 L14 14 L0 2 Z"/>
+    <path d="M-47 0 L-14 -14 L-2 0 Z"/>
+    <path d="M-47 0 L-14 14 L-2 0 Z"/>
+  </g>
+</svg>

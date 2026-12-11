@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" preserveAspectRatio="xMidYMid slice">
+<style>
+  .copo{fill:#fff;animation:nieve 8s linear infinite;opacity:0}
+  .n2{animation-delay:1.7s}.n3{animation-delay:3.2s}.n4{animation-delay:4.8s}.n5{animation-delay:6.1s}.n6{animation-delay:.9s}
+  @keyframes nieve{0%{transform:translate(0,-30px);opacity:0}10%{opacity:.9}90%{opacity:.9}100%{transform:translate(-40px,270px);opacity:0}}
+  .bruma{animation:bruma 9s ease-in-out infinite}
+  @keyframes bruma{0%,100%{transform:translateX(0)}50%{transform:translateX(40px)}}
+  @media (prefers-reduced-motion: reduce){.copo,.bruma{animation:none}.copo{opacity:.5}}
+</style>
+<defs>
+  <linearGradient id="inv" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#17203A"/><stop offset="1" stop-color="#2C3A5C"/></linearGradient>
+</defs>
+<rect width="700" height="240" fill="url(#inv)"/>
+<path d="M0 200 L120 130 L220 190 L330 110 L450 185 L560 125 L700 195 L700 240 L0 240 Z" fill="#101830" opacity=".9"/>
+<path class="bruma" d="M0 215 Q180 195 350 215 T700 212 L700 240 L0 240 Z" fill="#AEC4E8" opacity=".14"/>
+<circle class="copo" cx="90" cy="20" r="2.4"/><circle class="copo n2" cx="200" cy="10" r="1.8"/>
+<circle class="copo n3" cx="330" cy="16" r="2.6"/><circle class="copo n4" cx="440" cy="8" r="2"/>
+<circle class="copo n5" cx="560" cy="14" r="2.3"/><circle class="copo n6" cx="650" cy="18" r="1.7"/>
+<circle class="copo n4" cx="150" cy="6" r="1.5"/><circle class="copo n2" cx="500" cy="4" r="1.6"/>
+<circle cx="615" cy="55" r="20" fill="#F4F6FF" opacity=".85"/><circle cx="615" cy="55" r="20" fill="none" stroke="#fff" stroke-opacity=".3"/>
+</svg>

@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" preserveAspectRatio="xMidYMid slice">
+<style>
+  .j{animation:floatj 9s ease-in-out infinite}
+  .j2{animation-delay:2.5s}.j3{animation-delay:5s}
+  @keyframes floatj{0%,100%{transform:translateY(16px)}50%{transform:translateY(-22px)}}
+  .glow{animation:gl 4.5s ease-in-out infinite}
+  @keyframes gl{0%,100%{opacity:.55}50%{opacity:1}}
+  .leg{stroke-linecap:round;fill:none;animation:sway 3.6s ease-in-out infinite}
+  @keyframes sway{0%,100%{transform:rotate(3deg)}50%{transform:rotate(-3deg)}}
+  @media (prefers-reduced-motion: reduce){.j,.glow,.leg{animation:none}}
+</style>
+<defs>
+  <linearGradient id="deep" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0B1030"/><stop offset="1" stop-color="#1A1446"/></linearGradient>
+  <radialGradient id="jg" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#E8B9FF"/><stop offset=".7" stop-color="#B07CFF"/><stop offset="1" stop-color="#B07CFF" stop-opacity="0"/></radialGradient>
+  <radialGradient id="jg2" cx=".5" cy=".4" r=".7"><stop offset="0" stop-color="#9FE5FF"/><stop offset=".7" stop-color="#4FA8FF"/><stop offset="1" stop-color="#4FA8FF" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="700" height="240" fill="url(#deep)"/>
+<g class="j" transform="translate(140 110)">
+  <ellipse class="glow" rx="46" ry="38" fill="url(#jg)"/>
+  <path d="M-30 6 Q-32 10 -28 12 M-30 6" />
+  <path class="leg" style="transform-origin:0 10px" d="M-22 14 q-4 30 2 54" stroke="#D9B8FF" stroke-width="2.5" opacity=".7"/>
+  <path class="leg" style="transform-origin:0 10px;animation-delay:.6s" d="M-6 18 q-2 32 4 58" stroke="#D9B8FF" stroke-width="2.5" opacity=".7"/>
+  <path class="leg" style="transform-origin:0 10px;animation-delay:1.2s" d="M12 16 q4 30 -2 54" stroke="#D9B8FF" stroke-width="2.5" opacity=".7"/>
+  <ellipse rx="30" ry="22" cy="-4" fill="#F1DBFF" opacity=".85"/>
+</g>
+<g class="j j2" transform="translate(430 90) scale(.72)">
+  <ellipse class="glow" rx="46" ry="38" fill="url(#jg2)"/>
+  <path class="leg" style="transform-origin:0 10px" d="M-20 14 q-6 28 0 50" stroke="#AEE2FF" stroke-width="2.5" opacity=".7"/>
+  <path class="leg" style="transform-origin:0 10px;animation-delay:.8s" d="M0 18 q-2 30 4 54" stroke="#AEE2FF" stroke-width="2.5" opacity=".7"/>
+  <path class="leg" style="transform-origin:0 10px;animation-delay:1.5s" d="M16 14 q6 28 0 50" stroke="#AEE2FF" stroke-width="2.5" opacity=".7"/>
+  <ellipse rx="30" ry="22" cy="-4" fill="#DFF4FF" opacity=".85"/>
+</g>
+<g class="j j3" transform="translate(600 150) scale(.5)">
+  <ellipse class="glow" rx="46" ry="38" fill="url(#jg)"/>
+  <path class="leg" style="transform-origin:0 10px;animation-delay:.3s" d="M-14 14 q-4 26 2 46" stroke="#D9B8FF" stroke-width="3" opacity=".7"/>
+  <path class="leg" style="transform-origin:0 10px;animation-delay:1s" d="M10 14 q4 26 -2 46" stroke="#D9B8FF" stroke-width="3" opacity=".7"/>
+  <ellipse rx="30" ry="22" cy="-4" fill="#F1DBFF" opacity=".85"/>
+</g>
+</svg>

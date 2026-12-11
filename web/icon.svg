@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Icono oficial de la app (12-dic): rehecho para seguir la identidad final ya aprobada de
+       login/registro (fondo oscuro, brillo rojo/rosa arriba-izquierda y turquesa/cian
+       abajo-derecha, estrella blanca lisa sin facetas ni punto central) en vez del morado/azul
+       con punto oscuro central que quedó de una pasada anterior y ya no combina con nada más de
+       la app. -->
+  <defs>
+    <clipPath id="rounded">
+      <rect x="0" y="0" width="512" height="512" rx="112" ry="112"/>
+    </clipPath>
+    <radialGradient id="glow1" cx="0%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#FE2C55" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#FE2C55" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="100%" cy="100%" r="75%">
+      <stop offset="0%" stop-color="#2DCCD3" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#2DCCD3" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <g clip-path="url(#rounded)">
+    <rect x="0" y="0" width="512" height="512" fill="#0B0B10"/>
+    <rect x="0" y="0" width="512" height="512" fill="url(#glow1)"/>
+    <rect x="0" y="0" width="512" height="512" fill="url(#glow2)"/>
+
+    <g transform="translate(256 256) scale(4.9)" fill="#ffffff">
+      <path d="M0 -47 L14 -14 L0 -2 Z"/>
+      <path d="M0 -47 L-14 -14 L0 -2 Z"/>
+      <path d="M47 0 L14 14 L2 0 Z"/>
+      <path d="M47 0 L14 -14 L2 0 Z"/>
+      <path d="M0 47 L-14 14 L0 2 Z"/>
+      <path d="M0 47 L14 14 L0 2 Z"/>
+      <path d="M-47 0 L-14 -14 L-2 0 Z"/>
+      <path d="M-47 0 L-14 14 L-2 0 Z"/>
+    </g>
+  </g>
+</svg>

@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" preserveAspectRatio="xMidYMid slice">
+<style>
+  .fly{animation:ruta 14s ease-in-out infinite}
+  .f2{animation-delay:4s}.f3{animation-delay:8s}
+  @keyframes ruta{0%{transform:translate(-60px,170px)}25%{transform:translate(180px,60px)}50%{transform:translate(380px,140px)}75%{transform:translate(560px,50px)}100%{transform:translate(760px,120px)}}
+  .ala{animation:bat .5s ease-in-out infinite alternate;transform-origin:center}
+  .ai{transform:scaleX(-1)}
+  @keyframes bat{from{transform:scaleX(.35)}to{transform:scaleX(1)}}
+  @keyframes bati{from{transform:scaleX(-.35)}to{transform:scaleX(-1)}}
+  .alai{animation:bati .5s ease-in-out infinite alternate;transform-origin:center}
+  @media (prefers-reduced-motion: reduce){.fly,.ala,.alai{animation:none}}
+  .lf{fill:#D7FFB8;animation:lf 3.4s ease-in-out infinite}
+  .lf2{animation-delay:1.1s}.lf3{animation-delay:2.2s}
+  @keyframes lf{0%,100%{opacity:.15}50%{opacity:.85}}
+</style>
+<defs>
+  <linearGradient id="pradera" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15271C"/><stop offset="1" stop-color="#28402A"/></linearGradient>
+  <linearGradient id="w1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#B07CFF"/><stop offset="1" stop-color="#FF7AB8"/></linearGradient>
+  <linearGradient id="w2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FD1FF"/><stop offset="1" stop-color="#3DDC84"/></linearGradient>
+</defs>
+<rect width="700" height="240" fill="url(#pradera)"/>
+<circle cx="120" cy="215" r="26" fill="#3DDC84" opacity=".12"/><circle cx="420" cy="225" r="34" fill="#3DDC84" opacity=".10"/><circle cx="640" cy="218" r="22" fill="#3DDC84" opacity=".12"/>
+<g class="fly"><g transform="scale(2)"><path class="ala" d="M0 0 Q-16 -16 -8 -2 Q-18 10 0 2 Z" fill="url(#w1)"/><path class="alai" d="M0 0 Q-16 -16 -8 -2 Q-18 10 0 2 Z" fill="url(#w1)"/><rect x="-1" y="-6" width="2" height="12" rx="1" fill="#2E2030"/></g></g>
+<g class="fly f2" style="animation-duration:17s"><g transform="scale(2.6)"><path class="ala" d="M0 0 Q-16 -16 -8 -2 Q-18 10 0 2 Z" fill="url(#w2)"/><path class="alai" d="M0 0 Q-16 -16 -8 -2 Q-18 10 0 2 Z" fill="url(#w2)"/><rect x="-1" y="-6" width="2" height="12" rx="1" fill="#1E2A30"/></g></g>
+<g class="fly f3" style="animation-duration:12s"><g transform="scale(1.7)"><path class="ala" d="M0 0 Q-16 -16 -8 -2 Q-18 10 0 2 Z" fill="url(#w1)"/><path class="alai" d="M0 0 Q-16 -16 -8 -2 Q-18 10 0 2 Z" fill="url(#w1)"/><rect x="-1" y="-6" width="2" height="12" rx="1" fill="#2E2030"/></g></g>
+<circle class="lf" cx="110" cy="90" r="2.4"/><circle class="lf lf2" cx="300" cy="60" r="2"/>
+<circle class="lf lf3" cx="520" cy="110" r="2.4"/><circle class="lf lf2" cx="640" cy="70" r="1.8"/>
+<circle class="lf" cx="420" cy="170" r="2"/><circle class="lf lf3" cx="200" cy="150" r="1.8"/>
+</svg>

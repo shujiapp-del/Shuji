@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- Versión "maskable" del icono (12-dic): sin esquinas redondeadas propias (el sistema operativo
+       pone su propia forma — círculo, squircle, etc.) y la estrella más chica, dentro de la zona
+       segura del 80% central que piden las specs de iconos maskable, para que no se corte al
+       recortarla en un círculo o una forma redondeada agresiva. -->
+  <defs>
+    <radialGradient id="glow1" cx="0%" cy="0%" r="75%">
+      <stop offset="0%" stop-color="#FE2C55" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#FE2C55" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glow2" cx="100%" cy="100%" r="75%">
+      <stop offset="0%" stop-color="#2DCCD3" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#2DCCD3" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect x="0" y="0" width="512" height="512" fill="#0B0B10"/>
+  <rect x="0" y="0" width="512" height="512" fill="url(#glow1)"/>
+  <rect x="0" y="0" width="512" height="512" fill="url(#glow2)"/>
+
+  <g transform="translate(256 256) scale(3.6)" fill="#ffffff">
+    <path d="M0 -47 L14 -14 L0 -2 Z"/>
+    <path d="M0 -47 L-14 -14 L0 -2 Z"/>
+    <path d="M47 0 L14 14 L2 0 Z"/>
+    <path d="M47 0 L14 -14 L2 0 Z"/>
+    <path d="M0 47 L-14 14 L0 2 Z"/>
+    <path d="M0 47 L14 14 L0 2 Z"/>
+    <path d="M-47 0 L-14 -14 L-2 0 Z"/>
+    <path d="M-47 0 L-14 14 L-2 0 Z"/>
+  </g>
+</svg>

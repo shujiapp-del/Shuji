@@ -1,0 +1,12 @@
+Tipografías incluidas en esta carpeta
+=====================================
+
+Poppins (Regular, Medium, Bold) — Indian Type Foundry
+Licencia: SIL Open Font License, Version 1.1
+Texto completo de la licencia: https://openfontlicense.org
+
+Esta licencia permite usar, modificar y redistribuir la fuente, incluso en
+productos comerciales, siempre que no se venda la fuente por sí sola y se
+mantenga este aviso. Se incluyen los archivos .woff localmente (en vez de
+cargarlos desde Google Fonts) para que la app funcione sin depender de una
+red externa y cargue más rápido.

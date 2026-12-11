@@ -1,0 +1,357 @@
+// Pantallas: acceso, lista de chats y búsqueda.
+import { api, bus, refreshChats, store } from './core.js';
+import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
+import { noteBubble } from './decor.js';
+import { storiesRow } from './views-stories.js';
+
+// ---------- acceso ----------
+export function authView(root, mode) {
+  const registering = mode === 'registro';
+  const error = h('p', { class: 'error', role: 'alert' });
+  const submit = h('button', { class: 'btn primary block', type: 'submit', style: { 'margin-top': '8px' } }, registering ? 'Crear cuenta' : 'Entrar');
+
+  const name = h('input', { class: 'input', id: 'f-name', autocomplete: 'name', maxlength: '40', required: true });
+  const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true, placeholder: 'tu.usuario' });
+  const pass = h('input', { class: 'input', id: 'f-pass', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', minlength: registering ? '8' : null, required: true });
+  const maxBirth = new Date(Date.now() - 16 * 365.25 * 86400000).toISOString().slice(0, 10);
+  const birth = h('input', { class: 'input', id: 'f-birth', type: 'date', max: maxBirth, required: registering });
+  const termsOk = h('input', { type: 'checkbox', id: 'f-terms', 'aria-labelledby': 'f-terms-l' });
+
+  const field = (label, input, hint, iconName) =>
+    h(
+      'label',
+      { class: iconName ? 'field has-icon' : 'field', for: input.id },
+      h('span', null, label),
+      iconName
+        ? h('div', { class: 'field-input-wrap' }, h('span', { class: 'f-ic', 'aria-hidden': 'true' }, icon(iconName, 18)), input)
+        : input,
+      hint && h('p', { class: 'hint' }, hint),
+    );
+
+  // Campos de usuario/contraseña (corregido 9-dic, con la imagen real de referencia en mano):
+  // sencillos, con su etiqueta encima ("Usuario"/"Contraseña") y sin icono dentro — tal como se
+  // ve en la imagen que la persona mandó. Se había probado antes una versión solo con icono y sin
+  // etiqueta; se deshizo porque no es lo que la referencia mostraba.
+  const userField = field('Usuario', user);
+
+  // Sin icono de "mostrar contraseña": la imagen de referencia no lo tiene, campo simple y liso.
+  const passField = field('Contraseña', pass, registering ? 'Al menos 8 caracteres.' : null);
+
+  const form = h(
+    'form',
+    {
+      novalidate: true,
+      onSubmit: async (e) => {
+        e.preventDefault();
+        error.textContent = '';
+        if (registering && (!birth.value || !termsOk.checked)) {
+          error.textContent = 'Para crear tu cuenta tienes que escribir tu fecha de nacimiento y aceptar los términos.';
+          return;
+        }
+        submit.disabled = true;
+        try {
+          const data = registering
+            ? { name: name.value, username: user.value.trim().toLowerCase(), password: pass.value, birthDate: birth.value, acceptedTerms: true }
+            : { username: user.value.trim().toLowerCase(), password: pass.value };
+          const { user: me } = await api('POST', registering ? '/api/register' : '/api/login', data);
+          store.me = me;
+          bus.emit('login');
+        } catch (err) {
+          error.textContent = err.message;
+          submit.disabled = false;
+        }
+      },
+    },
+    registering && field('Tu nombre', name),
+    userField,
+    registering && h('p', { class: 'hint' }, 'Minúsculas, números, punto o guion bajo (3 a 20).'),
+    passField,
+    registering && field('Fecha de nacimiento', birth, 'Hay que tener al menos 16 años.'),
+    registering && h('div', { class: 'consent' },
+      h('label', { class: 'consent-row' }, termsOk, h('span', null, 'He leído y acepto los ', h('a', { href: '/terminos.html', target: '_blank', rel: 'noopener' }, 'términos de uso'), ' y la ', h('a', { href: '/privacidad.html', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'))),
+    error,
+    submit,
+  );
+
+  // Primera impresión (corregido 9-dic, con la imagen real de referencia que mandó la persona):
+  // tras varias vueltas (estilo calcado de X el 29-nov, un corte diagonal + shuriken gigante el
+  // 6-dic, sobrio total tipo banco el 6-dic, y un primer intento propio morado/granate el 9-dic —
+  // todos rechazados o corregidos), la persona volvió a mandar la imagen original que había
+  // señalado desde el principio ("idea_portada_1.png"): estrella blanca flotando sin placa detrás,
+  // brillos de esquina en rojo/rosa (arriba-izquierda) y cian/turquesa (abajo-derecha), el nombre
+  // en degradado de esos mismos dos colores con una línea de acento debajo, y los campos con su
+  // etiqueta encima, sin icono dentro. Se implementa tal cual la imagen, sin inventar nada más.
+  const w1 = APP_NAME.slice(0, 3);
+  const w2 = APP_NAME.slice(3);
+  root.classList.add('fixed');
+  root.append(
+    h(
+      'div',
+      { class: `auth v2${registering ? ' reg' : ''}` },
+      h('div', { class: 'auth-glow g1', 'aria-hidden': 'true' }),
+      h('div', { class: 'auth-glow g2', 'aria-hidden': 'true' }),
+      h(
+        'div',
+        { class: 'auth-hero' },
+        h('div', { class: 'logo-wrap' }, h('img', { class: 'logo', src: '/logo.svg', alt: '', width: '30', height: '30' })),
+        h('h1', { class: 'word' }, h('span', { class: 'w1' }, w1), w2 && h('span', { class: 'w2' }, w2)),
+        h('div', { class: 'word-underline' }),
+        h('p', { class: 'lead' }, registering ? 'Entra en segundos. Sin anuncios, sin vueltas.' : 'Tus chats, tus historias y tu gente.'),
+      ),
+      h(
+        'div',
+        { class: 'auth-card' },
+        h(
+          'div',
+          { class: 'seg auth-tabs', role: 'tablist' },
+          h('button', { type: 'button', role: 'tab', 'aria-selected': String(!registering), onClick: () => (location.hash = '#/entrar') }, 'Entrar'),
+          h('button', { type: 'button', role: 'tab', 'aria-selected': String(registering), onClick: () => (location.hash = '#/registro') }, 'Crear cuenta'),
+        ),
+        form,
+        h('p', { class: 'auth-foot' }, 'Gratis y sin anuncios'),
+      ),
+    ),
+  );
+  (registering ? name : user).focus();
+}
+
+// ---------- lista de chats ----------
+export async function chatsView(root) {
+  const list = h('div', { class: 'list enter' });
+  setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
+  const notes = h('div', { class: 'notes-row', 'aria-label': 'Notas' });
+  const stories = storiesRow();
+  // Filtro rápido como en WhatsApp: todos o solo los que tienen mensajes sin leer (se recuerda en la pestaña).
+  let filter = 'all';
+  try { filter = sessionStorage.getItem('chatsFilter') === 'unread' ? 'unread' : 'all'; } catch {}
+  const filterBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); } }, label);
+  const filters = h('div', { class: 'chat-filters', role: 'tablist', 'aria-label': 'Filtrar chats' });
+  root.append(
+    h('header', { class: 'top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('search'))),
+    h('div', { class: 'rail' }, stories.el, notes),
+    filters,
+    list,
+  );
+
+  // Notas de la gente con quien hablas (duran 24 horas), como en Instagram.
+  const paintNotes = (data) => {
+    const mine = data?.mine ?? null;
+    const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine && noteBubble(mine, { compact: true }), h('span', { class: 'av' }, avatar(store.me, { size: 62 })), !mine && h('span', { class: 'plus' }, icon('plus', 14)), h('small', null, mine ? 'Tu nota' : 'Crear nota'));
+    notes.replaceChildren(me, ...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 62 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
+  };
+  paintNotes(null);
+  const loadNotes = () => api('GET', '/api/notes').then(paintNotes).catch(() => {});
+  loadNotes();
+  const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
+
+  const paint = () => {
+    list.replaceChildren();
+    const unreadCount = store.chats.filter((c) => c.unread > 0).length;
+    filters.hidden = store.chats.length === 0;
+    filters.replaceChildren(filterBtn('all', 'Todos'), filterBtn('unread', unreadCount ? `No leídos · ${unreadCount}` : 'No leídos'));
+    if (store.chats.length > 0 && filter === 'unread' && unreadCount === 0) {
+      list.append(h('div', { class: 'list-note' }, h('b', null, 'Estás al día'), h('span', null, 'No tienes mensajes sin leer.')));
+      return;
+    }
+    if (store.chats.length === 0) {
+      list.append(
+        h(
+          'div',
+          { class: 'empty' },
+          h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')),
+          h('h2', null, 'Aún no hay conversaciones'),
+          h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
+          h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
+        ),
+      );
+      return;
+    }
+    for (const c of store.chats) {
+      if (filter === 'unread' && !(c.unread > 0)) continue;
+      const lastText = (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
+      list.append(
+        h(
+          'a',
+          { class: `row chat-row${c.unread > 0 ? ' unread' : ''}`, href: `#/chat/${encodeURIComponent(c.user.username)}`, 'aria-current': location.hash === `#/chat/${encodeURIComponent(c.user.username)}` ? 'page' : null },
+          avatar(c.user, { size: 52, presence: true }),
+          h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user)), h('div', { class: `sub${c.unread ? ' strong' : ''}` }, lastText)),
+          h('div', { class: 'meta' }, h('span', null, shortTime(c.last.at)), c.unread > 0 && h('span', { class: 'badge', 'aria-label': `${c.unread} sin leer` }, c.unread > 99 ? '99+' : c.unread)),
+        ),
+      );
+    }
+  };
+
+  paint();
+  const off = bus.on('chats', paint);
+  window.addEventListener('hashchange', paint);
+  refreshChats().catch(() => {});
+  return () => {
+    off();
+    offNotes.forEach((f) => f());
+    stories.destroy();
+    window.removeEventListener('hashchange', paint);
+  };
+}
+
+// ---------- búsqueda ----------
+// ---------- gente que quizás conozcas (por amigos o grupos en común) ----------
+function suggestionReason(s) {
+  if (s.mutualFollows > 0) {
+    const extra = s.mutualFollows - 1;
+    return `${s.sampleMutual ?? 'Alguien que sigues'}${extra > 0 ? ` y ${extra} más` : ''} ${s.mutualFollows === 1 ? 'sigue' : 'seguís'} a esta persona`;
+  }
+  if (s.sharedGroups > 0) {
+    const extra = s.sharedGroups - 1;
+    return `También está en ${s.sampleGroup ?? 'un grupo tuyo'}${extra > 0 ? ` y ${extra} más` : ''}`;
+  }
+  return '';
+}
+
+export function searchView(root) {
+  const results = h('div', { class: 'list' });
+  const trending = h('div', { class: 'pad trend-wrap', hidden: true });
+  let timer;
+  let token = 0;
+  let suggestions = null;
+  const removed = new Set(); // seguidas o quitadas en esta visita a la pantalla
+
+  // Etiquetas en tendencia (6-dic): "descubrir sin saber el nombre de antemano", la parte del
+  // pendiente de hashtags que seguía sin construir tras poder buscar una etiqueta a mano. Se
+  // carga una sola vez y se deja visible encima de los resultados mientras el campo está vacío.
+  async function loadTrending() {
+    try {
+      const { trending: list } = await api('GET', '/api/hashtags/trending');
+      if (!list.length) return;
+      trending.replaceChildren(
+        h('h2', { class: 'list-title' }, 'Tendencias'),
+        h('div', { class: 'chips row' }, ...list.map(({ tag, count }) => h('a', { class: 'chip', href: `#/tag/${encodeURIComponent(tag)}` }, `#${tag}`, h('small', null, ` · ${count}`)))),
+      );
+      trending.hidden = false;
+    } catch { /* si falla, se omite en silencio: no es una pieza crítica de la pantalla */ }
+  }
+  loadTrending();
+
+  function suggestionRow(s) {
+    const u = s.user;
+    const followBtn = h('button', { class: 'btn follow', type: 'button', onClick: async (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      followBtn.disabled = true;
+      try {
+        await api('POST', `/api/follow/${encodeURIComponent(u.username)}`, { on: true });
+        toast(`Ahora sigues a ${u.name}`);
+        removed.add(u.username);
+        paintSuggestions();
+      } catch (err) {
+        toast(err.message, true);
+        followBtn.disabled = false;
+      }
+    } }, 'Seguir');
+    const dismissBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar sugerencia', onClick: (e) => { e.preventDefault(); e.stopPropagation(); removed.add(u.username); paintSuggestions(); } }, icon('close', 16));
+    return h(
+      'a',
+      { class: 'row sugg', href: `#/u/${encodeURIComponent(u.username)}` },
+      avatar(u, { size: 52 }),
+      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u), sponsoredPill(u)), h('div', { class: 'sub' }, suggestionReason(s) || `@${u.username}`)),
+      followBtn,
+      dismissBtn,
+    );
+  }
+
+  function paintSuggestions() {
+    const list = (suggestions ?? []).filter((s) => !removed.has(s.user.username));
+    if (!list.length) {
+      results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Encuentra a tu gente'), h('span', null, 'Escribe al menos 2 letras de su nombre o @usuario.')));
+      return;
+    }
+    results.replaceChildren(h('h2', { class: 'list-title' }, 'Gente que quizás conozcas'), ...list.map(suggestionRow));
+  }
+
+  async function loadSuggestions() {
+    if (suggestions) {
+      paintSuggestions();
+      return;
+    }
+    try {
+      ({ suggestions } = await api('GET', '/api/users/suggestions'));
+    } catch {
+      suggestions = [];
+    }
+    paintSuggestions();
+  }
+
+  const input = h('input', {
+    class: 'input',
+    id: 'q',
+    type: 'search',
+    placeholder: 'Nombre, @usuario o #etiqueta',
+    autocomplete: 'off',
+    autocapitalize: 'none',
+    onInput: () => {
+      clearTimeout(timer);
+      timer = setTimeout(run, 250);
+    },
+  });
+
+  async function run() {
+    const raw = input.value.trim();
+    trending.style.display = raw ? 'none' : '';
+    // Un # al principio busca una etiqueta, no una persona: lleva directo a la pantalla de esa
+    // etiqueta (la misma que ya se abre al tocar un #hashtag en el pie de foto de una
+    // publicación), en vez de intentar encontrar a alguien llamado así.
+    if (raw.startsWith('#')) {
+      const tag = raw.slice(1).trim();
+      const mine = ++token;
+      results.replaceChildren();
+      if (tag.length < 1) {
+        results.append(h('div', { class: 'list-note' }, h('b', null, 'Buscar una etiqueta'), h('span', null, 'Escribe el nombre de la etiqueta después del #.')));
+        return;
+      }
+      if (mine !== token) return;
+      results.append(
+        h(
+          'a',
+          { class: 'row', href: `#/tag/${encodeURIComponent(tag)}` },
+          icon('hashtag', 22),
+          h('div', { class: 'body' }, h('div', { class: 'name' }, `#${tag}`), h('div', { class: 'sub' }, 'Ver publicaciones con esta etiqueta')),
+          h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 18)),
+        ),
+      );
+      return;
+    }
+    const q = raw.replace(/^@/, '');
+    const mine = ++token;
+    if (q.length < 2) {
+      loadSuggestions();
+      return;
+    }
+    try {
+      const { users } = await api('GET', `/api/users?q=${encodeURIComponent(q)}`);
+      if (mine !== token) return;
+      results.replaceChildren();
+      if (users.length === 0) results.append(h('div', { class: 'list-note' }, h('b', null, 'Sin resultados'), h('span', null, `No encontramos a nadie con «${q}».`)));
+      for (const u of users) {
+        results.append(
+          h(
+            'a',
+            { class: 'row', href: `#/u/${encodeURIComponent(u.username)}` },
+            avatar(u, { size: 52, presence: true }),
+            h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u), sponsoredPill(u)), h('div', { class: 'sub' }, `@${u.username}`)),
+            h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 18)),
+          ),
+        );
+      }
+    } catch (err) {
+      results.replaceChildren(h('p', { class: 'error pad' }, err.message));
+    }
+  }
+
+  root.append(
+    h('header', { class: 'top' }, h('h1', null, 'Buscar')),
+    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas'), h('div', { class: 'search-field' }, h('span', { class: 'sf-ic', 'aria-hidden': 'true' }, icon('search', 18)), input)),
+    trending,
+    results,
+  );
+  run();
+  input.focus();
+}

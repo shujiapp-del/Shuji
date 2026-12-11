@@ -1,0 +1,254 @@
+// Panel de administración: solo lo ve quien administra la app entera (store.me.isAdmin).
+import { api } from './core.js';
+import { h, icon, toast } from './dom.js';
+
+const REASON_LABELS = {
+  spam: 'Spam o publicidad',
+  acoso: 'Acoso o insultos',
+  contenido: 'Contenido que no debería estar',
+  derechos_autor: 'Dice que es suyo y lo publicaron sin permiso',
+  suplantacion: 'Se hace pasar por otra persona',
+  menor: 'Parece una persona menor de edad',
+  otro: 'Otro motivo',
+};
+
+function reasonText(r) {
+  return REASON_LABELS[r.reason] ?? r.reason;
+}
+
+function reportCard(r, onResolved) {
+  const row = h('div', { class: 'admin-report' });
+  const act = async (action) => {
+    try {
+      await api('POST', `/api/admin/reports/${r.kind}/${r.id}/resolve`, { action });
+      toast(action === 'resolved' ? 'Marcada como resuelta' : 'Descartada');
+      onResolved();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+  row.append(
+    h('div', { class: 'admin-report-top' },
+      h('span', { class: `chip ${r.kind === 'group' ? 'alt' : ''}` }, icon(r.kind === 'group' ? 'group' : 'flag', 14), r.kind === 'group' ? 'Grupo' : 'Persona'),
+      h('span', { class: 'sub' }, new Date(r.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })),
+      r.status !== 'open' && h('span', { class: `chip ${r.status === 'resolved' ? 'ok' : 'off'}` }, r.status === 'resolved' ? 'Resuelta' : 'Descartada'),
+    ),
+    h('p', { class: 'admin-report-who' }, h('b', null, `@${r.reporter}`), ' denunció a ', h('b', null, r.kind === 'group' ? r.target : `@${r.target}`)),
+    h('p', { class: 'admin-report-reason' }, reasonText(r)),
+    r.detail && h('p', { class: 'hint' }, r.detail),
+    r.messageBody && h('p', { class: 'admin-report-msg' }, '«', r.messageBody, '»'),
+    r.status === 'open' && h('div', { class: 'actions two' },
+      h('button', { class: 'btn line', type: 'button', onClick: () => act('dismissed') }, icon('close', 16), 'Descartar'),
+      h('button', { class: 'btn primary', type: 'button', onClick: () => act('resolved') }, icon('check', 16), 'Resolver'),
+    ),
+  );
+  return row;
+}
+
+// ---------- Sellos: un solo buscador para los 3 sellos de una cuenta (antes eran 3 pestañas y 3
+// buscadores separados — Oficiales/Verificados/Destacados — que hacían lo mismo tres veces y
+// confundían más de lo que ayudaban, "doble verificado" sin entender por qué había dos sellos
+// distintos a la vez. Ahora es un solo campo, como el de registrarse: se busca la cuenta por
+// usuario y se activan/desactivan sus 3 sellos ahí mismo, con interruptores). ----------
+const SEAL_DEFS = [
+  { key: 'official', path: 'officials', label: 'Cuenta oficial', short: 'Oficial', hint: 'Dorado — cuentas del equipo o curadas.' },
+  { key: 'verified', path: 'verified', label: 'Verificada', short: 'Verificada', hint: 'Verde-azulado — confirma que esa persona es quien dice ser.' },
+  { key: 'notable', path: 'notable', label: 'Destacada', short: 'Destacada', hint: 'Azul — personas reconocidas (no se ve si la cuenta ya es oficial).' },
+];
+
+function sealSwitch(def, user, onToggle) {
+  const btn = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(!!user[def.key]) }, h('i'));
+  btn.onclick = async () => {
+    const next = !(btn.getAttribute('aria-checked') === 'true');
+    btn.setAttribute('aria-checked', String(next));
+    btn.disabled = true;
+    try {
+      await api('POST', `/api/admin/${def.path}/${encodeURIComponent(user.username)}`, { on: next });
+      user[def.key] = next;
+      toast(`${def.short}: ${next ? 'añadido' : 'quitado'}`);
+      onToggle();
+    } catch (e) {
+      btn.setAttribute('aria-checked', String(!next));
+      toast(e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  return h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name' }, def.label), h('div', { class: 'sub wrap' }, def.hint)), btn);
+}
+
+function sealCard(user, onChanged) {
+  return h('div', { class: 'admin-seal-card' },
+    h('div', { class: 'row' }, h('div', { class: 'body' }, h('div', { class: 'name' }, user.name), h('div', { class: 'sub' }, `@${user.username}`))),
+    ...SEAL_DEFS.map((def) => sealSwitch(def, user, onChanged)),
+  );
+}
+
+function sealsSection() {
+  const wrap = h('div');
+  const input = h('input', { type: 'text', placeholder: 'Usuario a buscar (sin @)', maxlength: '20' });
+  const searchBtn = h('button', { class: 'btn primary', type: 'button' }, 'Buscar');
+  const err = h('p', { class: 'hint err' });
+  const card = h('div');
+  const list = h('div', { class: 'list' });
+
+  async function loadList() {
+    list.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Cargando…')));
+    try {
+      const [{ officials }, { verified }, { notable }] = await Promise.all([
+        api('GET', '/api/admin/officials'),
+        api('GET', '/api/admin/verified'),
+        api('GET', '/api/admin/notable'),
+      ]);
+      const byUser = new Map();
+      const mark = (rows, key) => { for (const u of rows) byUser.set(u.username, { ...byUser.get(u.username), ...u, [key]: true }); };
+      mark(officials, 'official');
+      mark(verified, 'verified');
+      mark(notable, 'notable');
+      const all = [...byUser.values()].sort((a, b) => a.username.localeCompare(b.username));
+      if (!all.length) {
+        list.replaceChildren(h('div', { class: 'empty' }, icon('shield', 36), h('h2', null, 'Ningún sello dado todavía'), h('p', null, 'Busca a alguien arriba para darle uno.')));
+        return;
+      }
+      list.replaceChildren(...all.map((u) => {
+        const row = h('div', { class: 'row', style: { cursor: 'pointer' } },
+          h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)),
+          h('div', { class: 'chips' }, ...SEAL_DEFS.filter((def) => u[def.key]).map((def) => h('span', { class: 'chip' }, def.short))),
+        );
+        row.onclick = () => { input.value = u.username; card.replaceChildren(sealCard(u, loadList)); };
+        return row;
+      }));
+    } catch (e) {
+      list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+    }
+  }
+
+  async function search() {
+    const uname = input.value.trim().replace(/^@/, '');
+    if (!uname) return;
+    err.textContent = '';
+    searchBtn.disabled = true;
+    try {
+      const { user } = await api('GET', `/api/admin/lookup/${encodeURIComponent(uname)}`);
+      card.replaceChildren(sealCard(user, loadList));
+    } catch (e) {
+      card.replaceChildren();
+      err.textContent = e.message;
+    } finally {
+      searchBtn.disabled = false;
+    }
+  }
+  searchBtn.onclick = search;
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
+
+  wrap.append(
+    h('p', { class: 'hint' }, 'Un solo lugar para los 3 sellos de cualquier cuenta: oficial (dorado), verificada (verde-azulado) y destacada (azul). Busca por usuario, igual que al registrarte, y actívalos o desactívalos con el interruptor — sin entrar a tres sitios distintos.'),
+    h('div', { class: 'actions' }, input, searchBtn),
+    err,
+    card,
+    h('h3', { class: 'admin-seal-list-title' }, 'Cuentas con algún sello'),
+    list,
+  );
+  loadList();
+  return wrap;
+}
+
+// ---------- parte informativa: avisos de la cuenta oficial (la administración los escribe a mano, por ahora) ----------
+function noticeRow(n, onChanged) {
+  const row = h('div', { class: 'admin-notice' });
+  const pinBtn = h('button', { class: `btn line${n.pinned ? ' accent' : ''}`, type: 'button' }, n.pinned ? 'Fijado' : 'Fijar');
+  const delBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar aviso' }, icon('trash', 16));
+  pinBtn.onclick = async () => {
+    try { await api('PATCH', `/api/admin/notices/${n.id}`, { pinned: !n.pinned }); onChanged(); } catch (e) { toast(e.message, true); }
+  };
+  delBtn.onclick = async () => {
+    try { await api('DELETE', `/api/admin/notices/${n.id}`); toast('Aviso borrado'); onChanged(); } catch (e) { toast(e.message, true); }
+  };
+  row.append(
+    h('div', { class: 'body' }, h('div', { class: 'name' }, n.title), h('div', { class: 'sub' }, n.body), n.link && h('div', { class: 'sub' }, n.link)),
+    h('div', { class: 'actions two' }, pinBtn, delBtn),
+  );
+  return row;
+}
+
+function noticesSection() {
+  const wrap = h('div');
+  const list = h('div', { class: 'list' });
+  const title = h('input', { type: 'text', placeholder: 'Título (ej. Novedad de la semana)', maxlength: '80' });
+  const body = h('textarea', { placeholder: 'Qué quieres contar…', maxlength: '500', rows: '3' });
+  const link = h('input', { type: 'text', placeholder: 'Enlace opcional (https://…)' });
+  const addBtn = h('button', { class: 'btn primary', type: 'button' }, 'Publicar aviso');
+  const err = h('p', { class: 'hint err' });
+
+  async function load() {
+    list.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Cargando…')));
+    try {
+      const { notices } = await api('GET', '/api/admin/notices');
+      if (!notices.length) {
+        list.replaceChildren(h('div', { class: 'empty' }, icon('info', 36), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Escribe el primero arriba. Se verá en "Información", junto al inicio.')));
+        return;
+      }
+      list.replaceChildren(...notices.map((n) => noticeRow(n, load)));
+    } catch (e) {
+      list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+    }
+  }
+
+  addBtn.onclick = async () => {
+    err.textContent = '';
+    if (!title.value.trim() || !body.value.trim()) { err.textContent = 'Escribe un título y un texto.'; return; }
+    addBtn.disabled = true;
+    try {
+      await api('POST', '/api/admin/notices', { title: title.value.trim(), body: body.value.trim(), link: link.value.trim() });
+      title.value = ''; body.value = ''; link.value = '';
+      toast('Aviso publicado');
+      await load();
+    } catch (e) {
+      err.textContent = e.message;
+    } finally {
+      addBtn.disabled = false;
+    }
+  };
+
+  wrap.append(
+    h('p', { class: 'hint' }, 'Esto es lo que la gente ve en "Información" (junto a Inicio), como novedades de la cuenta oficial de Shuji. Se publica a mano, cuando quieras contar algo.'),
+    h('div', { class: 'actions stacked' }, title, body, link, addBtn),
+    err,
+    list,
+  );
+  load();
+  return wrap;
+}
+
+export async function adminReportsView(root) {
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Administración')));
+  const tabsEl = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Qué sección ver' });
+  const body = h('div');
+  let tab = 'open';
+
+  async function loadReports() {
+    const list = h('div', { class: 'list admin-reports' });
+    body.replaceChildren(list);
+    list.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Cargando…')));
+    try {
+      const { reports } = await api('GET', `/api/admin/reports?status=${tab === 'open' ? 'open' : 'all'}`);
+      if (!reports.length) {
+        list.replaceChildren(h('div', { class: 'empty' }, icon('shield', 40), h('h2', null, tab === 'open' ? 'Sin denuncias pendientes' : 'No hay denuncias'), h('p', null, 'Todo tranquilo por ahora.')));
+        return;
+      }
+      list.replaceChildren(...reports.map((r) => reportCard(r, loadReports)));
+    } catch (err) {
+      list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, err.message)));
+    }
+  }
+
+  const paintTabs = () => tabsEl.replaceChildren(
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === 'open'), onClick: () => { tab = 'open'; paintTabs(); loadReports(); } }, 'Pendientes'),
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === 'all'), onClick: () => { tab = 'all'; paintTabs(); loadReports(); } }, 'Todas'),
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === 'seals'), onClick: () => { tab = 'seals'; paintTabs(); body.replaceChildren(sealsSection()); } }, 'Sellos'),
+    h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === 'notices'), onClick: () => { tab = 'notices'; paintTabs(); body.replaceChildren(noticesSection()); } }, 'Información'),
+  );
+  paintTabs();
+  root.append(h('div', { class: 'feed-tabbar' }, tabsEl), body);
+  await loadReports();
+}

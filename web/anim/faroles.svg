@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" preserveAspectRatio="xMidYMid slice">
+<style>
+  .lan{animation:rise 7s linear infinite;opacity:0}
+  .l2{animation-delay:1.4s}.l3{animation-delay:2.8s}.l4{animation-delay:4.2s}.l5{animation-delay:5.6s}.l6{animation-delay:.7s}.l7{animation-delay:3.5s}
+  @keyframes rise{0%{transform:translateY(60px);opacity:0}10%{opacity:1}85%{opacity:1}100%{transform:translateY(-300px);opacity:0}}
+  .fl{animation:flick 1.6s ease-in-out infinite}
+  @keyframes flick{0%,100%{opacity:.75}50%{opacity:1}}
+  @media (prefers-reduced-motion: reduce){.lan{animation:none;opacity:.5}.fl{animation:none}}
+</style>
+<defs>
+  <linearGradient id="nocturno" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#14102E"/><stop offset="1" stop-color="#301A3E"/></linearGradient>
+  <linearGradient id="papel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#FFD98A"/><stop offset="1" stop-color="#FF9D5C"/></linearGradient>
+</defs>
+<rect width="700" height="240" fill="url(#nocturno)"/>
+<g class="lan" transform="translate(120 200)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+<g class="lan l2" transform="translate(300 220) scale(.8)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+<g class="lan l3" transform="translate(470 210) scale(1.15)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+<g class="lan l4" transform="translate(610 230) scale(.65)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+<g class="lan l5" transform="translate(210 240) scale(.55)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+<g class="lan l6" transform="translate(380 215) scale(.9)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+<g class="lan l7" transform="translate(60 225) scale(.7)"><path d="M-14 -22 Q0 -30 14 -22 L11 8 Q0 14 -11 8 Z" fill="url(#papel)"/><ellipse class="fl" cy="10" rx="7" ry="4" fill="#FFE9B8" opacity=".9"/></g>
+</svg>

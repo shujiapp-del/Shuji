@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Shuji">
+<meta name="theme-color" content="#0B0B10">
+<meta name="color-scheme" content="light dark">
+<title>Shuji</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="preload" href="/fonts/Poppins-Bold.woff" as="font" type="font/woff" crossorigin>
+<link rel="stylesheet" href="/css/app.css">
+<script src="/js/theme-boot.js"></script>
+<style>
+  /* Intro/splash (12-dic): rehecha para seguir la misma identidad final ya aprobada en
+     login/registro y en el icono de la app (fondo oscuro con un brillo rojo/rosa arriba-izquierda
+     y uno turquesa/cian abajo-derecha, estrella blanca lisa) en vez del fondo morado/azul que
+     quedó de una pasada anterior y ya no combina con nada más de la app. Se conserva la esencia de
+     la animación original (cada punta de la estrella entra volando desde su propio lado, una tras
+     otra) — solo cambian los colores y, al final, en vez del punto oscuro central que ya no existe
+     en la estrella aprobada, toda la marca da un pequeño "asentón" (rebote) para cerrar el mismo
+     momento de llegada. */
+  #splash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #0B0B10; overflow: hidden; }
+  #splash.hide { pointer-events: none; }
+  #splash .s-glow { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(80px); pointer-events: none; }
+  #splash .s-glow.g1 { background: #FE2C55; opacity: .35; top: -14vmax; left: -14vmax; }
+  #splash .s-glow.g2 { background: #2DCCD3; opacity: .30; bottom: -16vmax; right: -16vmax; }
+  #splash .s-mark { width: 120px; height: 120px; position: relative; z-index: 1; filter: drop-shadow(0 0 22px rgba(254,44,85,.35)) drop-shadow(0 0 22px rgba(45,204,211,.25)); animation: sSettle 260ms cubic-bezier(.3,1.6,.4,1) forwards; animation-delay: 560ms; }
+  #splash svg { width: 100%; height: 100%; overflow: visible; display: block; }
+  #splash .s-blade { opacity: 0; transform-box: fill-box; transform-origin: center; }
+  #splash .s-top    { animation: sIn1 520ms cubic-bezier(.22,.75,.2,1) forwards; animation-delay: 0ms; }
+  #splash .s-right  { animation: sIn2 520ms cubic-bezier(.22,.75,.2,1) forwards; animation-delay: 90ms; }
+  #splash .s-bottom { animation: sIn3 520ms cubic-bezier(.22,.75,.2,1) forwards; animation-delay: 180ms; }
+  #splash .s-left   { animation: sIn4 520ms cubic-bezier(.22,.75,.2,1) forwards; animation-delay: 270ms; }
+  @keyframes sIn1 { 0% { opacity: 0; transform: translateY(-100px) scale(.5); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes sIn2 { 0% { opacity: 0; transform: translateX(100px)  scale(.5); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+  @keyframes sIn3 { 0% { opacity: 0; transform: translateY(100px)  scale(.5); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
+  @keyframes sIn4 { 0% { opacity: 0; transform: translateX(-100px) scale(.5); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
+  @keyframes sSettle { 0% { transform: scale(1); } 55% { transform: scale(1.1); } 100% { transform: scale(1); } }
+  #splash .s-fadeout { position: absolute; inset: 0; background: #0B0B10; opacity: 0; animation: sFade 320ms ease-in forwards; animation-delay: 1050ms; }
+  @keyframes sFade { to { opacity: 1; } }
+  #splash.hide .s-fadeout { animation: sFadeFast 180ms ease-in forwards; animation-delay: 0ms; }
+  @keyframes sFadeFast { to { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) {
+    #splash .s-blade { animation: none !important; opacity: 1 !important; transform: none !important; }
+    #splash .s-mark { animation: none !important; }
+    #splash .s-fadeout { animation-delay: 300ms !important; }
+  }
+</style>
+<script type="module" src="/js/main.js"></script>
+</head>
+<body>
+<div id="splash" aria-hidden="true">
+  <div class="s-glow g1"></div>
+  <div class="s-glow g2"></div>
+  <div class="s-mark">
+    <svg viewBox="-60 -60 120 120">
+      <g fill="#ffffff">
+        <g class="s-blade s-top"><path d="M0 -47 L14 -14 L0 -2 Z"/><path d="M0 -47 L-14 -14 L0 -2 Z"/></g>
+        <g class="s-blade s-right"><path d="M47 0 L14 14 L2 0 Z"/><path d="M47 0 L14 -14 L2 0 Z"/></g>
+        <g class="s-blade s-bottom"><path d="M0 47 L-14 14 L0 2 Z"/><path d="M0 47 L14 14 L0 2 Z"/></g>
+        <g class="s-blade s-left"><path d="M-47 0 L-14 -14 L-2 0 Z"/><path d="M-47 0 L-14 14 L-2 0 Z"/></g>
+      </g>
+    </svg>
+  </div>
+  <div class="s-fadeout"></div>
+</div>
+<div id="app" aria-live="polite"></div>
+<noscript>Esta aplicación necesita JavaScript.</noscript>
+</body>
+</html>

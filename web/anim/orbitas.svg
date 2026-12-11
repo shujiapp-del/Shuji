@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 240" preserveAspectRatio="xMidYMid slice">
+<style>
+  .o1{animation:spin 10s linear infinite;transform-origin:350px 120px}
+  .o2{animation:spin 17s linear infinite reverse;transform-origin:350px 120px}
+  .o3{animation:spin 26s linear infinite;transform-origin:350px 120px}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  .sol{animation:gl 3.5s ease-in-out infinite}
+  @keyframes gl{0%,100%{opacity:.85}50%{opacity:1}}
+  @media (prefers-reduced-motion: reduce){.o1,.o2,.o3,.sol{animation:none}}
+</style>
+<defs>
+  <radialGradient id="esp" cx=".5" cy=".5" r=".8"><stop offset="0" stop-color="#201B4A"/><stop offset="1" stop-color="#0B0A1C"/></radialGradient>
+  <radialGradient id="solg" cx=".4" cy=".4" r=".8"><stop offset="0" stop-color="#FFEFC2"/><stop offset=".6" stop-color="#F5C451"/><stop offset="1" stop-color="#E0862A"/></radialGradient>
+</defs>
+<rect width="700" height="240" fill="url(#esp)"/>
+<circle cx="130" cy="50" r="1.4" fill="#fff" opacity=".7"/><circle cx="580" cy="40" r="1.2" fill="#fff" opacity=".5"/><circle cx="640" cy="180" r="1.5" fill="#fff" opacity=".6"/><circle cx="90" cy="190" r="1.2" fill="#fff" opacity=".5"/><circle cx="250" cy="30" r="1" fill="#fff" opacity=".5"/>
+<ellipse cx="350" cy="120" rx="110" ry="42" fill="none" stroke="#6E52F5" stroke-opacity=".35"/>
+<ellipse cx="350" cy="120" rx="190" ry="74" fill="none" stroke="#6E52F5" stroke-opacity=".22"/>
+<ellipse cx="350" cy="120" rx="270" ry="106" fill="none" stroke="#6E52F5" stroke-opacity=".12"/>
+<circle class="sol" cx="350" cy="120" r="26" fill="url(#solg)"/>
+<g class="o1"><circle cx="460" cy="120" r="8" fill="#4FD1FF"/></g>
+<g class="o2"><circle cx="540" cy="120" r="11" fill="#B07CFF"/><ellipse cx="540" cy="120" rx="20" ry="5" fill="none" stroke="#D9B8FF" stroke-opacity=".6"/></g>
+<g class="o3"><circle cx="620" cy="120" r="6" fill="#FF7AB8"/></g>
+</svg>

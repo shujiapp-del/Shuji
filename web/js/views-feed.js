@@ -1,0 +1,933 @@
+// Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
+// Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
+import { api, bus, getDecor, putWithProgress, store } from './core.js';
+import { avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
+import { confirmSheet, openSheet, sendToGroupChannel } from './views-groups.js';
+import { openCropper } from './cropper.js';
+import { openOverlayEditor } from './overlay-editor.js';
+import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
+import { customStickerEl, customToken, stickerBody, stickerImg } from './mystickers.js';
+import { openReport } from './safety.js';
+
+const enc = encodeURIComponent;
+const compact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
+const num = (n) => (n >= 1000 ? compact.format(n) : String(n));
+export const SHARE_RE = /^:post:(\d{1,9}):$/;
+const ago = (ts) => {
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'ahora';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  if (s < 604800) return `${Math.floor(s / 86400)} d`;
+  return shortTime(ts);
+};
+const AUD = { everyone: 'Todos', followers: 'Solo seguidores', close: 'Mejores amigos' };
+const mount = () => document.querySelector('.view') ?? document.getElementById('app');
+
+// ---------- estado compartido entre tarjetas ----------
+let soundOn = false; // el sonido empieza apagado, como en las apps grandes; se enciende una vez y vale para todo
+const cards = new Set();
+const setSound = (on) => {
+  soundOn = on;
+  for (const c of cards) c.sound();
+};
+const updateFollow = (username, on) => {
+  for (const c of cards) c.follow(username, on);
+};
+
+/** Hoja con una lista corta de acciones. */
+function actionSheet(root, title, actions) {
+  let close = () => {};
+  const list = h('div', { class: 'stack act-list' }, ...actions.filter(Boolean).map((a) => h('button', { class: `btn line block${a.danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
+    close();
+    try { await a.run(); } catch (e) { toast(e.message, true); }
+  } }, a.label)));
+  close = openSheet(root, title, list);
+}
+
+// ---------- compartir ----------
+function openShare(root, post) {
+  const link = `${location.origin}/#/post/${post.id}`;
+  const rows = store.chats.slice(0, 30).map((c) => {
+    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        await api('POST', `/api/chats/${enc(c.user.username)}/messages`, { body: `:post:${post.id}:` });
+        btn.textContent = 'Enviado';
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    });
+    return h('div', { class: 'row', style: { cursor: 'default' } }, avatar(c.user, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, c.user.name), h('div', { class: 'sub' }, `@${c.user.username}`)), btn);
+  });
+  // Grupos (9-dic, nueva función): antes solo se podía enviar una publicación a un chat 1 a 1; los
+  // grupos ya sabían *mostrar* una publicación compartida (sharedPostEl, usado para reenvíos
+  // dentro del propio grupo) pero no había puerta de entrada desde aquí. La ruta de servidor
+  // (POST /api/groups/:id/messages) ya validaba «:post:id:» igual que un chat 1 a 1 (mismo
+  // checkSticker compartido) — solo faltaba la fila en esta hoja. Desde el 11-dic, si el grupo
+  // tiene más de un canal de texto, sendToGroupChannel pregunta a cuál en vez de mandarlo siempre
+  // al principal (ver views-groups.js).
+  const groupRows = store.groups.slice(0, 30).map((g) => {
+    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const sent = await sendToGroupChannel(root, g, `:post:${post.id}:`);
+        if (sent) btn.textContent = 'Enviado'; else btn.disabled = false;
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    });
+    return h('div', { class: 'row', style: { cursor: 'default' } }, groupIcon(g, 44), h('div', { class: 'body' }, h('div', { class: 'name' }, g.name), h('div', { class: 'sub' }, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`)), btn);
+  });
+  const copy = h('button', { class: 'btn line block', type: 'button', onClick: async () => {
+    try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast('No se pudo copiar. Mantén pulsado para copiar: ' + link, true); }
+  } }, icon('link', 18), 'Copiar enlace');
+  const toStory = h('button', { class: 'btn line block', type: 'button' }, icon('plus', 18), 'Compartir en tu historia');
+  toStory.addEventListener('click', async () => {
+    toStory.disabled = true;
+    try {
+      await api('POST', '/api/stories/share-post', { postId: post.id, audience: 'contacts' });
+      toast('Compartido en tu historia');
+      bus.emit('storiesreload');
+      close();
+    } catch (e) { toast(e.message, true); toStory.disabled = false; }
+  });
+  let close = () => {};
+  const allRows = [...rows, ...groupRows];
+  close = openSheet(root, 'Enviar a…', h('div', { class: 'stack' }, toStory, allRows.length ? h('div', { class: 'list share-list' }, ...allRows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.'), copy));
+}
+
+// ---------- reacciones con sticker ----------
+/** La pastilla pequeña de un sticker (propio o de catálogo), para el resumen y el listado de quién reaccionó. */
+function reactionIcon(code, catalog) {
+  const def = stickerOf(code, catalog);
+  if (def) return stickerEl(def, {});
+  const token = customToken(code);
+  return token ? stickerImg(token) : null;
+}
+
+/** Hoja con quién reaccionó y con qué sticker; si la persona ya reaccionó, puede quitar su reacción desde aquí. */
+async function openReactions(root, post, reactions, onClear) {
+  const catalog = await getDecor().then((d) => d.stickers).catch(() => []);
+  let list;
+  try { list = (await api('GET', `/api/posts/${post.id}/reactions`)).reactions; } catch (e) { toast(e.message, true); return; }
+  const rows = list.map((r) => h('div', { class: 'row', style: { cursor: 'default' } },
+    avatar(r.user, { size: 40 }),
+    h('div', { class: 'body' }, h('div', { class: 'name' }, r.user.name), h('div', { class: 'sub' }, `@${r.user.username}`)),
+    reactionIcon(r.sticker, catalog)));
+  const clear = reactions.mine ? h('button', { class: 'btn line block', type: 'button', onClick: async () => { await onClear(); close(); } }, 'Quitar tu reacción') : null;
+  let close = () => {};
+  close = openSheet(root, 'Reacciones', h('div', { class: 'stack' }, clear, rows.length ? h('div', { class: 'list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no hay reacciones.')));
+}
+
+// ---------- comentarios ----------
+export async function openComments(root, post, onCount = () => {}) {
+  const catalog = await getDecor().then((d) => d.stickers).catch(() => []);
+  let sort = 'top';
+  let items = [];
+  let replyTo = null;
+  const open = new Set();
+  const list = h('div', { class: 'cmt-list', 'aria-live': 'polite' });
+  const sorter = h('div', { class: 'cmt-sort' });
+  const input = h('input', { class: 'input', maxlength: '300', placeholder: 'Añade un comentario…', 'aria-label': 'Comentario', enterkeyhint: 'send', autocomplete: 'off' });
+  const sendBtn = h('button', { class: 'icon-btn cmt-send', type: 'button', 'aria-label': 'Publicar comentario', disabled: true }, icon('send', 22));
+  const replyBar = h('div', { class: 'cmt-replying', hidden: true });
+  const composer = h('div', { class: 'cmt-compose' }, replyBar);
+  let close = () => {};
+
+  const bodyEl = (b) => (stickerOf(b, catalog) ? stickerEl(stickerOf(b, catalog), { big: true }) : customStickerEl(b) ?? b);
+  const isSticker = (b) => !!(stickerOf(b, catalog) || /^:cs:[a-z0-9]{16}:$/.test(b));
+
+  function row(c, reply) {
+    const like = h('button', { class: `cmt-like${c.liked ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.liked), 'aria-label': c.liked ? 'Quitar me gusta' : 'Me gusta' }, icon('heart', 18), c.likes > 0 ? h('span', null, num(c.likes)) : null);
+    like.addEventListener('click', async () => {
+      const on = !c.liked;
+      c.liked = on; c.likes += on ? 1 : -1; paint();
+      try { await api('POST', `/api/comments/${c.id}/like`, { on }); } catch (e) { c.liked = !on; c.likes += on ? -1 : 1; paint(); toast(e.message, true); }
+    });
+    const more = h('button', { class: 'cmt-more', type: 'button', 'aria-label': 'Más opciones del comentario', onClick: () => actionSheet(root, 'Comentario', [
+      c.canDelete && { label: 'Eliminar comentario', danger: true, run: async () => { const r = await api('DELETE', `/api/comments/${c.id}`); onCount(r.total ?? null); toast('Comentario eliminado'); await load(); } },
+      !c.mine && { label: 'Denunciar comentario', run: async () => { await api('POST', `/api/comments/${c.id}/report`); toast('Gracias, lo revisaremos'); } },
+    ]) }, icon('more', 18));
+    return h('div', { class: `cmt${reply ? ' reply' : ''}` },
+      h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
+      h('div', { class: 'cbody' },
+        h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, ago(c.at))),
+        h('div', { class: `ctext${isSticker(c.body) ? ' stk' : ''}` }, bodyEl(c.body)),
+        h('div', { class: 'cacts' }, !reply || true ? h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder') : null)),
+      h('div', { class: 'cside' }, like, more));
+  }
+
+  function paint() {
+    sorter.replaceChildren(...[['top', 'Destacados'], ['new', 'Recientes']].map(([id, label]) => h('button', { class: 'chip small', type: 'button', 'aria-pressed': String(sort === id), onClick: () => { sort = id; load(); } }, label)));
+    if (!items.length) { list.replaceChildren(h('div', { class: 'cmt-empty' }, h('b', null, 'Aún no hay comentarios'), h('span', null, 'Escribe el primero.'))); return; }
+    const tops = items.filter((x) => !x.parentId);
+    if (sort === 'new') tops.sort((a, b) => b.id - a.id);
+    const out = [];
+    for (const t of tops) {
+      out.push(row(t, false));
+      const reps = items.filter((x) => x.parentId === t.id);
+      if (reps.length) {
+        const shown = open.has(t.id);
+        out.push(h('button', { class: 'cmt-toggle', type: 'button', 'aria-expanded': String(shown), onClick: () => { shown ? open.delete(t.id) : open.add(t.id); paint(); } }, shown ? 'Ocultar respuestas' : `Ver ${reps.length} ${reps.length === 1 ? 'respuesta' : 'respuestas'}`));
+        if (shown) for (const r of reps) out.push(row(r, true));
+      }
+    }
+    list.replaceChildren(...out);
+  }
+
+  async function load() {
+    try {
+      const d = await api('GET', `/api/posts/${post.id}/comments?sort=${sort === 'top' ? 'top' : 'new'}`);
+      items = d.comments;
+      onCount(items.length);
+    } catch (e) { items = []; toast(e.message, true); }
+    paint();
+  }
+
+  function startReply(c) {
+    replyTo = c.parentId ? items.find((x) => x.id === c.parentId) ?? c : c;
+    replyBar.hidden = false;
+    replyBar.replaceChildren(h('span', null, `Respondiendo a ${c.user?.name ?? 'esta persona'}`), h('button', { type: 'button', 'aria-label': 'Cancelar respuesta', onClick: stopReply }, icon('close', 16)));
+    input.focus();
+  }
+  function stopReply() { replyTo = null; replyBar.hidden = true; replyBar.replaceChildren(); }
+
+  async function send(body) {
+    const text = (body ?? input.value).trim();
+    if (!text) return;
+    sendBtn.disabled = true;
+    try {
+      const r = await api('POST', `/api/posts/${post.id}/comments`, { body: text, ...(replyTo ? { parentId: replyTo.id } : {}) });
+      if (replyTo) open.add(replyTo.id);
+      if (body === undefined) input.value = '';
+      stopReply();
+      items.push(r.comment);
+      onCount(r.total);
+      paint();
+      list.scrollTop = replyTo ? list.scrollTop : 0;
+    } catch (e) { toast(e.message, true); }
+    sendBtn.disabled = input.value.trim() === '';
+  }
+  input.addEventListener('input', () => { sendBtn.disabled = input.value.trim() === ''; });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
+  sendBtn.addEventListener('click', () => send());
+  composer.append(h('div', { class: 'cmt-row' }, avatar(store.me, { size: 34 }), input, stickerButton(composer, (st) => send(st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`)), sendBtn));
+
+  close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
+  await load();
+}
+
+// ---------- tarjeta de publicación (limpia, estilo tarjeta) ----------
+export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {} } = {}) {
+  let saved = post.saved;
+  let following = post.following;
+  let ncom = post.comments;
+  let reactions = post.reactions ?? { top: [], total: 0, mine: null };
+  let reactCatalog = [];
+  let isActive = false;
+
+  const isText = post.kind === 'text';
+  // la caja del medio usa la proporción real de la foto o el vídeo (entre 4:5 y 16:9)
+  const ratio = post.w && post.h ? Math.min(Math.max(post.w / post.h, 0.8), 1.78) : 0.8;
+  let media = null;
+  if (isText) {
+    media = null;
+  } else if (post.kind === 'video') {
+    media = h('video', { class: 'fmain', src: post.media, loop: true, playsinline: true, preload: 'metadata', 'aria-label': post.caption || 'Vídeo' });
+    media.muted = true;
+  } else {
+    media = h('img', { class: 'fmain', src: post.media, alt: post.caption || `Foto de ${post.user.name}`, decoding: 'async', draggable: 'false' });
+  }
+  const bar = h('i');
+  const paused = h('div', { class: 'fpaused', 'aria-hidden': 'true' }, icon('play', 44));
+  const soundBtn = h('button', { class: 'fsound', type: 'button', onClick: (e) => { e.stopPropagation(); setSound(!soundOn); } });
+  const paintSound = () => {
+    soundBtn.hidden = post.kind !== 'video';
+    soundBtn.replaceChildren(icon(soundOn ? 'volume' : 'mute', 18));
+    soundBtn.setAttribute('aria-label', soundOn ? 'Silenciar' : 'Activar el sonido');
+  };
+  if (post.kind === 'video') media.addEventListener('timeupdate', () => { if (media.duration) bar.style.width = `${(media.currentTime / media.duration) * 100}%`; });
+
+  // reacciones con sticker: única forma de reaccionar a una publicación (sin "me gusta" aparte)
+  const reactSummary = h('button', { class: 'freact', type: 'button', hidden: true });
+  const paintReact = () => {
+    reactSummary.hidden = !reactions.total;
+    if (reactions.total) {
+      reactSummary.replaceChildren(
+        // si ya reaccionaste, tu sticker ya está en el botón de al lado: aquí basta el número (como el
+        // corazón relleno + número de X); si no, se ven los stickers más usados
+        reactions.mine == null ? h('span', { class: 'freact-icons' }, ...reactions.top.map((r) => reactionIcon(r.sticker, reactCatalog)).filter(Boolean)) : null,
+        h('span', null, num(reactions.total)));
+      reactSummary.setAttribute('aria-label', `${reactions.total} ${reactions.total === 1 ? 'reacción' : 'reacciones'} con sticker. Toca para ver quién reaccionó`);
+    }
+    // el propio botón de reaccionar también muestra con qué reaccionaste (si reaccionaste),
+    // en vez de quedarse con la carita neutra de siempre: así se ve de un vistazo, como en cualquier app moderna
+    reactBtn.classList.toggle('on', reactions.mine != null);
+    reactBtn.replaceChildren((reactions.mine != null && reactionIcon(reactions.mine, reactCatalog)) || icon('smile', 24));
+    reactBtn.setAttribute('aria-label', reactions.mine != null ? 'Ya reaccionaste. Toca para cambiar tu reacción' : 'Reaccionar con un sticker');
+  };
+  reactSummary.addEventListener('click', () => openReactions(root, post, reactions, () => setReaction(null)));
+  getDecor().then((d) => { reactCatalog = d.stickers ?? []; paintReact(); }).catch(() => {});
+  async function setReaction(code) {
+    const prev = reactions;
+    reactions = { ...reactions, mine: code }; // apunte optimista; el total/top real llega del servidor
+    paintReact();
+    try { reactions = (await api('POST', `/api/posts/${post.id}/react`, { sticker: code })).reactions; }
+    catch (e) { reactions = prev; toast(e.message, true); }
+    paintReact();
+  }
+
+  // comentarios
+  const comBtn = h('button', { class: `fbtn${post.commentsOn ? '' : ' off'}`, type: 'button', 'aria-label': post.commentsOn ? 'Ver comentarios' : 'Comentarios desactivados' }, icon('chat', 25), h('span', null, post.commentsOn && ncom > 0 ? num(ncom) : ''));
+  comBtn.addEventListener('click', () => {
+    if (!post.commentsOn) return toast('Los comentarios están desactivados en esta publicación');
+    openComments(root, post, (n) => { if (typeof n === 'number') { ncom = n; comBtn.lastChild.textContent = n > 0 ? num(n) : ''; } });
+  });
+
+  // guardar
+  const saveBtn = h('button', { class: 'fbtn save', type: 'button' });
+  const paintSave = () => {
+    saveBtn.classList.toggle('on', saved);
+    saveBtn.setAttribute('aria-pressed', String(saved));
+    saveBtn.setAttribute('aria-label', saved ? 'Quitar de guardados' : 'Guardar');
+    saveBtn.replaceChildren(icon('bookmark', 24));
+  };
+  saveBtn.addEventListener('click', async () => {
+    const on = !saved;
+    saved = on; paintSave();
+    try { await api('POST', `/api/posts/${post.id}/save`, { on }); toast(on ? 'Guardado. Lo ves en tu perfil → Guardados' : 'Quitado de guardados'); } catch (e) { saved = !on; paintSave(); toast(e.message, true); }
+  });
+
+  const shareBtn = h('button', { class: 'fbtn share', type: 'button', 'aria-label': 'Enviar a alguien', onClick: () => openShare(root, post) }, icon('share', 23));
+
+  // repost: compartir esta publicación en tu propio feed (aparece a quien te sigue a ti, con tu
+  // crédito) — distinto del botón de arriba, que solo la manda por chat. No tiene sentido en tu
+  // propia publicación, así que ese botón no se pinta ahí.
+  let reposted = post.reposted;
+  let nrep = post.reposts;
+  const repostBtn = h('button', { class: 'fbtn repost', type: 'button' });
+  const paintRepost = () => {
+    repostBtn.classList.toggle('on', reposted);
+    repostBtn.setAttribute('aria-pressed', String(reposted));
+    repostBtn.setAttribute('aria-label', reposted ? 'Quitar de tu feed' : 'Compartir en tu feed');
+    repostBtn.replaceChildren(icon('repost', 22), nrep > 0 ? h('span', null, num(nrep)) : null);
+  };
+  repostBtn.addEventListener('click', async () => {
+    const on = !reposted;
+    reposted = on; nrep += on ? 1 : -1; paintRepost();
+    try { const r = await api('POST', `/api/posts/${post.id}/repost`, { on }); reposted = r.post.reposted; nrep = r.post.reposts; toast(on ? 'Compartido en tu feed' : 'Ya no está en tu feed'); }
+    catch (e) { reposted = !on; nrep += on ? -1 : 1; toast(e.message, true); }
+    paintRepost();
+  });
+  const editCaption = () => {
+    const max = isText ? 280 : 300;
+    const ta = h('textarea', { class: 'input', rows: isText ? 6 : 3, maxlength: String(max) }, post.caption ?? '');
+    const error = h('p', { class: 'hint err' });
+    const save = h('button', { class: 'btn primary block', type: 'button' }, 'Guardar cambios');
+    save.addEventListener('click', async () => {
+      error.textContent = '';
+      save.disabled = true;
+      try {
+        const r = await api('PATCH', `/api/posts/${post.id}`, { caption: ta.value });
+        post.caption = r.post.caption;
+        post.mentions = r.post.mentions;
+        post.hashtags = r.post.hashtags;
+        cap.replaceChildren(...[richText(post.caption, post.mentions)].flat());
+        cap.hidden = !post.caption;
+        toast('Pie de foto actualizado');
+        close();
+      } catch (e) { error.textContent = e.message; } finally { save.disabled = false; }
+    });
+    const close = openSheet(root, isText ? 'Editar publicación' : 'Editar pie de foto', h('div', { class: 'stack' }, ta, error, save));
+  };
+  // Reeditar la foto ya publicada (texto, stickers, dibujo, filtros) con el mismo editor
+  // compartido que se usa al crear la publicación — solo tiene sentido para una publicación de
+  // imagen propia (no vídeo, el editor no compone sobre vídeo desde publicaciones todavía; no
+  // texto, que no tiene foto). "poco a poco": por ahora solo cambia la foto en sí, no vuelve a
+  // pedir recorte 4:5 (ya está recortada) ni toca el pie de foto, la audiencia ni nada más.
+  const editPhotoOfPost = async () => {
+    try {
+      const resp = await fetch(post.media, { credentials: 'include' });
+      if (!resp.ok) throw new Error('No se pudo cargar la foto');
+      const bmp = await createImageBitmap(await resp.blob());
+      openOverlayEditor(bmp, {
+        title: 'Editar tu foto', doneLabel: 'Guardar cambios', imageMaxKb: 1400,
+        onDone: async (outBlob) => {
+          try {
+            await putWithProgress(`/api/posts/${post.id}/media`, outBlob, () => {});
+            // cache-bust: la URL de la foto es siempre la misma, así que sin esto el navegador
+            // seguiría mostrando la versión vieja desde su caché
+            media.src = `${post.media}?v=${Date.now()}`;
+            toast('Foto actualizada');
+          } catch (e) { toast(e.message, true); }
+        },
+      });
+    } catch (e) { toast(e.message, true); }
+  };
+  const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', post.mine ? [
+    { label: isText ? 'Editar publicación' : 'Editar pie de foto', run: editCaption },
+    !isText && post.kind === 'image' ? { label: 'Editar foto', run: editPhotoOfPost } : null,
+    { label: post.hideReacts ? 'Mostrar el número de reacciones' : 'Ocultar el número de reacciones', run: async () => { const r = await api('PATCH', `/api/posts/${post.id}`, { hideReacts: !post.hideReacts }); post.hideReacts = r.post.hideReacts; toast(post.hideReacts ? 'Los demás ya no ven el número de reacciones' : 'Ahora se ve el número de reacciones'); } },
+    { label: post.commentsOn ? 'Desactivar comentarios' : 'Activar comentarios', run: async () => { const r = await api('PATCH', `/api/posts/${post.id}`, { commentsOn: !post.commentsOn }); toast(r.post.commentsOn ? 'Comentarios activados' : 'Comentarios desactivados'); onGone('refresh'); } },
+    { label: 'Eliminar publicación', danger: true, run: () => confirmSheet(root, { title: '¿Eliminar publicación?', text: 'Se borra para siempre, con sus comentarios. No se puede deshacer.', action: 'Eliminar', onYes: async () => { await api('DELETE', `/api/posts/${post.id}`); toast('Publicación eliminada'); onGone(post); } }) },
+  ] : [
+    { label: `Ver perfil de ${post.user.name}`, run: () => { location.hash = `#/u/${enc(post.user.username)}`; } },
+    { label: 'No me interesa', run: async () => { await api('POST', `/api/posts/${post.id}/not-interested`); toast('No verás más esta publicación'); onGone(post); } },
+    { label: 'Denunciar publicación', run: async () => { const r = await api('POST', `/api/posts/${post.id}/report`); toast(r.hidden ? 'Gracias. La hemos ocultado' : 'Gracias, lo revisaremos'); if (r.hidden) onGone(post); } },
+  ]) }, icon('more', 22));
+
+  // quién publica y seguir
+  const followChip = h('button', { class: 'ffollow', type: 'button' }, 'Seguir');
+  followChip.addEventListener('click', async () => {
+    followChip.disabled = true;
+    try {
+      await api('POST', `/api/follow/${enc(post.user.username)}`, { on: true });
+      updateFollow(post.user.username, true);
+      toast(`Ahora sigues a ${post.user.name}`);
+    } catch (e) { toast(e.message, true); followChip.disabled = false; }
+  });
+  const paintFollow = () => { followChip.hidden = following !== false; };
+
+  // texto primero, como en X: el texto va justo debajo de quien publica y la foto (si hay) debajo del
+  // texto — igual en publicaciones de solo texto y con foto, sin repetir el nombre delante del texto.
+  const cap = isText ? h('p', { class: 'ftext' }, richText(post.caption ?? '', post.mentions)) : h('p', { class: 'fcap' }, richText(post.caption ?? '', post.mentions));
+  cap.hidden = !post.caption;
+  cap.addEventListener('click', () => cap.classList.toggle('open'));
+  const info = h('div', { class: 'finfo' },
+    post.mine && post.audience !== 'everyone' ? h('div', { class: 'faud' }, icon('lock', 13), AUD[post.audience]) : null,
+    post.mine && post.hidden ? h('div', { class: 'faud warn' }, 'Oculta por denuncias: solo la ves tú') : null);
+
+  // toque: pausa el vídeo; doble toque: reacciona con el sticker principal (corazón), como el "me gusta" de siempre
+  const DEFAULT_REACT = ':stk:heart:';
+  const burstLayer = h('div', { class: 'fburstbox', 'aria-hidden': 'true' });
+  let lastTap = 0;
+  let tapTimer = null;
+  const tap = h('div', { class: 'ftap' });
+  tap.addEventListener('click', (e) => {
+    const now = Date.now();
+    if (now - lastTap < 300) {
+      clearTimeout(tapTimer);
+      lastTap = 0;
+      const r = tap.getBoundingClientRect();
+      const b = h('span', { class: 'fburst', style: { left: `${e.clientX - r.left}px`, top: `${e.clientY - r.top}px` } }, icon('heart', 96));
+      burstLayer.append(b);
+      setTimeout(() => b.remove(), 900);
+      if (reactions.mine == null) setReaction(DEFAULT_REACT);
+      return;
+    }
+    lastTap = now;
+    tapTimer = setTimeout(() => {
+      if (post.kind !== 'video') return;
+      if (media.paused) { media.play().catch(() => {}); paused.classList.remove('on'); } else { media.pause(); paused.classList.add('on'); }
+    }, 300);
+  });
+
+  const factsRow = h('div', { class: 'facts' });
+  const reactBtn = stickerButton(factsRow, (st) => setReaction(stickerBody(st)));
+  reactBtn.classList.remove('icon-btn', 'sticker-btn');
+  reactBtn.classList.add('fbtn', 'react');
+  // Orden propio (6-dic): la reacción con sticker es lo que distingue a Shuji, así que va primero y
+  // como una pastilla (tu sticker + el total); luego comentar y compartir en tu feed; enviar y
+  // guardar, que son "para después", a la derecha.
+  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, reactSummary), comBtn, !post.mine ? repostBtn : null, shareBtn, saveBtn);
+  paintReact();
+  paintRepost();
+
+  const repostBanner = post.repostedBy ? h('a', { class: 'frepost-banner', href: `#/u/${enc(post.repostedBy.username)}` }, icon('repost', 15), `${post.repostedBy.name} compartió esto`) : null;
+
+  const el = h('article', { class: 'fpost', 'data-id': String(post.id), 'aria-label': `Publicación de ${post.user.name}` },
+    repostBanner,
+    h('header', { class: 'fhead' },
+      // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
+      // piezas separadas por aire (sin la cadena "@usuario · hora")
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))))),
+      followChip, moreBtn),
+    cap,
+    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, post.kind === 'video' ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
+    factsRow,
+    info);
+  // el panel de stickers se abre hacia arriba desde la fila de acciones: mientras esté abierto, la
+  // tarjeta deja de recortar su contenido para que no se corte contra la esquina redondeada.
+  new MutationObserver(() => el.classList.toggle('sticker-open', reactBtn.getAttribute('aria-expanded') === 'true')).observe(reactBtn, { attributes: true, attributeFilter: ['aria-expanded'] });
+
+  const ctl = {
+    el, post,
+    play() {
+      isActive = true;
+      onSeen(post);
+      if (post.kind === 'video') {
+        media.muted = !soundOn;
+        paused.classList.remove('on');
+        media.play().catch(() => { media.muted = true; media.play().catch(() => {}); });
+      }
+      paintSound();
+    },
+    pause() {
+      isActive = false;
+      if (post.kind === 'video') media.pause();
+    },
+    sound() {
+      paintSound();
+      if (post.kind === 'video') media.muted = !soundOn;
+    },
+    follow(username, on) {
+      if (username === post.user.username) { following = on; paintFollow(); }
+    },
+    destroy() { this.pause(); cards.delete(ctl); clearTimeout(tapTimer); },
+  };
+  cards.add(ctl);
+  paintSave(); paintFollow(); paintSound(); paintReact();
+  return ctl;
+}
+
+// ---------- Inicio ----------
+// ---------- parte informativa: avisos de la cuenta oficial, aparte del muro ----------
+export async function informationView(root) {
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver a Inicio' }, icon('back')), h('h1', null, 'Información')));
+  const list = h('div', { class: 'list notices' });
+  root.append(h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Avisos y novedades de la cuenta oficial de Shuji.'), list);
+  try {
+    const { notices } = await api('GET', '/api/notices');
+    if (!notices.length) {
+      list.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Cuando haya novedades de la app, aparecerán aquí.')));
+      return;
+    }
+    list.replaceChildren(...notices.map((n) => h(
+      'div',
+      { class: `notice-card${n.pinned ? ' pinned' : ''}` },
+      h('div', { class: 'notice-top' }, h('span', { class: 'vcheck notable', 'aria-hidden': 'true' }, icon('check', 12)), h('b', null, 'Shuji'), h('small', null, new Date(n.at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }))),
+      h('h3', null, n.title),
+      h('p', null, n.body),
+      n.link && h('a', { class: 'btn line small', href: n.link, target: '_blank', rel: 'noopener', onClick: (e) => { if (!confirm('Vas a salir de la app. ¿Continuar?')) e.preventDefault(); } }, 'Ver más', icon('external', 14)),
+    )));
+  } catch (e) {
+    list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+  }
+}
+
+export function feedView(root) {
+  root.classList.add('feedv');
+  const tabs = [['foryou', 'Para ti'], ['people', 'Siguiendo']];
+  let tab = 'foryou';
+  try { tab = sessionStorage.getItem('feedTab') === 'people' ? 'people' : 'foryou'; } catch {}
+  let st = { items: [], next: null, loading: false, token: 0 };
+  let current = null;
+  const ctls = new Map();
+  let seenTimer = null;
+
+  const tabsEl = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Qué ver' });
+  const feed = h('div', { class: 'feed' });
+  const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
+  root.append(
+    h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' }, h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')), h('a', { class: 'icon-btn', href: '#/crear', 'aria-label': 'Nueva publicación' }, icon('plus')))),
+    h('div', { class: 'feed-tabbar' }, tabsEl),
+    feed, sentinel);
+
+  const paintTabs = () => tabsEl.replaceChildren(...tabs.map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: () => { if (tab === id) return root.scrollTo({ top: 0, behavior: 'smooth' }); tab = id; try { sessionStorage.setItem('feedTab', id); } catch {} paintTabs(); reload(); } }, label)));
+
+  // qué tarjeta está a la vista: los vídeos se reproducen solo ahí
+  const io = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      const c = ctls.get(e.target);
+      if (!c) continue;
+      if (e.isIntersecting && e.intersectionRatio >= 0.6) activate(c);
+      else if (c === current && e.intersectionRatio < 0.25) { c.pause(); current = null; }
+    }
+  }, { threshold: [0, 0.25, 0.6, 0.9] });
+  const moreIO = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) loadMore(); }, { rootMargin: '600px' });
+  moreIO.observe(sentinel);
+
+  function activate(c) {
+    if (current === c) return;
+    current?.pause();
+    current = c;
+    c.play();
+    clearTimeout(seenTimer);
+    seenTimer = setTimeout(() => { if (current === c) api('POST', `/api/posts/${c.post.id}/view`).catch(() => {}); }, 1500);
+  }
+
+  function addCards(posts) {
+    for (const p of posts) {
+      const c = postCard(p, { root, onGone: (what) => { if (what === 'refresh') return reload(); remove(p.id); } });
+      ctls.set(c.el, c);
+      feed.append(c.el);
+      io.observe(c.el);
+    }
+  }
+  function remove(id) {
+    const c = [...ctls.values()].find((x) => x.post.id === id);
+    if (!c) return;
+    io.unobserve(c.el); ctls.delete(c.el); c.destroy(); c.el.remove();
+    st.items = st.items.filter((p) => p.id !== id);
+    if (current === c) current = null;
+    if (!st.items.length) showEmpty();
+  }
+  function clear() {
+    current = null;
+    for (const c of ctls.values()) { io.unobserve(c.el); c.destroy(); }
+    ctls.clear();
+    feed.replaceChildren();
+  }
+  function showEmpty() {
+    feed.replaceChildren(tab === 'people'
+      ? h('div', { class: 'empty feed-empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Aún no sigues a nadie'), h('p', null, 'Aquí aparecerán las publicaciones de las personas que sigues.'), h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar personas'))
+      : h('div', { class: 'empty feed-empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Todavía no hay publicaciones'), h('p', null, 'Sé la primera persona en compartir una foto o un vídeo.'), h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar')));
+  }
+
+  async function reload() {
+    const token = ++st.token;
+    clear();
+    st = { items: [], next: null, loading: true, token };
+    feed.append(h('div', { class: 'fskel', 'aria-label': 'Cargando' }, h('i'), h('i'), h('i')));
+    try {
+      const d = await api('GET', `/api/feed?tab=${tab}`);
+      if (token !== st.token) return;
+      feed.replaceChildren();
+      st.items = d.posts; st.next = d.next; st.loading = false;
+      if (!d.posts.length) return showEmpty();
+      addCards(d.posts);
+    } catch (e) {
+      if (token !== st.token) return;
+      st.loading = false;
+      feed.replaceChildren(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message), h('button', { class: 'btn primary', type: 'button', onClick: reload }, 'Reintentar')));
+    }
+  }
+  async function loadMore() {
+    if (st.loading || st.next == null) return;
+    const token = st.token;
+    st.loading = true;
+    try {
+      const d = await api('GET', `/api/feed?tab=${tab}&offset=${st.next}`);
+      if (token !== st.token) return;
+      const known = new Set(st.items.map((p) => p.id));
+      const fresh = d.posts.filter((p) => !known.has(p.id));
+      st.items.push(...fresh); st.next = d.next;
+      addCards(fresh);
+    } catch { /* se reintenta al seguir bajando */ } finally { if (token === st.token) st.loading = false; }
+  }
+
+  const vis = () => { if (document.hidden) current?.pause(); else current?.play(); };
+  document.addEventListener('visibilitychange', vis);
+  paintTabs();
+  reload();
+  return () => {
+    document.removeEventListener('visibilitychange', vis);
+    clearTimeout(seenTimer);
+    io.disconnect();
+    moreIO.disconnect();
+    for (const c of ctls.values()) c.destroy();
+    ctls.clear();
+  };
+}
+
+/** Una sola publicación (al abrirla desde el perfil, un chat o un enlace). */
+export async function postView(root, id) {
+  root.classList.add('feedv');
+  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: () => (history.length > 1 ? history.back() : (location.hash = '#/inicio')) }, icon('back')), h('h1', null, 'Publicación')));
+  let post;
+  try {
+    ({ post } = await api('GET', `/api/posts/${enc(id)}`));
+  } catch (e) {
+    root.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No está disponible'), h('p', null, e.status === 404 ? 'Esta publicación se eliminó o no puedes verla.' : e.message), h('a', { class: 'btn primary', href: '#/inicio' }, 'Ir al inicio')));
+    return;
+  }
+  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); history.length > 1 ? history.back() : (location.hash = '#/inicio'); } });
+  root.append(h('div', { class: 'feed single' }, c.el));
+  c.play();
+  api('POST', `/api/posts/${post.id}/view`).catch(() => {});
+  return () => c.destroy();
+}
+
+/** Publicaciones con una #etiqueta (se llega aquí al tocar cualquier #etiqueta de un pie de foto). */
+export async function hashtagView(root, tag) {
+  root.classList.add('feedv');
+  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: () => (history.length > 1 ? history.back() : (location.hash = '#/inicio')) }, icon('back')), h('h1', null, `#${tag}`)));
+  const list = h('div', { class: 'feed' });
+  const more = h('button', { class: 'btn soft block', type: 'button', hidden: true }, 'Cargar más');
+  root.append(h('div', { class: 'feed-list' }, list), more);
+  const cards = [];
+  let next = 0;
+  const loadPage = async () => {
+    const { posts, next: n } = await api('GET', `/api/hashtags/${enc(tag)}?offset=${next}`);
+    for (const post of posts) { const c = postCard(post, { root }); cards.push(c); list.append(c.el); }
+    next = n;
+    more.hidden = next == null;
+  };
+  more.addEventListener('click', loadPage);
+  try {
+    await loadPage();
+    if (!cards.length) list.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'Nada por aquí'), h('p', null, `Todavía no hay publicaciones visibles con #${tag}.`)));
+  } catch (e) {
+    list.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+  }
+  return () => cards.forEach((c) => c.destroy());
+}
+
+// ---------- crear ----------
+
+const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+
+/** Lee ancho/alto reales de un vídeo a partir de su blob, sin tocar el DOM visible. */
+function videoDims(blob) {
+  return new Promise((resolve) => {
+    const v = document.createElement('video');
+    v.preload = 'metadata';
+    v.onloadedmetadata = () => { resolve({ w: v.videoWidth || 1080, h: v.videoHeight || 1920 }); URL.revokeObjectURL(v.src); };
+    v.onerror = () => { resolve({ w: 1080, h: 1920 }); URL.revokeObjectURL(v.src); };
+    v.src = URL.createObjectURL(blob);
+  });
+}
+
+export function createPostView(root) {
+  let media = null; // { kind: 'image'|'video', blob, url, w, h } — foto o vídeo, opcional
+  let audience = 'everyone';
+  let commentsOn = true;
+  let hideReacts = false;
+  let busy = false;
+  const TXT_MAX = 280;
+  const CAP_MAX = 300;
+
+  const publish = h('button', { class: 'btn primary cr-pub', type: 'button', disabled: true }, 'Publicar');
+  const error = h('p', { class: 'error', role: 'alert' });
+  const text = h('textarea', { class: 'cr-text', rows: '4', placeholder: '¿Qué quieres contar?', 'aria-label': 'Texto de la publicación' });
+  const count = h('span', { class: 'cr-count' });
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
+  const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
+  const photoBtn = h('button', { class: 'chip cr-photo', type: 'button', onClick: () => file.click() }, icon('image', 18), 'Añadir foto o vídeo');
+  const camBtn = h('button', { class: 'chip cr-photo', type: 'button', onClick: () => camInput.click() }, icon('video', 18), 'Grabar vídeo');
+  const preview = h('div', { class: 'cr-preview', hidden: true });
+  const audBox = h('div', { class: 'seg cr-aud', role: 'group', 'aria-label': 'Quién puede verlo' });
+
+  const maxLen = () => (media ? CAP_MAX : TXT_MAX);
+  const paintState = () => {
+    const len = text.value.trim().length;
+    count.textContent = `${text.value.length}/${maxLen()}`;
+    count.classList.toggle('over', text.value.length > maxLen());
+    publish.disabled = busy || (!media && !len) || text.value.length > maxLen();
+  };
+  text.addEventListener('input', () => { error.textContent = ''; paintState(); autoGrow(); });
+  function autoGrow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 320) + 'px'; }
+
+  const paintPreview = () => {
+    preview.hidden = !media;
+    photoBtn.hidden = !!media;
+    camBtn.hidden = !!media;
+    if (media) preview.replaceChildren(
+      media.kind === 'video' ? h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }) : h('img', { src: media.url, alt: 'Vista previa de tu foto' }),
+      media.kind === 'image' ? h('button', { class: 'cr-remove cr-edit', type: 'button', 'aria-label': 'Editar foto', style: { left: '10px', right: 'auto' }, onClick: editPhoto }, icon('edit', 18)) : null,
+      h('button', { class: 'cr-remove', type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: () => { if (media.kind === 'video') URL.revokeObjectURL(media.url); media = null; paintPreview(); paintState(); } }, icon('close', 18)));
+    paintState();
+  };
+  const paintAud = () => audBox.replaceChildren(...Object.entries(AUD).map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(audience === id), onClick: () => { audience = id; paintAud(); } }, label)));
+  const toggle = (label, sub, get, set) => {
+    const id = `sw-${Math.random().toString(36).slice(2, 7)}`;
+    const btn = h('button', { class: 'switch', type: 'button', role: 'switch', id, 'aria-checked': String(get()), 'aria-labelledby': `${id}-t`, onClick: () => { set(!get()); btn.setAttribute('aria-checked', String(get())); } }, h('i'));
+    return h('div', { class: 'row setting', style: { cursor: 'default' } }, h('div', { class: 'body' }, h('div', { class: 'name', id: `${id}-t` }, label), h('div', { class: 'sub wrap' }, sub)), btn);
+  };
+
+  async function pickVideo(f) {
+    if (f.size > VIDEO_MAX_BYTES) throw new Error(`El vídeo pesa demasiado (máximo ${Math.round(VIDEO_MAX_BYTES / 1048576)} MB).`);
+    const { w, h } = await videoDims(f);
+    media = { kind: 'video', blob: f, url: URL.createObjectURL(f), w, h };
+    paintPreview();
+  }
+
+  // la vista previa va como dato en línea: la política de seguridad no admite blob: en imágenes
+  function setPhotoBlob(blob) {
+    const reader = new FileReader();
+    reader.onload = () => { media = { kind: 'image', blob, url: String(reader.result), w: 1080, h: 1350 }; paintPreview(); };
+    reader.readAsDataURL(blob);
+  }
+
+  // abre el mismo editor de texto/stickers/dibujo/filtros de las historias, sobre la foto ya encuadrada en 4:5
+  async function editPhoto() {
+    try {
+      const bmp = await createImageBitmap(media.blob);
+      openOverlayEditor(bmp, {
+        title: 'Editar tu foto', doneLabel: 'Usar foto', imageMaxKb: 1400,
+        onDone: (outBlob) => setPhotoBlob(outBlob),
+      });
+    } catch (e) { toast(e.message, true); }
+  }
+
+  async function onPick(f) {
+    error.textContent = '';
+    try {
+      if (/^video\//.test(f.type)) { await pickVideo(f); return; }
+      if (!/^image\//.test(f.type)) throw new Error('Usa una foto (PNG, JPG o WebP) o un vídeo (MP4, MOV o WebM).');
+      const blob = await openCropper(f, { aspect: 4 / 5, outW: 1080, outH: 1350, title: 'Ajusta tu foto', maxBytes: 1_400_000 });
+      if (!blob) return;
+      const bmp = await createImageBitmap(blob);
+      // tras encuadrar, se puede embellecer con el mismo editor que las historias: texto, stickers, dibujo y filtros
+      openOverlayEditor(bmp, {
+        title: 'Edita tu foto', doneLabel: 'Usar foto', imageMaxKb: 1400,
+        onDone: (outBlob) => setPhotoBlob(outBlob),
+        onCancel: () => setPhotoBlob(blob),
+      });
+    } catch (e) { error.textContent = e.message; }
+  }
+
+  file.addEventListener('change', () => { const f = file.files?.[0]; file.value = ''; if (f) onPick(f); });
+  camInput.addEventListener('change', () => { const f = camInput.files?.[0]; camInput.value = ''; if (f) onPick(f); });
+
+  publish.addEventListener('click', async () => {
+    if (busy) return;
+    busy = true; publish.disabled = true; error.textContent = '';
+    const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience });
+    if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
+    if (!commentsOn) q.set('comments', 'off');
+    if (hideReacts) q.set('hidereacts', '1');
+    try {
+      let result;
+      if (media) result = await putWithProgress(`/api/posts?${q}`, media.blob, (p) => { publish.textContent = `Subiendo ${Math.round(p * 100)} %`; });
+      else result = await api('PUT', `/api/posts?${q}`);
+      toast('Publicado');
+      // ver la publicación recién hecha
+      location.hash = `#/post/${result.post.id}`;
+    } catch (e) {
+      error.textContent = e.message; busy = false; publish.textContent = 'Publicar'; paintState();
+    }
+  });
+
+  root.append(
+    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Nueva publicación'), publish),
+    h('div', { class: 'cr-body' },
+      file, camInput,
+      h('div', { class: 'cr-card' }, h('div', { class: 'cr-row' }, avatar(store.me, { size: 42 }), text), preview, h('div', { class: 'cr-tools' }, photoBtn, camBtn, count)),
+      error,
+      h('div', { class: 'field' }, h('span', null, 'Quién puede verlo'), audBox, h('p', { class: 'hint' }, 'Mejores amigos son las personas de tu lista en Historias.')),
+      toggle('Permitir comentarios', 'Las personas podrán comentar y responder.', () => commentsOn, (v) => { commentsOn = v; }),
+      toggle('Ocultar el número de reacciones', 'Tú lo seguirás viendo; los demás no.', () => hideReacts, (v) => { hideReacts = v; })));
+  paintAud();
+  paintPreview();
+  paintState();
+  setTimeout(() => text.focus(), 60);
+}
+
+// ---------- perfil: números, seguir y cuadrícula ----------
+export function profileSocial(user, self) {
+  let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null };
+  const stats = h('div', { class: 'soc-stats' });
+  const btn = h('button', { class: 'btn primary', type: 'button' });
+  const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
+  const paint = () => {
+    stats.replaceChildren(item(s.posts, s.posts === 1 ? 'publicación' : 'publicaciones'), item(s.followers, s.followers === 1 ? 'seguidor' : 'seguidores', `#/u/${enc(user.username)}/seguidores`), item(s.following, 'seguidos', `#/u/${enc(user.username)}/siguiendo`));
+    if (!self) {
+      btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
+      btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
+      btn.setAttribute('aria-pressed', String(!!s.iFollow));
+    }
+  };
+  btn.addEventListener('click', async () => {
+    const on = !s.iFollow;
+    btn.disabled = true;
+    try {
+      const r = await api('POST', `/api/follow/${enc(user.username)}`, { on });
+      s = { ...s, iFollow: r.following, followers: r.followers };
+      toast(on ? `Ahora sigues a ${user.name}` : `Dejaste de seguir a ${user.name}`);
+      paint();
+    } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+  });
+  paint();
+  api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; paint(); }).catch(() => {});
+  return { stats, followBtn: btn };
+}
+
+function thumb(p) {
+  if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), p.mine && p.audience !== 'everyone' ? h('span', { class: 'gbadge2 l' }, icon('lock', 14)) : null);
+  const media = p.kind === 'video'
+    ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
+    : h('img', { src: p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
+  if (p.kind === 'video') media.muted = true;
+  return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 16)) : null, p.mine && p.audience !== 'everyone' ? h('span', { class: 'gbadge2 l' }, icon('lock', 14)) : null);
+}
+
+export function postsSection(user, self) {
+  let tab = 'posts';
+  let items = [];
+  let next = null;
+  let loaded = false;
+  const box = h('div', { class: 'psec' });
+  const tabsEl = h('div', { class: 'ptabs', role: 'tablist' });
+  const grid = h('div', { class: 'pgrid' });
+  const moreBtn = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load(true) }, 'Ver más');
+  const empty = h('div', { class: 'pempty', hidden: true });
+  box.append(self ? tabsEl : null, grid, empty, moreBtn);
+
+  const paintTabs = () => tabsEl.replaceChildren(...[['posts', 'Publicaciones', 'grid'], ['saved', 'Guardados', 'bookmark']].map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 20), label)));
+  async function load(more) {
+    try {
+      const path = tab === 'saved' ? '/api/saved' : `/api/users/${enc(user.username)}/posts${more && next != null ? `?offset=${next}` : ''}`;
+      const d = await api('GET', path);
+      items = more ? [...items, ...d.posts] : d.posts;
+      next = d.next ?? null;
+      loaded = true;
+    } catch (e) { toast(e.message, true); return; }
+    grid.replaceChildren(...items.map(thumb));
+    moreBtn.hidden = next == null;
+    empty.hidden = items.length > 0;
+    if (!items.length) {
+      empty.replaceChildren(
+        icon(tab === 'saved' ? 'bookmark' : 'image', 34),
+        h('b', null, tab === 'saved' ? 'Aún no has guardado nada' : self ? 'Aún no has publicado' : 'Todavía no hay publicaciones'),
+        h('span', null, tab === 'saved' ? 'Toca el marcador en una publicación para verla después aquí.' : self ? 'Comparte tu primera foto o vídeo.' : 'Cuando publique algo, lo verás aquí.'),
+        self && tab === 'posts' ? h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar') : null);
+    }
+  }
+  if (self) paintTabs();
+  load(false);
+  return box;
+}
+
+// ---------- seguidores / seguidos ----------
+export async function peopleView(root, username, kind) {
+  const title = kind === 'seguidores' ? 'Seguidores' : 'Siguiendo';
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: `#/u/${enc(username)}`, 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, `${title} · @${username}`)));
+  let d;
+  try { d = await api('GET', `/api/users/${enc(username)}/${kind === 'seguidores' ? 'followers' : 'following'}`); } catch (e) {
+    root.append(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+    return;
+  }
+  if (!d.people.length) {
+    root.append(h('div', { class: 'empty' }, h('h2', null, kind === 'seguidores' ? 'Aún no hay seguidores' : 'Aún no sigue a nadie'), h('p', null, 'Cuando haya personas, aparecerán aquí.')));
+    return;
+  }
+  root.append(h('div', { class: 'list' }, ...d.people.map((u) => {
+    const btn = u.iFollow === null ? null : h('button', { class: `chip${u.iFollow ? '' : ' accent'}`, type: 'button' }, u.iFollow ? 'Siguiendo' : 'Seguir');
+    btn?.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const r = await api('POST', `/api/follow/${enc(u.username)}`, { on: !u.iFollow });
+        u.iFollow = r.following;
+        btn.textContent = u.iFollow ? 'Siguiendo' : 'Seguir';
+        btn.classList.toggle('accent', !u.iFollow);
+      } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+    });
+    return h('a', { class: 'row', href: `#/u/${enc(u.username)}` }, avatar(u, { size: 48 }), h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`)), btn);
+  })));
+}
+
+// ---------- publicación compartida dentro de un chat ----------
+const shareCache = new Map();
+export function sharedPostEl(body) {
+  const m = SHARE_RE.exec(body ?? '');
+  if (!m) return null;
+  const id = m[1];
+  const el = h('a', { class: 'sharecard', href: `#/post/${id}`, 'aria-label': 'Publicación compartida' }, h('span', { class: 'sc-thumb' }), h('span', { class: 'sc-body' }, h('b', null, 'Publicación'), h('small', null, 'Cargando…')));
+  if (!shareCache.has(id)) shareCache.set(id, api('GET', `/api/posts/${id}`).then((d) => d.post).catch(() => null));
+  shareCache.get(id).then((p) => {
+    if (!p) { el.classList.add('gone'); el.removeAttribute('href'); el.replaceChildren(h('span', { class: 'sc-body' }, h('b', null, 'Publicación'), h('small', null, 'Ya no está disponible'))); return; }
+    if (p.kind === 'text') { el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('chat', 20)), h('span', { class: 'sc-body' }, h('b', null, p.user.name), h('small', null, p.caption))); return; }
+    const thumbEl = p.kind === 'video' ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' }) : h('img', { src: p.media, alt: '', loading: 'lazy' });
+    if (p.kind === 'video') thumbEl.muted = true;
+    el.replaceChildren(h('span', { class: 'sc-thumb' }, thumbEl, p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 14)) : null), h('span', { class: 'sc-body' }, h('b', null, p.user.name), h('small', null, p.caption || (p.kind === 'video' ? 'Vídeo' : 'Foto'))));
+  });
+  return el;
+}
+
+// ---------- avisos ----------
+let lastLikeToast = 0;
+let lastReactToast = 0;
+bus.on('follow', (ev) => toast(`${ev.from.name} empezó a seguirte`));
+bus.on('postcomment', (ev) => toast(ev.reply ? `${ev.from.name} respondió a tu comentario` : `${ev.from.name} comentó tu publicación`));
+bus.on('postlike', (ev) => { if (Date.now() - lastLikeToast > 10000) { lastLikeToast = Date.now(); toast(`A ${ev.from.name} le gustó tu publicación`); } });
+bus.on('postreact', (ev) => { if (Date.now() - lastReactToast > 10000) { lastReactToast = Date.now(); toast(`${ev.from.name} reaccionó a tu publicación con un sticker`); } });
