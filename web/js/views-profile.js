@@ -38,12 +38,13 @@ function headCard(user, self, extras = {}) {
   const level = user.level && h('div', { class: 'levelrow' }, levelPill(user.level, 'Nivel'), levelBar(user.level), self && h('span', { class: 'hint' }, `${user.level.to - user.level.xp} para el nivel ${user.level.level + 1}`));
   return h(
     'div',
-    { class: 'profile-head' },
-    avatar(user, { size: 96, framed: true }),
+    { class: 'profile-head pcenter' },
+    h('div', { class: 'avatar-wrap' },
+      avatar(user, { size: 96, framed: true }),
+      extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
     h('div', { class: 'pid' },
       h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#4F5DF0' } }, ...nameWithMarks(user.name, user)),
       h('div', { class: 'handle' }, `@${user.username}`)),
-    extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false })),
     user.bio ? h('p', { class: 'bio' }, user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
     (level || status) && h('div', { class: 'pmeta' }, level, status),
     extras.stickerRow,
@@ -158,6 +159,7 @@ export async function profileView(root, username) {
   const head = h('div');
   const purposeBox = h('div');
   const social = profileSocial(user, self);
+  social.stats.classList.add('centered');
   const conns = linksChips(user, root);
   let note = null;
   let catalog = [];
@@ -261,36 +263,44 @@ export async function profileView(root, username) {
     return box;
   }
 
+  // Botón "Compartir": copia el enlace al perfil (mismo patrón que compartir una publicación, ver
+  // openShare en views-feed.js). Antes este hueco lo ocupaba "Salir", que ahora vive como fila de
+  // ajuste más abajo — así las dos acciones principales quedan simétricas, como se pidió.
+  const shareProfile = async () => {
+    const link = `${location.origin}/#/u/${encodeURIComponent(user.username)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      toast('Enlace del perfil copiado');
+    } catch {
+      toast(`No se pudo copiar. Copia el enlace: ${link}`, true);
+    }
+  };
+
   const actions = self
     ? h(
         'div',
-        { class: 'actions prof-actions' },
+        { class: 'actions prof-actions symmetric' },
         h('a', { class: 'btn soft', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
-        h(
-          'button',
-          {
-            class: 'btn soft compact',
-            type: 'button',
-            onClick: async () => {
-              await api('POST', '/api/logout').catch(() => {});
-              disconnect();
-              store.me = null;
-              store.chats = [];
-              store.groups = [];
-              bus.emit('logout');
-            },
-          },
-          icon('logout', 18),
-          'Salir',
-        ),
+        h('button', { class: 'btn soft', type: 'button', onClick: shareProfile }, icon('share', 18), 'Compartir'),
       )
     : otherActions();
+
+  const logoutRow = self
+    ? h('button', { class: 'row setting', type: 'button', onClick: async () => {
+        await api('POST', '/api/logout').catch(() => {});
+        disconnect();
+        store.me = null;
+        store.chats = [];
+        store.groups = [];
+        bus.emit('logout');
+      } }, icon('logout', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Salir'), h('div', { class: 'sub' }, 'Cerrar sesión en este aparato')))
+    : null;
 
   // Tarjeta que agrupa propósito, cifras, conexiones y acciones: antes quedaban sueltas sobre el
   // fondo, con mucho negro vacío entre la portada y las publicaciones; ahora es un solo bloque con
   // fondo propio (6-dic, a pedido explícito: "hay que expandir las cosas, se ve muy feo").
   const card = h('div', { class: 'profile-card' }, purposeBox, social.stats, conns.el, actions);
-  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox, ...(self ? [h('a', { class: 'row setting', href: '#/perfil/nota' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Mi nota'), h('div', { class: 'sub' }, 'Texto corto, música o GIF que dura 24 horas')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/premium' }, h('span', { class: 'pstar', style: { 'font-size': '20px', margin: '0' } }, '✦'), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Premium'), h('div', { class: 'sub' }, store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/promocion' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Promoción'), h('div', { class: 'sub' }, store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/visitas' }, icon('user', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Visitas a tu perfil'), h('div', { class: 'sub' }, 'Quién ha entrado a verlo')))] : []), ...(self ? [archiveRow()] : []), ...(self ? [anonRow()] : []), ...(self ? [linksRow(root, (l) => { user = { ...user, links: l }; conns.paint(l); })] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/tema' }, icon('theme', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Tema'), h('div', { class: 'sub' }, 'Oscuro, claro y color de acento')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/privacidad' }, icon('lock', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Privacidad'), h('div', { class: 'sub' }, 'En línea, última vez, lectura y quién ve tu perfil')))] : []), ...(self && store.me.isAdmin ? [h('a', { class: 'row setting', href: '#/perfil/admin' }, icon('shield', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Administración'), h('div', { class: 'sub' }, 'Ver y resolver denuncias')))] : []));
+  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox, ...(self ? [h('a', { class: 'row setting', href: '#/perfil/nota' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Mi nota'), h('div', { class: 'sub' }, 'Texto corto, música o GIF que dura 24 horas')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/premium' }, h('span', { class: 'pstar', style: { 'font-size': '20px', margin: '0' } }, '✦'), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Premium'), h('div', { class: 'sub' }, store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/promocion' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Promoción'), h('div', { class: 'sub' }, store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/visitas' }, icon('user', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Visitas a tu perfil'), h('div', { class: 'sub' }, 'Quién ha entrado a verlo')))] : []), ...(self ? [archiveRow()] : []), ...(self ? [anonRow()] : []), ...(self ? [linksRow(root, (l) => { user = { ...user, links: l }; conns.paint(l); })] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/tema' }, icon('theme', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Tema'), h('div', { class: 'sub' }, 'Oscuro, claro y color de acento')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/privacidad' }, icon('lock', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Privacidad'), h('div', { class: 'sub' }, 'En línea, última vez, lectura y quién ve tu perfil')))] : []), ...(self && store.me.isAdmin ? [h('a', { class: 'row setting', href: '#/perfil/admin' }, icon('shield', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Administración'), h('div', { class: 'sub' }, 'Ver y resolver denuncias')))] : []), ...(self ? [logoutRow] : []));
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {
@@ -331,7 +341,7 @@ export function editView(root) {
   // Tocar la foto cambia la foto directamente (como Instagram/TikTok), con una insignia de cámara
   // superpuesta — en vez de depender solo del botón de texto "Elegir foto" de la tarjeta de abajo
   // (11-dic, modernización pedida, sin quitar ese botón: sigue ahí para "Quitar foto" y por claridad).
-  const paintHead = () => headBox.replaceChildren(h('div', { class: 'profile-head' },
+  const paintHead = () => headBox.replaceChildren(h('div', { class: 'profile-head pcenter' },
     h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
       avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
       h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),

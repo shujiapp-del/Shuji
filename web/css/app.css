@@ -2927,3 +2927,32 @@ a.soc:hover b { color: var(--accent-text); }
 @keyframes authLogoPulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.08); } }
 .auth.v2 .auth-card .btn.primary:active { transform: scale(.97); }
 @media (prefers-reduced-motion: reduce) { .auth.v2 .logo-wrap { animation: none; } }
+
+/* ---------- Perfil: cabecera centrada estilo TikTok/Starbucks (12-dic) ---------- */
+/* Se acordó primero con una maqueta (Claude Design) a partir de dos referencias que mandó la
+   dueña: el perfil de TikTok y el de Starbucks en Instagram — ambos centran foto/nombre/cifras
+   en vez de la fila "foto a la izquierda, nombre a la derecha" de la pasada del 29-nov/6-dic.
+   Se usa la clase .pcenter (en vez de pisar .profile-head a secas) para no afectar la cabecera
+   de un grupo (.ginfo-head), que sigue aparte. */
+.profile-head.pcenter { display: flex; flex-direction: column; align-items: center; text-align: center; margin-top: -52px; padding: 0 16px; }
+.profile-head.pcenter > * { min-width: 0; max-width: 100%; }
+.profile-head.pcenter .avatar-wrap { position: relative; display: inline-flex; }
+.profile-head.pcenter .avatar-wrap .note-float { position: absolute; left: 100%; top: -6px; margin-left: 10px; z-index: 2; }
+.profile-head.pcenter .avatar-wrap .note-float .note { text-align: left; }
+.profile-head.pcenter .pid { margin-top: 12px; display: flex; flex-direction: column; align-items: center; }
+.profile-head.pcenter .name { margin: 0; }
+.profile-head.pcenter .handle { margin-top: 3px; }
+.profile-head.pcenter .bio { max-width: 300px; margin: 12px auto 0; text-align: center; }
+.profile-head.pcenter .bio-add { margin-left: auto; margin-right: auto; }
+.profile-head.pcenter .pmeta { justify-content: center; margin-top: 12px; }
+.profile-head.pcenter .stickers.row { justify-content: center; }
+
+/* cifras centradas, en una sola ficha con filos arriba/abajo (como la maqueta), no a los lados */
+.soc-stats.centered { display: flex; justify-content: center; gap: 0; max-width: 280px; margin: 14px auto 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 12px 0; }
+.soc-stats.centered .soc { flex: 1; align-items: center; text-align: center; padding: 0 14px; border-left: 1px solid var(--line-soft); }
+.soc-stats.centered .soc:first-child { border-left: 0; padding-left: 0; }
+.soc-stats.centered .soc:last-child { padding-right: 0; }
+
+/* acciones del perfil propio: dos botones iguales ("Editar perfil" / "Compartir"); antes el
+   segundo hueco era "Salir", mucho más chico — ahora esa opción vive en los ajustes de abajo. */
+.prof-actions.symmetric .btn { flex: 1 1 0; }
