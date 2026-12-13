@@ -2859,23 +2859,19 @@ a.soc:hover b { color: var(--accent-text); }
    los campos de usuario/contraseña con su etiqueta encima, simples, sin icono dentro.
    Se declara aparte con .v2 (en vez de pisar las reglas .auth de más arriba) para que si hace
    falta revertir sea un solo bloque, no una mezcla de ediciones repartidas por el archivo. */
-/* Corrección (13-dic): la pareja roja/cian de arriba era, literalmente, el rojo y el turquesa de
-   marca de TikTok — quedaba "muy fuerte" y además desentonaba con la identidad morada ya elegida
-   para el resto de la app (perfil, acentos, botones). Se cambia a dos tonos de la misma familia
-   morada que ya usa el resto de Shuji (`--accent`/`--accent-deep`), sin tocar estructura ni
-   animaciones (la de entrada se mantiene igual, que es justo lo que sí gustó). */
-:root {
-  --auth-glow-1: #8F7BF6; /* morado de marca (--accent) */
-  --auth-glow-2: #5B3FC4; /* morado oscuro de marca (--accent-deep) */
-}
-
+/* Segunda corrección (13-dic): seguía sin convencer con el morado — se pidió quitar el color del
+   todo y dejarlo en blanco/negro, con la letra más trabajada en vez de un degradado. Se quita la
+   pareja de colores y todo pasa a usar `--text`/`--bg` (los mismos tokens de todo el tema, que ya
+   son blanco en oscuro y negro en claro): el halo detrás del logo, el subrayado, la pestaña activa
+   y el botón quedan en blanco sobre oscuro (o negro sobre claro), sin matiz de color. La estrella
+   y las animaciones (pulso, rebote del botón) se dejan intactas: eso sí gustó. */
 .auth.v2 { background: var(--bg); overflow: hidden; }
 .auth.v2 .blob { display: none; } /* se reemplazan por .auth-glow, de la imagen de referencia */
 .auth-glow { position: absolute; width: 300px; height: 300px; border-radius: 50%; filter: blur(70px); pointer-events: none; z-index: 0; }
-.auth-glow.g1 { background: var(--auth-glow-1); opacity: .32; top: -110px; left: -90px; }
-.auth-glow.g2 { background: var(--auth-glow-2); opacity: .28; bottom: -130px; right: -100px; }
-:root[data-theme="light"] .auth-glow.g1 { opacity: .16; }
-:root[data-theme="light"] .auth-glow.g2 { opacity: .14; }
+.auth-glow.g1 { background: var(--text); opacity: .08; top: -110px; left: -90px; }
+.auth-glow.g2 { background: var(--text); opacity: .06; bottom: -130px; right: -100px; }
+:root[data-theme="light"] .auth-glow.g1 { opacity: .05; }
+:root[data-theme="light"] .auth-glow.g2 { opacity: .04; }
 
 .auth.v2 .auth-hero, .auth.v2 .auth-card { position: relative; z-index: 1; }
 /* La regla antigua ".auth:not(.reg) .auth-hero { margin-top/bottom: auto }" más
@@ -2891,25 +2887,24 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 .logo-wrap { width: 64px; height: 64px; margin: 0 auto 16px;
   display: flex; align-items: center; justify-content: center; position: relative; }
 .auth.v2 .logo-wrap::after { content: ''; position: absolute; inset: -4px; border-radius: 50%;
-  background: radial-gradient(circle, color-mix(in srgb, var(--auth-glow-2) 55%, transparent), transparent 70%);
+  background: radial-gradient(circle, color-mix(in srgb, var(--text) 30%, transparent), transparent 70%);
   z-index: -1; filter: blur(6px); }
 .auth.v2 .logo { width: 34px; height: 34px; margin: 0;
-  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--auth-glow-1) 55%, transparent)); animation: none; }
+  filter: drop-shadow(0 0 8px color-mix(in srgb, var(--text) 35%, transparent)); animation: none; }
 /* La estrella es blanca lisa (igual que el icono de la app); en tema claro se invierte a oscura
    para que siga viéndose sobre un fondo claro en vez de desaparecer. */
-:root[data-theme="light"] .auth.v2 .logo { filter: invert(1) drop-shadow(0 0 8px color-mix(in srgb, var(--auth-glow-1) 40%, transparent)); }
+:root[data-theme="light"] .auth.v2 .logo { filter: invert(1) drop-shadow(0 0 8px color-mix(in srgb, var(--text) 25%, transparent)); }
 
-.auth.v2 .word { font-family: var(--font-display, var(--font)); font-weight: 700; font-size: 38px; margin: 0; letter-spacing: -0.02em; line-height: 1; text-align: center; }
-.auth.v2 .word .w1 { background: linear-gradient(100deg, #C9C3FF, var(--auth-glow-1));
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
-.auth.v2 .word .w2 { background: linear-gradient(100deg, var(--auth-glow-1), var(--auth-glow-2));
-  -webkit-background-clip: text; background-clip: text; color: transparent; }
-.auth.v2 .word-underline { width: 46px; height: 4px; border-radius: 4px; margin: 12px auto 0;
-  background: linear-gradient(90deg, var(--auth-glow-2), var(--auth-glow-1));
-  box-shadow: 0 0 14px color-mix(in srgb, var(--auth-glow-1) 50%, transparent); }
+/* El nombre ya no lleva degradado de color: queda sólido en blanco (oscuro) o negro (claro), con
+   más peso y el trazo de la "j" como único detalle propio — "Shu" algo más ligero que "ji" para dar
+   ritmo a la palabra sin recurrir a un color distinto. */
+.auth.v2 .word { font-family: var(--font-display, var(--font)); font-size: 40px; margin: 0; letter-spacing: -0.03em; line-height: 1; text-align: center; color: var(--text); }
+.auth.v2 .word .w1 { font-weight: 600; opacity: .7; }
+.auth.v2 .word .w2 { font-weight: 800; }
+.auth.v2 .word-underline { width: 46px; height: 3px; border-radius: 4px; margin: 14px auto 0; background: var(--text); opacity: .55; }
 .auth.v2 .lead { margin-top: 14px; }
 
-.auth.v2 .input:focus { border-color: var(--auth-glow-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--auth-glow-2) 24%, transparent); }
+.auth.v2 .input:focus { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
 
 .auth.v2 .auth-card { background: var(--surface); border-radius: 24px; border: 1px solid var(--line-soft);
   box-shadow: 0 30px 60px -26px rgba(0, 0, 0, .45); }
@@ -2917,13 +2912,12 @@ a.soc:hover b { color: var(--accent-text); }
 
 .auth.v2 .seg.auth-tabs { background: var(--bg); border: none; box-shadow: inset 0 1px 3px rgba(0, 0, 0, .3); }
 .auth.v2 .seg.auth-tabs button[aria-selected="true"] {
-  background: linear-gradient(95deg, var(--auth-glow-2), var(--auth-glow-1)); color: #fff;
-  box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--auth-glow-1) 50%, transparent); }
+  background: var(--text); color: var(--bg); box-shadow: 0 6px 16px -4px color-mix(in srgb, var(--text) 30%, transparent); }
 
 .auth.v2 .auth-card .btn.primary {
-  background: linear-gradient(95deg, var(--auth-glow-2), var(--auth-glow-1)); color: #fff;
-  box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--auth-glow-1) 55%, transparent); }
-.auth.v2 .auth-card .btn.primary:hover { background: linear-gradient(95deg, var(--auth-glow-2), var(--auth-glow-1)); filter: brightness(1.05); }
+  background: var(--text); color: var(--bg);
+  box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--text) 35%, transparent); }
+.auth.v2 .auth-card .btn.primary:hover { background: var(--text); filter: brightness(.92); }
 
 /* detalle pequeño (lo que "cuenta" aunque parezca tonto): la estrella respira con un pulso suave
    en vez de quedarse del todo estática, y el botón principal da un pequeño rebote táctil al

@@ -11,7 +11,7 @@ export function authView(root, mode) {
   const submit = h('button', { class: 'btn primary block', type: 'submit', style: { 'margin-top': '8px' } }, registering ? 'Crear cuenta' : 'Entrar');
 
   const name = h('input', { class: 'input', id: 'f-name', autocomplete: 'name', maxlength: '40', required: true });
-  const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true, placeholder: 'tu.usuario' });
+  const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true });
   const pass = h('input', { class: 'input', id: 'f-pass', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', minlength: registering ? '8' : null, required: true });
   const maxBirth = new Date(Date.now() - 16 * 365.25 * 86400000).toISOString().slice(0, 10);
   const birth = h('input', { class: 'input', id: 'f-birth', type: 'date', max: maxBirth, required: registering });
@@ -35,7 +35,10 @@ export function authView(root, mode) {
   const userField = field('Usuario', user);
 
   // Sin icono de "mostrar contraseña": la imagen de referencia no lo tiene, campo simple y liso.
-  const passField = field('Contraseña', pass, registering ? 'Al menos 8 caracteres.' : null);
+  // (13-dic: se quitan los textos de ayuda bajo los campos — placeholder, formato de usuario,
+  // longitud mínima, edad mínima — la persona los pidió fuera por innecesarios/recargados; la
+  // validación real sigue intacta, solo ya no se explica por adelantado.)
+  const passField = field('Contraseña', pass);
 
   const form = h(
     'form',
@@ -64,9 +67,8 @@ export function authView(root, mode) {
     },
     registering && field('Tu nombre', name),
     userField,
-    registering && h('p', { class: 'hint' }, 'Minúsculas, números, punto o guion bajo (3 a 20).'),
     passField,
-    registering && field('Fecha de nacimiento', birth, 'Hay que tener al menos 16 años.'),
+    registering && field('Fecha de nacimiento', birth),
     registering && h('div', { class: 'consent' },
       h('label', { class: 'consent-row' }, termsOk, h('span', null, 'He leído y acepto los ', h('a', { href: '/terminos.html', target: '_blank', rel: 'noopener' }, 'términos de uso'), ' y la ', h('a', { href: '/privacidad.html', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'))),
     error,
