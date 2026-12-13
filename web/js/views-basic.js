@@ -8,7 +8,9 @@ import { storiesRow } from './views-stories.js';
 export function authView(root, mode) {
   const registering = mode === 'registro';
   const error = h('p', { class: 'error', role: 'alert' });
-  const submit = h('button', { class: 'btn primary block', type: 'submit', style: { 'margin-top': '8px' } }, registering ? 'Crear cuenta' : 'Entrar');
+  // El botón llevaba solo 8px de separación arriba mientras que el resto de campos ya tiene 20px
+  // (13-dic) — justo antes de la acción final era donde menos respiraba. Se iguala al resto.
+  const submit = h('button', { class: 'btn primary block', type: 'submit', style: { 'margin-top': '20px' } }, registering ? 'Crear cuenta' : 'Entrar');
 
   const name = h('input', { class: 'input', id: 'f-name', autocomplete: 'name', maxlength: '40', required: true });
   const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true });

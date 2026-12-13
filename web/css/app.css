@@ -2928,6 +2928,10 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 .input { border-color: color-mix(in srgb, var(--text) 10%, var(--line)); }
 .auth.v2 .input:focus { border-color: color-mix(in srgb, var(--text) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
 .auth.v2 form .field { margin-top: 20px; }
+/* Las etiquetas de los campos ("Tu nombre", "Usuario"...) usaban el mismo gris apagado que la
+   frase decorativa de abajo del logo — no había diferencia entre "esto hay que leerlo para
+   llenar el formulario" y "esto es solo ambiente". Se les sube el contraste y el peso. */
+.auth.v2 .field > span { color: color-mix(in srgb, var(--text) 78%, var(--muted)); font-weight: 600; }
 
 /* 4) la casilla de "He leído y acepto..." tenía esquinas casi rectas (la dibuja el navegador),
    mientras que todo lo demás en la pantalla es muy redondeado — se reemplaza por una propia con
