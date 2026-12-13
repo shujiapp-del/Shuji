@@ -13,9 +13,49 @@ export function authView(root, mode) {
   const name = h('input', { class: 'input', id: 'f-name', autocomplete: 'name', maxlength: '40', required: true });
   const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true });
   const pass = h('input', { class: 'input', id: 'f-pass', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', minlength: registering ? '8' : null, required: true });
-  const maxBirth = new Date(Date.now() - 16 * 365.25 * 86400000).toISOString().slice(0, 10);
-  const birth = h('input', { class: 'input', id: 'f-birth', type: 'date', max: maxBirth, required: registering });
   const termsOk = h('input', { type: 'checkbox', id: 'f-terms', 'aria-labelledby': 'f-terms-l' });
+
+  // Fecha de nacimiento (13-dic: el selector nativo de calendario era difícil de usar en el
+  // teléfono — hay que acertarle a flechitas pequeñas o abrir un calendario entero solo para poner
+  // el año. Se cambia por tres listas (día/mes/año), como hacen Instagram y Facebook en su
+  // registro: se elige tocando, sin calendario. `birth` sigue siendo el valor real (oculto) que
+  // usa la validación y el envío, armado a partir de las tres listas.
+  const thisYear = new Date().getFullYear();
+  const maxBirthYear = thisYear - 16; // hay que tener al menos 16 años
+  const minBirthYear = thisYear - 100;
+  const birth = h('input', { type: 'hidden', id: 'f-birth' });
+  const daySel = h(
+    'select',
+    { class: 'input date-part', 'aria-label': 'Día' },
+    h('option', { value: '' }, 'Día'),
+    ...Array.from({ length: 31 }, (_, i) => h('option', { value: String(i + 1) }, String(i + 1))),
+  );
+  const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const monthSel = h(
+    'select',
+    { class: 'input date-part', 'aria-label': 'Mes' },
+    h('option', { value: '' }, 'Mes'),
+    ...monthNames.map((m, i) => h('option', { value: String(i + 1) }, m)),
+  );
+  const yearSel = h(
+    'select',
+    { class: 'input date-part', 'aria-label': 'Año' },
+    h('option', { value: '' }, 'Año'),
+    ...Array.from({ length: maxBirthYear - minBirthYear + 1 }, (_, i) => maxBirthYear - i).map((y) => h('option', { value: String(y) }, String(y))),
+  );
+  const syncBirth = () => {
+    birth.value = daySel.value && monthSel.value && yearSel.value
+      ? `${yearSel.value}-${monthSel.value.padStart(2, '0')}-${daySel.value.padStart(2, '0')}`
+      : '';
+  };
+  daySel.onchange = monthSel.onchange = yearSel.onchange = syncBirth;
+  const birthField = h(
+    'div',
+    { class: 'field' },
+    h('span', null, 'Fecha de nacimiento'),
+    h('div', { class: 'date-parts' }, daySel, monthSel, yearSel),
+    birth,
+  );
 
   const field = (label, input, hint, iconName) =>
     h(
@@ -68,7 +108,7 @@ export function authView(root, mode) {
     registering && field('Tu nombre', name),
     userField,
     passField,
-    registering && field('Fecha de nacimiento', birth),
+    registering && birthField,
     registering && h('div', { class: 'consent' },
       h('label', { class: 'consent-row' }, termsOk, h('span', null, 'He leído y acepto los ', h('a', { href: '/terminos.html', target: '_blank', rel: 'noopener' }, 'términos de uso'), ' y la ', h('a', { href: '/privacidad.html', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'))),
     error,

@@ -2893,15 +2893,22 @@ a.soc:hover b { color: var(--accent-text); }
    plana, como pide "oscuro como IG". */
 :root[data-theme="light"] .auth.v2 .logo { filter: invert(1); }
 
-/* El nombre ya no lleva degradado de color: queda sólido en blanco (oscuro) o negro (claro).
-   Segundo ajuste de letra (13-dic, "ponlas en cursiva"): en vez de solo jugar con el peso, el
-   nombre entero va en cursiva (más carácter de logotipo que un texto plano) y "Shu" se deja más
-   ligero que "ji" para seguir dando ritmo sin color. */
-.auth.v2 .word { font-family: var(--font-display, var(--font)); font-size: 42px; margin: 0; letter-spacing: -0.015em; line-height: 1; text-align: center; color: var(--text); font-style: italic; }
-.auth.v2 .word .w1 { font-weight: 500; opacity: .68; }
+/* El nombre ya no lleva degradado de color: queda sólido en blanco (oscuro) o negro (claro), en
+   cursiva. Quinto ajuste (13-dic, "que llame la atención y no se vea apagado"): el "Shu" con
+   opacidad baja (.68) se leía gris y débil al lado del fondo oscuro — se sube a sólido (opacidad
+   1 en los dos) y se agranda la palabra entera, para que pese en la pantalla sin necesitar color. */
+.auth.v2 .word { font-family: var(--font-display, var(--font)); font-size: 50px; margin: 0; letter-spacing: -0.02em; line-height: 1; text-align: center; color: var(--text); font-style: italic; }
+.auth.v2 .word .w1 { font-weight: 600; }
 .auth.v2 .word .w2 { font-weight: 800; }
-.auth.v2 .word-underline { width: 46px; height: 3px; border-radius: 4px; margin: 14px auto 0; background: var(--text); opacity: .55; }
+.auth.v2 .word-underline { width: 52px; height: 3px; border-radius: 4px; margin: 16px auto 0; background: var(--text); opacity: .6; }
 .auth.v2 .lead { margin-top: 14px; }
+
+/* Fecha de nacimiento en tres listas (día/mes/año) en vez del selector nativo de calendario —
+   más fácil de tocar en el teléfono que acertarle a las flechitas o abrir un calendario entero. */
+.auth.v2 .date-parts { display: flex; gap: 8px; }
+.auth.v2 .date-parts .date-part { flex: 1 1 0; text-align: center; text-transform: capitalize; }
+.auth.v2 .date-parts .date-part:first-child { flex: 0.7 1 0; }
+.auth.v2 .date-parts .date-part:last-child { flex: 1.1 1 0; }
 
 .auth.v2 .input:focus { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
 
