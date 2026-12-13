@@ -2895,11 +2895,12 @@ a.soc:hover b { color: var(--accent-text); }
    para que siga viéndose sobre un fondo claro en vez de desaparecer. */
 :root[data-theme="light"] .auth.v2 .logo { filter: invert(1) drop-shadow(0 0 8px color-mix(in srgb, var(--text) 25%, transparent)); }
 
-/* El nombre ya no lleva degradado de color: queda sólido en blanco (oscuro) o negro (claro), con
-   más peso y el trazo de la "j" como único detalle propio — "Shu" algo más ligero que "ji" para dar
-   ritmo a la palabra sin recurrir a un color distinto. */
-.auth.v2 .word { font-family: var(--font-display, var(--font)); font-size: 40px; margin: 0; letter-spacing: -0.03em; line-height: 1; text-align: center; color: var(--text); }
-.auth.v2 .word .w1 { font-weight: 600; opacity: .7; }
+/* El nombre ya no lleva degradado de color: queda sólido en blanco (oscuro) o negro (claro).
+   Segundo ajuste de letra (13-dic, "ponlas en cursiva"): en vez de solo jugar con el peso, el
+   nombre entero va en cursiva (más carácter de logotipo que un texto plano) y "Shu" se deja más
+   ligero que "ji" para seguir dando ritmo sin color. */
+.auth.v2 .word { font-family: var(--font-display, var(--font)); font-size: 42px; margin: 0; letter-spacing: -0.015em; line-height: 1; text-align: center; color: var(--text); font-style: italic; }
+.auth.v2 .word .w1 { font-weight: 500; opacity: .68; }
 .auth.v2 .word .w2 { font-weight: 800; }
 .auth.v2 .word-underline { width: 46px; height: 3px; border-radius: 4px; margin: 14px auto 0; background: var(--text); opacity: .55; }
 .auth.v2 .lead { margin-top: 14px; }
