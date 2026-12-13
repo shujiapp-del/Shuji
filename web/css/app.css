@@ -2441,7 +2441,10 @@ a.soc:hover span { color: var(--text); }
 .auth-card .field > span { font-size: 13px; font-weight: 600; color: var(--muted); }
 .auth-card .input { background: var(--bg); border-color: var(--line); }
 .auth-card .error:empty { min-height: 0; margin-top: 4px; }
-.auth-card .btn.primary { min-height: 50px; font-size: 16px; font-weight: 700; margin-top: 14px !important; }
+/* Este !important venía de una pasada vieja (29-nov/6-dic) y ganaba hasta al estilo en línea del
+   botón, que ya pedía 20px — por eso el espaciado no quedaba igual al resto pese a que el código
+   del botón ya decía 20px. Se iguala aquí, que es lo que de verdad manda. */
+.auth-card .btn.primary { min-height: 50px; font-size: 16px; font-weight: 700; margin-top: 20px !important; }
 .auth-foot { margin-top: 12px; text-align: center; font-size: 12.5px; font-weight: 600; color: var(--muted); }
 .auth-card .consent-row { background: transparent; }
 
@@ -2965,7 +2968,6 @@ a.soc:hover b { color: var(--accent-text); }
    botón principal queda un poco más alto y con más peso, para que de verdad se note como la acción
    principal de la pantalla. */
 .auth.v2 .input { background: var(--bg); }
-.auth.v2 form .field { margin-top: 16px; }
 .auth.v2 .btn.primary.block { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 14px; }
 
 /* Octavo ajuste (13-dic): se probó el morado de marca solo en el botón y no convenció — "se veía

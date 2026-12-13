@@ -8,9 +8,10 @@ import { storiesRow } from './views-stories.js';
 export function authView(root, mode) {
   const registering = mode === 'registro';
   const error = h('p', { class: 'error', role: 'alert' });
-  // El botón llevaba solo 8px de separación arriba mientras que el resto de campos ya tiene 20px
-  // (13-dic) — justo antes de la acción final era donde menos respiraba. Se iguala al resto.
-  const submit = h('button', { class: 'btn primary block', type: 'submit', style: { 'margin-top': '20px' } }, registering ? 'Crear cuenta' : 'Entrar');
+  // El espaciado de arriba del botón lo pone `.auth-card .btn.primary` en app.css (con
+  // !important, de una pasada vieja) — no un estilo en línea aquí, para que no haya dos lugares
+  // distintos diciendo cuánto margen lleva y se vuelvan a desincronizar como pasó el 13-dic.
+  const submit = h('button', { class: 'btn primary block', type: 'submit' }, registering ? 'Crear cuenta' : 'Entrar');
 
   const name = h('input', { class: 'input', id: 'f-name', autocomplete: 'name', maxlength: '40', required: true });
   const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true });
