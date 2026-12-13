@@ -2884,9 +2884,12 @@ a.soc:hover b { color: var(--accent-text); }
 
 /* La estrella flota directamente sobre el fondo, sin placa ni tarjeta detrás (así se ve en la
    imagen de referencia) — solo un halo suave para que no quede plana. */
-.auth.v2 .logo-wrap { width: 64px; height: 64px; margin: 0 auto 16px;
+/* Sexto ajuste (13-dic, "no está igual la estrella y el nombre"): el nombre se agrandó a 50px en
+   el ajuste anterior pero la estrella se quedó en 34px — quedaban desproporcionados entre sí. Se
+   sube la estrella a juego con el nombre más grande. */
+.auth.v2 .logo-wrap { width: 84px; height: 84px; margin: 0 auto 14px;
   display: flex; align-items: center; justify-content: center; position: relative; }
-.auth.v2 .logo { width: 34px; height: 34px; margin: 0; filter: none;
+.auth.v2 .logo { width: 46px; height: 46px; margin: 0; filter: none;
   animation: logoIn .7s cubic-bezier(.2, 1, .3, 1) both; } /* solo entra una vez; sin brillo ni bucle */
 /* La estrella es blanca lisa (igual que el icono de la app); en tema claro se invierte a oscura
    para que siga viéndose sobre un fondo claro en vez de desaparecer. Sin halo ni sombra de color:
@@ -2904,11 +2907,11 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 .lead { margin-top: 14px; }
 
 /* Fecha de nacimiento en tres listas (día/mes/año) en vez del selector nativo de calendario —
-   más fácil de tocar en el teléfono que acertarle a las flechitas o abrir un calendario entero. */
+   más fácil de tocar en el teléfono que acertarle a las flechitas o abrir un calendario entero.
+   Se pidió que se viera simétrico: las tres listas quedan del mismo ancho exacto (antes el día
+   era más angosto y el año más ancho, y se veía descuadrado). */
 .auth.v2 .date-parts { display: flex; gap: 8px; }
-.auth.v2 .date-parts .date-part { flex: 1 1 0; text-align: center; text-transform: capitalize; }
-.auth.v2 .date-parts .date-part:first-child { flex: 0.7 1 0; }
-.auth.v2 .date-parts .date-part:last-child { flex: 1.1 1 0; }
+.auth.v2 .date-parts .date-part { flex: 1 1 0; width: 0; text-align: center; text-transform: capitalize; padding-left: 8px; padding-right: 8px; }
 
 .auth.v2 .input:focus { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
 
@@ -2925,8 +2928,12 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 form .field { margin-top: 16px; }
 .auth.v2 .btn.primary.block { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 14px; }
 
-.auth.v2 .auth-card .btn.primary { background: var(--text); color: var(--bg); box-shadow: none; }
-.auth.v2 .auth-card .btn.primary:hover { background: var(--text); filter: brightness(.92); }
+/* Séptimo ajuste (13-dic, "un único toque de color de marca"): todo lo demás se queda en blanco y
+   negro, pero el botón principal usa el morado de marca (el mismo `--accent` del resto de la app,
+   incluido lo que la persona elija en ajustes si cambia de acento) — así hay un solo punto de
+   color, como hacen Instagram/WhatsApp/Spotify con su botón principal. */
+.auth.v2 .auth-card .btn.primary { background: linear-gradient(95deg, var(--accent-deep), var(--accent)); color: #fff; box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--accent) 45%, transparent); }
+.auth.v2 .auth-card .btn.primary:hover { filter: brightness(1.06); }
 .auth.v2 .auth-card .btn.primary:active { transform: scale(.97); }
 
 .auth.v2 .switch-mode { text-align: center; margin-top: 18px; font-size: 14px; color: var(--muted); }
