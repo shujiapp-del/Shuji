@@ -74,11 +74,33 @@ export function authView(root, mode) {
   // etiqueta; se deshizo porque no es lo que la referencia mostraba.
   const userField = field('Usuario', user);
 
-  // Sin icono de "mostrar contraseña": la imagen de referencia no lo tiene, campo simple y liso.
   // (13-dic: se quitan los textos de ayuda bajo los campos — placeholder, formato de usuario,
   // longitud mínima, edad mínima — la persona los pidió fuera por innecesarios/recargados; la
   // validación real sigue intacta, solo ya no se explica por adelantado.)
-  const passField = field('Contraseña', pass);
+  // Botón de "mostrar contraseña" (13-dic, "fijarse en cosas que pueden molestar"): escribir una
+  // contraseña a ciegas, sobre todo en el teléfono, es de lo que más hace que la gente se
+  // equivoque y no entienda por qué falla el formulario. Casi todas las apps grandes lo tienen.
+  const passToggle = h(
+    'button',
+    {
+      type: 'button',
+      class: 'f-toggle',
+      'aria-label': 'Mostrar contraseña',
+      onClick: () => {
+        const show = pass.type === 'password';
+        pass.type = show ? 'text' : 'password';
+        passToggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+        passToggle.replaceChildren(icon(show ? 'eye-off' : 'eye', 18));
+      },
+    },
+    icon('eye', 18),
+  );
+  const passField = h(
+    'label',
+    { class: 'field has-icon-right', for: pass.id },
+    h('span', null, 'Contraseña'),
+    h('div', { class: 'field-input-wrap' }, pass, passToggle),
+  );
 
   const form = h(
     'form',

@@ -158,6 +158,7 @@ svg.icon { flex: none; }
 .input:focus { border-color: var(--accent-line); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .field-input-wrap { position: relative; }
 .field.has-icon .input { padding-left: 44px; }
+.field.has-icon-right .input { padding-right: 44px; }
 .field.has-toggle .input { padding-right: 44px; }
 .field-input-wrap .f-ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); display: flex; pointer-events: none; }
 .field-input-wrap .f-toggle { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: none; background: transparent; color: var(--muted); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
