@@ -103,14 +103,17 @@ export function authView(root, mode) {
       h(
         'div',
         { class: 'auth-card' },
-        h(
-          'div',
-          { class: 'seg auth-tabs', role: 'tablist' },
-          h('button', { type: 'button', role: 'tab', 'aria-selected': String(!registering), onClick: () => (location.hash = '#/entrar') }, 'Entrar'),
-          h('button', { type: 'button', role: 'tab', 'aria-selected': String(registering), onClick: () => (location.hash = '#/registro') }, 'Crear cuenta'),
-        ),
         form,
-        h('p', { class: 'auth-foot' }, 'Gratis y sin anuncios'),
+        // 13-dic: se quita la pestaña-píldora (Entrar/Crear cuenta) por el esquema que usan
+        // Instagram y WhatsApp — un solo formulario y, debajo, un enlace para cambiar de modo. Se
+        // quita también "Gratis y sin anuncios": era redundante con la frase de arriba ("Sin
+        // anuncios, sin vueltas") y sonaba a texto publicitario metido dentro del formulario.
+        h(
+          'p',
+          { class: 'switch-mode' },
+          registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? ',
+          h('a', { href: registering ? '#/entrar' : '#/registro' }, registering ? 'Entra' : 'Regístrate'),
+        ),
       ),
     ),
   );

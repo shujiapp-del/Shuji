@@ -2906,17 +2906,25 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 .input:focus { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
 
 .auth.v2 .auth-card { background: var(--surface); border-radius: 24px; border: 1px solid var(--line-soft);
-  box-shadow: none; }
+  box-shadow: none; padding: 24px 20px 22px; }
 
-.auth.v2 .seg.auth-tabs { background: var(--bg); border: none; }
-.auth.v2 .seg.auth-tabs button[aria-selected="true"] { background: var(--text); color: var(--bg); box-shadow: none; }
+/* Cuarto ajuste (13-dic, comparado con Instagram/WhatsApp): se quita la pestaña-píldora
+   "Entrar/Crear cuenta" (quedaba a selector de ajustes, no a algo de marca) por un solo
+   formulario y un enlace para cambiar de modo debajo, como hacen esas apps. Los campos pasan a un
+   tono más oscuro que la tarjeta (antes eran del mismo color y se perdían contra la tarjeta), y el
+   botón principal queda un poco más alto y con más peso, para que de verdad se note como la acción
+   principal de la pantalla. */
+.auth.v2 .input { background: var(--bg); }
+.auth.v2 form .field { margin-top: 16px; }
+.auth.v2 .btn.primary.block { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 14px; }
 
 .auth.v2 .auth-card .btn.primary { background: var(--text); color: var(--bg); box-shadow: none; }
 .auth.v2 .auth-card .btn.primary:hover { background: var(--text); filter: brightness(.92); }
-
-/* detalle pequeño: el botón principal da un pequeño rebote táctil al tocarlo. La estrella ya no
-   respira en bucle (eso era lo que más "brillaba") — solo entra una vez al cargar la pantalla. */
 .auth.v2 .auth-card .btn.primary:active { transform: scale(.97); }
+
+.auth.v2 .switch-mode { text-align: center; margin-top: 18px; font-size: 14px; color: var(--muted); }
+.auth.v2 .switch-mode a { color: var(--text); font-weight: 700; text-decoration: none; }
+.auth.v2 .switch-mode a:hover { text-decoration: underline; }
 
 /* ---------- Perfil: cabecera centrada estilo TikTok/Starbucks (12-dic) ---------- */
 /* Se acordó primero con una maqueta (Claude Design) a partir de dos referencias que mandó la
