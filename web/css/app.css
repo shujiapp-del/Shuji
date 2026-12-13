@@ -2910,11 +2910,37 @@ a.soc:hover b { color: var(--accent-text); }
 /* Fecha de nacimiento en tres listas (día/mes/año) en vez del selector nativo de calendario —
    más fácil de tocar en el teléfono que acertarle a las flechitas o abrir un calendario entero.
    Se pidió que se viera simétrico: las tres listas quedan del mismo ancho exacto (antes el día
-   era más angosto y el año más ancho, y se veía descuadrado). */
+   era más angosto y el año más ancho, y se veía descuadrado). La flecha ya no es la del navegador
+   (desentonaba con el resto, dibujado a mano) — se quita con `appearance: none` y se dibuja una
+   propia, del mismo trazo fino que los demás íconos de la pantalla. */
 .auth.v2 .date-parts { display: flex; gap: 8px; }
-.auth.v2 .date-parts .date-part { flex: 1 1 0; width: 0; text-align: center; text-transform: capitalize; padding-left: 8px; padding-right: 8px; }
+.auth.v2 .date-part-wrap { position: relative; flex: 1 1 0; width: 0; }
+.auth.v2 .date-parts .date-part { width: 100%; appearance: none; -webkit-appearance: none; text-align: center; text-transform: capitalize; padding-left: 8px; padding-right: 26px; }
+.auth.v2 .date-part-wrap::after { content: ''; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px;
+  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-65%) rotate(45deg); pointer-events: none; }
 
-.auth.v2 .input:focus { border-color: var(--text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 14%, transparent); }
+/* Noveno ajuste (13-dic, "qué te disgustaría si fueras una persona"):
+   1) el foco en blanco sólido del primer campo (se enfoca solo al entrar) parecía una advertencia
+      de error más que un campo activo — se suaviza a un tono intermedio.
+   2) los campos se veían todos idénticos entre sí sin nada que los separe del fondo — se les sube
+      un poco el contraste del borde para que se noten mejor como piezas separadas.
+   3) más espacio entre campos, para que respire más y no se sienta tan apretado/frío. */
+.auth.v2 .input { border-color: color-mix(in srgb, var(--text) 10%, var(--line)); }
+.auth.v2 .input:focus { border-color: color-mix(in srgb, var(--text) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
+.auth.v2 form .field { margin-top: 20px; }
+
+/* 4) la casilla de "He leído y acepto..." tenía esquinas casi rectas (la dibuja el navegador),
+   mientras que todo lo demás en la pantalla es muy redondeado — se reemplaza por una propia con
+   el mismo radio que el resto, y una marca de visto en vez de depender de accent-color. */
+.auth.v2 .consent-row input[type="checkbox"] {
+  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 2px 0 0; flex: none;
+  border: 1.5px solid var(--line); border-radius: 6px; background: var(--bg); position: relative; cursor: pointer;
+}
+.auth.v2 .consent-row input[type="checkbox"]:checked { background: var(--text); border-color: var(--text); }
+.auth.v2 .consent-row input[type="checkbox"]:checked::after {
+  content: ''; position: absolute; left: 50%; top: 45%; width: 5px; height: 9px;
+  border: solid var(--bg); border-width: 0 2px 2px 0; transform: translate(-50%, -55%) rotate(45deg);
+}
 
 .auth.v2 .auth-card { background: var(--surface); border-radius: 24px; border: 1px solid var(--line-soft);
   box-shadow: none; padding: 24px 20px 22px; }

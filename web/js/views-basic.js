@@ -49,11 +49,15 @@ export function authView(root, mode) {
       : '';
   };
   daySel.onchange = monthSel.onchange = yearSel.onchange = syncBirth;
+  // Cada lista va envuelta en su propio div (13-dic, "las flechitas son las del navegador por
+  // defecto"): así se le puede quitar la flecha nativa a cada <select> y dibujar una propia con
+  // el mismo trazo que el resto de los íconos de la app, en vez de la que pone el navegador.
+  const datePartWrap = (sel) => h('div', { class: 'date-part-wrap' }, sel);
   const birthField = h(
     'div',
     { class: 'field' },
     h('span', null, 'Fecha de nacimiento'),
-    h('div', { class: 'date-parts' }, daySel, monthSel, yearSel),
+    h('div', { class: 'date-parts' }, datePartWrap(daySel), datePartWrap(monthSel), datePartWrap(yearSel)),
     birth,
   );
 
