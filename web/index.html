@@ -20,20 +20,19 @@
 <link rel="stylesheet" href="/css/app.css">
 <script src="/js/theme-boot.js"></script>
 <style>
-  /* Intro/splash (12-dic): rehecha para seguir la misma identidad final ya aprobada en
-     login/registro y en el icono de la app (fondo oscuro con un brillo rojo/rosa arriba-izquierda
-     y uno turquesa/cian abajo-derecha, estrella blanca lisa) en vez del fondo morado/azul que
-     quedó de una pasada anterior y ya no combina con nada más de la app. Se conserva la esencia de
-     la animación original (cada punta de la estrella entra volando desde su propio lado, una tras
-     otra) — solo cambian los colores y, al final, en vez del punto oscuro central que ya no existe
-     en la estrella aprobada, toda la marca da un pequeño "asentón" (rebote) para cerrar el mismo
-     momento de llegada. */
+  /* Intro/splash (13-dic): el rojo/rosa y turquesa/cian de aquí eran EXACTAMENTE los mismos que
+     se quitaron de login/registro por pedido de la persona (eran los colores de marca de
+     TikTok, "muy fuertes") — pero esta pantalla vive en index.html, aparte de app.css, así que se
+     quedó sin tocar: cada vez que se abre la app parpadean esos colores viejos un instante antes
+     de que aparezca la pantalla nueva en blanco/negro. Se lleva a la misma identidad: sin color,
+     solo blanco. La animación (cada punta entra volando desde su lado, luego el asentón/rebote)
+     se deja exactamente igual — es la parte que sí gustó. */
   #splash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #0B0B10; overflow: hidden; }
   #splash.hide { pointer-events: none; }
   #splash .s-glow { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(80px); pointer-events: none; }
-  #splash .s-glow.g1 { background: #FE2C55; opacity: .35; top: -14vmax; left: -14vmax; }
-  #splash .s-glow.g2 { background: #2DCCD3; opacity: .30; bottom: -16vmax; right: -16vmax; }
-  #splash .s-mark { width: 120px; height: 120px; position: relative; z-index: 1; filter: drop-shadow(0 0 22px rgba(254,44,85,.35)) drop-shadow(0 0 22px rgba(45,204,211,.25)); animation: sSettle 260ms cubic-bezier(.3,1.6,.4,1) forwards; animation-delay: 560ms; }
+  #splash .s-glow.g1 { background: #fff; opacity: .08; top: -14vmax; left: -14vmax; }
+  #splash .s-glow.g2 { background: #fff; opacity: .06; bottom: -16vmax; right: -16vmax; }
+  #splash .s-mark { width: 120px; height: 120px; position: relative; z-index: 1; filter: drop-shadow(0 0 16px rgba(255,255,255,.3)); animation: sSettle 260ms cubic-bezier(.3,1.6,.4,1) forwards; animation-delay: 560ms; }
   #splash svg { width: 100%; height: 100%; overflow: visible; display: block; }
   #splash .s-blade { opacity: 0; transform-box: fill-box; transform-origin: center; }
   #splash .s-top    { animation: sIn1 520ms cubic-bezier(.22,.75,.2,1) forwards; animation-delay: 0ms; }
