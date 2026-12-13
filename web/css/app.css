@@ -2956,3 +2956,16 @@ a.soc:hover b { color: var(--accent-text); }
 /* acciones del perfil propio: dos botones iguales ("Editar perfil" / "Compartir"); antes el
    segundo hueco era "Salir", mucho más chico — ahora esa opción vive en los ajustes de abajo. */
 .prof-actions.symmetric .btn { flex: 1 1 0; }
+
+/* ---------- Perfil: pestañas y cuadrícula estilo Instagram (13-dic, "que el perfil se vea como IG") ---------- */
+/* Pestañas solo con icono (antes icono+texto en una píldora segmentada, pasada del 29-nov) y
+   cuadrícula de fotos en cuadrados perfectos, pegada de borde a borde y sin esquinas redondeadas —
+   como la cuadrícula real de Instagram, en vez de los tiles redondeados con espacio alrededor. */
+.ptabs { margin: 0; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
+.ptabs button { border-radius: 0; min-height: 50px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.ptabs button[aria-selected="true"] { background: none; color: var(--text); border-bottom-color: var(--text); }
+.ptabs button svg { width: 24px; height: 24px; }
+.psec > .pgrid:first-child { border-top: 0; padding-top: 0; }
+.pgrid { gap: 1px; padding: 0; }
+.gitem { border-radius: 0; aspect-ratio: 1 / 1; }
+.gitem.txt { border-radius: 0; }

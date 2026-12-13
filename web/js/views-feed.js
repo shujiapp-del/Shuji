@@ -853,7 +853,9 @@ export function postsSection(user, self) {
   const empty = h('div', { class: 'pempty', hidden: true });
   box.append(self ? tabsEl : null, grid, empty, moreBtn);
 
-  const paintTabs = () => tabsEl.replaceChildren(...[['posts', 'Publicaciones', 'grid'], ['saved', 'Guardados', 'bookmark']].map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 20), label)));
+  // Pestañas solo con icono, como Instagram (antes icono + texto) — el texto queda en aria-label
+  // para quien usa lector de pantalla.
+  const paintTabs = () => tabsEl.replaceChildren(...[['posts', 'Publicaciones', 'grid'], ['saved', 'Guardados', 'bookmark']].map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
   async function load(more) {
     try {
       const path = tab === 'saved' ? '/api/saved' : `/api/users/${enc(user.username)}/posts${more && next != null ? `?offset=${next}` : ''}`;
