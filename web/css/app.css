@@ -2928,12 +2928,11 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 form .field { margin-top: 16px; }
 .auth.v2 .btn.primary.block { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 14px; }
 
-/* Séptimo ajuste (13-dic, "un único toque de color de marca"): todo lo demás se queda en blanco y
-   negro, pero el botón principal usa el morado de marca (el mismo `--accent` del resto de la app,
-   incluido lo que la persona elija en ajustes si cambia de acento) — así hay un solo punto de
-   color, como hacen Instagram/WhatsApp/Spotify con su botón principal. */
-.auth.v2 .auth-card .btn.primary { background: linear-gradient(95deg, var(--accent-deep), var(--accent)); color: #fff; box-shadow: 0 14px 28px -10px color-mix(in srgb, var(--accent) 45%, transparent); }
-.auth.v2 .auth-card .btn.primary:hover { filter: brightness(1.06); }
+/* Octavo ajuste (13-dic): se probó el morado de marca solo en el botón y no convenció — "se veía
+   mejor con el blanco". Vuelve al botón sólido blanco/negro (var(--text)/var(--bg)) de antes, sin
+   ningún color en toda la pantalla. */
+.auth.v2 .auth-card .btn.primary { background: var(--text); color: var(--bg); box-shadow: none; }
+.auth.v2 .auth-card .btn.primary:hover { background: var(--text); filter: brightness(.92); }
 .auth.v2 .auth-card .btn.primary:active { transform: scale(.97); }
 
 .auth.v2 .switch-mode { text-align: center; margin-top: 18px; font-size: 14px; color: var(--muted); }
