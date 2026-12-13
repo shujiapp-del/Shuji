@@ -2866,7 +2866,16 @@ a.soc:hover b { color: var(--accent-text); }
    son blanco en oscuro y negro en claro): el halo detrás del logo, el subrayado, la pestaña activa
    y el botón quedan en blanco sobre oscuro (o negro sobre claro), sin matiz de color. La estrella
    y las animaciones (pulso, rebote del botón) se dejan intactas: eso sí gustó. */
-.auth.v2 { background: var(--bg); overflow: hidden; }
+/* BUG ENCONTRADO Y ARREGLADO (13-dic, "no deja bajar" que venía de varios cambios atrás): este
+   `overflow: hidden` se puso para recortar los brillos de esquina (`.auth-glow`) y que no
+   generaran scroll de sobra. Esos brillos ya se quitaron del todo en un ajuste posterior, pero
+   el `overflow: hidden` se quedó — y como `.auth.v2` es el mismo contenedor que tiene el scroll
+   real de toda la pantalla (`.auth { overflow-y: auto }`, arriba), esta regla con más
+   especificidad lo ganaba y bloqueaba TODO el scroll en cuanto el formulario de registro (con
+   nombre + usuario + contraseña + fecha + términos + botón) era más alto que la pantalla —
+   exactamente el bug de "no deja bajar" que no se había podido reproducir antes. Confirmado con
+   medidas reales: scrollHeight 867px contra 600px de alto de pantalla, sin poder bajar nada. */
+.auth.v2 { background: var(--bg); overflow-x: hidden; overflow-y: auto; }
 .auth.v2 .blob { display: none; }
 /* Tercer ajuste (13-dic, "quiero un diseño oscuro como IG"): se quitan del todo los brillos de
    esquina y el halo detrás de la estrella — eran justo lo que hacía que "brillara tanto" y se
