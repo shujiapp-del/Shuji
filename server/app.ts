@@ -248,6 +248,23 @@ export function openDb(path: string): Database {
       pinned INTEGER NOT NULL DEFAULT 0,
       created_at INTEGER NOT NULL
     );
+    -- Fase 0 de la auditoría de escalabilidad (14-dic): antes de tocar nada del núcleo, medir qué
+    -- rutas fallan y cuáles van lentas de verdad, en vez de adivinar. Se consulta con
+    -- "bun server/metrics.ts" (igual que "bun server/errores.ts" ya hacía con los errores del navegador).
+    CREATE TABLE IF NOT EXISTS server_errors (
+      id INTEGER PRIMARY KEY,
+      message TEXT NOT NULL,
+      route TEXT NOT NULL DEFAULT '',
+      created_at INTEGER NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS slow_requests (
+      id INTEGER PRIMARY KEY,
+      route TEXT NOT NULL,
+      method TEXT NOT NULL,
+      ms INTEGER NOT NULL,
+      status INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
     CREATE INDEX IF NOT EXISTS idx_reports_target ON reports (target_id, status);
     CREATE INDEX IF NOT EXISTS idx_visits_profile ON profile_visits (profile_id, last_at);
     CREATE TABLE IF NOT EXISTS sessions (
@@ -1870,6 +1887,22 @@ export function createApp(opts: AppOptions) {
   }
 
   // ---------- servidor ----------
+  // Fase 0 de la auditoría de escalabilidad (14-dic): medir antes de tocar nada del núcleo. Quita
+  // los identificadores de la ruta para que /api/posts/123 y /api/posts/456 se agrupen juntos
+  // (mismo criterio que ya usaba /api/errors para los errores del navegador).
+  const anonRoute = (p: string) => p.replace(/\/[^/#?]*\d[^/#?]*/g, "/…");
+  const SLOW_MS = 150;
+  const logSlow = (method: string, path: string, ms: number, status: number) => {
+    if (ms < SLOW_MS) return;
+    db.query("INSERT INTO slow_requests (route, method, ms, status, created_at) VALUES (?, ?, ?, ?, ?)").run(anonRoute(path), method, Math.round(ms), status, Date.now());
+    db.query("DELETE FROM slow_requests WHERE id <= (SELECT MAX(id) FROM slow_requests) - 2000").run();
+  };
+  const logServerError = (e: unknown, path: string) => {
+    try {
+      db.query("INSERT INTO server_errors (message, route, created_at) VALUES (?, ?, ?)").run(String(e instanceof Error ? e.message : e).slice(0, 300), anonRoute(path), Date.now());
+      db.query("DELETE FROM server_errors WHERE id <= (SELECT MAX(id) FROM server_errors) - 2000").run();
+    } catch { /* el propio registro de errores nunca debe tirar abajo la petición */ }
+  };
   const BIG_UPLOADS: [string, RegExp][] = [
     ["PUT", /^\/api\/posts$/],
     ["PUT", /^\/api\/stories\/video$/],
@@ -1906,7 +1939,9 @@ export function createApp(opts: AppOptions) {
             if (!m || (r.method !== method && !(method === "HEAD" && r.method === "GET"))) continue;
             const me = r.auth ? authUser(req) : null;
             if (r.auth && !me) throw new HttpError(401, "Inicia sesión para continuar");
+            const started = performance.now();
             const res = await r.fn({ req, url, me: me as Row, params: m.slice(1), server: srv });
+            logSlow(method, url.pathname, performance.now() - started, res.status);
             if (method === "HEAD") return new Response(null, { status: res.status, headers: res.headers });
             return res;
           }
@@ -1917,6 +1952,7 @@ export function createApp(opts: AppOptions) {
       } catch (e) {
         if (e instanceof HttpError) return json({ error: e.message }, e.status);
         console.error(e);
+        logServerError(e, url.pathname);
         return json({ error: "Algo salió mal" }, 500);
       }
     },

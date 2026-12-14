@@ -8,6 +8,7 @@
     "dev": "bun --watch server/index.ts",
     "seed": "bun server/seed.ts",
     "test": "bun test",
-    "errores": "bun server/errores.ts"
+    "errores": "bun server/errores.ts",
+    "metrics": "bun server/metrics.ts"
   }
 }
