@@ -7,7 +7,9 @@ import { parseMentions } from "./stories";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
-export const POST_AUDIENCES = ["everyone", "followers", "close"];
+// "only_me" (Solo yo) es audiencia válida desde la edición/publicación nivel Instagram (dic-2026):
+// una publicación que solo ve quien la hizo, como un borrador guardado en el feed de nadie más.
+export const POST_AUDIENCES = ["everyone", "followers", "close", "only_me"];
 export const SHARE_RE = /^:post:(\d{1,12}):$/;
 const IMAGE_MAX_BYTES = 1_500_000;
 const IMAGE_MAX_PX = 4096;
@@ -15,10 +17,13 @@ export const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
 const TEXT_MAX = 280;
 const CAPTION_MAX = 300;
 const COMMENT_MAX = 300;
+const LOCATION_MAX = 80;
 const HIDE_AT = 3;
 const PAGE = 8;
 const MAX_FOLLOWING = 5000;
 const MAX_MENTIONS = 5;
+const MAX_TAGS = 20;
+const MAX_PINNED = 3;
 const LINK_RE = /(https?:\/\/|www\.)/i;
 /** #etiqueta dentro de un pie de foto: letras, números y guion bajo, 2 a 30 caracteres, sin tilde para que
  *  "#música" y "#musica" no se separen en dos etiquetas distintas (se guardan siempre sin tildes). */
@@ -86,9 +91,19 @@ export function createPostsSchema(db: Database) {
     CREATE TABLE IF NOT EXISTS post_saves (
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL,
       created_at INTEGER NOT NULL,
       PRIMARY KEY (post_id, user_id)
     );
+    -- Carpetas privadas para organizar lo guardado (estilo Pinterest/Instagram). Sin carpeta
+    -- (collection_id NULL en post_saves), el guardado va a la lista general "Guardados".
+    CREATE TABLE IF NOT EXISTS collections (
+      id INTEGER PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      name TEXT NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_collections_user ON collections (user_id, created_at);
     CREATE TABLE IF NOT EXISTS post_views (
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -148,7 +163,24 @@ export function createPostsSchema(db: Database) {
       PRIMARY KEY (post_id, tag)
     );
     CREATE INDEX IF NOT EXISTS idx_post_hashtags_tag ON post_hashtags (tag, post_id);
+    -- Personas etiquetadas en la publicación (distinto de @mencionar en el pie: esto es una lista
+    -- aparte de colaboradores/personas que salen en la foto, como "Etiquetar personas" en Instagram).
+    CREATE TABLE IF NOT EXISTS post_tags (
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (post_id, user_id)
+    );
   `);
+  // Edición desde el perfil nivel Instagram (dic-2026): ubicación, fijar hasta 3 en el perfil,
+  // archivar (ocultar del perfil sin borrar) y una marca de "Editado" cuando cambia el contenido.
+  const cols = (db.query("PRAGMA table_info(posts)").all() as Row[]).map((c) => c.name);
+  if (!cols.includes("location")) db.exec("ALTER TABLE posts ADD COLUMN location TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("archived")) db.exec("ALTER TABLE posts ADD COLUMN archived INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("pinned_at")) db.exec("ALTER TABLE posts ADD COLUMN pinned_at INTEGER");
+  if (!cols.includes("edited_at")) db.exec("ALTER TABLE posts ADD COLUMN edited_at INTEGER");
+  if (!cols.includes("pinned_comment_id")) db.exec("ALTER TABLE posts ADD COLUMN pinned_comment_id INTEGER REFERENCES comments(id) ON DELETE SET NULL");
+  const saveCols = (db.query("PRAGMA table_info(post_saves)").all() as Row[]).map((c) => c.name);
+  if (!saveCols.includes("collection_id")) db.exec("ALTER TABLE post_saves ADD COLUMN collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL");
 }
 
 /** ¿Parece un vídeo MP4/MOV o WebM de verdad? (no basta con lo que diga la cabecera) */
@@ -210,7 +242,7 @@ export function registerPosts(c: PostsContext) {
   /** Quién puede ver una publicación: la persona, o quien no tiene bloqueos y cumple la audiencia. Lo denunciado y oculto solo lo ve su autor. */
   function canSee(p: Row, me: Row): boolean {
     if (p.user_id === me.id) return true;
-    if (p.hidden) return false;
+    if (p.hidden || p.archived || p.audience === "only_me") return false;
     const owner = c.userById(p.user_id);
     if (!owner || c.blockedEither(owner.id, me.id)) return false;
     const follows = iFollow(me.id, owner.id);
@@ -250,6 +282,28 @@ export function registerPosts(c: PostsContext) {
     for (const tag of parseHashtags(caption)) db.query("INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)").run(p.id, tag);
   }
 
+  /** Personas etiquetadas (lista aparte del pie de foto): valida, quita duplicados/bloqueos y
+   *  devuelve si la lista final cambió de verdad respecto a la que había, para la marca "Editado". */
+  function setTaggedUsers(p: Row, me: Row, usernames: string[]): boolean {
+    const before = new Set((db.query("SELECT user_id FROM post_tags WHERE post_id = ?").all(p.id) as Row[]).map((r) => r.user_id as number));
+    const ids: number[] = [];
+    for (const name of usernames) {
+      if (ids.length >= MAX_TAGS) break;
+      const u = c.userByName(name);
+      if (!u || u.id === me.id || c.blockedEither(me.id, u.id) || ids.includes(u.id)) continue;
+      ids.push(u.id);
+    }
+    const after = new Set(ids);
+    const changed = before.size !== after.size || [...before].some((id) => !after.has(id));
+    if (!changed) return false;
+    db.query("DELETE FROM post_tags WHERE post_id = ?").run(p.id);
+    for (const id of ids) {
+      db.query("INSERT OR IGNORE INTO post_tags (post_id, user_id) VALUES (?, ?)").run(p.id, id);
+      if (id !== p.user_id) c.push(id, { t: "posttag", post: p.id, from: { username: me.username, name: me.name } });
+    }
+    return true;
+  }
+
   function view(p: Row, me: Row, repostedBy: Row | null = null) {
     const owner = c.userById(p.user_id)!;
     const mentions = (db.query("SELECT user_id FROM post_mentions WHERE post_id = ?").all(p.id) as Row[])
@@ -257,6 +311,10 @@ export function registerPosts(c: PostsContext) {
       .filter((u): u is Row => !!u && !c.blockedEither(u.id, me.id))
       .map((u) => u.username as string);
     const hashtags = (db.query("SELECT tag FROM post_hashtags WHERE post_id = ?").all(p.id) as Row[]).map((r) => r.tag as string);
+    const taggedUsers = (db.query("SELECT user_id FROM post_tags WHERE post_id = ?").all(p.id) as Row[])
+      .map((r) => c.userById(r.user_id))
+      .filter((u): u is Row => !!u && !c.blockedEither(u.id, me.id))
+      .map((u) => c.publicUser(u, me));
     return {
       id: p.id,
       user: c.publicUser(owner, me),
@@ -267,15 +325,21 @@ export function registerPosts(c: PostsContext) {
       caption: p.caption,
       mentions,
       hashtags,
+      location: p.location || "",
+      taggedUsers,
       audience: p.audience,
       commentsOn: p.comments_on === 1,
       hideReacts: p.hide_likes === 1,
       reactions: reactionSummary(p.id, me, p.user_id, p.hide_likes === 1),
       comments: p.comments_on === 1 ? num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) : 0,
       saved: !!db.query("SELECT 1 FROM post_saves WHERE post_id = ? AND user_id = ?").get(p.id, me.id),
+      savedCollectionId: (db.query("SELECT collection_id FROM post_saves WHERE post_id = ? AND user_id = ?").get(p.id, me.id) as Row | null)?.collection_id ?? null,
       following: owner.id === me.id ? null : iFollow(me.id, owner.id),
       mine: owner.id === me.id,
       hidden: p.hidden === 1,
+      archived: p.archived === 1,
+      pinned: p.pinned_at != null,
+      edited: p.edited_at != null,
       at: p.created_at,
       reposts: num("SELECT COUNT(*) AS n FROM post_reposts WHERE post_id = ?", p.id),
       reposted: owner.id === me.id ? false : !!db.query("SELECT 1 FROM post_reposts WHERE post_id = ? AND user_id = ?").get(p.id, me.id),
@@ -329,15 +393,18 @@ export function registerPosts(c: PostsContext) {
     const kind = url.searchParams.get("kind");
     if (kind !== "image" && kind !== "video" && kind !== "text") throw new HttpError(400, "Elige qué publicar: texto, foto o vídeo");
     const caption0 = c.text(url.searchParams.get("caption") ?? "", CAPTION_MAX);
+    const location0 = c.text(url.searchParams.get("location") ?? "", LOCATION_MAX);
+    const taggedUsernames0 = (url.searchParams.get("tags") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     // publicación de solo texto (estilo X): sin archivo
     if (kind === "text") {
       if (!caption0) throw new HttpError(400, "Escribe algo para publicar");
       if (caption0.length > TEXT_MAX) throw new HttpError(400, `Una publicación de texto puede tener hasta ${TEXT_MAX} caracteres`);
       const audience0 = url.searchParams.get("audience") ?? "everyone";
       if (!POST_AUDIENCES.includes(audience0)) throw new HttpError(400, "Audiencia no válida");
-      const r0 = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, created_at) VALUES (?, 'text', ?, ?, ?, ?, '', 0, 0, ?)").run(me.id, caption0, audience0, url.searchParams.get("comments") === "off" ? 0 : 1, url.searchParams.get("hidereacts") === "1" ? 1 : 0, Date.now());
+      const r0 = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (?, 'text', ?, ?, ?, ?, '', 0, 0, ?, ?)").run(me.id, caption0, audience0, url.searchParams.get("comments") === "off" ? 0 : 1, url.searchParams.get("hidereacts") === "1" ? 1 : 0, location0, Date.now());
       const made0 = postById(Number(r0.lastInsertRowid))!;
       saveMentionsAndTags(made0, me, caption0);
+      setTaggedUsers(made0, me, taggedUsernames0);
       return json({ post: view(made0, me) }, 201);
     }
     const len = Number(req.headers.get("content-length") ?? 0);
@@ -364,7 +431,7 @@ export function registerPosts(c: PostsContext) {
       w = Math.max(0, Math.min(4096, Math.floor(Number(url.searchParams.get("w") ?? 0)) || 0));
       h = Math.max(0, Math.min(4096, Math.floor(Number(url.searchParams.get("h") ?? 0)) || 0));
     }
-    const r = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, Date.now());
+    const r = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, location0, Date.now());
     const id = Number(r.lastInsertRowid);
     try {
       if (kind === "image") db.query("INSERT INTO post_images (post_id, data) VALUES (?, ?)").run(id, bytes);
@@ -372,6 +439,7 @@ export function registerPosts(c: PostsContext) {
     } catch (e) { db.query("DELETE FROM posts WHERE id = ?").run(id); throw e; }
     const made = postById(id)!;
     saveMentionsAndTags(made, me, caption);
+    setTaggedUsers(made, me, taggedUsernames0);
     return json({ post: view(made, me) }, 201);
   });
 
@@ -393,6 +461,23 @@ export function registerPosts(c: PostsContext) {
     const p = postById(Number(params[0]));
     if (!p || !canSee(p, me)) throw new HttpError(404, "Esta publicación no está disponible");
     return json({ post: view(p, me) });
+  });
+
+  /** Estadísticas básicas de alcance (solo quien la publicó): nada inventado, solo lo que ya se
+   *  cuenta de verdad en la base de datos — vistas de personas distintas, reacciones, comentarios,
+   *  veces compartida (repost) y veces guardada. */
+  route("GET", "/api/posts/:id/stats", true, ({ params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    return json({
+      stats: {
+        views: num("SELECT COUNT(*) AS n FROM post_views WHERE post_id = ?", p.id),
+        reactions: num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id),
+        comments: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id),
+        reposts: num("SELECT COUNT(*) AS n FROM post_reposts WHERE post_id = ?", p.id),
+        saves: num("SELECT COUNT(*) AS n FROM post_saves WHERE post_id = ?", p.id),
+      },
+    });
   });
 
   route("DELETE", "/api/posts/:id", true, ({ params, me }) => {
@@ -424,15 +509,25 @@ export function registerPosts(c: PostsContext) {
     return json({ post: view(postById(p.id)!, me) });
   });
 
-  /** Cambiar pie, audiencia o comentarios de una publicación propia. */
+  /** Cambiar pie, ubicación, personas etiquetadas, audiencia o comentarios de una publicación propia.
+   *  Solo cambiar el pie, la ubicación o a quién se etiqueta deja la marca "Editado" (igual que
+   *  Instagram): cambiar la audiencia o los interruptores de comentarios/reacciones no es "editar
+   *  el contenido", así que esos no la activan. */
   route("PATCH", "/api/posts/:id", true, async ({ req, params, me }) => {
     const p = postById(Number(params[0]));
     if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
     const b = await c.body(req);
+    let contentChanged = false;
     if (typeof b.caption === "string") {
       const caption = c.text(b.caption, CAPTION_MAX);
-      db.query("UPDATE posts SET caption = ? WHERE id = ?").run(caption, p.id);
-      saveMentionsAndTags(p, me, caption);
+      if (caption !== p.caption) { db.query("UPDATE posts SET caption = ? WHERE id = ?").run(caption, p.id); saveMentionsAndTags(p, me, caption); contentChanged = true; }
+    }
+    if (typeof b.location === "string") {
+      const location = c.text(b.location, LOCATION_MAX);
+      if (location !== (p.location ?? "")) { db.query("UPDATE posts SET location = ? WHERE id = ?").run(location, p.id); contentChanged = true; }
+    }
+    if (Array.isArray(b.taggedUsernames)) {
+      if (setTaggedUsers(p, me, b.taggedUsernames.filter((x: unknown) => typeof x === "string"))) contentChanged = true;
     }
     if (b.audience !== undefined) {
       if (!POST_AUDIENCES.includes(b.audience)) throw new HttpError(400, "Audiencia no válida");
@@ -440,6 +535,33 @@ export function registerPosts(c: PostsContext) {
     }
     if (typeof b.hideReacts === "boolean") db.query("UPDATE posts SET hide_likes = ? WHERE id = ?").run(b.hideReacts ? 1 : 0, p.id);
     if (typeof b.commentsOn === "boolean") db.query("UPDATE posts SET comments_on = ? WHERE id = ?").run(b.commentsOn ? 1 : 0, p.id);
+    if (contentChanged) db.query("UPDATE posts SET edited_at = ? WHERE id = ?").run(Date.now(), p.id);
+    return json({ post: view(postById(p.id)!, me) });
+  });
+
+  /** Fijar hasta 3 publicaciones en lo alto del perfil (como Instagram). Una archivada no se puede fijar. */
+  route("POST", "/api/posts/:id/pin", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    const b = await c.body(req);
+    if (typeof b.on !== "boolean") throw new HttpError(400, "Valor no válido");
+    if (b.on) {
+      if (p.archived) throw new HttpError(400, "No se puede fijar una publicación archivada");
+      const pinned = num("SELECT COUNT(*) AS n FROM posts WHERE user_id = ? AND pinned_at IS NOT NULL", me.id);
+      if (pinned >= MAX_PINNED && !p.pinned_at) throw new HttpError(400, `Ya tienes ${MAX_PINNED} publicaciones fijadas. Quita una antes de fijar otra.`);
+      db.query("UPDATE posts SET pinned_at = ? WHERE id = ?").run(Date.now(), p.id);
+    } else db.query("UPDATE posts SET pinned_at = NULL WHERE id = ?").run(p.id);
+    return json({ post: view(postById(p.id)!, me) });
+  });
+
+  /** Archivar: deja de verse en el perfil (ni en la cuadrícula de nadie, ni en el feed) sin borrarse;
+   *  solo quien la publicó puede volver a verla y desarchivarla. Se desfija sola al archivar. */
+  route("POST", "/api/posts/:id/archive", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    const b = await c.body(req);
+    if (typeof b.on !== "boolean") throw new HttpError(400, "Valor no válido");
+    db.query("UPDATE posts SET archived = ?, pinned_at = CASE WHEN ? THEN NULL ELSE pinned_at END WHERE id = ?").run(b.on ? 1 : 0, b.on ? 1 : 0, p.id);
     return json({ post: view(postById(p.id)!, me) });
   });
 
@@ -458,14 +580,14 @@ export function registerPosts(c: PostsContext) {
       // (repost) aunque no sigas a quien las publicó — igual que un retweet en el inicio de
       // Twitter. Si una publicación llega por las dos vías, manda la más reciente de las dos: casi
       // siempre el repost, que es justo lo que la hace sentir "nueva" otra vez en el feed.
-      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
+      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
       const repostRows = db.query(`SELECT pr.post_id AS post_id, pr.user_id AS reposter_id, pr.created_at AS repost_at FROM post_reposts pr WHERE pr.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY pr.created_at DESC LIMIT 300`).all(me.id) as Row[];
       const byId = new Map<number, { p: Row; at: number; by: Row | null }>();
       for (const p of organic) byId.set(p.id, { p, at: p.created_at, by: null });
       for (const r of repostRows) {
         if (notInterested.has(r.post_id as number)) continue;
         const p = postById(r.post_id as number);
-        if (!p || !canSee(p, me)) continue;
+        if (!p || p.archived || !canSee(p, me)) continue;
         const existing = byId.get(p.id);
         if (!existing || (r.repost_at as number) > existing.at) byId.set(p.id, { p, at: r.repost_at as number, by: c.userById(r.reposter_id as number) });
       }
@@ -474,7 +596,7 @@ export function registerPosts(c: PostsContext) {
       repostedBy = new Map(merged.map((x) => [x.p.id, x.by]));
     } else {
       const seen = new Set((db.query("SELECT post_id FROM post_views WHERE user_id = ?").all(me.id) as Row[]).map((r) => r.post_id as number));
-      const cand = (db.query("SELECT * FROM posts WHERE hidden = 0 AND audience = 'everyone' AND user_id != ? AND created_at > ? ORDER BY id DESC LIMIT 300").all(me.id, now - 30 * DAY) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
+      const cand = (db.query("SELECT * FROM posts WHERE hidden = 0 AND archived = 0 AND audience = 'everyone' AND user_id != ? AND created_at > ? ORDER BY id DESC LIMIT 300").all(me.id, now - 30 * DAY) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
       const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) }));
       scored.sort((a, b) => b.s - a.s || b.p.id - a.p.id);
       list = scored.map((x) => x.p);
@@ -483,11 +605,20 @@ export function registerPosts(c: PostsContext) {
     return json({ posts: page.map((p) => view(p, me, repostedBy?.get(p.id) ?? null)), next: offset + PAGE < list.length ? offset + PAGE : null, tab });
   });
 
+  // Lo fijado (hasta 3) va siempre primero, como en Instagram; lo archivado nunca aparece aquí (solo
+  // en "/api/archived-posts", y solo para quien lo publicó).
   route("GET", "/api/users/:username/posts", true, ({ params, url, me }) => {
     const u = c.userByName(decodeURIComponent(params[0]));
     if (!u || (u.id !== me.id && c.blockedEither(u.id, me.id))) return json({ posts: [], next: null });
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
-    const all = (db.query("SELECT * FROM posts WHERE user_id = ? ORDER BY id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    const all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    return json({ posts: all.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < all.length ? offset + 18 : null });
+  });
+
+  /** Publicaciones archivadas: solo quien las publicó puede verlas (para desarchivarlas). */
+  route("GET", "/api/archived-posts", true, ({ url, me }) => {
+    const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
+    const all = db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 1 ORDER BY id DESC").all(me.id) as Row[];
     return json({ posts: all.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < all.length ? offset + 18 : null });
   });
 
@@ -517,9 +648,15 @@ export function registerPosts(c: PostsContext) {
     return json({ tag, posts: all.slice(offset, offset + PAGE).map((p) => view(p, me)), next: offset + PAGE < all.length ? offset + PAGE : null });
   });
 
-  route("GET", "/api/saved", true, ({ me }) => {
-    const rows = (db.query("SELECT p.* FROM post_saves s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? ORDER BY s.created_at DESC LIMIT 100").all(me.id) as Row[]).filter((p) => canSee(p, me));
-    return json({ posts: rows.map((p) => view(p, me)) });
+  /** "Guardados": sin ?collection=, la lista general (solo lo que no está en ninguna carpeta); con
+   *  ?collection=<id>, el contenido de esa carpeta. */
+  route("GET", "/api/saved", true, ({ url, me }) => {
+    const col = url.searchParams.get("collection");
+    const sql = col
+      ? "SELECT p.* FROM post_saves s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? AND s.collection_id = ? ORDER BY s.created_at DESC LIMIT 100"
+      : "SELECT p.* FROM post_saves s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? AND s.collection_id IS NULL ORDER BY s.created_at DESC LIMIT 100";
+    const rows = (col ? db.query(sql).all(me.id, Number(col)) : db.query(sql).all(me.id)) as Row[];
+    return json({ posts: rows.filter((p) => canSee(p, me)).map((p) => view(p, me)) });
   });
 
   // ---------- guardar, vistas ----------
@@ -535,7 +672,55 @@ export function registerPosts(c: PostsContext) {
     } else db.query(`DELETE FROM ${table} WHERE post_id = ? AND user_id = ?`).run(p.id, me.id);
     return json({ on: b.on, count: num(`SELECT COUNT(*) AS n FROM ${table} WHERE post_id = ?`, p.id) });
   };
-  route("POST", "/api/posts/:id/save", true, toggle("post_saves"));
+  /** Guardar (o quitar) una publicación, con carpeta opcional. Guardar de nuevo algo ya guardado solo
+   *  cambia su carpeta (no hace falta quitarlo primero para moverlo de una a otra). */
+  route("POST", "/api/posts/:id/save", true, async ({ req, params, me }) => {
+    if (!likeLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const p = postById(Number(params[0]));
+    if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
+    const b = await c.body(req);
+    if (typeof b.on !== "boolean") throw new HttpError(400, "Valor no válido");
+    let collectionId: number | null = null;
+    if (b.on) {
+      if (b.collectionId !== undefined && b.collectionId !== null) {
+        const col = db.query("SELECT * FROM collections WHERE id = ? AND user_id = ?").get(Number(b.collectionId), me.id) as Row | null;
+        if (!col) throw new HttpError(404, "No encontramos esa colección");
+        collectionId = col.id as number;
+      }
+      db.query("INSERT INTO post_saves (post_id, user_id, collection_id, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(post_id, user_id) DO UPDATE SET collection_id = excluded.collection_id").run(p.id, me.id, collectionId, Date.now());
+    } else db.query("DELETE FROM post_saves WHERE post_id = ? AND user_id = ?").run(p.id, me.id);
+    return json({ on: b.on, count: num("SELECT COUNT(*) AS n FROM post_saves WHERE post_id = ?", p.id) });
+  });
+
+  // ---------- colecciones (carpetas de "Guardados") ----------
+  route("GET", "/api/collections", true, ({ me }) => {
+    const rows = db.query("SELECT * FROM collections WHERE user_id = ? ORDER BY created_at DESC").all(me.id) as Row[];
+    return json({ collections: rows.map((r) => ({ id: r.id, name: r.name, count: num("SELECT COUNT(*) AS n FROM post_saves WHERE collection_id = ?", r.id) })) });
+  });
+  route("POST", "/api/collections", true, async ({ req, me }) => {
+    const b = await c.body(req);
+    const name = c.text(b.name, 40);
+    if (!name) throw new HttpError(400, "Ponle un nombre a la colección");
+    if (num("SELECT COUNT(*) AS n FROM collections WHERE user_id = ?", me.id) >= 50) throw new HttpError(400, "Ya tienes 50 colecciones, el máximo");
+    const r = db.query("INSERT INTO collections (user_id, name, created_at) VALUES (?, ?, ?)").run(me.id, name, Date.now());
+    return json({ collection: { id: Number(r.lastInsertRowid), name, count: 0 } }, 201);
+  });
+  route("PATCH", "/api/collections/:id", true, async ({ req, params, me }) => {
+    const col = db.query("SELECT * FROM collections WHERE id = ? AND user_id = ?").get(Number(params[0]), me.id) as Row | null;
+    if (!col) throw new HttpError(404, "No encontramos esa colección");
+    const b = await c.body(req);
+    const name = c.text(b.name, 40);
+    if (!name) throw new HttpError(400, "Ponle un nombre a la colección");
+    db.query("UPDATE collections SET name = ? WHERE id = ?").run(name, col.id);
+    return json({ ok: true });
+  });
+  route("DELETE", "/api/collections/:id", true, ({ params, me }) => {
+    const col = db.query("SELECT * FROM collections WHERE id = ? AND user_id = ?").get(Number(params[0]), me.id) as Row | null;
+    if (!col) throw new HttpError(404, "No encontramos esa colección");
+    // se borra la carpeta, no lo guardado dentro: vuelve a la lista general "Guardados"
+    db.query("DELETE FROM collections WHERE id = ?").run(col.id);
+    return json({ ok: true });
+  });
 
   // ---------- repost: compartir la publicación de otra persona a tu propio feed, con tu crédito ----------
   // Distinto de "enviar a un chat" (openShare/sharedPostEl): esto la hace aparecer en el feed
@@ -612,8 +797,24 @@ export function registerPosts(c: PostsContext) {
       mine: r.user_id === me.id,
       canDelete: r.user_id === me.id || post.user_id === me.id,
       byAuthor: r.user_id === post.user_id,
+      likedByAuthor: r.user_id !== post.user_id && !!db.query("SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?").get(r.id, post.user_id),
+      pinned: post.pinned_comment_id === r.id,
     };
   };
+  /** Fijar el mejor comentario arriba del todo (uno solo, y solo de nivel superior — una respuesta no se puede fijar). */
+  route("POST", "/api/posts/:id/comments/:cid/pin", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    const b = await c.body(req);
+    if (typeof b.on !== "boolean") throw new HttpError(400, "Valor no válido");
+    if (b.on) {
+      const cm = db.query("SELECT * FROM comments WHERE id = ? AND post_id = ?").get(Number(params[1]), p.id) as Row | null;
+      if (!cm) throw new HttpError(404, "No encontramos ese comentario");
+      if (cm.parent_id) throw new HttpError(400, "Solo se puede fijar un comentario de nivel superior");
+      db.query("UPDATE posts SET pinned_comment_id = ? WHERE id = ?").run(cm.id, p.id);
+    } else db.query("UPDATE posts SET pinned_comment_id = NULL WHERE id = ?").run(p.id);
+    return json({ ok: true });
+  });
   route("GET", "/api/posts/:id/comments", true, ({ params, url, me }) => {
     const p = postById(Number(params[0]));
     if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
@@ -623,6 +824,11 @@ export function registerPosts(c: PostsContext) {
     if (url.searchParams.get("sort") === "top") {
       const top = list.filter((x) => !x.parentId).sort((a, b) => b.likes - a.likes || a.id - b.id);
       list = [...top, ...list.filter((x) => x.parentId)];
+    }
+    // el comentario fijado por el autor va siempre primero, gane quien gane por "me gusta" u orden
+    if (p.pinned_comment_id) {
+      const i = list.findIndex((x) => x.id === p.pinned_comment_id);
+      if (i > 0) list = [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
     }
     return json({ commentsOn: true, comments: list });
   });

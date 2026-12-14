@@ -2977,6 +2977,112 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
   });
 });
 
+describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archivar y estadísticas", () => {
+  const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+  const put = (c: ReturnType<typeof client>, q: string) => fetch(base + "/api/posts?" + q, { method: "PUT", headers: { "Content-Type": "application/octet-stream", cookie: c.cookie() }, body: PNG });
+  const publish = async (c: ReturnType<typeof client>, q = "kind=image&caption=hola") => ((await (await put(c, q)).json()) as any).post;
+
+  test("ubicación y personas etiquetadas al publicar y al editar; marca Editado", async () => {
+    const a = await register("edt.a1");
+    const b = await register("edt.b1");
+    const p = await publish(a, `kind=image&caption=hola&location=${encodeURIComponent("Madrid, España")}&tags=edt.b1`);
+    expect(p.location).toBe("Madrid, España");
+    expect(p.taggedUsers.map((u: any) => u.username)).toEqual(["edt.b1"]);
+    expect(p.edited).toBe(false);
+    // cambiar un ajuste (no el contenido) no marca "Editado"
+    await a.call("PATCH", `/api/posts/${p.id}`, { commentsOn: false });
+    expect((await a.call("GET", `/api/posts/${p.id}`)).body.post.edited).toBe(false);
+    // cambiar el pie sí lo marca
+    const r = await a.call("PATCH", `/api/posts/${p.id}`, { caption: "hola editado" });
+    expect(r.body.post).toMatchObject({ caption: "hola editado", edited: true });
+    // quitar la etiqueta también cuenta como edición de contenido
+    const p2 = await publish(a, "kind=image&caption=otra");
+    expect((await a.call("PATCH", `/api/posts/${p2.id}`, { taggedUsernames: ["edt.b1"] })).body.post.edited).toBe(true);
+    expect((await b.call("GET", `/api/posts/${p.id}`)).body.post.caption).toBe("hola editado"); // b sí la ve (no bloqueado)
+  });
+
+  test("audiencia 'Solo yo': nadie más la ve, ni siquiera quien la sigue", async () => {
+    const a = await register("edt.a2");
+    const b = await register("edt.b2");
+    await a.call("POST", `/api/follow/edt.b2`, { on: false }); // no-op, deja claro que no hace falta seguir
+    const p = await publish(a, "kind=image&caption=privado&audience=only_me");
+    expect(p.audience).toBe("only_me");
+    expect((await b.call("GET", `/api/posts/${p.id}`)).status).toBe(404);
+    expect((await a.call("GET", `/api/posts/${p.id}`)).status).toBe(200); // su autora sí
+  });
+
+  test("fijar hasta 3 publicaciones en el perfil, en orden, antes que el resto", async () => {
+    const a = await register("edt.a3");
+    const posts = [];
+    for (let i = 0; i < 4; i++) posts.push(await publish(a, `kind=image&caption=p${i}`));
+    for (const p of posts.slice(0, 3)) expect((await a.call("POST", `/api/posts/${p.id}/pin`, { on: true })).status).toBe(200);
+    expect((await a.call("POST", `/api/posts/${posts[3].id}/pin`, { on: true })).status).toBe(400); // ya hay 3
+    const grid = (await a.call("GET", "/api/users/edt.a3/posts")).body.posts;
+    expect(grid.slice(0, 3).map((p: any) => p.pinned)).toEqual([true, true, true]);
+    expect(grid[3].id).toBe(posts[3].id); // el único NO fijado (el más reciente de los 4)
+    await a.call("POST", `/api/posts/${posts[0].id}/pin`, { on: false });
+    expect((await a.call("GET", "/api/users/edt.a3/posts")).body.posts.filter((p: any) => p.pinned)).toHaveLength(2);
+  });
+
+  test("archivar oculta la publicación de todas partes salvo para quien la hizo", async () => {
+    const a = await register("edt.a4");
+    const b = await register("edt.b4");
+    const p = await publish(a, "kind=image&caption=archivada");
+    await a.call("POST", `/api/posts/${p.id}/pin`, { on: true });
+    expect((await a.call("POST", `/api/posts/${p.id}/archive`, { on: true })).status).toBe(200);
+    expect((await a.call("GET", "/api/users/edt.a4/posts")).body.posts.map((x: any) => x.id)).not.toContain(p.id);
+    expect((await b.call("GET", `/api/posts/${p.id}`)).status).toBe(404);
+    const archived = (await a.call("GET", "/api/archived-posts")).body.posts;
+    expect(archived.map((x: any) => x.id)).toContain(p.id);
+    expect(archived[0]).toMatchObject({ archived: true, pinned: false }); // se desfija sola al archivar
+    await a.call("POST", `/api/posts/${p.id}/archive`, { on: false });
+    expect((await a.call("GET", "/api/users/edt.a4/posts")).body.posts.map((x: any) => x.id)).toContain(p.id);
+  });
+
+  test("estadísticas de alcance: solo quien publicó las ve", async () => {
+    const a = await register("edt.a5");
+    const b = await register("edt.b5");
+    const p = await publish(a);
+    await b.call("POST", `/api/posts/${p.id}/view`);
+    await b.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
+    await b.call("POST", `/api/posts/${p.id}/comments`, { body: "qué bien" });
+    await b.call("POST", `/api/posts/${p.id}/save`, { on: true });
+    expect((await a.call("GET", `/api/posts/${p.id}/stats`)).body.stats).toMatchObject({ views: 1, reactions: 1, comments: 1, reposts: 0, saves: 1 });
+    expect((await b.call("GET", `/api/posts/${p.id}/stats`)).status).toBe(404); // no es su publicación
+  });
+
+  test("fijar el mejor comentario y marca 'me gusta del autor'", async () => {
+    const a = await register("edt.a6");
+    const b = await register("edt.b6");
+    const p = await publish(a);
+    const c1 = (await b.call("POST", `/api/posts/${p.id}/comments`, { body: "primero" })).body.comment;
+    const c2 = (await b.call("POST", `/api/posts/${p.id}/comments`, { body: "segundo" })).body.comment;
+    await a.call("POST", `/api/comments/${c2.id}/like`, { on: true }); // la autora da "me gusta" al segundo
+    expect((await a.call("POST", `/api/posts/${p.id}/comments/${c2.id}/pin`, { on: true })).status).toBe(200);
+    const list = (await b.call("GET", `/api/posts/${p.id}/comments`)).body.comments;
+    expect(list[0]).toMatchObject({ id: c2.id, pinned: true, likedByAuthor: true });
+    expect(list.find((x: any) => x.id === c1.id)).toMatchObject({ pinned: false, likedByAuthor: false });
+    // no se puede fijar una respuesta (solo nivel superior)
+    const reply = (await b.call("POST", `/api/posts/${p.id}/comments`, { body: "respuesta", parentId: c1.id })).body.comment;
+    expect((await a.call("POST", `/api/posts/${p.id}/comments/${reply.id}/pin`, { on: true })).status).toBe(400);
+  });
+
+  test("colecciones: crear, guardar dentro, mover y borrar la carpeta sin perder lo guardado", async () => {
+    const a = await register("edt.a7");
+    const p1 = await publish(a, "kind=image&caption=uno");
+    const p2 = await publish(a, "kind=image&caption=dos");
+    const col = (await a.call("POST", "/api/collections", { name: "Recetas" })).body.collection;
+    expect(col).toMatchObject({ name: "Recetas", count: 0 });
+    await a.call("POST", `/api/posts/${p1.id}/save`, { on: true, collectionId: col.id });
+    await a.call("POST", `/api/posts/${p2.id}/save`, { on: true }); // sin carpeta: lista general
+    expect((await a.call("GET", "/api/collections")).body.collections[0]).toMatchObject({ name: "Recetas", count: 1 });
+    expect((await a.call("GET", `/api/saved?collection=${col.id}`)).body.posts.map((x: any) => x.id)).toEqual([p1.id]);
+    expect((await a.call("GET", "/api/saved")).body.posts.map((x: any) => x.id)).toEqual([p2.id]);
+    await a.call("DELETE", `/api/collections/${col.id}`);
+    expect((await a.call("GET", "/api/saved")).body.posts.map((x: any) => x.id).sort()).toEqual([p1.id, p2.id].sort()); // vuelve a la general
+  });
+});
+
 describe("roles de grupo", () => {
   const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
   const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
