@@ -1032,6 +1032,9 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .chip.fxchip em.t2 { background: linear-gradient(120deg, #F5C451, #FF8FC8 55%, #B07CFF); color: #1a1320; }
 .chip.fxchip.locked { opacity: .6; }
 .chip.fxchip[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent-text); box-shadow: inset 0 0 0 2px var(--accent-text); }
+/* un emoji por efecto (14-dic): se lee de un vistazo en vez de ser solo una palabra suelta. */
+.fx-label { display: inline-flex; align-items: center; gap: 5px; }
+.fx-emoji { font-size: 15px; line-height: 1; }
 
 /* --- stickers: más movimientos --- */
 .stk.shake span { animation: stkShake 1.1s ease-in-out infinite; }
@@ -1559,6 +1562,11 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .avatar .face img { z-index: 1; }
 .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .thumb .disc.add { background: var(--surface-2); color: var(--muted); }
+/* marco (14-dic): miniatura con la foto real de la persona y el marco puesto, no solo un nombre en
+   un botón de texto — se ve el resultado antes de elegir, igual que ya pasa con la portada. */
+.frame-disc .avatar { pointer-events: none; }
+.frame-add { position: absolute; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); color: var(--muted); border-radius: 50%; }
+.thumb em { font-style: normal; display: block; font-size: 10px; font-weight: 700; margin-top: 1px; padding: 1px 6px; border-radius: 99px; background: rgba(245, 196, 81, .16); color: #F5C451; }
 
 /* ajustar imagen: pantalla completa al estilo TikTok para CUALQUIER foto que se recorte en la
    app (portada, perfil, publicaciones, grupos, stickers, historias) — no solo historias. La
@@ -2347,6 +2355,14 @@ button.conn:hover { background: var(--surface-2); }
 .profile-head .levelrow .bar { flex: none; width: 56px; min-width: 0; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
 .profile-head .levelrow .bar i { border-radius: 3px; }
 .profile-head .levelrow .hint { margin: 0; font-size: 12px; white-space: nowrap; }
+/* nivel tocable (14-dic): abre una hoja con el progreso y lo próximo que desbloquea — deja de ser
+   un número decorativo y pasa a tener una función real, como un pase de temporada. */
+.lvl-btn { display: inline-flex; align-items: center; gap: 2px; border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; border-radius: 12px; }
+.lvl-btn:active { transform: scale(.96); }
+.lvl-chevron { color: var(--muted); font-size: 15px; line-height: 1; transform: translateY(-1px); }
+.level-sheet-top { display: flex; align-items: center; gap: 14px; }
+.level-big { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 800; background: var(--accent-soft); color: var(--accent-text); }
+.unlock-prev { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); overflow: hidden; }
 
 /* ---- perfil: números en una línea, como en X (número fuerte + etiqueta) ---- */
 .soc-stats { margin: 14px 16px 0; padding: 0; gap: 18px; flex-wrap: wrap; }

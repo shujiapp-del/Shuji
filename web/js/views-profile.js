@@ -30,12 +30,63 @@ function styledCover(user) {
 /** La placa: la portada enmarcada (con el corte grande del shuriken arriba a la derecha). */
 const plate = (coverEl) => h('div', { class: 'pplate' }, coverEl);
 
+// Emoji por efecto, para que el selector (y esta hoja) se lean de un vistazo en vez de solo texto.
+const EFFECT_EMOJI = { none: '✦', sparkles: '✨', hearts: '💗', snow: '❄️', confetti: '🎉', bubbles: '🫧', rain: '🌧️', leaves: '🍂', stars: '⭐', music: '🎵', fireflies: '✨', embers: '🔥', galaxy: '🌌', sakura: '🌸', aurora: '🌈', butterflies: '🦋', clovers: '🍀', paws: '🐾', ghosts: '👻', bats: '🦇', fireworks: '🎆', lightning: '⛈️', matrix: '💻', diamonds: '💎', shuriken: '🗡️', fire: '🔥', rockets: '🚀', planets: '🪐' };
+
+/** Todo lo que el nivel abre gratis más adelante (marcos, efectos, estilos de nombre), ordenado por
+ *  el nivel que hace falta — para que subir de nivel tenga un motivo visible y concreto. */
+function nextUnlocks(decor, level) {
+  const tag = (list, kind) => (list ?? []).filter((it) => it.unlock).map((it) => ({ ...it, kind }));
+  return [...tag(decor?.frames, 'frame'), ...tag(decor?.effects, 'effect'), ...tag(decor?.nameStyles, 'name')]
+    .filter((it) => it.unlock > level)
+    .sort((a, b) => a.unlock - b.unlock);
+}
+
+function unlockPreview(user, it) {
+  if (it.kind === 'frame') return avatar({ username: user.username, name: user.name, photo: user.photo, frame: it.id }, { size: 40, framed: true });
+  if (it.kind === 'name') return h('span', { class: `name ns-${it.id}`, style: { '--tint': user.nameColor || user.cover?.color || 'var(--text)', 'font-size': '15px' } }, 'Aa');
+  return h('span', { style: { 'font-size': '20px' } }, EFFECT_EMOJI[it.id] ?? '✦');
+}
+
+const KIND_LABEL = { frame: 'Marco', effect: 'Efecto del perfil', name: 'Estilo del nombre' };
+
+/** Hoja "Nivel X": progreso exacto y qué se abre gratis a continuación — el nivel deja de ser un
+ *  número suelto y pasa a tener una función clara, como un pase de temporada. */
+function openLevelSheet(root, user, decor) {
+  const lv = user.level;
+  const items = nextUnlocks(decor, lv.level).slice(0, 8);
+  openSheet(root, `Nivel ${lv.level}`, h('div', { class: 'stack' },
+    h('div', { class: 'level-sheet-top' },
+      h('div', { class: 'level-big' }, String(lv.level)),
+      h('div', { style: { flex: '1', 'min-width': '0' } },
+        levelBar(lv),
+        h('p', { class: 'hint', style: { 'margin-top': '6px' } }, `${lv.xp - lv.from} / ${lv.to - lv.from} · faltan ${lv.to - lv.xp} para el nivel ${lv.level + 1}`))),
+    h('p', { class: 'hint' }, 'Subes hablando con la gente: suma hablar con más personas distintas, con un tope diario por conversación para que no se pueda inflar hablando solo con una. Nunca se compra.'),
+    items.length
+      ? h('div', { class: 'stack', style: { 'margin-top': '6px' } },
+          h('p', { class: 'section-label' }, 'Próximos desbloqueos'),
+          ...items.map((it) => h('div', { class: 'row', style: { cursor: 'default' } },
+            h('span', { class: 'unlock-prev' }, unlockPreview(user, it)),
+            h('div', { class: 'body' }, h('div', { class: 'name' }, it.label), h('div', { class: 'sub' }, KIND_LABEL[it.kind])),
+            h('span', { class: 'chip', style: { flex: 'none', 'pointer-events': 'none' } }, `Nivel ${it.unlock}`))))
+      : h('p', { class: 'hint' }, 'Ya tienes todo lo que abre el nivel — lo demás es de Premium, en Estilo.'),
+  ));
+}
+
 /** Cabecera del perfil: la foto y el nombre forman un solo bloque (la foto montada sobre el borde de
  *  la portada y el nombre a su lado, siempre por debajo); debajo, a todo lo ancho, la bio y una línea
  *  con el nivel y el estado. */
 function headCard(user, self, extras = {}) {
   const status = self || user.presenceHidden ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, h('i'), lastSeenText(user));
-  const level = user.level && h('div', { class: 'levelrow' }, levelPill(user.level, 'Nivel'), levelBar(user.level), self && h('span', { class: 'hint' }, `${user.level.to - user.level.xp} para el nivel ${user.level.level + 1}`));
+  const canOpenLevel = self && extras.decor && extras.root;
+  const nextItem = canOpenLevel ? nextUnlocks(extras.decor, user.level.level).find((it) => it.unlock === user.level.level + 1) : null;
+  const hint = user.level && (nextItem ? `${user.level.to - user.level.xp} para desbloquear ${nextItem.label}` : `${user.level.to - user.level.xp} para el nivel ${user.level.level + 1}`);
+  const level = user.level && h('div', { class: 'levelrow' },
+    canOpenLevel
+      ? h('button', { class: 'lvl-btn', type: 'button', onClick: () => openLevelSheet(extras.root, user, extras.decor) }, levelPill(user.level, 'Nivel'), h('span', { class: 'lvl-chevron', 'aria-hidden': 'true' }, '›'))
+      : levelPill(user.level, 'Nivel'),
+    levelBar(user.level),
+    self && h('span', { class: 'hint' }, hint));
   return h(
     'div',
     { class: 'profile-head' },
@@ -164,14 +215,15 @@ export async function profileView(root, username) {
   let note = null;
   let catalog = [];
   let purposes = [];
+  let decor = null;
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }));
+    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), decor, root }));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
   // nota, stickers, propósito y logros llegan un instante después (no frenan la pantalla)
   const achBox = h('div');
-  getDecor().then((d) => { catalog = d.stickers; purposes = d.purposes ?? []; paint(); }).catch(() => {});
+  getDecor().then((d) => { catalog = d.stickers; purposes = d.purposes ?? []; decor = d; paint(); }).catch(() => {});
   api('GET', `/api/users/${encodeURIComponent(user.username)}/note`).then((d) => { note = d.note; paint(); }).catch(() => {});
   loadAchievements();
 
@@ -450,7 +502,7 @@ export function editView(root) {
 
   // marcos, efectos, nombres y stickers: el catálogo llega del servidor (así se pueden añadir más sin tocar la app)
   const covers = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Portada' });
-  const frames = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Marco de la foto' });
+  const frames = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Marco de la foto' });
   const effects = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Efecto del perfil' });
   const nameStyles = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Estilo del nombre' });
   const nameColorRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color exacto del nombre' });
@@ -548,15 +600,33 @@ export function editView(root) {
       h('span', { class: `disc${own && !bgImg ? ' add' : ''}`, style: { background: bgImg ?? (own ? '' : coverThumb(it.id)) } }, own && !bgImg && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
       h('small', null, it.label));
   };
+  /** Marco como miniatura con la foto real de la persona puesta — se ve el resultado de verdad,
+   *  no solo un nombre de texto (igual que ya hace la portada arriba). */
+  const frameThumb = (f, current, onPick) => {
+    const need = f.unlock && f.unlock > myLevel;
+    const locked = ((f.tier ?? 0) > myTier || need) && current !== f.id;
+    const own = f.id === 'photo';
+    const previewUser = { username: store.me.username, name: store.me.name, photo: store.me.photo, frame: f.id, frameImage: myFrameImage(), cover: { color: draft.cover.color } };
+    return h('button', { class: `thumb frame-thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === f.id), 'aria-label': f.label, onClick: () => {
+        if (need && current !== f.id) return toast(`Se desbloquea en el nivel ${f.unlock}. Subes hablando con la gente`, true);
+        if (locked) return lockedMsg(f.tier);
+        if (own && !myFrameImage()) return frameFile.click();
+        onPick(f.id);
+      } },
+      h('span', { class: 'disc frame-disc' }, avatar(previewUser, { size: 52, framed: f.id !== 'none' }),
+        own && !myFrameImage() && h('span', { class: 'frame-add' }, icon('plus', 16)),
+        locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
+      h('small', null, f.label),
+      need ? h('em', null, `Nv ${f.unlock}`) : null);
+  };
   const paintDecor = () => {
     coverDel.hidden = !myImage();
     frameDel.hidden = !myFrameImage();
     covers.replaceChildren(...catalog.covers.map((c) => thumb(c, draft.cover.style, (id) => { draft.cover.style = id; paintDecor(); paintPreview(); })));
-    frames.replaceChildren(...catalog.frames.map((f) => chip(f, draft.frame, (id) => {
-      if (f.id === 'photo' && !myFrameImage()) return frameFile.click();
+    frames.replaceChildren(...catalog.frames.map((f) => frameThumb(f, draft.frame, (id) => {
       draft.frame = id; paintDecor(); paintPreview();
     })));
-    effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); })));
+    effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); }, h('span', { class: 'fx-label' }, h('span', { class: 'fx-emoji', 'aria-hidden': 'true' }, EFFECT_EMOJI[e.id] ?? '✦'), ' ', e.label))));
     nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || 'var(--text)' } }, n.label))));
     // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
     // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.

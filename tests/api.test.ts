@@ -1651,14 +1651,14 @@ describe("límites", () => {
 describe("suscripciones: Premium y Premium Plus", () => {
   test("lo más vistoso es Plus; Premium abre lo intermedio y todo lo básico es gratis", async () => {
     const a = await register("tier.a");
-    expect((await a.call("PATCH", "/api/me/decor", { effect: "confetti", nameStyle: "tint" })).status).toBe(200);
+    expect((await a.call("PATCH", "/api/me/decor", { effect: "hearts", nameStyle: "tint" })).status).toBe(200);
     expect((await a.call("PATCH", "/api/me/decor", { stickers: ["joy", "moai", "hundred"] })).status).toBe(200);
     expect((await a.call("PATCH", "/api/me/decor", { stickers: ["crown"] })).status).toBe(403);
-    expect((await a.call("PATCH", "/api/me", { frame: "dashed" })).status).toBe(200);
+    expect((await a.call("PATCH", "/api/me", { frame: "ring" })).status).toBe(200);
     expect((await a.call("PATCH", "/api/me", { frame: "crown" })).status).toBe(403);
     await a.call("POST", "/api/premium/activate", { plan: "month" });
     expect((await a.call("GET", "/api/me")).body.user.tier).toBe(1);
-    expect((await a.call("PATCH", "/api/me/decor", { effect: "sakura", nameStyle: "gradient", stickers: ["crown"] })).status).toBe(200);
+    expect((await a.call("PATCH", "/api/me/decor", { effect: "sakura", nameStyle: "tint", stickers: ["crown"] })).status).toBe(200);
     expect((await a.call("PATCH", "/api/me", { frame: "sunset" })).status).toBe(200);
     const msg = (await a.call("PATCH", "/api/me/decor", { effect: "fireworks" }));
     expect(msg.status).toBe(403);

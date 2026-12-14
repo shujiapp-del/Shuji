@@ -9,19 +9,23 @@ export interface Item {
   id: string;
   label: string;
   tier: Tier;
+  /** Nivel que lo abre gratis, aunque sea tier 0 (progresión real: subir de nivel desbloquea algo). */
+  unlock?: number;
 }
 
+// unlock (14-dic): antes subir de nivel casi no abría nada (solo 2 marcos) — ahora cada nivel de los
+// primeros trae algo nuevo gratis, para que el número de nivel tenga un motivo real de importar.
 export const EFFECTS: Item[] = [
   { id: "none", label: "Sin efecto", tier: 0 },
   { id: "sparkles", label: "Destellos", tier: 0 },
   { id: "hearts", label: "Corazones", tier: 0 },
-  { id: "snow", label: "Nieve", tier: 0 },
-  { id: "confetti", label: "Confeti", tier: 0 },
-  { id: "bubbles", label: "Burbujas", tier: 0 },
-  { id: "rain", label: "Lluvia", tier: 0 },
-  { id: "leaves", label: "Hojas de otoño", tier: 0 },
-  { id: "stars", label: "Estrellas", tier: 0 },
-  { id: "music", label: "Notas musicales", tier: 0 },
+  { id: "snow", label: "Nieve", tier: 0, unlock: 2 },
+  { id: "confetti", label: "Confeti", tier: 0, unlock: 3 },
+  { id: "bubbles", label: "Burbujas", tier: 0, unlock: 3 },
+  { id: "rain", label: "Lluvia", tier: 0, unlock: 4 },
+  { id: "leaves", label: "Hojas de otoño", tier: 0, unlock: 5 },
+  { id: "stars", label: "Estrellas", tier: 0, unlock: 6 },
+  { id: "music", label: "Notas musicales", tier: 0, unlock: 7 },
   { id: "fireflies", label: "Luciérnagas", tier: 1 },
   { id: "embers", label: "Brasas", tier: 1 },
   { id: "galaxy", label: "Galaxia", tier: 1 },
@@ -187,9 +191,9 @@ export const FRAMES: Frame[] = [
   { id: "photo", label: "Tu imagen", tier: 0 },
   { id: "ring", label: "Anillo", tier: 0 },
   { id: "pulse", label: "Pulso", tier: 0 },
-  { id: "dashed", label: "Guiones", tier: 0 },
-  { id: "glow", label: "Resplandor", tier: 0 },
-  { id: "dots", label: "Puntos que giran", tier: 0 },
+  { id: "dashed", label: "Guiones", tier: 0, unlock: 2 },
+  { id: "glow", label: "Resplandor", tier: 0, unlock: 2 },
+  { id: "dots", label: "Puntos que giran", tier: 0, unlock: 4 },
   { id: "orbit", label: "Órbita", tier: 0, unlock: 3 },
   { id: "twin", label: "Doble órbita", tier: 0, unlock: 5 },
   { id: "aura", label: "Aura", tier: 1 },
@@ -213,8 +217,8 @@ export const FRAMES: Frame[] = [
 export const NAME_STYLES: Item[] = [
   { id: "none", label: "Normal", tier: 0 },
   { id: "tint", label: "Con tu color", tier: 0 },
-  { id: "gradient", label: "Degradado", tier: 0 },
-  { id: "glow", label: "Resplandor", tier: 0 },
+  { id: "gradient", label: "Degradado", tier: 0, unlock: 3 },
+  { id: "glow", label: "Resplandor", tier: 0, unlock: 6 },
   { id: "shimmer", label: "Brillo que pasa", tier: 1 },
   { id: "neon", label: "Neón", tier: 1 },
   { id: "gold", label: "Oro", tier: 1 },

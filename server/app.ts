@@ -1776,7 +1776,7 @@ export function createApp(opts: AppOptions) {
   const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
-  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
+  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter, personLevel });
 
   // ---------- Premium (server/premium.ts) ----------
   registerPremium({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, selfUser, blockedEither, makeLimiter, testMode: opts.premiumTestMode ?? true });
