@@ -149,7 +149,7 @@ export function createGroupsSchema(db: Database) {
       name TEXT NOT NULL,
       description TEXT NOT NULL DEFAULT '',
       icon TEXT NOT NULL DEFAULT '💬',
-      color TEXT NOT NULL DEFAULT 'var(--text)',
+      color TEXT NOT NULL DEFAULT '#5B6EF5',
       cover_style TEXT NOT NULL DEFAULT 'aurora',
       code TEXT NOT NULL UNIQUE,
       owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,

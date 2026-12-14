@@ -180,8 +180,11 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .seg button { flex: 1; min-height: 44px; border: none; border-radius: 22px; background: transparent; color: var(--muted); font-size: 14px; font-weight: 600; }
 .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--accent); color: var(--bg); }
 
-.chips { display: flex; flex-wrap: wrap; gap: 8px; }
-.chip { min-height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: var(--surface-2); font-size: 14px; font-weight: 600; }
+/* 14-dic: con chips de alturas distintas en la misma fila (una etiqueta larga que pasa a 2 líneas),
+   "stretch" (el valor por defecto) estiraba a los vecinos y su texto quedaba pegado arriba en vez
+   de centrado — align-items: flex-start lo evita: cada chip conserva su propia altura. */
+.chips { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px; }
+.chip { min-height: 44px; padding: 0 16px; border-radius: 22px; border: none; background: var(--surface-2); font-size: 14px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-align: center; line-height: 1.25; }
 .chip[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
 .swatch { width: 44px; height: 44px; border-radius: 22px; border: 3px solid var(--line); padding: 0; background: var(--c); position: relative; overflow: hidden; }
 .swatch[aria-pressed="true"] { border-color: var(--text); }
@@ -1561,6 +1564,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .avatar .face .ghost { position: absolute; inset: 0; width: 100%; height: 100%; fill: #8C90A0; opacity: .9; }
 .avatar .face img { z-index: 1; }
 .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.cover-video { background: var(--bg); pointer-events: none; }
 .thumb .disc.add { background: var(--surface-2); color: var(--muted); }
 /* marco (14-dic): miniatura con la foto real de la persona y el marco puesto, no solo un nombre en
    un botón de texto — se ve el resultado antes de elegir, igual que ya pasa con la portada. */
@@ -2344,25 +2348,11 @@ button.conn:hover { background: var(--surface-2); }
 .profile-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
 .profile-head > * { flex: 0 0 100%; min-width: 0; }
 .profile-head > .avatar, .profile-head > .note-float { flex: none; }
-.profile-head > .handle, .profile-head > .levelrow { flex: 0 1 auto; }
+.profile-head > .handle { flex: 0 1 auto; }
 .profile-head .name { font-family: var(--font-display); font-size: 27px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.16; margin-top: 14px; }
 .profile-head .handle { font-size: 14.5px; margin-top: 6px; }
 .profile-head .bio { margin-top: 12px; font-size: 15px; line-height: 1.45; }
 .profile-head .status { margin-top: 10px; font-size: 12.5px; }
-/* nivel: una pastilla compacta (etiqueta + barra corta) en vez de una raya gris a todo lo ancho */
-.profile-head .levelrow { margin-top: 6px; max-width: none; gap: 8px; flex-wrap: nowrap; padding: 3px 10px 3px 3px; border-radius: 999px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--line-soft) 55%, var(--text) 12%); }
-.profile-head .levelrow .lvl { height: 22px; padding: 0 9px; font-size: 12px; }
-.profile-head .levelrow .bar { flex: none; width: 56px; min-width: 0; height: 5px; border-radius: 3px; background: color-mix(in srgb, var(--text) 12%, transparent); }
-.profile-head .levelrow .bar i { border-radius: 3px; }
-.profile-head .levelrow .hint { margin: 0; font-size: 12px; white-space: nowrap; }
-/* nivel tocable (14-dic): abre una hoja con el progreso y lo próximo que desbloquea — deja de ser
-   un número decorativo y pasa a tener una función real, como un pase de temporada. */
-.lvl-btn { display: inline-flex; align-items: center; gap: 2px; border: none; background: transparent; padding: 0; margin: 0; cursor: pointer; border-radius: 12px; }
-.lvl-btn:active { transform: scale(.96); }
-.lvl-chevron { color: var(--muted); font-size: 15px; line-height: 1; transform: translateY(-1px); }
-.level-sheet-top { display: flex; align-items: center; gap: 14px; }
-.level-big { flex: none; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; font-weight: 800; background: var(--accent-soft); color: var(--accent-text); }
-.unlock-prev { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); overflow: hidden; }
 
 /* ---- perfil: números en una línea, como en X (número fuerte + etiqueta) ---- */
 .soc-stats { margin: 14px 16px 0; padding: 0; gap: 18px; flex-wrap: wrap; }
@@ -2576,6 +2566,7 @@ a.soc:hover span { color: var(--text); }
 /* ---- fondo del chat: las miniaturas salían vacías (la portada, dentro de un círculo con
    `place-items: center`, se quedaba en 0 px de ancho). Ahora llena el círculo. ---- */
 .thumb .disc > .cover { position: absolute; inset: 0; width: 100%; height: 100%; }
+.thumb .disc-video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 
 /* ---- planes: si sobran uno (3 planes en 2 columnas), el último ocupa la fila entera ---- */
 .plan-grid > .plan-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -2755,7 +2746,6 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .profile-head:not(.ginfo-head) .pid .handle { margin-top: 3px; font-size: 14.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .profile-head:not(.ginfo-head) .bio { margin-top: 14px; font-size: 15px; line-height: 1.5; max-width: 60ch; }
 .profile-head:not(.ginfo-head) .pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
-.profile-head:not(.ginfo-head) .pmeta .levelrow { margin: 0; }
 .profile-head:not(.ginfo-head) .pmeta .status { margin: 0; }
 .profile-head:not(.ginfo-head) .note-float { left: 128px; top: -30px; }
 

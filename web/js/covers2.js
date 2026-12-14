@@ -16,7 +16,10 @@ const AMB = {
   // por eso un perfil nuevo (sin elegir nada) se veía azul igual que antes del arreglo de color por
   // defecto. Ahora el fondo sí deriva de --tint de verdad: neutro para quien no ha elegido color,
   // y con el tono real de quien sí lo eligió.
-  aurora: { bg: 'linear-gradient(165deg, color-mix(in srgb, var(--tint) 16%, var(--bg)), color-mix(in srgb, var(--tint) 26%, var(--bg)) 55%, color-mix(in srgb, var(--tint) 40%, var(--bg)))', k: 'mesh', c: ['var(--tint)', 'color-mix(in srgb, var(--tint) 60%, var(--bg))', 'color-mix(in srgb, var(--tint) 35%, var(--bg))'] },
+  // 14-dic: con un mezclado tan suave (antes 16/26/40%) la portada por defecto se veía apagada y
+  // plana, en vez de un aurora de verdad — se sube para que se note como un fondo vistoso de
+  // verdad, siga siendo del color que la persona elija y no vuelva a quedar fija en un azul.
+  aurora: { bg: 'linear-gradient(165deg, color-mix(in srgb, var(--tint) 45%, var(--bg)), color-mix(in srgb, var(--tint) 70%, var(--bg)) 55%, color-mix(in srgb, var(--tint) 92%, var(--bg)))', k: 'mesh', c: ['var(--tint)', 'color-mix(in srgb, var(--tint) 70%, var(--bg))', 'color-mix(in srgb, var(--tint) 50%, var(--bg))'] },
   tint: { bg: '#0E1030', k: 'mesh', c: ['var(--tint)', '#8E9BFF', '#FF9ECF'] },
   cotton: { bg: '#2B2250', k: 'mesh', c: ['#FF9ECF', '#9EC9FF', '#C5A6FF'], tw: 10 },
   peach: { bg: '#3A2230', k: 'mesh', c: ['#FFB38A', '#FF8FA3', '#FFD6A5'] },

@@ -172,7 +172,7 @@ export function openDb(path: string): Database {
       bio TEXT NOT NULL DEFAULT '',
       frame TEXT NOT NULL DEFAULT 'ring',
       cover_style TEXT NOT NULL DEFAULT 'aurora',
-      cover_color TEXT NOT NULL DEFAULT 'var(--text)',
+      cover_color TEXT NOT NULL DEFAULT '#5B6EF5',
       created_at INTEGER NOT NULL,
       last_seen INTEGER,
       show_online INTEGER NOT NULL DEFAULT 1,
@@ -442,9 +442,15 @@ export function createApp(opts: AppOptions) {
   const photoVersion = (id: number): number | null => (db.query("SELECT ver FROM avatars WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
   const frameVersion = (id: number): number | null => (db.query("SELECT ver FROM frame_images WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
 
-  /** Portada de una persona; «photo» es su propia imagen de la galería (si la quitó, vuelve a Aurora). */
+  /** Portada de una persona; «photo» es su propia imagen de la galería (si la quitó, vuelve a Aurora).
+   *  «video» (14-dic) es un vídeo corto propio, con el mismo almacenamiento que los fondos de chat. */
   function coverOf(u: Row) {
     const style = allowed(COVERS, u.cover_style, premiumTier(u)).id;
+    if (style === "video") {
+      const v = bg.getView("profile", String(u.id));
+      if (v.kind !== "video") return { style: "aurora", color: u.cover_color };
+      return { style: "video", color: u.cover_color, video: v.url };
+    }
     const ver = style === "photo" ? coverVersion(u.id) : null;
     if (style === "photo" && !ver) return { style: "aurora", color: u.cover_color };
     return { style, color: u.cover_color, image: ver ? `/api/cover/${u.username}?v=${ver}` : null };
@@ -548,7 +554,7 @@ export function createApp(opts: AppOptions) {
       tier: premiumTier(u),
       frame: frameInfo.id,
       frameImage: frameInfo.image,
-      cover: full ? coverOf(u) : { style: "aurora", color: "var(--text)" },
+      cover: full ? coverOf(u) : { style: "aurora", color: "#5B6EF5" },
       photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
       ...(full ? profileDecor(u) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
       limited: !full,
@@ -851,9 +857,6 @@ export function createApp(opts: AppOptions) {
     if (!fr) throw new HttpError(400, "Marco no válido");
     if (frame === "photo" && !frameVersion(me.id)) throw new HttpError(400, "Primero sube una imagen para tu marco");
     if (frame !== me.frame && fr.tier > premiumTier(me)) throw new HttpError(403, `Este marco es parte de ${TIER_NAMES[fr.tier]}`);
-    if (frame !== me.frame && fr.unlock && personLevel(me.id).level < fr.unlock) {
-      throw new HttpError(403, `Este marco se desbloquea en el nivel ${fr.unlock}`);
-    }
     let style = me.cover_style;
     let color = me.cover_color;
     if (b.cover !== undefined) {
@@ -861,6 +864,7 @@ export function createApp(opts: AppOptions) {
       if (c.style !== undefined) {
         if (!COVER_STYLES.includes(c.style)) throw new HttpError(400, "Portada no válida");
         if (c.style === "photo" && !coverVersion(me.id)) throw new HttpError(400, "Primero sube una imagen para tu portada");
+        if (c.style === "video" && bg.getView("profile", String(me.id)).kind !== "video") throw new HttpError(400, "Primero sube un vídeo para tu portada");
         if (c.style !== me.cover_style && (byId(COVERS, c.style)?.tier ?? 0) > premiumTier(me)) throw new HttpError(403, "Esta portada es parte de Premium");
         style = c.style;
       }
@@ -1022,6 +1026,26 @@ export function createApp(opts: AppOptions) {
     const row = db.query("SELECT mime, data FROM cover_images WHERE user_id = ?").get(u.id) as Row | null;
     if (!row) throw new HttpError(404, "No existe");
     return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
+  });
+
+  // ---------- portada en vídeo propio (14-dic: reutiliza el mismo almacenamiento que los fondos de
+  // chat — "bg" se crea más abajo, pero estas rutas solo se ejecutan por petición, después de que
+  // toda la app ya está montada, así que ya existe para entonces) ----------
+  route("PUT", "/api/me/cover/video", true, async ({ req, me }) => {
+    const up = await bg.readUpload(req, "video");
+    bg.setVideo("profile", String(me.id), up.mime, up.ext, up.bytes, me.id);
+    db.query("UPDATE users SET cover_style = 'video' WHERE id = ?").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+  route("DELETE", "/api/me/cover/video", true, ({ me }) => {
+    bg.clear("profile", String(me.id));
+    db.query("UPDATE users SET cover_style = 'aurora' WHERE id = ? AND cover_style = 'video'").run(me.id);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+  route("GET", "/api/bg/profile/:skey/media", true, ({ req, me, params }) => {
+    const u = userById(Number(params[0]));
+    if (!u || (u.id !== me.id && (blockedEither(u.id, me.id) || !canSeeProfile(u, me)))) throw new HttpError(404, "No existe");
+    return bg.mediaResponse(req, "profile", String(u.id));
   });
 
   // ---------- marco de la foto con imagen propia (mismo patrón que la portada; gratis, como el icono/portada de un grupo) ----------
@@ -1776,7 +1800,7 @@ export function createApp(opts: AppOptions) {
   const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
-  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter, personLevel });
+  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
 
   // ---------- Premium (server/premium.ts) ----------
   registerPremium({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, selfUser, blockedEither, makeLimiter, testMode: opts.premiumTestMode ?? true });

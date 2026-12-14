@@ -512,9 +512,9 @@ const SYSTEM_DOT = { create: '✦', join: '+', leave: '–', kick: '×', levelup
 function parseAward(body) {
   try {
     const b = JSON.parse(body);
-    return { n: String(b.n ?? ''), e: String(b.e ?? '⭐'), c: /^#[0-9a-f]{6}$/i.test(b.c) ? b.c : 'var(--text)', by: String(b.by ?? '') };
+    return { n: String(b.n ?? ''), e: String(b.e ?? '⭐'), c: /^#[0-9a-f]{6}$/i.test(b.c) ? b.c : '#5B6EF5', by: String(b.by ?? '') };
   } catch {
-    return { n: '', e: '⭐', c: 'var(--text)', by: '' };
+    return { n: '', e: '⭐', c: '#5B6EF5', by: '' };
   }
 }
 

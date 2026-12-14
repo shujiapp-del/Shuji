@@ -33,60 +33,11 @@ const plate = (coverEl) => h('div', { class: 'pplate' }, coverEl);
 // Emoji por efecto, para que el selector (y esta hoja) se lean de un vistazo en vez de solo texto.
 const EFFECT_EMOJI = { none: '✦', sparkles: '✨', hearts: '💗', snow: '❄️', confetti: '🎉', bubbles: '🫧', rain: '🌧️', leaves: '🍂', stars: '⭐', music: '🎵', fireflies: '✨', embers: '🔥', galaxy: '🌌', sakura: '🌸', aurora: '🌈', butterflies: '🦋', clovers: '🍀', paws: '🐾', ghosts: '👻', bats: '🦇', fireworks: '🎆', lightning: '⛈️', matrix: '💻', diamonds: '💎', shuriken: '🗡️', fire: '🔥', rockets: '🚀', planets: '🪐' };
 
-/** Todo lo que el nivel abre gratis más adelante (marcos, efectos, estilos de nombre), ordenado por
- *  el nivel que hace falta — para que subir de nivel tenga un motivo visible y concreto. */
-function nextUnlocks(decor, level) {
-  const tag = (list, kind) => (list ?? []).filter((it) => it.unlock).map((it) => ({ ...it, kind }));
-  return [...tag(decor?.frames, 'frame'), ...tag(decor?.effects, 'effect'), ...tag(decor?.nameStyles, 'name')]
-    .filter((it) => it.unlock > level)
-    .sort((a, b) => a.unlock - b.unlock);
-}
-
-function unlockPreview(user, it) {
-  if (it.kind === 'frame') return avatar({ username: user.username, name: user.name, photo: user.photo, frame: it.id }, { size: 40, framed: true });
-  if (it.kind === 'name') return h('span', { class: `name ns-${it.id}`, style: { '--tint': user.nameColor || user.cover?.color || 'var(--text)', 'font-size': '15px' } }, 'Aa');
-  return h('span', { style: { 'font-size': '20px' } }, EFFECT_EMOJI[it.id] ?? '✦');
-}
-
-const KIND_LABEL = { frame: 'Marco', effect: 'Efecto del perfil', name: 'Estilo del nombre' };
-
-/** Hoja "Nivel X": progreso exacto y qué se abre gratis a continuación — el nivel deja de ser un
- *  número suelto y pasa a tener una función clara, como un pase de temporada. */
-function openLevelSheet(root, user, decor) {
-  const lv = user.level;
-  const items = nextUnlocks(decor, lv.level).slice(0, 8);
-  openSheet(root, `Nivel ${lv.level}`, h('div', { class: 'stack' },
-    h('div', { class: 'level-sheet-top' },
-      h('div', { class: 'level-big' }, String(lv.level)),
-      h('div', { style: { flex: '1', 'min-width': '0' } },
-        levelBar(lv),
-        h('p', { class: 'hint', style: { 'margin-top': '6px' } }, `${lv.xp - lv.from} / ${lv.to - lv.from} · faltan ${lv.to - lv.xp} para el nivel ${lv.level + 1}`))),
-    h('p', { class: 'hint' }, 'Subes hablando con la gente: suma hablar con más personas distintas, con un tope diario por conversación para que no se pueda inflar hablando solo con una. Nunca se compra.'),
-    items.length
-      ? h('div', { class: 'stack', style: { 'margin-top': '6px' } },
-          h('p', { class: 'section-label' }, 'Próximos desbloqueos'),
-          ...items.map((it) => h('div', { class: 'row', style: { cursor: 'default' } },
-            h('span', { class: 'unlock-prev' }, unlockPreview(user, it)),
-            h('div', { class: 'body' }, h('div', { class: 'name' }, it.label), h('div', { class: 'sub' }, KIND_LABEL[it.kind])),
-            h('span', { class: 'chip', style: { flex: 'none', 'pointer-events': 'none' } }, `Nivel ${it.unlock}`))))
-      : h('p', { class: 'hint' }, 'Ya tienes todo lo que abre el nivel — lo demás es de Premium, en Estilo.'),
-  ));
-}
-
 /** Cabecera del perfil: la foto y el nombre forman un solo bloque (la foto montada sobre el borde de
- *  la portada y el nombre a su lado, siempre por debajo); debajo, a todo lo ancho, la bio y una línea
- *  con el nivel y el estado. */
+ *  la portada y el nombre a su lado, siempre por debajo); debajo, a todo lo ancho, la bio y el estado.
+ *  (14-dic: se quitó el bloque de "nivel" del perfil — la persona dijo que no aportaba nada aquí.) */
 function headCard(user, self, extras = {}) {
   const status = self || user.presenceHidden ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, h('i'), lastSeenText(user));
-  const canOpenLevel = self && extras.decor && extras.root;
-  const nextItem = canOpenLevel ? nextUnlocks(extras.decor, user.level.level).find((it) => it.unlock === user.level.level + 1) : null;
-  const hint = user.level && (nextItem ? `${user.level.to - user.level.xp} para desbloquear ${nextItem.label}` : `${user.level.to - user.level.xp} para el nivel ${user.level.level + 1}`);
-  const level = user.level && h('div', { class: 'levelrow' },
-    canOpenLevel
-      ? h('button', { class: 'lvl-btn', type: 'button', onClick: () => openLevelSheet(extras.root, user, extras.decor) }, levelPill(user.level, 'Nivel'), h('span', { class: 'lvl-chevron', 'aria-hidden': 'true' }, '›'))
-      : levelPill(user.level, 'Nivel'),
-    levelBar(user.level),
-    self && h('span', { class: 'hint' }, hint));
   return h(
     'div',
     { class: 'profile-head' },
@@ -94,10 +45,10 @@ function headCard(user, self, extras = {}) {
       avatar(user, { size: 96, framed: true }),
       extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
     h('div', { class: 'pid' },
-      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || 'var(--text)' } }, ...nameWithMarks(user.name, user)),
+      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#5B6EF5' } }, ...nameWithMarks(user.name, user)),
       h('div', { class: 'handle' }, `@${user.username}`)),
     user.bio ? h('p', { class: 'bio' }, user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
-    (level || status) && h('div', { class: 'pmeta' }, level, status),
+    status && h('div', { class: 'pmeta' }, status),
     extras.stickerRow,
     user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
   );
@@ -215,15 +166,14 @@ export async function profileView(root, username) {
   let note = null;
   let catalog = [];
   let purposes = [];
-  let decor = null;
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), decor, root }));
+    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
   // nota, stickers, propósito y logros llegan un instante después (no frenan la pantalla)
   const achBox = h('div');
-  getDecor().then((d) => { catalog = d.stickers; purposes = d.purposes ?? []; decor = d; paint(); }).catch(() => {});
+  getDecor().then((d) => { catalog = d.stickers; purposes = d.purposes ?? []; paint(); }).catch(() => {});
   api('GET', `/api/users/${encodeURIComponent(user.username)}/note`).then((d) => { note = d.note; paint(); }).catch(() => {});
   loadAchievements();
 
@@ -397,7 +347,7 @@ export function editView(root) {
     h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
       avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
       h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),
-    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || 'var(--text)' } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
+    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#5B6EF5' } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
   const paintPreview = () => {
     paintCover();
     paintHead();
@@ -547,6 +497,36 @@ export function editView(root) {
       });
     } catch (err) { toast(err.message, true); coverBtn.disabled = false; }
   });
+  // vídeo propio de portada (14-dic): un clip corto que se reproduce solo, sin sonido y en bucle.
+  const myVideo = () => draft.cover.video || store.me.cover?.video || null;
+  const coverVideoFile = h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', hidden: true });
+  const coverVideoBtn = h('button', { class: 'chip', type: 'button', onClick: () => coverVideoFile.click() }, icon('image', 16), 'Subir un vídeo');
+  const coverVideoDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
+    try {
+      const { user } = await api('DELETE', '/api/me/cover/video');
+      store.me = user;
+      if (draft.cover.style === 'video') draft.cover.style = 'aurora';
+      draft.cover.video = null;
+      paintDecor(); paintPreview();
+      toast('Vídeo quitado');
+    } catch (err) { toast(err.message, true); }
+  } }, 'Quitar vídeo');
+  coverVideoFile.addEventListener('change', async () => {
+    const file = coverVideoFile.files?.[0];
+    coverVideoFile.value = '';
+    if (!file) return;
+    if (file.size > 20 * 1024 * 1024) { toast('El vídeo pesa demasiado (máximo 20 MB)', true); return; }
+    coverVideoBtn.disabled = true;
+    try {
+      const { user } = await upload('PUT', '/api/me/cover/video', file);
+      store.me = user;
+      draft.cover.style = 'video';
+      draft.cover.video = user.cover.video;
+      paintDecor(); paintPreview();
+      toast('Vídeo de portada puesto');
+    } catch (err) { toast(err.message, true); }
+    finally { coverVideoBtn.disabled = false; }
+  });
   const frameFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
   const frameBtn = h('button', { class: 'chip', type: 'button', onClick: () => frameFile.click() }, icon('plus', 16), 'Subir tu propio marco');
   const frameDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
@@ -581,13 +561,9 @@ export function editView(root) {
   const tag = () => null; // los de pago se ven con candado, sin etiquetas
   /** Una opción del catálogo: bloqueada si es de otro plan (sigue visible para que se vea lo que hay). */
   const chip = (it, current, onPick, extra) => {
-    const need = it.unlock && it.unlock > myLevel;
-    const locked = ((it.tier ?? 0) > myTier || need) && current !== it.id;
-    return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), onClick: () => {
-      if (need && current !== it.id) return toast(`Se desbloquea en el nivel ${it.unlock}. Subes hablando con la gente`, true);
-      if (locked) return lockedMsg(it.tier);
-      onPick(it.id);
-    } }, extra ?? it.label, need ? h('em', null, `Nv ${it.unlock}`) : locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒'));
+    const locked = (it.tier ?? 0) > myTier && current !== it.id;
+    return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), onClick: () => (locked ? lockedMsg(it.tier) : onPick(it.id)) },
+      extra ?? it.label, locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒'));
   };
   /** Portada como miniatura redonda con su nombre debajo (se entiende de un vistazo). */
   const myImage = () => draft.cover.image || store.me.cover?.image || null;
@@ -595,20 +571,24 @@ export function editView(root) {
   const thumb = (it, current, onPick) => {
     const locked = (it.tier ?? 0) > myTier && current !== it.id;
     const own = it.id === 'photo';
+    const ownVideo = it.id === 'video';
     const bgImg = own && myImage() ? `center / cover url("${myImage()}")` : null;
-    return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? lockedMsg(it.tier) : own && !myImage() ? coverFile.click() : onPick(it.id)) },
-      h('span', { class: `disc${own && !bgImg ? ' add' : ''}`, style: { background: bgImg ?? (own ? '' : coverThumb(it.id)) } }, own && !bgImg && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
+    const hasVideo = ownVideo && myVideo();
+    const empty = (own && !bgImg) || (ownVideo && !hasVideo);
+    const act = () => (own ? coverFile.click() : coverVideoFile.click());
+    return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? lockedMsg(it.tier) : empty ? act() : onPick(it.id)) },
+      h('span', { class: `disc${empty ? ' add' : ''}`, style: { background: bgImg ?? ((own || ownVideo) ? '' : coverThumb(it.id)) } },
+        hasVideo && h('video', { class: 'disc-video', src: myVideo(), muted: true, autoplay: true, loop: true, playsinline: true }),
+        empty && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
       h('small', null, it.label));
   };
   /** Marco como miniatura con la foto real de la persona puesta — se ve el resultado de verdad,
    *  no solo un nombre de texto (igual que ya hace la portada arriba). */
   const frameThumb = (f, current, onPick) => {
-    const need = f.unlock && f.unlock > myLevel;
-    const locked = ((f.tier ?? 0) > myTier || need) && current !== f.id;
+    const locked = (f.tier ?? 0) > myTier && current !== f.id;
     const own = f.id === 'photo';
     const previewUser = { username: store.me.username, name: store.me.name, photo: store.me.photo, frame: f.id, frameImage: myFrameImage(), cover: { color: draft.cover.color } };
     return h('button', { class: `thumb frame-thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === f.id), 'aria-label': f.label, onClick: () => {
-        if (need && current !== f.id) return toast(`Se desbloquea en el nivel ${f.unlock}. Subes hablando con la gente`, true);
         if (locked) return lockedMsg(f.tier);
         if (own && !myFrameImage()) return frameFile.click();
         onPick(f.id);
@@ -616,18 +596,18 @@ export function editView(root) {
       h('span', { class: 'disc frame-disc' }, avatar(previewUser, { size: 52, framed: f.id !== 'none' }),
         own && !myFrameImage() && h('span', { class: 'frame-add' }, icon('plus', 16)),
         locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
-      h('small', null, f.label),
-      need ? h('em', null, `Nv ${f.unlock}`) : null);
+      h('small', null, f.label));
   };
   const paintDecor = () => {
     coverDel.hidden = !myImage();
+    coverVideoDel.hidden = !myVideo();
     frameDel.hidden = !myFrameImage();
     covers.replaceChildren(...catalog.covers.map((c) => thumb(c, draft.cover.style, (id) => { draft.cover.style = id; paintDecor(); paintPreview(); })));
     frames.replaceChildren(...catalog.frames.map((f) => frameThumb(f, draft.frame, (id) => {
       draft.frame = id; paintDecor(); paintPreview();
     })));
     effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); }, h('span', { class: 'fx-label' }, h('span', { class: 'fx-emoji', 'aria-hidden': 'true' }, EFFECT_EMOJI[e.id] ?? '✦'), ' ', e.label))));
-    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || 'var(--text)' } }, n.label))));
+    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#5B6EF5' } }, n.label))));
     // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
     // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.
     const nameColorLocked = myTier < catalog.nameColorTier;
@@ -769,7 +749,7 @@ export function editView(root) {
         h('div', { class: 'edit-card' },
           sec('cover', 'Portada'),
           covers,
-          h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverDel, coverFile),
+          h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile),
           h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya (PNG, JPG o WebP): se recorta en panorámica y se reduce sola.'),
           sec('gem', 'Color'),
           swatches),
@@ -777,8 +757,7 @@ export function editView(root) {
           sec('frame', 'Marco de la foto'),
           frames,
           h('div', { class: 'chips', style: { 'margin-top': '10px' } }, frameBtn, frameDel, frameFile),
-          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.'),
-          myLevel < 3 && h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'Subes de nivel hablando con la gente. Los estilos nuevos se desbloquean con el nivel.')),
+          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.')),
         h('div', { class: 'edit-card' },
           sec('boost', 'Efecto del perfil'),
           effects,

@@ -136,7 +136,7 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
   const frame = framed ? user.frame : 'none';
   const el = h('div', {
     class: `avatar ${framed && frame !== 'none' ? `framed f-${frame}` : ''}`,
-    style: { '--s': `${size}px`, '--bgc': toneFor(user.username), '--tint': user.cover?.color ?? 'var(--text)' },
+    style: { '--s': `${size}px`, '--bgc': toneFor(user.username), '--tint': user.cover?.color ?? '#5B6EF5' },
     role: 'img',
     'aria-label': `Foto de ${user.name}`,
   });
@@ -161,7 +161,7 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
 }
 
 /** Portada animada: aurora, ondas o partículas, con el color elegido. */
-export function cover({ style = 'aurora', color = 'var(--text)', image = null } = {}) {
+export function cover({ style = 'aurora', color = '#5B6EF5', image = null, video = null } = {}) {
   const el = h('div', { class: `cover cover-${style}`, style: { '--tint': color }, 'aria-hidden': 'true' });
   // portadas de archivo: animaciones SVG guardadas en /anim/
   if (style.startsWith('anim-')) {
@@ -174,6 +174,14 @@ export function cover({ style = 'aurora', color = 'var(--text)', image = null } 
     const img = h('img', { class: 'cover-img', src: image, alt: '', decoding: 'async', draggable: 'false' });
     img.addEventListener('error', () => img.remove());
     el.append(img);
+    return el;
+  }
+  // vídeo propio de portada (14-dic): se reproduce solo, sin sonido y en bucle, como una historia.
+  if (style === 'video' && video) {
+    const v = h('video', { class: 'cover-img cover-video', src: video, autoplay: true, muted: true, loop: true, playsinline: true, 'disable-remote-playback': true });
+    v.muted = true;
+    v.play?.().catch(() => {});
+    el.append(v);
     return el;
   }
   if (buildScene(style, el, h)) return el;

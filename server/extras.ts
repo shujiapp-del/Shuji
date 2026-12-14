@@ -80,11 +80,10 @@ export interface ExtrasContext {
   selfUser: (u: Row) => Row;
   blockedEither: (a: number, b: number) => boolean;
   makeLimiter: (max: number, windowMs: number) => (key: string) => boolean;
-  personLevel: (id: number) => { level: number };
 }
 
 export function registerExtras(c: ExtrasContext) {
-  const { db, route, json, body, text, HttpError, push, userById, userByName, publicUser, personLevel } = c;
+  const { db, route, json, body, text, HttpError, push, userById, userByName, publicUser } = c;
   const noteLimit = c.makeLimiter(30, 3_600_000);
   const gifLimit = c.makeLimiter(10, 3_600_000);
 
@@ -108,10 +107,8 @@ export function registerExtras(c: ExtrasContext) {
   route("PATCH", "/api/me/decor", true, async ({ req, me }) => {
     const b = await body(req);
     const tier = premiumTier(me);
-    const level = personLevel(me.id).level;
-    const need = (it: { tier: number; unlock?: number }, what: string, current: boolean) => {
+    const need = (it: { tier: number }, what: string, current: boolean) => {
       if (it.tier > tier && !current) throw new HttpError(403, `${what} es parte de ${TIER_NAMES[it.tier]}`);
-      if (it.unlock && level < it.unlock && !current) throw new HttpError(403, `${what} se desbloquea en el nivel ${it.unlock}`);
     };
     let effect = me.profile_effect as string;
     let nameStyle = me.name_style as string;

@@ -505,15 +505,10 @@ describe("niveles, experiencia y rachas", () => {
     expect((await c.call("GET", "/api/chats/rac.d/messages")).body.link.streak).toBe(0);
   });
 
-  test("el marco Órbita se desbloquea con el nivel 3, no antes", async () => {
+  // 14-dic: se quitó el sistema de "se desbloquea con el nivel" (la persona pidió quitarlo, no
+  // aportaba nada) — ahora un marco gratis como Órbita se puede poner desde el nivel 1.
+  test("un marco gratis como Órbita se puede poner sin esperar ningún nivel", async () => {
     const a = await register("orb.a");
-    const b = await register("orb.b");
-    const c = await register("orb.c");
-    const r = await a.call("PATCH", "/api/me", { frame: "orbit" });
-    expect(r.status).toBe(403);
-    seedMessages(await idOf(a), await idOf(b), await idOf(a), 20);
-    seedMessages(await idOf(a), await idOf(c), await idOf(a), 20);
-    expect((await a.call("GET", "/api/me")).body.user.level.level).toBe(3);
     expect((await a.call("PATCH", "/api/me", { frame: "orbit" })).body.user.frame).toBe("orbit");
   });
 
