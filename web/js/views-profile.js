@@ -38,7 +38,7 @@ function headCard(user, self, extras = {}) {
   const level = user.level && h('div', { class: 'levelrow' }, levelPill(user.level, 'Nivel'), levelBar(user.level), self && h('span', { class: 'hint' }, `${user.level.to - user.level.xp} para el nivel ${user.level.level + 1}`));
   return h(
     'div',
-    { class: 'profile-head pcenter' },
+    { class: 'profile-head' },
     h('div', { class: 'avatar-wrap' },
       avatar(user, { size: 96, framed: true }),
       extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
@@ -341,7 +341,7 @@ export function editView(root) {
   // Tocar la foto cambia la foto directamente (como Instagram/TikTok), con una insignia de cámara
   // superpuesta — en vez de depender solo del botón de texto "Elegir foto" de la tarjeta de abajo
   // (11-dic, modernización pedida, sin quitar ese botón: sigue ahí para "Quitar foto" y por claridad).
-  const paintHead = () => headBox.replaceChildren(h('div', { class: 'profile-head pcenter' },
+  const paintHead = () => headBox.replaceChildren(h('div', { class: 'profile-head' },
     h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
       avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
       h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),
