@@ -334,6 +334,7 @@ export function editView(root) {
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
   const myTier = store.me.tier ?? 0;
   const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
+  let paintRows = () => {}; // se asigna más abajo, en cuanto existe la lista de filas
 
   const preview = h('div');
   const coverBox = h('div');
@@ -642,21 +643,26 @@ export function editView(root) {
       return stickerEl(st, { pressed: on, locked, disabled: full && !on && !locked, onClick: () => { if (locked) return lockedMsg(st.tier); draft.stickers = on ? draft.stickers.filter((x) => x !== st.id) : [...draft.stickers, st.id]; paintDecor(); paintHead(); } });
     })]));
     stickCount.textContent = `${draft.stickers.length} de ${catalog.maxStickers}. Se ven en tu perfil, con movimiento. Los de 🔒 son de Premium.`;
+    paintRows();
   };
   getDecor().then((d) => { catalog = d; paintDecor(); paintPreview(); paintPurpose(); }).catch(() => {});
 
   // ---- tipo de cuenta: Personal o Negocio, solo una etiqueta visual junto al nombre (se puede cambiar cuando quieras) ----
   const accountTypeChips = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Tipo de cuenta' });
-  const paintAccountType = () => accountTypeChips.replaceChildren(
-    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'personal'), onClick: () => { draft.accountType = 'personal'; paintAccountType(); } }, 'Personal'),
-    h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'business'), onClick: () => { draft.accountType = 'business'; paintAccountType(); } }, '💼 Negocio'),
-  );
+  const paintAccountType = () => {
+    accountTypeChips.replaceChildren(
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'personal'), onClick: () => { draft.accountType = 'personal'; paintAccountType(); } }, 'Personal'),
+      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'business'), onClick: () => { draft.accountType = 'business'; paintAccountType(); } }, '💼 Negocio'),
+    );
+    paintRows();
+  };
   paintAccountType();
 
   // ---- propósito de cuenta: no es decoración, da datos propios y un botón que ayuda de verdad ----
   const purposeChips = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Propósito de tu cuenta' });
   const purposeFields = h('div', { class: 'stack', style: { 'margin-top': '12px' } });
   function paintPurpose() {
+    paintRows();
     purposeChips.replaceChildren(
       h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.purpose), onClick: () => { draft.purpose = ''; draft.purposeData = {}; paintPurpose(); } }, 'Ninguno'),
       ...(catalog.purposes ?? []).map((p) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.purpose === p.id), onClick: () => {
@@ -702,19 +708,74 @@ export function editView(root) {
   paintPhoto();
   paintSwatches();
 
-  // pestañas: Perfil · Estilo · Stickers (en vez de una página larguísima)
-  const TABS = [['basic', 'Perfil'], ['style', 'Estilo'], ['stick', 'Stickers']];
-  const tabs = h('div', { class: 'seg', role: 'tablist', 'aria-label': 'Qué quieres cambiar' });
-  const showTab = (id) => {
-    for (const [k] of TABS) root.querySelector(`.tab-${k}`)?.toggleAttribute('hidden', k !== id);
-    tabs.replaceChildren(...TABS.map(([k, label]) => h('button', { class: 'seg-btn', role: 'tab', type: 'button', 'aria-selected': String(k === id), onClick: () => showTab(k) }, label)));
-  };
-
-  // Secciones agrupadas en tarjetas con fondo propio (mismo patrón que la tarjeta del perfil desde
-  // el 6-dic), con un icono junto a cada título para que se lea de un vistazo — pedido el 11-dic
-  // ("modernizarlo... un sistema moderno, que llegue a las expectativas de la actualidad"),
-  // reorganizando y modernizando el aspecto sin quitar ninguna función ni opción existente.
+  // 14-dic: rehecho entero a petición explícita de la persona ("se ve como un formulario viejo,
+  // rehazlo como TikTok o Instagram"). Fuera las pestañas y las tarjetas con todo desplegado a la
+  // vez; en su lugar, una lista simple de ajustes (icono, qué hay puesto ahora, flecha) — el mismo
+  // patrón ya usado y ya aceptado en los ajustes de un grupo — donde cada fila abre UNA sola cosa
+  // en su propia hoja, grande y sin nada alrededor que distraiga. Nada de lógica de guardado
+  // cambia: sigue siendo el mismo botón "Guardar cambios" de siempre.
   const sec = (iconName, text) => h('div', { class: 'section-label with-icon' }, icon(iconName, 14), text);
+  const settingRow = (iconName, title, sub, onClick) => h('button', { class: 'gset-row', type: 'button', onClick },
+    h('span', { class: 'gcard-ic' }, icon(iconName, 17)),
+    h('div', { class: 'body' }, h('div', { class: 'name' }, title), sub && h('div', { class: 'sub' }, sub)),
+    h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)));
+  const sheet = (title, ...content) => openSheet(root, title, h('div', { class: 'stack' }, ...content), { onClose: () => paintRows() });
+
+  const openPhotoSheet = () => sheet('Foto de perfil',
+    h('div', { class: 'photo-row' }, photoBtn, removeBtn, fileInput),
+    h('p', { class: 'hint' }, 'PNG, JPG o WebP. Se recorta en cuadrado y se reduce sola.'));
+  const openNameSheet = () => sheet('Nombre y biografía',
+    h('label', { class: 'field', for: 'e-name' }, h('span', null, 'Nombre'), nameInput),
+    h('label', { class: 'field', for: 'e-bio', style: { 'margin-top': '14px' } }, h('span', null, 'Sobre ti'), bio, counter));
+  const openAccountTypeSheet = () => sheet('Tipo de cuenta',
+    accountTypeChips,
+    h('p', { class: 'hint' }, 'Negocio solo agrega una etiqueta discreta junto a tu nombre — lo eliges tú, nunca se detecta solo. Puedes cambiarlo cuando quieras.'));
+  const openPurposeSheet = () => sheet('Propósito de tu cuenta',
+    purposeChips,
+    h('p', { class: 'hint' }, 'Si tienes un negocio, haces música, streameas o llevas un equipo, elige qué eres: se agregan tus propios datos y un botón en tu perfil que ayuda de verdad (no solo decoración).'),
+    purposeFields);
+  const openThemeSheet = () => sheet('Temática',
+    themes,
+    h('p', { class: 'hint' }, 'Según lo que elijas, verás antes portadas y efectos que combinan con eso.'));
+  const openCoverSheet = () => sheet('Portada',
+    covers,
+    h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile),
+    h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya o un vídeo corto propio: se recorta y se reduce solo.'),
+    sec('gem', 'Color'),
+    swatches);
+  const openFrameSheet = () => sheet('Marco de la foto',
+    frames,
+    h('div', { class: 'chips', style: { 'margin-top': '10px' } }, frameBtn, frameDel, frameFile),
+    h('p', { class: 'hint' }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.'));
+  const openEffectSheet = () => sheet('Efecto del perfil', effects);
+  const openNameStyleSheet = () => sheet('Estilo del nombre',
+    nameStyles,
+    h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Por defecto, un estilo con color usa el mismo color que tu portada. Con Premium Plus puedes elegir un color distinto solo para tu nombre.'),
+    nameColorRow);
+  const openStickersSheet = () => sheet('Stickers', picker, stickCount);
+
+  const rows = h('div', { class: 'gsettings', style: { 'margin-top': '4px' } });
+  paintRows = () => {
+    const coverLabel = catalog.covers.find((c) => c.id === draft.cover.style)?.label ?? 'Aurora';
+    const frameLabel = catalog.frames.find((f) => f.id === draft.frame)?.label ?? 'Sin marco';
+    const effectLabel = catalog.effects.find((e) => e.id === draft.effect)?.label ?? 'Sin efecto';
+    const nameStyleLabel = catalog.nameStyles.find((n) => n.id === draft.nameStyle)?.label ?? 'Normal';
+    const themeLabel = (catalog.themes ?? []).find((t) => t.id === draft.theme)?.label ?? 'Sin temática';
+    const purposeLabel = (catalog.purposes ?? []).find((p) => p.id === draft.purpose)?.label ?? 'Ninguno';
+    rows.replaceChildren(
+      settingRow('image', 'Foto de perfil', store.me.photo ? 'Puesta' : 'Sin foto', openPhotoSheet),
+      settingRow('user', 'Nombre y biografía', draft.name || store.me.username, openNameSheet),
+      settingRow('compass', 'Tipo de cuenta', draft.accountType === 'business' ? '💼 Negocio' : 'Personal', openAccountTypeSheet),
+      settingRow('sparkle', 'Propósito de tu cuenta', purposeLabel, openPurposeSheet),
+      settingRow('theme', 'Temática', themeLabel, openThemeSheet),
+      settingRow('cover', 'Portada', coverLabel, openCoverSheet),
+      settingRow('frame', 'Marco de la foto', frameLabel, openFrameSheet),
+      settingRow('boost', 'Efecto del perfil', effectLabel, openEffectSheet),
+      settingRow('font', 'Estilo del nombre', nameStyleLabel, openNameStyleSheet),
+      settingRow('sticker', 'Stickers', `${draft.stickers.length} de ${catalog.maxStickers}`, openStickersSheet),
+    );
+  };
+  paintRows();
 
   root.append(
     h('header', { class: 'top has-back float', style: { position: 'absolute', 'z-index': '2', left: '0', top: '0' } }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil', style: { background: 'rgba(11,11,15,.6)' } }, icon('back'))),
@@ -722,58 +783,11 @@ export function editView(root) {
     h(
       'div',
       { class: 'pad', style: { 'padding-bottom': '32px' } },
-      tabs,
-      h('div', { class: 'tab-basic' },
-        h('div', { class: 'edit-card' },
-          sec('image', 'Foto'),
-          h('div', { class: 'photo-row' }, photoBtn, removeBtn, fileInput),
-          h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'Toca tu foto arriba, o PNG/JPG/WebP aquí. Se recorta en cuadrado y se reduce sola.')),
-        h('div', { class: 'edit-card' },
-          sec('user', 'Nombre y bio'),
-          h('label', { class: 'field', for: 'e-name' }, h('span', null, 'Nombre'), nameInput),
-          h('label', { class: 'field', for: 'e-bio', style: { 'margin-top': '14px' } }, h('span', null, 'Sobre ti'), bio, counter)),
-        h('div', { class: 'edit-card' },
-          sec('compass', 'Tipo de cuenta'),
-          accountTypeChips,
-          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Negocio solo agrega una etiqueta discreta junto a tu nombre — lo eliges tú, nunca se detecta solo. Puedes cambiarlo cuando quieras.')),
-        h('div', { class: 'edit-card' },
-          sec('sparkle', 'Propósito de tu cuenta'),
-          purposeChips,
-          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Si tienes un negocio, haces música, streameas o llevas un equipo, elige qué eres: se agregan tus propios datos y un botón en tu perfil que ayuda de verdad (no solo decoración).'),
-          purposeFields)),
-      h('div', { class: 'tab-style' },
-        h('div', { class: 'edit-card' },
-          sec('theme', 'Temática'),
-          themes,
-          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Según lo que elijas, verás antes portadas y efectos que combinan con eso.')),
-        h('div', { class: 'edit-card' },
-          sec('cover', 'Portada'),
-          covers,
-          h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile),
-          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya (PNG, JPG o WebP): se recorta en panorámica y se reduce sola.'),
-          sec('gem', 'Color'),
-          swatches),
-        h('div', { class: 'edit-card' },
-          sec('frame', 'Marco de la foto'),
-          frames,
-          h('div', { class: 'chips', style: { 'margin-top': '10px' } }, frameBtn, frameDel, frameFile),
-          h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.')),
-        h('div', { class: 'edit-card' },
-          sec('boost', 'Efecto del perfil'),
-          effects,
-          sec('font', 'Estilo del nombre'),
-          nameStyles,
-          h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Por defecto, un estilo con color usa el mismo color que tu portada. Con Premium Plus puedes elegir un color distinto solo para tu nombre.'),
-          nameColorRow)),
-      h('div', { class: 'tab-stick' },
-        h('div', { class: 'edit-card' },
-          sec('sticker', 'Stickers'),
-          picker, stickCount)),
+      rows,
       error,
       h('div', { style: { 'margin-top': '16px' } }, save),
     ),
   );
-  showTab('basic');
 }
 
 // ---------- privacidad ----------
