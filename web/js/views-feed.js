@@ -23,6 +23,24 @@ const ago = (ts) => {
 };
 const AUD = { everyone: 'Todos', followers: 'Solo seguidores', close: 'Mejores amigos' };
 const mount = () => document.querySelector('.view') ?? document.getElementById('app');
+const plural = (n, one, many) => (n === 1 ? one : many);
+const loadStickerCatalog = () => getDecor().then((d) => d.stickers).catch(() => []);
+
+/** Vuelve atrás en el historial o, si no hay a dónde, al inicio. */
+function goBack() {
+  if (history.length > 1) history.back();
+  else location.hash = '#/inicio';
+}
+
+/** El dibujo decorativo de los estados vacíos. */
+function emptyArt() {
+  return h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b'));
+}
+
+/** Fila de lista con avatar/icono, nombre, línea secundaria y un elemento a la derecha (no navegable). */
+function personRow(lead, name, sub, trailing) {
+  return h('div', { class: 'row', style: { cursor: 'default' } }, lead, h('div', { class: 'body' }, h('div', { class: 'name' }, name), h('div', { class: 'sub' }, sub)), trailing);
+}
 
 // ---------- estado compartido entre tarjetas ----------
 let soundOn = false; // el sonido empieza apagado, como en las apps grandes; se enciende una vez y vale para todo
@@ -37,28 +55,35 @@ const updateFollow = (username, on) => {
 
 /** Hoja con una lista corta de acciones. */
 function actionSheet(root, title, actions) {
-  let close = () => {};
   const list = h('div', { class: 'stack act-list' }, ...actions.filter(Boolean).map((a) => h('button', { class: `btn line block${a.danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
     close();
     try { await a.run(); } catch (e) { toast(e.message, true); }
   } }, a.label)));
-  close = openSheet(root, title, list);
+  const close = openSheet(root, title, list);
 }
 
 // ---------- compartir ----------
+/** Botón «Enviar» de la hoja de compartir: `send` devuelve true si se envió (false = se canceló). */
+function sendChip(send) {
+  const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try {
+      if (await send()) btn.textContent = 'Enviado'; else btn.disabled = false;
+    } catch (e) { toast(e.message, true); btn.disabled = false; }
+  });
+  return btn;
+}
+
 function openShare(root, post) {
   const link = `${location.origin}/#/post/${post.id}`;
-  const rows = store.chats.slice(0, 30).map((c) => {
-    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        await api('POST', `/api/chats/${enc(c.user.username)}/messages`, { body: `:post:${post.id}:` });
-        btn.textContent = 'Enviado';
-      } catch (e) { toast(e.message, true); btn.disabled = false; }
-    });
-    return h('div', { class: 'row', style: { cursor: 'default' } }, avatar(c.user, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, c.user.name), h('div', { class: 'sub' }, `@${c.user.username}`)), btn);
-  });
+  const shareBody = `:post:${post.id}:`;
+  const chatRows = store.chats.slice(0, 30).map((c) => personRow(
+    avatar(c.user, { size: 44 }), c.user.name, `@${c.user.username}`,
+    sendChip(async () => {
+      await api('POST', `/api/chats/${enc(c.user.username)}/messages`, { body: shareBody });
+      return true;
+    })));
   // Grupos (9-dic, nueva función): antes solo se podía enviar una publicación a un chat 1 a 1; los
   // grupos ya sabían *mostrar* una publicación compartida (sharedPostEl, usado para reenvíos
   // dentro del propio grupo) pero no había puerta de entrada desde aquí. La ruta de servidor
@@ -66,17 +91,9 @@ function openShare(root, post) {
   // checkSticker compartido) — solo faltaba la fila en esta hoja. Desde el 11-dic, si el grupo
   // tiene más de un canal de texto, sendToGroupChannel pregunta a cuál en vez de mandarlo siempre
   // al principal (ver views-groups.js).
-  const groupRows = store.groups.slice(0, 30).map((g) => {
-    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        const sent = await sendToGroupChannel(root, g, `:post:${post.id}:`);
-        if (sent) btn.textContent = 'Enviado'; else btn.disabled = false;
-      } catch (e) { toast(e.message, true); btn.disabled = false; }
-    });
-    return h('div', { class: 'row', style: { cursor: 'default' } }, groupIcon(g, 44), h('div', { class: 'body' }, h('div', { class: 'name' }, g.name), h('div', { class: 'sub' }, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`)), btn);
-  });
+  const groupRows = store.groups.slice(0, 30).map((g) => personRow(
+    groupIcon(g, 44), g.name, `${g.members} ${plural(g.members, 'miembro', 'miembros')}`,
+    sendChip(() => sendToGroupChannel(root, g, shareBody))));
   const copy = h('button', { class: 'btn line block', type: 'button', onClick: async () => {
     try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast('No se pudo copiar. Mantén pulsado para copiar: ' + link, true); }
   } }, icon('link', 18), 'Copiar enlace');
@@ -90,9 +107,8 @@ function openShare(root, post) {
       close();
     } catch (e) { toast(e.message, true); toStory.disabled = false; }
   });
-  let close = () => {};
-  const allRows = [...rows, ...groupRows];
-  close = openSheet(root, 'Enviar a…', h('div', { class: 'stack' }, toStory, allRows.length ? h('div', { class: 'list share-list' }, ...allRows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.'), copy));
+  const allRows = [...chatRows, ...groupRows];
+  const close = openSheet(root, 'Enviar a…', h('div', { class: 'stack' }, toStory, allRows.length ? h('div', { class: 'list share-list' }, ...allRows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.'), copy));
 }
 
 // ---------- reacciones con sticker ----------
@@ -106,21 +122,17 @@ function reactionIcon(code, catalog) {
 
 /** Hoja con quién reaccionó y con qué sticker; si la persona ya reaccionó, puede quitar su reacción desde aquí. */
 async function openReactions(root, post, reactions, onClear) {
-  const catalog = await getDecor().then((d) => d.stickers).catch(() => []);
+  const catalog = await loadStickerCatalog();
   let list;
   try { list = (await api('GET', `/api/posts/${post.id}/reactions`)).reactions; } catch (e) { toast(e.message, true); return; }
-  const rows = list.map((r) => h('div', { class: 'row', style: { cursor: 'default' } },
-    avatar(r.user, { size: 40 }),
-    h('div', { class: 'body' }, h('div', { class: 'name' }, r.user.name), h('div', { class: 'sub' }, `@${r.user.username}`)),
-    reactionIcon(r.sticker, catalog)));
+  const rows = list.map((r) => personRow(avatar(r.user, { size: 40 }), r.user.name, `@${r.user.username}`, reactionIcon(r.sticker, catalog)));
   const clear = reactions.mine ? h('button', { class: 'btn line block', type: 'button', onClick: async () => { await onClear(); close(); } }, 'Quitar tu reacción') : null;
-  let close = () => {};
-  close = openSheet(root, 'Reacciones', h('div', { class: 'stack' }, clear, rows.length ? h('div', { class: 'list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no hay reacciones.')));
+  const close = openSheet(root, 'Reacciones', h('div', { class: 'stack' }, clear, rows.length ? h('div', { class: 'list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no hay reacciones.')));
 }
 
 // ---------- comentarios ----------
 export async function openComments(root, post, onCount = () => {}) {
-  const catalog = await getDecor().then((d) => d.stickers).catch(() => []);
+  const catalog = await loadStickerCatalog();
   let sort = 'top';
   let items = [];
   let replyTo = null;
@@ -131,10 +143,12 @@ export async function openComments(root, post, onCount = () => {}) {
   const sendBtn = h('button', { class: 'icon-btn cmt-send', type: 'button', 'aria-label': 'Publicar comentario', disabled: true }, icon('send', 22));
   const replyBar = h('div', { class: 'cmt-replying', hidden: true });
   const composer = h('div', { class: 'cmt-compose' }, replyBar);
-  let close = () => {};
 
-  const bodyEl = (b) => (stickerOf(b, catalog) ? stickerEl(stickerOf(b, catalog), { big: true }) : customStickerEl(b) ?? b);
-  const isSticker = (b) => !!(stickerOf(b, catalog) || /^:cs:[a-z0-9]{16}:$/.test(b));
+  function bodyEl(body) {
+    const def = stickerOf(body, catalog);
+    return def ? stickerEl(def, { big: true }) : customStickerEl(body) ?? body;
+  }
+  const isSticker = (body) => !!(stickerOf(body, catalog) || /^:cs:[a-z0-9]{16}:$/.test(body));
 
   function row(c, reply) {
     const like = h('button', { class: `cmt-like${c.liked ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.liked), 'aria-label': c.liked ? 'Quitar me gusta' : 'Me gusta' }, icon('heart', 18), c.likes > 0 ? h('span', null, num(c.likes)) : null);
@@ -152,7 +166,7 @@ export async function openComments(root, post, onCount = () => {}) {
       h('div', { class: 'cbody' },
         h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, ago(c.at))),
         h('div', { class: `ctext${isSticker(c.body) ? ' stk' : ''}` }, bodyEl(c.body)),
-        h('div', { class: 'cacts' }, !reply || true ? h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder') : null)),
+        h('div', { class: 'cacts' }, h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder'))),
       h('div', { class: 'cside' }, like, more));
   }
 
@@ -167,7 +181,7 @@ export async function openComments(root, post, onCount = () => {}) {
       const reps = items.filter((x) => x.parentId === t.id);
       if (reps.length) {
         const shown = open.has(t.id);
-        out.push(h('button', { class: 'cmt-toggle', type: 'button', 'aria-expanded': String(shown), onClick: () => { shown ? open.delete(t.id) : open.add(t.id); paint(); } }, shown ? 'Ocultar respuestas' : `Ver ${reps.length} ${reps.length === 1 ? 'respuesta' : 'respuestas'}`));
+        out.push(h('button', { class: 'cmt-toggle', type: 'button', 'aria-expanded': String(shown), onClick: () => { if (shown) open.delete(t.id); else open.add(t.id); paint(); } }, shown ? 'Ocultar respuestas' : `Ver ${reps.length} ${plural(reps.length, 'respuesta', 'respuestas')}`));
         if (shown) for (const r of reps) out.push(row(r, true));
       }
     }
@@ -176,7 +190,7 @@ export async function openComments(root, post, onCount = () => {}) {
 
   async function load() {
     try {
-      const d = await api('GET', `/api/posts/${post.id}/comments?sort=${sort === 'top' ? 'top' : 'new'}`);
+      const d = await api('GET', `/api/posts/${post.id}/comments?sort=${sort}`);
       items = d.comments;
       onCount(items.length);
     } catch (e) { items = []; toast(e.message, true); }
@@ -212,7 +226,7 @@ export async function openComments(root, post, onCount = () => {}) {
   sendBtn.addEventListener('click', () => send());
   composer.append(h('div', { class: 'cmt-row' }, avatar(store.me, { size: 34 }), input, stickerButton(composer, (st) => send(st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`)), sendBtn));
 
-  close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
+  const close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
   await load();
 }
 
@@ -226,26 +240,25 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   let isActive = false;
 
   const isText = post.kind === 'text';
+  const isVideo = post.kind === 'video';
   // la caja del medio usa la proporción real de la foto o el vídeo (entre 4:5 y 16:9)
   const ratio = post.w && post.h ? Math.min(Math.max(post.w / post.h, 0.8), 1.78) : 0.8;
   let media = null;
-  if (isText) {
-    media = null;
-  } else if (post.kind === 'video') {
+  if (isVideo) {
     media = h('video', { class: 'fmain', src: post.media, loop: true, playsinline: true, preload: 'metadata', 'aria-label': post.caption || 'Vídeo' });
     media.muted = true;
-  } else {
+  } else if (!isText) {
     media = h('img', { class: 'fmain', src: post.media, alt: post.caption || `Foto de ${post.user.name}`, decoding: 'async', draggable: 'false' });
   }
   const bar = h('i');
   const paused = h('div', { class: 'fpaused', 'aria-hidden': 'true' }, icon('play', 44));
   const soundBtn = h('button', { class: 'fsound', type: 'button', onClick: (e) => { e.stopPropagation(); setSound(!soundOn); } });
   const paintSound = () => {
-    soundBtn.hidden = post.kind !== 'video';
+    soundBtn.hidden = !isVideo;
     soundBtn.replaceChildren(icon(soundOn ? 'volume' : 'mute', 18));
     soundBtn.setAttribute('aria-label', soundOn ? 'Silenciar' : 'Activar el sonido');
   };
-  if (post.kind === 'video') media.addEventListener('timeupdate', () => { if (media.duration) bar.style.width = `${(media.currentTime / media.duration) * 100}%`; });
+  if (isVideo) media.addEventListener('timeupdate', () => { if (media.duration) bar.style.width = `${(media.currentTime / media.duration) * 100}%`; });
 
   // reacciones con sticker: única forma de reaccionar a una publicación (sin "me gusta" aparte)
   const reactSummary = h('button', { class: 'freact', type: 'button', hidden: true });
@@ -257,13 +270,14 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
         // corazón relleno + número de X); si no, se ven los stickers más usados
         reactions.mine == null ? h('span', { class: 'freact-icons' }, ...reactions.top.map((r) => reactionIcon(r.sticker, reactCatalog)).filter(Boolean)) : null,
         h('span', null, num(reactions.total)));
-      reactSummary.setAttribute('aria-label', `${reactions.total} ${reactions.total === 1 ? 'reacción' : 'reacciones'} con sticker. Toca para ver quién reaccionó`);
+      reactSummary.setAttribute('aria-label', `${reactions.total} ${plural(reactions.total, 'reacción', 'reacciones')} con sticker. Toca para ver quién reaccionó`);
     }
     // el propio botón de reaccionar también muestra con qué reaccionaste (si reaccionaste),
     // en vez de quedarse con la carita neutra de siempre: así se ve de un vistazo, como en cualquier app moderna
-    reactBtn.classList.toggle('on', reactions.mine != null);
-    reactBtn.replaceChildren((reactions.mine != null && reactionIcon(reactions.mine, reactCatalog)) || icon('smile', 24));
-    reactBtn.setAttribute('aria-label', reactions.mine != null ? 'Ya reaccionaste. Toca para cambiar tu reacción' : 'Reaccionar con un sticker');
+    const hasMine = reactions.mine != null;
+    reactBtn.classList.toggle('on', hasMine);
+    reactBtn.replaceChildren((hasMine && reactionIcon(reactions.mine, reactCatalog)) || icon('smile', 24));
+    reactBtn.setAttribute('aria-label', hasMine ?'Ya reaccionaste. Toca para cambiar tu reacción' : 'Reaccionar con un sticker');
   };
   reactSummary.addEventListener('click', () => openReactions(root, post, reactions, () => setReaction(null)));
   getDecor().then((d) => { reactCatalog = d.stickers ?? []; paintReact(); }).catch(() => {});
@@ -318,6 +332,9 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     catch (e) { reposted = !on; nrep += on ? -1 : 1; toast(e.message, true); }
     paintRepost();
   });
+
+  // ---- menú «más opciones» ----
+  const patchPost = (fields) => api('PATCH', `/api/posts/${post.id}`, fields);
   const editCaption = () => {
     const max = isText ? 280 : 300;
     const ta = h('textarea', { class: 'input', rows: isText ? 6 : 3, maxlength: String(max) }, post.caption ?? '');
@@ -327,7 +344,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       error.textContent = '';
       save.disabled = true;
       try {
-        const r = await api('PATCH', `/api/posts/${post.id}`, { caption: ta.value });
+        const r = await patchPost({ caption: ta.value });
         post.caption = r.post.caption;
         post.mentions = r.post.mentions;
         post.hashtags = r.post.hashtags;
@@ -363,17 +380,40 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       });
     } catch (e) { toast(e.message, true); }
   };
-  const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', post.mine ? [
+  // se construyen al abrir el menú, para que las etiquetas reflejen el estado actual de la publicación
+  const ownerActions = () => [
     { label: isText ? 'Editar publicación' : 'Editar pie de foto', run: editCaption },
-    !isText && post.kind === 'image' ? { label: 'Editar foto', run: editPhotoOfPost } : null,
-    { label: post.hideReacts ? 'Mostrar el número de reacciones' : 'Ocultar el número de reacciones', run: async () => { const r = await api('PATCH', `/api/posts/${post.id}`, { hideReacts: !post.hideReacts }); post.hideReacts = r.post.hideReacts; toast(post.hideReacts ? 'Los demás ya no ven el número de reacciones' : 'Ahora se ve el número de reacciones'); } },
-    { label: post.commentsOn ? 'Desactivar comentarios' : 'Activar comentarios', run: async () => { const r = await api('PATCH', `/api/posts/${post.id}`, { commentsOn: !post.commentsOn }); toast(r.post.commentsOn ? 'Comentarios activados' : 'Comentarios desactivados'); onGone('refresh'); } },
-    { label: 'Eliminar publicación', danger: true, run: () => confirmSheet(root, { title: '¿Eliminar publicación?', text: 'Se borra para siempre, con sus comentarios. No se puede deshacer.', action: 'Eliminar', onYes: async () => { await api('DELETE', `/api/posts/${post.id}`); toast('Publicación eliminada'); onGone(post); } }) },
-  ] : [
+    post.kind === 'image' ? { label: 'Editar foto', run: editPhotoOfPost } : null,
+    { label: post.hideReacts ? 'Mostrar el número de reacciones' : 'Ocultar el número de reacciones', run: async () => {
+      const r = await patchPost({ hideReacts: !post.hideReacts });
+      post.hideReacts = r.post.hideReacts;
+      toast(post.hideReacts ? 'Los demás ya no ven el número de reacciones' : 'Ahora se ve el número de reacciones');
+    } },
+    { label: post.commentsOn ? 'Desactivar comentarios' : 'Activar comentarios', run: async () => {
+      const r = await patchPost({ commentsOn: !post.commentsOn });
+      toast(r.post.commentsOn ? 'Comentarios activados' : 'Comentarios desactivados');
+      onGone('refresh');
+    } },
+    { label: 'Eliminar publicación', danger: true, run: () => confirmSheet(root, { title: '¿Eliminar publicación?', text: 'Se borra para siempre, con sus comentarios. No se puede deshacer.', action: 'Eliminar', onYes: async () => {
+      await api('DELETE', `/api/posts/${post.id}`);
+      toast('Publicación eliminada');
+      onGone(post);
+    } }) },
+  ];
+  const viewerActions = () => [
     { label: `Ver perfil de ${post.user.name}`, run: () => { location.hash = `#/u/${enc(post.user.username)}`; } },
-    { label: 'No me interesa', run: async () => { await api('POST', `/api/posts/${post.id}/not-interested`); toast('No verás más esta publicación'); onGone(post); } },
-    { label: 'Denunciar publicación', run: async () => { const r = await api('POST', `/api/posts/${post.id}/report`); toast(r.hidden ? 'Gracias. La hemos ocultado' : 'Gracias, lo revisaremos'); if (r.hidden) onGone(post); } },
-  ]) }, icon('more', 22));
+    { label: 'No me interesa', run: async () => {
+      await api('POST', `/api/posts/${post.id}/not-interested`);
+      toast('No verás más esta publicación');
+      onGone(post);
+    } },
+    { label: 'Denunciar publicación', run: async () => {
+      const r = await api('POST', `/api/posts/${post.id}/report`);
+      toast(r.hidden ? 'Gracias. La hemos ocultado' : 'Gracias, lo revisaremos');
+      if (r.hidden) onGone(post);
+    } },
+  ];
+  const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', post.mine ? ownerActions() : viewerActions()) }, icon('more', 22));
 
   // quién publica y seguir
   const followChip = h('button', { class: 'ffollow', type: 'button' }, 'Seguir');
@@ -389,7 +429,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   // texto primero, como en X: el texto va justo debajo de quien publica y la foto (si hay) debajo del
   // texto — igual en publicaciones de solo texto y con foto, sin repetir el nombre delante del texto.
-  const cap = isText ? h('p', { class: 'ftext' }, richText(post.caption ?? '', post.mentions)) : h('p', { class: 'fcap' }, richText(post.caption ?? '', post.mentions));
+  const cap = h('p', { class: isText ? 'ftext' : 'fcap' }, richText(post.caption ?? '', post.mentions));
   cap.hidden = !post.caption;
   cap.addEventListener('click', () => cap.classList.toggle('open'));
   const info = h('div', { class: 'finfo' },
@@ -416,7 +456,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     }
     lastTap = now;
     tapTimer = setTimeout(() => {
-      if (post.kind !== 'video') return;
+      if (!isVideo) return;
       if (media.paused) { media.play().catch(() => {}); paused.classList.remove('on'); } else { media.pause(); paused.classList.add('on'); }
     }, 300);
   });
@@ -428,9 +468,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   // Orden propio (6-dic): la reacción con sticker es lo que distingue a Shuji, así que va primero y
   // como una pastilla (tu sticker + el total); luego comentar y compartir en tu feed; enviar y
   // guardar, que son "para después", a la derecha.
-  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, reactSummary), comBtn, !post.mine ? repostBtn : null, shareBtn, saveBtn);
-  paintReact();
-  paintRepost();
+  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, reactSummary), comBtn, post.mine ? null : repostBtn, shareBtn, saveBtn);
 
   const repostBanner = post.repostedBy ? h('a', { class: 'frepost-banner', href: `#/u/${enc(post.repostedBy.username)}` }, icon('repost', 15), `${post.repostedBy.name} compartió esto`) : null;
 
@@ -442,7 +480,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))))),
       followChip, moreBtn),
     cap,
-    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, post.kind === 'video' ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
+    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
     factsRow,
     info);
   // el panel de stickers se abre hacia arriba desde la fila de acciones: mientras esté abierto, la
@@ -454,7 +492,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     play() {
       isActive = true;
       onSeen(post);
-      if (post.kind === 'video') {
+      if (isVideo) {
         media.muted = !soundOn;
         paused.classList.remove('on');
         media.play().catch(() => { media.muted = true; media.play().catch(() => {}); });
@@ -463,11 +501,11 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     },
     pause() {
       isActive = false;
-      if (post.kind === 'video') media.pause();
+      if (isVideo) media.pause();
     },
     sound() {
       paintSound();
-      if (post.kind === 'video') media.muted = !soundOn;
+      if (isVideo) media.muted = !soundOn;
     },
     follow(username, on) {
       if (username === post.user.username) { following = on; paintFollow(); }
@@ -475,11 +513,10 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     destroy() { this.pause(); cards.delete(ctl); clearTimeout(tapTimer); },
   };
   cards.add(ctl);
-  paintSave(); paintFollow(); paintSound(); paintReact();
+  paintSave(); paintFollow(); paintSound(); paintReact(); paintRepost();
   return ctl;
 }
 
-// ---------- Inicio ----------
 // ---------- parte informativa: avisos de la cuenta oficial, aparte del muro ----------
 export async function informationView(root) {
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver a Inicio' }, icon('back')), h('h1', null, 'Información')));
@@ -488,7 +525,7 @@ export async function informationView(root) {
   try {
     const { notices } = await api('GET', '/api/notices');
     if (!notices.length) {
-      list.replaceChildren(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Cuando haya novedades de la app, aparecerán aquí.')));
+      list.replaceChildren(h('div', { class: 'empty' }, emptyArt(), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Cuando haya novedades de la app, aparecerán aquí.')));
       return;
     }
     list.replaceChildren(...notices.map((n) => h(
@@ -504,6 +541,7 @@ export async function informationView(root) {
   }
 }
 
+// ---------- Inicio ----------
 export function feedView(root) {
   root.classList.add('feedv');
   const tabs = [['foryou', 'Para ti'], ['people', 'Siguiendo']];
@@ -522,7 +560,15 @@ export function feedView(root) {
     h('div', { class: 'feed-tabbar' }, tabsEl),
     feed, sentinel);
 
-  const paintTabs = () => tabsEl.replaceChildren(...tabs.map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: () => { if (tab === id) return root.scrollTo({ top: 0, behavior: 'smooth' }); tab = id; try { sessionStorage.setItem('feedTab', id); } catch {} paintTabs(); reload(); } }, label)));
+  // tocar la pestaña ya activa sube al principio; tocar la otra la recuerda y recarga
+  function selectTab(id) {
+    if (tab === id) return root.scrollTo({ top: 0, behavior: 'smooth' });
+    tab = id;
+    try { sessionStorage.setItem('feedTab', id); } catch {}
+    paintTabs();
+    reload();
+  }
+  const paintTabs = () => tabsEl.replaceChildren(...tabs.map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: () => selectTab(id) }, label)));
 
   // qué tarjeta está a la vista: los vídeos se reproducen solo ahí
   const io = new IntersectionObserver((entries) => {
@@ -568,9 +614,10 @@ export function feedView(root) {
     feed.replaceChildren();
   }
   function showEmpty() {
-    feed.replaceChildren(tab === 'people'
-      ? h('div', { class: 'empty feed-empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Aún no sigues a nadie'), h('p', null, 'Aquí aparecerán las publicaciones de las personas que sigues.'), h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar personas'))
-      : h('div', { class: 'empty feed-empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Todavía no hay publicaciones'), h('p', null, 'Sé la primera persona en compartir una foto o un vídeo.'), h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar')));
+    const [title, text, href, action] = tab === 'people'
+      ? ['Aún no sigues a nadie', 'Aquí aparecerán las publicaciones de las personas que sigues.', '#/buscar', 'Buscar personas']
+      : ['Todavía no hay publicaciones', 'Sé la primera persona en compartir una foto o un vídeo.', '#/crear', 'Publicar'];
+    feed.replaceChildren(h('div', { class: 'empty feed-empty' }, emptyArt(), h('h2', null, title), h('p', null, text), h('a', { class: 'btn primary', href }, action)));
   }
 
   async function reload() {
@@ -622,7 +669,7 @@ export function feedView(root) {
 /** Una sola publicación (al abrirla desde el perfil, un chat o un enlace). */
 export async function postView(root, id) {
   root.classList.add('feedv');
-  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: () => (history.length > 1 ? history.back() : (location.hash = '#/inicio')) }, icon('back')), h('h1', null, 'Publicación')));
+  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), h('h1', null, 'Publicación')));
   let post;
   try {
     ({ post } = await api('GET', `/api/posts/${enc(id)}`));
@@ -630,7 +677,7 @@ export async function postView(root, id) {
     root.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No está disponible'), h('p', null, e.status === 404 ? 'Esta publicación se eliminó o no puedes verla.' : e.message), h('a', { class: 'btn primary', href: '#/inicio' }, 'Ir al inicio')));
     return;
   }
-  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); history.length > 1 ? history.back() : (location.hash = '#/inicio'); } });
+  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); } });
   root.append(h('div', { class: 'feed single' }, c.el));
   c.play();
   api('POST', `/api/posts/${post.id}/view`).catch(() => {});
@@ -640,7 +687,7 @@ export async function postView(root, id) {
 /** Publicaciones con una #etiqueta (se llega aquí al tocar cualquier #etiqueta de un pie de foto). */
 export async function hashtagView(root, tag) {
   root.classList.add('feedv');
-  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: () => (history.length > 1 ? history.back() : (location.hash = '#/inicio')) }, icon('back')), h('h1', null, `#${tag}`)));
+  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), h('h1', null, `#${tag}`)));
   const list = h('div', { class: 'feed' });
   const more = h('button', { class: 'btn soft block', type: 'button', hidden: true }, 'Cargar más');
   root.append(h('div', { class: 'feed-list' }, list), more);
@@ -766,8 +813,9 @@ export function createPostView(root) {
     } catch (e) { error.textContent = e.message; }
   }
 
-  file.addEventListener('change', () => { const f = file.files?.[0]; file.value = ''; if (f) onPick(f); });
-  camInput.addEventListener('change', () => { const f = camInput.files?.[0]; camInput.value = ''; if (f) onPick(f); });
+  for (const input of [file, camInput]) {
+    input.addEventListener('change', () => { const f = input.files?.[0]; input.value = ''; if (f) onPick(f); });
+  }
 
   publish.addEventListener('click', async () => {
     if (busy) return;
@@ -810,7 +858,7 @@ export function profileSocial(user, self) {
   const btn = h('button', { class: 'btn primary', type: 'button' });
   const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
   const paint = () => {
-    stats.replaceChildren(item(s.posts, s.posts === 1 ? 'publicación' : 'publicaciones'), item(s.followers, s.followers === 1 ? 'seguidor' : 'seguidores', `#/u/${enc(user.username)}/seguidores`), item(s.following, 'seguidos', `#/u/${enc(user.username)}/siguiendo`));
+    stats.replaceChildren(item(s.posts, plural(s.posts, 'publicación', 'publicaciones')), item(s.followers, plural(s.followers, 'seguidor', 'seguidores'),`#/u/${enc(user.username)}/seguidores`), item(s.following, 'seguidos', `#/u/${enc(user.username)}/siguiendo`));
     if (!self) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
@@ -833,12 +881,14 @@ export function profileSocial(user, self) {
 }
 
 function thumb(p) {
-  if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), p.mine && p.audience !== 'everyone' ? h('span', { class: 'gbadge2 l' }, icon('lock', 14)) : null);
-  const media = p.kind === 'video'
+  const isVideo = p.kind === 'video';
+  const lockBadge = p.mine && p.audience !== 'everyone' ? h('span', { class: 'gbadge2 l' }, icon('lock', 14)) : null;
+  if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), lockBadge);
+  const media = isVideo
     ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
     : h('img', { src: p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
-  if (p.kind === 'video') media.muted = true;
-  return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 16)) : null, p.mine && p.audience !== 'everyone' ? h('span', { class: 'gbadge2 l' }, icon('lock', 14)) : null);
+  if (isVideo) media.muted = true;
+  return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, isVideo ? h('span', { class: 'gbadge2' }, icon('play', 16)) : null, lockBadge);
 }
 
 export function postsSection(user, self) {
@@ -927,9 +977,16 @@ export function sharedPostEl(body) {
 }
 
 // ---------- avisos ----------
-let lastLikeToast = 0;
-let lastReactToast = 0;
+/** Un aviso como mucho cada 10 s por tipo, para no inundar la pantalla si llegan muchos seguidos. */
+function throttledToast(message) {
+  let last = 0;
+  return (ev) => {
+    if (Date.now() - last <= 10000) return;
+    last = Date.now();
+    toast(message(ev));
+  };
+}
 bus.on('follow', (ev) => toast(`${ev.from.name} empezó a seguirte`));
 bus.on('postcomment', (ev) => toast(ev.reply ? `${ev.from.name} respondió a tu comentario` : `${ev.from.name} comentó tu publicación`));
-bus.on('postlike', (ev) => { if (Date.now() - lastLikeToast > 10000) { lastLikeToast = Date.now(); toast(`A ${ev.from.name} le gustó tu publicación`); } });
-bus.on('postreact', (ev) => { if (Date.now() - lastReactToast > 10000) { lastReactToast = Date.now(); toast(`${ev.from.name} reaccionó a tu publicación con un sticker`); } });
+bus.on('postlike', throttledToast((ev) => `A ${ev.from.name} le gustó tu publicación`));
+bus.on('postreact', throttledToast((ev) => `${ev.from.name} reaccionó a tu publicación con un sticker`));
