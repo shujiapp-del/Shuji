@@ -280,7 +280,7 @@ export async function profileView(root, username) {
     ? h(
         'div',
         { class: 'actions prof-actions symmetric' },
-        h('a', { class: 'btn soft', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
+        h('a', { class: 'btn primary', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
         h('button', { class: 'btn soft', type: 'button', onClick: shareProfile }, icon('share', 18), 'Compartir'),
       )
     : otherActions();
