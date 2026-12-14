@@ -136,7 +136,7 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
   const frame = framed ? user.frame : 'none';
   const el = h('div', {
     class: `avatar ${framed && frame !== 'none' ? `framed f-${frame}` : ''}`,
-    style: { '--s': `${size}px`, '--bgc': toneFor(user.username), '--tint': user.cover?.color ?? '#4F5DF0' },
+    style: { '--s': `${size}px`, '--bgc': toneFor(user.username), '--tint': user.cover?.color ?? 'var(--text)' },
     role: 'img',
     'aria-label': `Foto de ${user.name}`,
   });
@@ -161,7 +161,7 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
 }
 
 /** Portada animada: aurora, ondas o partículas, con el color elegido. */
-export function cover({ style = 'aurora', color = '#4F5DF0', image = null } = {}) {
+export function cover({ style = 'aurora', color = 'var(--text)', image = null } = {}) {
   const el = h('div', { class: `cover cover-${style}`, style: { '--tint': color }, 'aria-hidden': 'true' });
   // portadas de archivo: animaciones SVG guardadas en /anim/
   if (style.startsWith('anim-')) {

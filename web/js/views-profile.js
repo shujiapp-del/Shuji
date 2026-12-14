@@ -43,7 +43,7 @@ function headCard(user, self, extras = {}) {
       avatar(user, { size: 96, framed: true }),
       extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
     h('div', { class: 'pid' },
-      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#4F5DF0' } }, ...nameWithMarks(user.name, user)),
+      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || 'var(--text)' } }, ...nameWithMarks(user.name, user)),
       h('div', { class: 'handle' }, `@${user.username}`)),
     user.bio ? h('p', { class: 'bio' }, user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
     (level || status) && h('div', { class: 'pmeta' }, level, status),
@@ -345,7 +345,7 @@ export function editView(root) {
     h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
       avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
       h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),
-    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
+    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || 'var(--text)' } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
   const paintPreview = () => {
     paintCover();
     paintHead();
@@ -557,7 +557,7 @@ export function editView(root) {
       draft.frame = id; paintDecor(); paintPreview();
     })));
     effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); })));
-    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color } }, n.label))));
+    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || 'var(--text)' } }, n.label))));
     // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
     // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.
     const nameColorLocked = myTier < catalog.nameColorTier;
