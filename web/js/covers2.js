@@ -11,7 +11,12 @@ const AMB = {
   // gratis
   // antes caía en el relleno genérico (dos manchas difuminadas sobre fondo plano, sin forma); ahora
   // tiene su propio degradado de fondo y tonos que combinan con el color de la persona, como "pro".
-  aurora: { bg: 'linear-gradient(165deg,#161B36,#232A5C 55%,#2F3F86)', k: 'mesh', c: ['var(--tint)', '#8FA6FF', '#B8C4FF'] },
+  // 14-dic: el fondo era un degradado azul fijo que ignoraba el color de la persona (--tint) por
+  // completo, a pesar del comentario de abajo ("combina con el color de la persona, como 'pro'") —
+  // por eso un perfil nuevo (sin elegir nada) se veía azul igual que antes del arreglo de color por
+  // defecto. Ahora el fondo sí deriva de --tint de verdad: neutro para quien no ha elegido color,
+  // y con el tono real de quien sí lo eligió.
+  aurora: { bg: 'linear-gradient(165deg, color-mix(in srgb, var(--tint) 16%, var(--bg)), color-mix(in srgb, var(--tint) 26%, var(--bg)) 55%, color-mix(in srgb, var(--tint) 40%, var(--bg)))', k: 'mesh', c: ['var(--tint)', 'color-mix(in srgb, var(--tint) 60%, var(--bg))', 'color-mix(in srgb, var(--tint) 35%, var(--bg))'] },
   tint: { bg: '#0E1030', k: 'mesh', c: ['var(--tint)', '#8E9BFF', '#FF9ECF'] },
   cotton: { bg: '#2B2250', k: 'mesh', c: ['#FF9ECF', '#9EC9FF', '#C5A6FF'], tw: 10 },
   peach: { bg: '#3A2230', k: 'mesh', c: ['#FFB38A', '#FF8FA3', '#FFD6A5'] },

@@ -413,7 +413,10 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* ---------- niveles ---------- */
 .lvl { display: inline-flex; align-items: center; height: 24px; padding: 0 10px; border-radius: 12px; background: var(--accent-soft, color-mix(in srgb, var(--accent) 18%, transparent)); color: var(--accent-text); font-size: 12px; font-weight: 700; letter-spacing: .02em; flex: none; }
 .bar { height: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; flex: 1; min-width: 60px; }
-.bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--accent), var(--accent-text)); transition: width .5s ease; }
+/* 14-dic: con --accent y --accent-text ya monocromos quedaron iguales, así que este degradado se
+   volvió un relleno plano de un solo tono (sin "chispa" de movimiento). Se mezcla con --bg para
+   que la punta de la barra siga teniendo algo de profundidad en vez de verse apagada. */
+.bar i { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 65%, var(--bg)), var(--accent)); transition: width .5s ease; }
 .levelrow { display: flex; align-items: center; gap: 10px; margin-top: 12px; max-width: 380px; flex-wrap: wrap; }
 .levelrow .hint { font-size: 12px; }
 .chat-head { position: relative; }
