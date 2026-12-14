@@ -3035,8 +3035,10 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
     const archived = (await a.call("GET", "/api/archived-posts")).body.posts;
     expect(archived.map((x: any) => x.id)).toContain(p.id);
     expect(archived[0]).toMatchObject({ archived: true, pinned: false }); // se desfija sola al archivar
+    expect((await a.call("GET", "/api/users/edt.a4/social")).body.posts).toBe(0); // tampoco cuenta en el número del perfil
     await a.call("POST", `/api/posts/${p.id}/archive`, { on: false });
     expect((await a.call("GET", "/api/users/edt.a4/posts")).body.posts.map((x: any) => x.id)).toContain(p.id);
+    expect((await a.call("GET", "/api/users/edt.a4/social")).body.posts).toBe(1);
   });
 
   test("estadísticas de alcance: solo quien publicó las ve", async () => {

@@ -366,7 +366,9 @@ export function registerPosts(c: PostsContext) {
   route("GET", "/api/users/:username/social", true, ({ params, me }) => {
     const u = c.userByName(decodeURIComponent(params[0]));
     if (!u || (u.id !== me.id && c.blockedEither(u.id, me.id))) throw new HttpError(404, "No encontramos a esa persona");
-    const visible = (db.query("SELECT * FROM posts WHERE user_id = ?").all(u.id) as Row[]).filter((p) => canSee(p, me)).length;
+    // el número de publicaciones del perfil cuenta lo mismo que de verdad se ve en su cuadrícula:
+    // lo archivado no suma, ni siquiera para quien lo publicó (ya no está "en el perfil").
+    const visible = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0").all(u.id) as Row[]).filter((p) => canSee(p, me)).length;
     return json({
       followers: num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id),
       following: num("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?", u.id),
