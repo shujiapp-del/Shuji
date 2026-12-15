@@ -146,6 +146,8 @@ function groupForm(group, { level = 1, onSave, label }) {
   const icons = h('div', { class: 'chips icons', role: 'group', 'aria-label': 'Icono' });
   const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color' });
   const covers = h('div', { class: 'chips', role: 'group', 'aria-label': 'Portada' });
+  const moreCoversBtn = h('button', { class: 'chip', type: 'button' });
+  let showLockedCovers = false;
 
   // Libertad de imagen desde el primer momento: icono y portada propios, además de los emojis/
   // estilos de siempre — quien crea el grupo decide cómo lo adorna desde ya, no después de crearlo.
@@ -290,12 +292,21 @@ function groupForm(group, { level = 1, onSave, label }) {
     colors.replaceChildren(...COLORS.map((c, i) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': COLOR_NAMES[i], 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintChoices(); paintPreview(); } })));
     const rank = new Map((themeCovers[draft.theme] ?? []).map((id, i) => [id, i]));
     const ids = Object.keys(COVER_NAMES).sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
-    covers.replaceChildren(...ids.map((id) => {
+    const makeChip = (id) => {
       const byBoost = boostUnlock[id] !== undefined;
       const locked = byBoost ? (group?.boost?.tier ?? 0) < boostUnlock[id] : level < unlock[id];
       const label = !locked ? COVER_NAMES[id] : byBoost ? `${COVER_NAMES[id]} · Mejora ${boostUnlock[id]}` : `${COVER_NAMES[id]} · Nv ${unlock[id]}`;
-      return h('button', { class: 'chip', type: 'button', disabled: locked && draft.cover !== id ? true : null, 'aria-pressed': String(draft.cover === id), onClick: () => { draft.cover = id; paintChoices(); } }, label);
-    }));
+      return { locked, el: h('button', { class: 'chip', type: 'button', disabled: locked && draft.cover !== id ? true : null, 'aria-pressed': String(draft.cover === id), onClick: () => { draft.cover = id; paintChoices(); } }, label) };
+    };
+    const chips = ids.map(makeChip);
+    const lockedCount = chips.filter((c) => c.locked).length;
+    // Mostrar de entrada las ~17 portadas, la mayoría bloqueadas, abruma al crear un grupo (igual que pasaba
+    // en el selector del perfil) — por defecto solo se ven las que ya se pueden usar; el resto, que es lo que
+    // se va desbloqueando subiendo de nivel, queda a un toque de distancia en vez de en la cara desde el día 1.
+    moreCoversBtn.hidden = !lockedCount;
+    moreCoversBtn.textContent = showLockedCovers ? 'Ocultar las que faltan por desbloquear' : `Ver ${lockedCount} más por desbloquear`;
+    moreCoversBtn.onclick = () => { showLockedCovers = !showLockedCovers; paintChoices(); };
+    covers.replaceChildren(...chips.filter((c) => !c.locked || showLockedCovers).map((c) => c.el));
   };
   const save = h('button', { class: 'btn primary block', type: 'button', disabled: draft.name.trim().length < 2, onClick: async () => {
     save.disabled = true;
@@ -326,6 +337,7 @@ function groupForm(group, { level = 1, onSave, label }) {
     boardHint,
     h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Portada'),
     covers,
+    moreCoversBtn,
     level < 3 && h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'El grupo sube de nivel con la actividad de todos. Cada nivel desbloquea portadas nuevas.'),
     h('div', { class: 'chips', style: { 'margin-top': '8px' } }, coverImgBtn, coverImgDel, coverFile),
     coverPreview,
