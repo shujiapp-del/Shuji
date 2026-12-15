@@ -1924,7 +1924,7 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- grupos (server/groups.ts) ----------
-  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online });
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
   registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });

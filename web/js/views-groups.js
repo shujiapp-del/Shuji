@@ -9,6 +9,7 @@ import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, levelUpFx, verifiedFx } fr
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './views-links.js';
 import { openCropper } from './cropper.js';
+import { openReport, setBlocked } from './safety.js';
 import { openOverlayEditor } from './overlay-editor.js';
 
 export const GROUP_ICONS = ['💬', '🎮', '🎵', '📚', '🌍', '⚽', '🎨', '🍕', '🚀', '🌙', '🔥', '🐾'];
@@ -108,6 +109,13 @@ const codeFrom = (text) => {
 
 function groupForm(group, { level = 1, onSave, label }) {
   const draft = { name: group?.name ?? '', description: group?.description ?? '', icon: group?.icon ?? GROUP_ICONS[0], iconImage: group?.iconImage ?? null, color: group?.color ?? COLORS[0], cover: group?.cover?.style ?? 'aurora', theme: group?.theme ?? '', iconBlob: null, coverBlob: null, coverPreviewUrl: null };
+  // 15-dic: al crear un grupo nuevo, antes se veía ya puesto el globo de chat 💬 y el fondo "Aurora" como
+  // si alguien los hubiera elegido — nadie los eligió, son solo el valor técnico de respaldo. Ahora, al
+  // crear (no al editar un grupo que ya existe, donde esto sí es lo que de verdad tiene puesto), el catálogo
+  // de íconos y estilos queda colapsado detrás de "O elige un ícono/estilo del catálogo" — lo primero y más
+  // visible es subir una foto propia, para que cada grupo se vea como la gente que lo hizo, no como la app.
+  let showIconPresets = !!group;
+  let showCoverPresets = !!group;
   const themes = h('div', { class: 'chips', role: 'group', 'aria-label': 'Temática del grupo' });
   let themeCovers = {};
   const unlock = group?.unlock ?? { aurora: 1, pro: 1, graphite: 1, waves: 2, mint: 2, particles: 3, forest: 3, lavender: 4, ocean: 4, cotton: 5, sunset: 5 };
@@ -139,14 +147,32 @@ function groupForm(group, { level = 1, onSave, label }) {
   getDecor().then((d) => { catalog = d; themeCovers = d.themeCovers ?? {}; paintThemes(); paintChoices(); }).catch(() => {});
   const error = h('p', { class: 'error', role: 'alert' });
   const preview = h('div', { class: 'gform-preview' });
-  const paintPreview = () => preview.replaceChildren(groupIcon(draft, 64), h('div', { class: 't' }, h('b', null, draft.name || 'Nombre del grupo'), h('span', null, draft.description || 'Sin descripción')));
+  // mientras nadie haya tocado ni el ícono ni la foto propia, la vista previa no finge que ya hay algo
+  // elegido (antes mostraba el globo de chat puesto como si fuera la decisión de alguien)
+  const iconUntouched = () => !group && !draft.iconImage && !showIconPresets;
+  const paintPreview = () => preview.replaceChildren(
+    iconUntouched() ? h('div', { class: 'gicon-empty', style: { '--s': '64px' }, 'aria-hidden': 'true' }, icon('image', 22)) : groupIcon(draft, 64),
+    h('div', { class: 't' }, h('b', null, draft.name || 'Nombre del grupo'), h('span', null, draft.description || 'Sin descripción')),
+  );
   const name = h('input', { class: 'input', id: 'g-name', maxlength: '30', placeholder: 'Por ejemplo, Club de música', value: draft.name, autocomplete: 'off', onInput: (e) => { draft.name = e.target.value; paintPreview(); save.disabled = draft.name.trim().length < 2; } });
   const desc = h('textarea', { class: 'input', id: 'g-desc', maxlength: '160', rows: '2', placeholder: 'De qué va el grupo (opcional)', onInput: (e) => { draft.description = e.target.value; paintPreview(); } });
   desc.value = draft.description;
-  const icons = h('div', { class: 'chips icons', role: 'group', 'aria-label': 'Icono' });
+  const icons = h('div', { class: 'chips icons', role: 'group', 'aria-label': 'Icono', hidden: !showIconPresets });
   const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color' });
-  const covers = h('div', { class: 'chips', role: 'group', 'aria-label': 'Portada' });
+  const covers = h('div', { class: 'chips', role: 'group', 'aria-label': 'Portada', hidden: !showCoverPresets });
   const moreCoversBtn = h('button', { class: 'chip', type: 'button' });
+  const toggleIconPresetsBtn = h('button', { class: 'chip', type: 'button', onClick: () => {
+    showIconPresets = !showIconPresets;
+    icons.hidden = !showIconPresets;
+    toggleIconPresetsBtn.textContent = showIconPresets ? 'Ocultar íconos del catálogo' : 'O elige un ícono del catálogo';
+    paintPreview();
+  } }, showIconPresets ? 'Ocultar íconos del catálogo' : 'O elige un ícono del catálogo');
+  const toggleCoverPresetsBtn = h('button', { class: 'chip', type: 'button', onClick: () => {
+    showCoverPresets = !showCoverPresets;
+    covers.hidden = !showCoverPresets;
+    toggleCoverPresetsBtn.textContent = showCoverPresets ? 'Ocultar estilos del catálogo' : 'O elige un estilo del catálogo';
+    paintChoices();
+  } }, showCoverPresets ? 'Ocultar estilos del catálogo' : 'O elige un estilo del catálogo');
   let showLockedCovers = false;
 
   // Libertad de imagen desde el primer momento: icono y portada propios, además de los emojis/
@@ -303,7 +329,7 @@ function groupForm(group, { level = 1, onSave, label }) {
     // Mostrar de entrada las ~17 portadas, la mayoría bloqueadas, abruma al crear un grupo (igual que pasaba
     // en el selector del perfil) — por defecto solo se ven las que ya se pueden usar; el resto, que es lo que
     // se va desbloqueando subiendo de nivel, queda a un toque de distancia en vez de en la cara desde el día 1.
-    moreCoversBtn.hidden = !lockedCount;
+    moreCoversBtn.hidden = !showCoverPresets || !lockedCount;
     moreCoversBtn.textContent = showLockedCovers ? 'Ocultar las que faltan por desbloquear' : `Ver ${lockedCount} más por desbloquear`;
     moreCoversBtn.onclick = () => { showLockedCovers = !showLockedCovers; paintChoices(); };
     covers.replaceChildren(...chips.filter((c) => !c.locked || showLockedCovers).map((c) => c.el));
@@ -327,21 +353,23 @@ function groupForm(group, { level = 1, onSave, label }) {
     h('label', { class: 'field', for: 'g-name' }, h('span', null, 'Nombre'), name),
     h('label', { class: 'field', for: 'g-desc' }, h('span', null, 'Descripción'), desc),
     h('div', { class: 'section-label', style: { padding: '8px 0' } }, 'Icono'),
+    h('div', { class: 'chips' }, iconImgBtn, iconImgDel, iconFile),
+    h('p', { class: 'hint' }, 'Una imagen redonda propia, como la foto de un perfil.'),
+    h('div', { class: 'chips', style: { 'margin-top': '8px' } }, toggleIconPresetsBtn),
     icons,
-    h('div', { class: 'chips', style: { 'margin-top': '8px' } }, iconImgBtn, iconImgDel, iconFile),
-    h('p', { class: 'hint' }, 'O sube tu propia imagen de icono: redonda, como la foto de un perfil.'),
     h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Color'),
     colors,
     h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Temática'),
     themes,
     boardHint,
     h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Portada'),
+    h('div', { class: 'chips' }, coverImgBtn, coverImgDel, coverFile),
+    coverPreview,
+    h('p', { class: 'hint' }, 'Una imagen propia para el fondo del grupo.'),
+    h('div', { class: 'chips', style: { 'margin-top': '8px' } }, toggleCoverPresetsBtn),
     covers,
     moreCoversBtn,
     level < 3 && h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'El grupo sube de nivel con la actividad de todos. Cada nivel desbloquea portadas nuevas.'),
-    h('div', { class: 'chips', style: { 'margin-top': '8px' } }, coverImgBtn, coverImgDel, coverFile),
-    coverPreview,
-    h('p', { class: 'hint' }, 'O sube tu propia imagen de portada en vez de un estilo del catálogo.'),
     error,
     h('div', { style: { 'margin-top': '16px' } }, save),
   );
@@ -545,6 +573,53 @@ function gmRoleTag(tier, customRole) {
   if (tier === 'admin') return h('span', { class: 'gm-tag admin', title: 'Administrador' }, icon('shield', 12), 'Admin');
   if (customRole) return h('span', { class: 'gm-tag custom', style: { '--c': customRole.color }, title: 'Rol del grupo' }, icon('star', 12), customRole.name);
   return null;
+}
+
+/** Mini-ficha estilo Discord: al tocar un nombre o avatar, en el chat del grupo o en la lista de
+ *  miembros — con acceso directo a Reportar/Bloquear, sin tener que salir al perfil completo. */
+async function openGroupMiniProfile(root, username, members = []) {
+  const member = members.find((x) => x.user.username === username);
+  const content = h('div', { class: 'mini-prof' });
+  const ren = async () => {
+    let m = member;
+    let u = m?.user;
+    if (!u) {
+      try { ({ user: u } = await api('GET', `/api/users/${encodeURIComponent(username)}`)); } catch { return; }
+      m = { user: u, roles: [], level: u.level ?? { level: 1 }, role: 'member', badges: [], awards: [] };
+    }
+    const topRole = m.roles?.[0] ?? null;
+    const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
+    const nameColor = m.nameColor ?? topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
+    content.replaceChildren(
+      h('div', { class: 'mini-head' }, avatar(u, { size: 72, framed: true, presence: true }),
+        h('h3', { class: 'mini-name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null)))),
+      h('div', { class: 'mini-handle' }, `@${u.username}`),
+      u.bio && h('p', { class: 'mini-bio' }, u.bio),
+      h('div', { class: 'mini-row' }, levelPill(m.level ?? { level: 1 }, 'Nivel')),
+      // Si no hay cargo de dueño/admin, el primer rol ya se ve como etiqueta junto al nombre —
+      // aquí solo se listan los roles extra, para no repetir la misma pastilla dos veces.
+      (() => {
+        const rest = tier ? (m.roles ?? []) : (m.roles ?? []).slice(1);
+        return rest.length > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Roles'), h('div', { class: 'chips' }, ...rest.map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name))));
+      })(),
+      (m.awards?.length ?? 0) > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Insignias'), h('div', { class: 'chips' }, ...m.awards.map((a) => awardChip(a)))),
+      h('div', { class: 'mini-actions' },
+        u.username !== store.me.username && h('a', { class: 'btn primary block', href: `#/chat/${encodeURIComponent(u.username)}` }, icon('chat', 18), 'Enviar mensaje'),
+        h('a', { class: 'btn line block', href: `#/u/${encodeURIComponent(u.username)}`, style: { 'margin-top': '8px' } }, icon('user', 18), 'Ver perfil completo'),
+        // Reportar/bloquear a alguien del grupo sin tener que salir a su perfil aparte — lo pidió
+        // explícitamente: "cosas que ayudan a otros y son eficientes como reportar, bloquear".
+        u.username !== store.me.username && h('div', { class: 'chips', style: { 'margin-top': '10px' } },
+          h('button', { class: 'chip', type: 'button', onClick: () => openReport(root, u) }, icon('flag', 15), 'Reportar'),
+          h('button', { class: 'chip', type: 'button', onClick: async () => {
+            try {
+              await setBlocked(u, true);
+              toast(`Bloqueaste a ${u.name}`);
+              close();
+            } catch (err) { toast(err.message, true); }
+          } }, icon('block', 15), 'Bloquear'))));
+  };
+  const close = openSheet(root, 'Ficha rápida', content);
+  ren();
 }
 
 // Resalta los @usuario dentro de un mensaje de canal; el servidor ya confirmó cuáles son
@@ -1655,39 +1730,7 @@ export async function groupChatView(root, id) {
   sendBtn.addEventListener('click', () => send());
 
   // Mini-ficha estilo Discord: al tocar el nombre o el avatar en el chat del grupo
-  async function openMiniProfile(username) {
-    const member = members.find((x) => x.user.username === username);
-    const content = h('div', { class: 'mini-prof' });
-    const ren = async () => {
-      let m = member;
-      let u = m?.user;
-      if (!u) {
-        try { ({ user: u } = await api('GET', `/api/users/${encodeURIComponent(username)}`)); } catch { return; }
-        m = { user: u, roles: [], level: u.level ?? { level: 1 }, role: 'member', badges: [], awards: [] };
-      }
-      const topRole = m.roles?.[0] ?? null;
-      const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
-      const nameColor = m.nameColor ?? topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
-      content.replaceChildren(
-        h('div', { class: 'mini-head' }, avatar(u, { size: 72, framed: true, presence: true }),
-          h('h3', { class: 'mini-name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null)))),
-        h('div', { class: 'mini-handle' }, `@${u.username}`),
-        u.bio && h('p', { class: 'mini-bio' }, u.bio),
-        h('div', { class: 'mini-row' }, levelPill(m.level ?? { level: 1 }, 'Nivel')),
-        // Si no hay cargo de dueño/admin, el primer rol ya se ve como etiqueta junto al nombre —
-        // aquí solo se listan los roles extra, para no repetir la misma pastilla dos veces.
-        (() => {
-          const rest = tier ? (m.roles ?? []) : (m.roles ?? []).slice(1);
-          return rest.length > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Roles'), h('div', { class: 'chips' }, ...rest.map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name))));
-        })(),
-        (m.awards?.length ?? 0) > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Insignias'), h('div', { class: 'chips' }, ...m.awards.map((a) => awardChip(a)))),
-        h('div', { class: 'mini-actions' },
-          u.username !== store.me.username && h('a', { class: 'btn primary block', href: `#/chat/${encodeURIComponent(u.username)}` }, icon('chat', 18), 'Enviar mensaje'),
-          h('a', { class: 'btn line block', href: `#/u/${encodeURIComponent(u.username)}`, style: { 'margin-top': '8px' } }, icon('user', 18), 'Ver perfil completo')));
-    };
-    openSheet(root, 'Ficha rápida', content);
-    ren();
-  }
+  const openMiniProfile = (username) => openGroupMiniProfile(root, username, members);
 
   const offs = [
     bus.on('gmsg', (ev) => {
@@ -1976,6 +2019,8 @@ export async function groupInfoView(root, id) {
 
   function settingsList() {
     const rows = [];
+    // Para cualquier miembro, no solo para quien administra — es una preferencia personal, no un ajuste del grupo.
+    rows.push(settingRow('bell', 'Notificaciones', group.muted ? 'Silenciadas' : 'Activadas', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(!group.muted), 'aria-label': 'Notificaciones de este grupo', onClick: toggleMuted }, h('i')) }));
     if (isOwner()) rows.push(settingRow('edit', 'Editar grupo', 'Nombre, icono, color y portada', { onClick: editGroup }));
     if (group.verified && isOwner()) rows.push(settingRow('compass', 'Aparecer en Comunidades', 'Cualquiera podrá entrar sin código', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(group.discoverable), 'aria-label': 'Aparecer en Comunidades', onClick: toggleListed }, h('i')) }));
     if (isOwner()) rows.push(settingRow('sparkle', 'Promoción', group.sponsored ? 'Activa: sale como «Patrocinado» en Comunidades' : 'Sale antes, marcado como patrocinado', { onClick: openPromotionSheet }));
@@ -2036,6 +2081,18 @@ export async function groupInfoView(root, id) {
     }
   }
 
+  // Silenciar notificaciones de este grupo: sigues dentro, pero deja de avisar al teléfono con cada
+  // mensaje nuevo (las menciones directas a ti sí avisan siempre, igual que @alguien en cualquier app).
+  async function toggleMuted() {
+    try {
+      ({ group } = await api('PATCH', `/api/groups/${id}/mute`, { muted: !group.muted }));
+      paint();
+      toast(group.muted ? 'Notificaciones del grupo silenciadas' : 'Notificaciones del grupo activadas');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
   // ---------- promoción de pago (visibilidad): solo quien creó el grupo, modo prueba ----------
   async function openPromotionSheet() {
     let st;
@@ -2082,15 +2139,20 @@ export async function groupInfoView(root, id) {
     // por defecto: si la persona ya eligió el suyo (m.nameColor), ese manda siempre.
     const autoColor = topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
     const nameColor = m.nameColor ?? autoColor;
-    return h(
-      'div',
-      { class: 'row member' },
+    const identity = [
       avatar(u, { size: 46, presence: true }),
       h('div', { class: 'body' },
         h('div', { class: 'name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null))),
         // El primer rol (el que manda en el color) ya se ve junto al nombre como etiqueta — aquí solo
         // se listan los roles extra, para no repetir la misma pastilla dos veces en la misma fila.
         h('div', { class: 'badges' }, levelPill(m.level), ...(m.roles ?? []).slice(1).map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name)), ...m.badges.map((b) => h('span', { class: 'gbadge', title: badgeInfo[b]?.hint }, badgeInfo[b]?.label ?? b)), ...m.awards.map((a) => awardChip(a)), m.achievementsHidden && h('span', { class: 'lock-note' }, icon('lock', 12), 'Logros ocultos'))),
+    ];
+    return h(
+      'div',
+      { class: 'row member' },
+      // Para cualquiera (no solo quien administra): tocar a una persona abre su ficha, con "Reportar"
+      // y "Bloquear" a mano — antes solo se podía desde dentro del chat, tocando su nombre en un mensaje.
+      mine ? h('div', { class: 'member-id' }, ...identity) : h('button', { class: 'member-id', type: 'button', 'aria-label': `Ver ficha de ${u.name}`, onClick: () => openGroupMiniProfile(root, u.username, members) }, ...identity),
       mine && h('button', { class: 'mini-btn', type: 'button', 'aria-label': 'Elegir mi color', title: 'Elegir mi color', onClick: () => openMyColor(m) }, icon('font', 20)),
       canAct && h('button', { class: 'mini-btn', type: 'button', 'aria-label': `Gestionar a ${u.name}`, onClick: () => openManage(u.username) }, icon('more', 20)),
     );

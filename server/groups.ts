@@ -112,6 +112,11 @@ export interface GroupsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
+  /** Aviso de verdad al teléfono (Web Push, server/push.ts) — a diferencia de `push`, llega aunque
+   *  la persona no tenga la app abierta en ese momento. */
+  sendPush: (userId: number, notif: { title: string; body?: string; url?: string; tag?: string }) => void;
+  /** Si la persona tiene la app abierta (conectada) en este instante, en algún aparato. */
+  online: (userId: number) => boolean;
   /** Guarda en "Actividad": te dieron un rol, o te mencionaron en un canal de un grupo. */
   notify: (userId: number, type: "grouprole" | "groupmention", actorId: number, extra?: { postId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
@@ -299,9 +304,12 @@ export function createGroupsSchema(db: Database) {
   if (!grcols.includes("status")) db.exec("ALTER TABLE group_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
   const gcols = (db.query("PRAGMA table_info(groups)").all() as Row[]).map((c) => c.name);
   if (!gcols.includes("discoverable")) db.exec("ALTER TABLE groups ADD COLUMN discoverable INTEGER NOT NULL DEFAULT 0");
-  if (!gcols.includes("fx_join")) db.exec("ALTER TABLE groups ADD COLUMN fx_join TEXT NOT NULL DEFAULT 'confetti'");
-  if (!gcols.includes("fx_leave")) db.exec("ALTER TABLE groups ADD COLUMN fx_leave TEXT NOT NULL DEFAULT 'dust'");
-  if (!gcols.includes("fx_level")) db.exec("ALTER TABLE groups ADD COLUMN fx_level TEXT NOT NULL DEFAULT 'medal'");
+  // 15-dic, a pedido explícito: ya no vienen puestas de fábrica — "las de bienvenida, logros,
+  // despedida las decidirán los admins y creadores". Un grupo nuevo arranca sin animación en
+  // ninguna de las tres, y quien administra las activa desde "Animaciones del grupo" si quiere.
+  if (!gcols.includes("fx_join")) db.exec("ALTER TABLE groups ADD COLUMN fx_join TEXT NOT NULL DEFAULT 'none'");
+  if (!gcols.includes("fx_leave")) db.exec("ALTER TABLE groups ADD COLUMN fx_leave TEXT NOT NULL DEFAULT 'none'");
+  if (!gcols.includes("fx_level")) db.exec("ALTER TABLE groups ADD COLUMN fx_level TEXT NOT NULL DEFAULT 'none'");
   if (!gcols.includes("welcome_text")) db.exec("ALTER TABLE groups ADD COLUMN welcome_text TEXT NOT NULL DEFAULT ''");
   if (!gcols.includes("theme_tag")) db.exec("ALTER TABLE groups ADD COLUMN theme_tag TEXT NOT NULL DEFAULT ''");
   if (!gcols.includes("promoted_until")) db.exec("ALTER TABLE groups ADD COLUMN promoted_until INTEGER");
@@ -310,6 +318,10 @@ export function createGroupsSchema(db: Database) {
   // Color del nombre elegido por la propia persona para este grupo: manda sobre el automático
   // (rol personalizado o el fijo de dueño/admin) — ver roleColorMap más abajo.
   if (!mcols.includes("name_color")) db.exec("ALTER TABLE group_members ADD COLUMN name_color TEXT");
+  // Silenciar notificaciones de este grupo (por persona): sigues dentro, pero no te llega aviso al
+  // teléfono con cada mensaje nuevo. Por defecto no está silenciado (0) — quien se une a un grupo
+  // espera enterarse de lo que pasa ahí, igual que en cualquier chat.
+  if (!mcols.includes("muted")) db.exec("ALTER TABLE group_members ADD COLUMN muted INTEGER NOT NULL DEFAULT 0");
   const ucols = (db.query("PRAGMA table_info(users)").all() as Row[]).map((c) => c.name);
   if (!ucols.includes("show_achievements")) db.exec("ALTER TABLE users ADD COLUMN show_achievements INTEGER NOT NULL DEFAULT 1");
   const rcols = (db.query("PRAGMA table_info(group_roles)").all() as Row[]).map((c) => c.name);
@@ -455,6 +467,7 @@ export function registerGroups(c: GroupsContext) {
       unlock: GROUP_COVER_UNLOCK,
       boostUnlock: GROUP_BOOST_COVERS,
       sponsored: isPromoted(g),
+      muted: (db.query("SELECT muted FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, me.id) as Row | null)?.muted === 1,
     };
   }
 
@@ -705,6 +718,26 @@ export function registerGroups(c: GroupsContext) {
         out.message = messageView(payload.message as Row, viewer, activity(g.id).per, roleColorMap(g));
       }
       push(uid, out);
+    }
+  }
+
+  /** Aviso de verdad al teléfono (llega aunque la app esté cerrada) para quien no tenga el grupo
+   *  abierto en ese instante y no lo haya silenciado — antes un grupo solo "avisaba" si ya tenías la
+   *  app abierta, así que nadie se enteraba de nada nuevo salvo que la tuviera abierta por casualidad;
+   *  un chat 1 a 1 sí avisaba de verdad. Mismo criterio que ahí: nada de contenido del mensaje en el
+   *  aviso, solo quién escribió y dónde. */
+  function notifyGroupMessage(g: Row, from: Row, channelName: string | null, exclude: Set<number> = new Set()) {
+    const rows = db.query("SELECT user_id, muted FROM group_members WHERE group_id = ?").all(g.id) as Row[];
+    for (const r of rows) {
+      const uid = r.user_id as number;
+      if (uid === from.id || exclude.has(uid) || r.muted === 1) continue;
+      if (hasBlocked(uid, from.id) || c.online(uid)) continue;
+      c.sendPush(uid, {
+        title: `${from.name} escribió en ${g.name}`,
+        body: channelName ? `#${channelName}` : "Toca para abrir el grupo",
+        url: `#/grupo/${g.id}`,
+        tag: `group-${g.id}`,
+      });
     }
   }
 
@@ -1095,6 +1128,13 @@ export function registerGroups(c: GroupsContext) {
     return json({ ok: true });
   });
 
+  route("PATCH", "/api/groups/:id/mute", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const b = await body(req);
+    db.query("UPDATE group_members SET muted = ? WHERE group_id = ? AND user_id = ?").run(b.muted ? 1 : 0, g.id, me.id);
+    return json({ group: groupView(g, me) });
+  });
+
   route("DELETE", "/api/groups/:id", true, ({ params, me }) => {
     const g = mustBeMember(params[0], me);
     if (g.owner_id !== me.id) throw new HttpError(403, "Solo quien creó el grupo puede borrarlo");
@@ -1157,13 +1197,20 @@ export function registerGroups(c: GroupsContext) {
     const afterGroup = lvl(after.total, GROUP_SCALE).level;
     const afterMe = lvl(after.per.get(me.id) ?? 0, MEMBER_SCALE).level;
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
-    // Menciones @usuario: aviso directo a cada persona mencionada que sea miembro del grupo (no a una misma, no a quien te bloqueó).
     const ch = channelOf(g.id, cid)!;
+    // Menciones @usuario: aviso directo a cada persona mencionada que sea miembro del grupo (no a una misma, no a quien te bloqueó).
+    // Una mención es más directa que un mensaje cualquiera del grupo — avisa al teléfono aunque el
+    // grupo esté silenciado, igual que @alguien te encuentra en cualquier app aunque tengas el chat en mudo
+    // (y para no duplicar el aviso, a quien se menciona no se le manda además el genérico de abajo).
+    const mentioned = new Set<number>();
     for (const men of extractMentions(g.id, msg)) {
       if (men.id === me.id || hasBlocked(men.id, me.id)) continue;
+      mentioned.add(men.id);
       push(men.id, { t: "groupmention", group: g.id, groupName: g.name, channel: cid, channelName: ch.name as string, message: row.id, from: { username: me.username, name: me.name } });
       notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: cid, channelName: ch.name }) });
+      if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
+    notifyGroupMessage(g, me, ch.name as string, mentioned);
     const levelUp = { member: afterMe > beforeMe ? afterMe : null, group: afterGroup > beforeGroup ? afterGroup : null };
     if (levelUp.member) broadcast(g.id, { t: "group", event: "levelup", group: g.id, who: { username: me.username, name: me.name }, level: afterMe, message: addSystem(g.id, me.id, "levelup", String(afterMe)) }, me.id);
     if (levelUp.group) broadcast(g.id, { t: "group", event: "grouplevel", group: g.id, level: afterGroup, fx: fxOf(g).level, message: addSystem(g.id, g.owner_id, "grouplevel", String(afterGroup)) });
@@ -1262,6 +1309,7 @@ export function registerGroups(c: GroupsContext) {
       const ch = channelOf(g.id, t.channel_id)!;
       push(men.id, { t: "groupmention", group: g.id, groupName: g.name, channel: t.channel_id, channelName: ch.name as string, message: row.id, from: { username: me.username, name: me.name } });
       notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: t.channel_id, channelName: ch.name }) });
+      if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name} · ${t.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
     return json({ message: messageView(row, me, activity(g.id).per, roleColorMap(g)) }, 201);
   });

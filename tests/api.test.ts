@@ -1738,10 +1738,10 @@ describe("stickers en los chats", () => {
 });
 
 describe("animaciones del grupo", () => {
-  test("por defecto son las básicas y quien lo crea puede cambiarlas y poner bienvenida", async () => {
+  test("por defecto no hay ninguna puesta (las decide quien administra) y quien lo crea puede cambiarlas y poner bienvenida", async () => {
     const a = await register("gfx.a");
     const g = (await a.call("POST", "/api/groups", { name: "Fiesta" })).body.group;
-    expect(g.fx).toMatchObject({ join: "confetti", leave: "dust", level: "medal", welcome: "" });
+    expect(g.fx).toMatchObject({ join: "none", leave: "none", level: "none", welcome: "" });
     expect(g.fxTier).toBe(0);
     const r = await a.call("PATCH", `/api/groups/${g.id}/fx`, { join: "hearts", leave: "wave", welcome: "¡Bienvenid@ a la fiesta!" });
     expect(r.status).toBe(200);
@@ -4684,6 +4684,51 @@ describe("notificaciones push", () => {
       await alice.call("POST", "/api/chats/push.bob/messages", { body: "Otro más" });
       await new Promise((r) => setTimeout(r, 100));
       expect(received.length).toBe(1);
+    } finally {
+      mock.stop(true);
+    }
+  });
+
+  test("un mensaje de grupo avisa a quien no lo tiene abierto, salvo que lo haya silenciado — y una mención avisa siempre", async () => {
+    const received: { body: Uint8Array; headers: Headers }[] = [];
+    const mock = Bun.serve({ port: 0, fetch: async (req) => { received.push({ body: new Uint8Array(await req.arrayBuffer()), headers: req.headers }); return new Response(null, { status: 201 }); } });
+    try {
+      const owner = await register("gpush.owner");
+      const bob = await register("gpush.bob");
+      const mia = await register("gpush.mia");
+      const g = (await owner.call("POST", "/api/groups", { name: "Avisos" })).body.group;
+      await bob.call("POST", "/api/groups/join", { code: g.code });
+      await mia.call("POST", "/api/groups/join", { code: g.code });
+
+      const subKeys = async (who: typeof bob, tag: string) => {
+        const uaKeyPair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+        const uaPublicRaw = new Uint8Array(await crypto.subtle.exportKey("raw", uaKeyPair.publicKey));
+        const authSecret = crypto.getRandomValues(new Uint8Array(16));
+        await who.call("POST", "/api/push/subscribe", { endpoint: `http://localhost:${mock.port}/push/${tag}`, keys: { p256dh: b64urlEncode(uaPublicRaw), auth: b64urlEncode(authSecret) } });
+        return { uaKeyPair, uaPublicRaw, authSecret };
+      };
+      await subKeys(bob, "bob");
+      await subKeys(mia, "mia");
+
+      // Mia silencia el grupo: a partir de ahora un mensaje normal no debe avisarle.
+      const muted = await mia.call("PATCH", `/api/groups/${g.id}/mute`, { muted: true });
+      expect(muted.status).toBe(200);
+      expect(muted.body.group.muted).toBe(true);
+      // El propio catálogo del grupo refleja el estado de "me" sin afectar a nadie más.
+      expect((await bob.call("GET", `/api/groups/${g.id}`)).body.group.muted).toBe(false);
+
+      await owner.call("POST", `/api/groups/${g.id}/messages`, { body: "Hola a todos" });
+      for (let i = 0; i < 50 && received.length < 1; i++) await new Promise((r) => setTimeout(r, 20));
+      // Solo Bob (no silenció) debería recibir aviso de un mensaje normal — Mia no.
+      expect(received.length).toBe(1);
+
+      // Una mención directa sí llega, aunque Mia tenga el grupo silenciado — y Bob, aparte, recibe el
+      // suyo normal de todas formas (no es a él a quien mencionaron, pero el grupo no le avisó aún de este mensaje).
+      received.length = 0;
+      const sent = await owner.call("POST", `/api/groups/${g.id}/messages`, { body: "@gpush.mia revisa esto" });
+      expect(sent.status).toBe(201);
+      for (let i = 0; i < 50 && received.length < 2; i++) await new Promise((r) => setTimeout(r, 20));
+      expect(received.length).toBe(2);
     } finally {
       mock.stop(true);
     }
