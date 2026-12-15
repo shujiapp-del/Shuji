@@ -46,7 +46,7 @@ export interface PostsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
-  notify: (userId: number, type: "follow" | "comment" | "mention", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
+  notify: (userId: number, type: "follow" | "comment" | "mention" | "react", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -827,7 +827,7 @@ export function registerPosts(c: PostsContext) {
       c.checkReactionSticker(b.sticker, me);
       const prev = db.query("SELECT 1 FROM post_reactions WHERE post_id = ? AND user_id = ?").get(p.id, me.id);
       db.query("INSERT INTO post_reactions (post_id, user_id, sticker, created_at) VALUES (?, ?, ?, ?) ON CONFLICT(post_id, user_id) DO UPDATE SET sticker = excluded.sticker, created_at = excluded.created_at").run(p.id, me.id, b.sticker, Date.now());
-      if (!prev && p.user_id !== me.id) c.push(p.user_id, { t: "postreact", post: p.id, from: { username: me.username, name: me.name } });
+      if (!prev && p.user_id !== me.id) { c.push(p.user_id, { t: "postreact", post: p.id, from: { username: me.username, name: me.name } }); c.notify(p.user_id, "react", me.id, { postId: p.id }); }
     }
     return json({ reactions: reactionSummary(p.id, me, p.user_id, p.hide_likes === 1) });
   });

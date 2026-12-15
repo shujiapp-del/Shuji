@@ -3034,9 +3034,10 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect((await b.call("GET", "/api/feed?tab=people")).body.posts.map((x: any) => x.id)).not.toContain(p1.id);
   });
 
-  test("Actividad: guarda seguir/comentar/mencionar (nunca reacciones), con conteo y marcar como leído", async () => {
+  test("Actividad: guarda seguir/comentar/mencionar/reaccionar (agrupadas), con conteo y marcar como leído", async () => {
     const a = await register("pst.not1");
     const b = await register("pst.not2");
+    const c = await register("pst.not3");
     const p = await publish(a, "kind=image&caption=hola");
 
     // seguir: una sola notificación para quien fue seguida
@@ -3046,40 +3047,87 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(list[0]).toMatchObject({ type: "follow", actor: { username: "pst.not2" }, read: false });
     expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(1);
 
-    // reaccionar NUNCA genera una notificación (es ruido, no señal) — la lista sigue igual
+    // reaccionar SÍ genera actividad, pero agrupada: no una fila por cada "me gusta", sino una sola
+    // fila que crece (groupCount) y se actualiza con quien fue el último en reaccionar.
     await b.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
-    expect((await a.call("GET", "/api/notifications")).body.items).toHaveLength(1);
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ type: "react", actor: { username: "pst.not2" }, post: { id: p.id }, groupCount: 1 });
+    await c.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(2); // sigue siendo UNA fila, no dos
+    expect(list[0]).toMatchObject({ type: "react", actor: { username: "pst.not3" }, groupCount: 2 });
 
     // comentar sí: con una vista previa del texto, y enlazada a la publicación (para la miniatura)
     const c1 = await b.call("POST", `/api/posts/${p.id}/comments`, { body: "qué linda foto" });
     list = (await a.call("GET", "/api/notifications")).body.items;
-    expect(list).toHaveLength(2);
+    expect(list).toHaveLength(3);
     expect(list[0]).toMatchObject({ type: "comment", actor: { username: "pst.not2" }, commentBody: "qué linda foto", post: { id: p.id } });
 
     // mencionar en el pie de foto de una publicación nueva
     const mentionPost = await publish(b, "kind=image&caption=" + encodeURIComponent("Hola @pst.not1 mira esto"));
     list = (await a.call("GET", "/api/notifications")).body.items;
-    expect(list).toHaveLength(3);
+    expect(list).toHaveLength(4);
     expect(list[0]).toMatchObject({ type: "mention", actor: { username: "pst.not2" }, post: { id: mentionPost.id } });
 
     // mencionar en una nota también cuenta
     await b.call("PUT", "/api/me/note", { text: "pensando en @pst.not1" });
     list = (await a.call("GET", "/api/notifications")).body.items;
-    expect(list).toHaveLength(4);
+    expect(list).toHaveLength(5);
     expect(list[0]).toMatchObject({ type: "mention", actor: { username: "pst.not2" }, post: null, noteText: "pensando en @pst.not1" });
-    expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(4);
+    expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(5);
 
-    // marcar como leído: el conteo baja a cero, pero la lista se conserva (con read:true)
+    // marcar como leído: el conteo baja a cero, pero la lista se conserva (con read:true); una
+    // reacción nueva después de leer abre una fila nueva (es una tanda de interés distinta)
     expect((await a.call("POST", "/api/notifications/read-all")).status).toBe(200);
     expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(0);
     list = (await a.call("GET", "/api/notifications")).body.items;
-    expect(list).toHaveLength(4);
+    expect(list).toHaveLength(5);
     expect(list.every((n: any) => n.read)).toBe(true);
+    await b.call("POST", `/api/posts/${p.id}/react`, { sticker: null });
+    await b.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:fire:" });
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(6);
+    expect(list[0]).toMatchObject({ type: "react", groupCount: 1, read: false });
 
     // bloquear a quien generó las notificaciones las saca de la lista (igual que en el resto de la app)
     await a.call("POST", "/api/users/pst.not2/block");
+    await a.call("POST", "/api/users/pst.not3/block");
     expect((await a.call("GET", "/api/notifications")).body.items).toHaveLength(0);
     expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(0);
+  });
+
+  test("Actividad: historias (mención y reacción agrupada) y grupos (rol y mención en canal)", async () => {
+    const a = await register("pst.not4");
+    const b = await register("pst.not5");
+    const cc = await register("pst.not6");
+
+    // historia: mención (quien es mencionado siempre puede verla, como en Instagram)
+    const st = await b.call("POST", "/api/stories", { text: "Hola @pst.not4", bg: "indigo", audience: "everyone" });
+    let list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ type: "storymention", actor: { username: "pst.not5" } });
+
+    // historia: reacción, agrupada igual que en publicaciones
+    const st2 = await a.call("POST", "/api/stories", { text: "una historia", bg: "indigo", audience: "everyone" });
+    await b.call("POST", `/api/stories/${st2.body.story.id}/react`, { emoji: "❤️" });
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list[0]).toMatchObject({ type: "storyreact", actor: { username: "pst.not5" }, groupCount: 1 });
+    await cc.call("POST", `/api/stories/${st2.body.story.id}/react`, { emoji: "😮" });
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list[0]).toMatchObject({ type: "storyreact", actor: { username: "pst.not6" }, groupCount: 2 });
+
+    // grupo: crear uno, dar un rol y mencionar en un canal
+    const g = (await a.call("POST", "/api/groups", { name: "Club de prueba" })).body.group;
+    await b.call("POST", "/api/groups/join", { code: g.code });
+    const role = (await a.call("POST", `/api/groups/${g.id}/roles`, { name: "Mod", color: "#ff0000" })).body.role;
+    await a.call("POST", `/api/groups/${g.id}/roles/${role.id}/assign`, { username: "pst.not5", on: true });
+    list = (await b.call("GET", "/api/notifications")).body.items;
+    expect(list[0]).toMatchObject({ type: "grouprole", group: { name: "Club de prueba", roleName: "Mod" } });
+
+    await a.call("POST", `/api/groups/${g.id}/messages`, { body: "hola @pst.not5" });
+    list = (await b.call("GET", "/api/notifications")).body.items;
+    expect(list[0]).toMatchObject({ type: "groupmention", group: { name: "Club de prueba" } });
   });
 });
 

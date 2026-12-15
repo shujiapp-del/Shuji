@@ -112,6 +112,8 @@ export interface GroupsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
+  /** Guarda en "Actividad": te dieron un rol, o te mencionaron en un canal de un grupo. */
+  notify: (userId: number, type: "grouprole" | "groupmention", actorId: number, extra?: { postId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -329,7 +331,7 @@ export function createGroupsSchema(db: Database) {
 }
 
 export function registerGroups(c: GroupsContext) {
-  const { db, route, json, body, text, HttpError, push, userById, userByName, publicUser, hasBlocked, imageInfo, testMode } = c;
+  const { db, route, json, body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, imageInfo, testMode } = c;
   const createLimit = c.makeLimiter(10, 3_600_000);
   const joinLimit = c.makeLimiter(20, 3_600_000);
   const iconImgLimit = c.makeLimiter(10, 3_600_000);
@@ -1160,6 +1162,7 @@ export function registerGroups(c: GroupsContext) {
     for (const men of extractMentions(g.id, msg)) {
       if (men.id === me.id || hasBlocked(men.id, me.id)) continue;
       push(men.id, { t: "groupmention", group: g.id, groupName: g.name, channel: cid, channelName: ch.name as string, message: row.id, from: { username: me.username, name: me.name } });
+      notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: cid, channelName: ch.name }) });
     }
     const levelUp = { member: afterMe > beforeMe ? afterMe : null, group: afterGroup > beforeGroup ? afterGroup : null };
     if (levelUp.member) broadcast(g.id, { t: "group", event: "levelup", group: g.id, who: { username: me.username, name: me.name }, level: afterMe, message: addSystem(g.id, me.id, "levelup", String(afterMe)) }, me.id);
@@ -1258,6 +1261,7 @@ export function registerGroups(c: GroupsContext) {
       if (men.id === me.id || hasBlocked(men.id, me.id)) continue;
       const ch = channelOf(g.id, t.channel_id)!;
       push(men.id, { t: "groupmention", group: g.id, groupName: g.name, channel: t.channel_id, channelName: ch.name as string, message: row.id, from: { username: me.username, name: me.name } });
+      notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: t.channel_id, channelName: ch.name }) });
     }
     return json({ message: messageView(row, me, activity(g.id).per, roleColorMap(g)) }, 201);
   });
@@ -1662,7 +1666,10 @@ export function registerGroups(c: GroupsContext) {
       if (!had && (memberRolesMap(g.id).get(target.id)?.length ?? 0) >= MAX_ROLES_PER_MEMBER) throw new HttpError(400, `Una persona puede tener hasta ${MAX_ROLES_PER_MEMBER} roles`);
       if (!had) {
         db.query("INSERT INTO group_member_roles (role_id, group_id, user_id, created_at) VALUES (?, ?, ?, ?)").run(role.id, g.id, target.id, Date.now());
-        if (target.id !== me.id && !hasBlocked(target.id, me.id)) push(target.id, { t: "grouprole", group: { id: g.id, name: g.name }, role: { name: role.name, color: role.color }, by: { username: me.username, name: me.name } });
+        if (target.id !== me.id && !hasBlocked(target.id, me.id)) {
+          push(target.id, { t: "grouprole", group: { id: g.id, name: g.name }, role: { name: role.name, color: role.color }, by: { username: me.username, name: me.name } });
+          notify(target.id, "grouprole", me.id, { noteText: JSON.stringify({ id: String(g.id), name: g.name, roleName: role.name, roleColor: role.color }) });
+        }
       }
     } else {
       db.query("DELETE FROM group_member_roles WHERE role_id = ? AND user_id = ?").run(role.id, target.id);

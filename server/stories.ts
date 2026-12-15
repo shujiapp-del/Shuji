@@ -42,6 +42,8 @@ export interface StoriesContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
+  /** Guarda en "Actividad" (menciones y reacciones en historias, agrupadas en el caso de reaccionar). */
+  notify: (userId: number, type: "storymention" | "storyreact", actorId: number, extra?: { postId?: number }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -176,7 +178,7 @@ export function createStoriesSchema(db: Database) {
 }
 
 export function registerStories(c: StoriesContext) {
-  const { db, route, json, body, text, HttpError, push, userById, userByName, publicUser } = c;
+  const { db, route, json, body, text, HttpError, push, notify, userById, userByName, publicUser } = c;
   const postLimit = c.makeLimiter(30, 3_600_000);
   const imageLimit = c.makeLimiter(15, 3_600_000);
   const reactLimit = c.makeLimiter(60, 3_600_000);
@@ -278,6 +280,7 @@ export function registerStories(c: StoriesContext) {
       if (!u || u.id === me.id || c.blockedEither(me.id, u.id)) continue;
       db.query("INSERT OR IGNORE INTO story_mentions (story_id, user_id) VALUES (?, ?)").run(s.id, u.id);
       push(u.id, { t: "storymention", story: s.id, from: { username: me.username, name: me.name } });
+      notify(u.id, "storymention", me.id, { postId: s.id });
       n++;
     }
   }
@@ -541,6 +544,7 @@ export function registerStories(c: StoriesContext) {
     if (typeof emoji !== "string" || !STORY_REACTIONS.includes(emoji)) throw new HttpError(400, "Reacción no válida");
     db.query("INSERT INTO story_views (story_id, viewer_id, at, reaction) VALUES (?1, ?2, ?3, ?4) ON CONFLICT(story_id, viewer_id) DO UPDATE SET reaction = ?4").run(s.id, me.id, Date.now(), emoji);
     push(s.user_id, { t: "storyreact", story: s.id, from: { username: me.username, name: me.name }, emoji });
+    notify(s.user_id, "storyreact", me.id, { postId: s.id });
     return json({ ok: true, reaction: emoji });
   });
 

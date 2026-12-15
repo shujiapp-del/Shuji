@@ -1,7 +1,9 @@
-// Actividad: lo que de verdad importa (te siguieron, comentaron tu publicación o te mencionaron) —
-// no "le gustó" ni "reaccionó", que son ruido, no señal (ver aprendizajes-y-errores). Antes de esto,
-// un aviso solo existía como un toast al momento (si estabas dentro de la app en ese segundo exacto)
-// y se perdía para siempre si no lo veías — esta pantalla es la memoria durable de eso.
+// Actividad: lo que de verdad importa — te siguieron, comentaron o reaccionaron a tu publicación
+// (las reacciones se agrupan: "y 12 más", nunca una fila por cada una), te mencionaron en una
+// publicación o nota, te mencionaron o reaccionaron a tu historia, o algo pasó en un grupo (te
+// dieron un rol, te mencionaron en un canal). Antes de esto, un aviso solo existía como un toast al
+// momento (si estabas dentro de la app en ese segundo exacto) y se perdía para siempre si no lo
+// veías — esta pantalla es la memoria durable de eso.
 import { api, bus } from './core.js';
 import { avatar, h, icon, nameWithMarks, toast } from './dom.js';
 
@@ -14,21 +16,43 @@ const ago = (ts) => {
   if (s < 604800) return `${Math.floor(s / 86400)} d`;
   return `${Math.floor(s / 604800)} sem`;
 };
+const startOfDay = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
+/** "Hoy" / "Esta semana" / "Antes" — como Instagram, para no ver todo en una sola tira sin cortes. */
+function dateLabel(ts) {
+  const days = Math.floor((startOfDay(Date.now()) - startOfDay(ts)) / 86400000);
+  if (days <= 0) return 'Hoy';
+  if (days < 7) return 'Esta semana';
+  return 'Antes';
+}
 
-/** Texto de la fila según el tipo — siempre nombrando a la persona primero, como el resto de la app. */
+/** Texto de la fila según el tipo — siempre nombrando a la persona primero, como el resto de la app.
+ *  Para reacciones (en publicaciones e historias), agrupado: "y N más" si `groupCount` > 1, en vez
+ *  de una fila por cada "me gusta" — eso sería ruido, no una ventana de verdad a lo que importa. */
 function lineFor(n) {
+  const more = (n.groupCount || 1) - 1;
   if (n.type === 'follow') return 'empezó a seguirte';
   if (n.type === 'comment') return n.commentBody ? `comentó: «${n.commentBody}»` : 'comentó tu publicación';
+  if (n.type === 'react') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu publicación` : 'reaccionó a tu publicación';
+  if (n.type === 'storyreact') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu historia` : 'reaccionó a tu historia';
+  if (n.type === 'storymention') return 'te mencionó en su historia';
+  if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
+  if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
   if (n.post) return 'te mencionó en una publicación';
   return n.noteText ? `te mencionó en su nota: «${n.noteText}»` : 'te mencionó';
 }
 
+function hrefFor(n) {
+  if (n.type === 'grouprole' || n.type === 'groupmention') return n.group ? `#/grupo/${enc(n.group.id)}` : `#/u/${enc(n.actor.username)}`;
+  if (n.post) return `#/post/${n.post.id}`;
+  return `#/u/${enc(n.actor.username)}`;
+}
+
 function row(n) {
-  const href = n.type === 'follow' ? `#/u/${enc(n.actor.username)}` : n.post ? `#/post/${n.post.id}` : `#/u/${enc(n.actor.username)}`;
-  const thumb = n.post && n.post.media
-    ? h('img', { class: 'notif-thumb', src: n.post.kind === 'video' ? `${n.post.media}#t=0.1` : n.post.media, alt: '', loading: 'lazy' })
+  const media = n.post || n.story;
+  const thumb = media && media.media
+    ? h('img', { class: 'notif-thumb', src: (n.post ? n.post.kind : n.story.kind) === 'video' ? `${media.media}#t=0.1` : media.media, alt: '', loading: 'lazy' })
     : null;
-  return h('a', { class: `row notif-row${n.read ? '' : ' unread'}`, href },
+  return h('a', { class: `row notif-row${n.read ? '' : ' unread'}`, href: hrefFor(n) },
     avatar(n.actor, { size: 44 }),
     h('div', { class: 'body' },
       h('div', { class: 'notif-text' }, h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)),
@@ -47,9 +71,18 @@ export async function notificationsView(root) {
   let loading = false;
 
   function paint() {
-    list.replaceChildren(...(items.length
-      ? items.map(row)
-      : [h('div', { class: 'empty' }, h('h2', null, 'Nada por aquí todavía'), h('p', null, 'Cuando alguien te siga, comente tu publicación o te mencione, lo verás en esta lista.'))]));
+    if (!items.length) {
+      list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'Nada por aquí todavía'), h('p', null, 'Cuando alguien te siga, reaccione, comente o te mencione, lo verás en esta lista.')));
+      return;
+    }
+    const nodes = [];
+    let lastLabel = null;
+    for (const n of items) {
+      const label = dateLabel(n.at);
+      if (label !== lastLabel) { nodes.push(h('div', { class: 'notif-section' }, label)); lastLabel = label; }
+      nodes.push(row(n));
+    }
+    list.replaceChildren(...nodes);
   }
 
   async function loadMore() {
@@ -89,6 +122,7 @@ export function bellBadge() {
   };
   refresh();
   const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => { dot.hidden = true; }),
-    bus.on('follow', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh)];
+    bus.on('follow', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh),
+    bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('grouprole', refresh), bus.on('groupmention', refresh)];
   return { el: dot, stop: () => offs.forEach((off) => off()) };
 }

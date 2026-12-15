@@ -323,6 +323,10 @@ export function openDb(path: string): Database {
     );
     CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id, id DESC);
   `);
+  // "Actividad" (15-dic): ahora también reacciones (agrupadas, no una fila por cada "me gusta"),
+  // menciones/reacciones en historias y actividad de grupos (rol asignado, te mencionan en un canal).
+  const notifCols = (db.query("PRAGMA table_info(notifications)").all() as Row[]).map((c) => c.name);
+  if (!notifCols.includes("group_count")) db.exec("ALTER TABLE notifications ADD COLUMN group_count INTEGER NOT NULL DEFAULT 1");
   createGroupsSchema(db);
   createPremiumSchema(db);
   createStoriesSchema(db);
@@ -450,15 +454,35 @@ export function createApp(opts: AppOptions) {
     for (const ws of set) ws.send(msg);
   }
 
-  /** Guarda en "Actividad" lo que de verdad importa (seguir, comentar, mencionar) — nunca "le gustó"
-   *  ni "reaccionó", que son ruido, no señal: ver `aprendizajes-y-errores`. Esto es la memoria
-   *  durable; el aviso al momento (toast, vía `push`) ya pasa aparte en cada sitio donde se llama. No
-   *  se guarda un autoaviso de una misma persona hacia ella misma (no debería llegar aquí, pero por
-   *  si acaso). */
-  function notify(userId: number, type: "follow" | "comment" | "mention", actorId: number, extra: { postId?: number; commentId?: number; noteText?: string } = {}) {
+  /** Guarda en "Actividad" lo que de verdad importa: seguir, comentar, mencionar (en publicación o
+   *  nota), reaccionar (agrupado: "X y N más", nunca una fila por cada "me gusta"), menciones y
+   *  reacciones en historias, y actividad de grupos (rol asignado, mención en un canal). Esto es la
+   *  memoria durable; el aviso al momento (toast, vía `push`) ya pasa aparte en cada sitio donde se
+   *  llama. No se guarda un autoaviso de una misma persona hacia ella misma (no debería llegar aquí,
+   *  pero por si acaso). Para "react"/"storyreact": en vez de una fila nueva por cada reacción, se
+   *  reutiliza la última fila sin leer de ese mismo tipo+publicación/historia, sumando a group_count
+   *  y refrescando quién fue el último en reaccionar — así se lee "María y 12 más", no 13 avisos
+   *  sueltos. Si ya se marcó como leída, se abre una fila nueva (es una tanda de interés distinta). */
+  function notify(
+    userId: number,
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention",
+    actorId: number,
+    extra: { postId?: number; commentId?: number; noteText?: string } = {},
+  ) {
     if (userId === actorId) return;
+    const postId = extra.postId ?? null;
+    if (type === "react" || type === "storyreact") {
+      const existing = db.query(
+        "SELECT id, group_count FROM notifications WHERE user_id = ? AND type = ? AND post_id = ? AND read_at IS NULL ORDER BY id DESC LIMIT 1",
+      ).get(userId, type, postId) as Row | null;
+      if (existing) {
+        db.query("UPDATE notifications SET actor_id = ?, created_at = ?, group_count = ? WHERE id = ?")
+          .run(actorId, Date.now(), (existing.group_count as number) + 1, existing.id);
+        return;
+      }
+    }
     db.query("INSERT INTO notifications (user_id, type, actor_id, post_id, comment_id, note_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(userId, type, actorId, extra.postId ?? null, extra.commentId ?? null, extra.noteText ?? null, Date.now());
+      .run(userId, type, actorId, postId, extra.commentId ?? null, extra.noteText ?? null, Date.now());
   }
 
   const userById = (id: number): Row | null => db.query("SELECT * FROM users WHERE id = ?").get(id) as Row | null;
@@ -859,22 +883,49 @@ export function createApp(opts: AppOptions) {
       .map((n) => {
         const actor = userById(n.actor_id as number);
         if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
+        const type = n.type as string;
         let post: { id: number; kind: string; media: string | null } | null = null;
-        if (n.post_id != null) {
+        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react")) {
           const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
           if (p && !p.hidden && !p.archived) post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
         }
+        let story: { id: number; kind: string; media: string | null } | null = null;
+        if (n.post_id != null && (type === "storymention" || type === "storyreact")) {
+          const s = db.query("SELECT id, kind, expires_at FROM stories WHERE id = ?").get(n.post_id) as Row | null;
+          if (s && (s.expires_at as number) > Date.now()) story = { id: s.id as number, kind: s.kind as string, media: s.kind === "text" ? null : `/api/stories/${s.id}/${s.kind === "video" ? "video" : "image"}` };
+        }
         let commentBody: string | null = null;
-        if (n.type === "comment" && n.comment_id != null) {
+        if (type === "comment" && n.comment_id != null) {
           const cm = db.query("SELECT body FROM comments WHERE id = ?").get(n.comment_id) as Row | null;
           commentBody = cm ? (cm.body as string) : null;
         }
-        return { id: n.id as number, type: n.type as string, actor: publicUser(actor, me), post, commentBody, noteText: (n.note_text as string | null) ?? null, at: n.created_at as number, read: n.read_at != null };
+        let group: { id: string; name: string; channelId?: string; channelName?: string; roleName?: string; roleColor?: string } | null = null;
+        if ((type === "grouprole" || type === "groupmention") && n.note_text) {
+          try { group = JSON.parse(n.note_text as string); } catch { group = null; }
+        }
+        return {
+          id: n.id as number,
+          type,
+          actor: publicUser(actor, me),
+          post,
+          story,
+          group,
+          commentBody,
+          noteText: type === "mention" ? (n.note_text as string | null) ?? null : null,
+          groupCount: n.group_count as number,
+          at: n.created_at as number,
+          read: n.read_at != null,
+        };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null);
     return json({ items, next: hasMore ? offset + NOTIF_PAGE : null });
   });
-  route("GET", "/api/notifications/unread-count", true, ({ me }) => json({ count: (db.query("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL").get(me.id) as Row).n as number }));
+  // Igual que en la lista: lo de quien bloqueaste no cuenta como pendiente (si no, el número de la
+  // campana no cuadraría con lo que de verdad se ve al entrar en "Actividad").
+  route("GET", "/api/notifications/unread-count", true, ({ me }) => {
+    const rows = db.query("SELECT actor_id FROM notifications WHERE user_id = ? AND read_at IS NULL").all(me.id) as Row[];
+    return json({ count: rows.filter((r) => !blockedEither(r.actor_id as number, me.id)).length });
+  });
   route("POST", "/api/notifications/read-all", true, ({ me }) => {
     db.query("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").run(Date.now(), me.id);
     return json({ ok: true });
@@ -1873,7 +1924,7 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- grupos (server/groups.ts) ----------
-  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
   registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
@@ -1900,7 +1951,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- historias de 24 h (server/stories.ts) ----------
   {
-    const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir });
+    const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir });
     canSeeStoryToShare = storiesApi.canSeeStory;
     storyForReply = storiesApi.storyForReply;
   }
