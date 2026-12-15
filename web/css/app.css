@@ -1940,6 +1940,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cmt-list { max-height: min(46vh, 420px); overflow-y: auto; display: flex; flex-direction: column; gap: 18px; padding: 6px 2px 8px; }
 .cmt { display: flex; gap: 12px; align-items: flex-start; }
 .cmt.reply { margin-left: 46px; }
+.cmt.pending { opacity: .55; }
+.cmt.pending .ctime { font-style: italic; }
 .cmt .avatar { flex: none; }
 .cbody { flex: 1; min-width: 0; }
 .chead { display: flex; align-items: baseline; gap: 8px; font-size: 14px; flex-wrap: wrap; }

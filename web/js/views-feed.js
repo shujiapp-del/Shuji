@@ -184,22 +184,25 @@ export async function openComments(root, post, onCount = () => {}) {
   const isSticker = (body) => !!(stickerOf(body, catalog) || /^:cs:[a-z0-9]{16}:$/.test(body));
 
   function row(c, reply) {
-    const like = h('button', { class: `cmt-like${c.liked ? ' on' : ''}`, type: 'button', 'aria-pressed': String(c.liked), 'aria-label': c.liked ? 'Quitar me gusta' : 'Me gusta' }, icon('heart', 18), c.likes > 0 ? h('span', null, num(c.likes)) : null);
+    // mientras se está enviando (comentario optimista, sin id real todavía) no tiene sentido dar
+    // "me gusta", responder o abrir el menú — no hay nada en el servidor a lo que engancharse aún.
+    const pending = c.pending === true;
+    const like = h('button', { class: `cmt-like${c.liked ? ' on' : ''}`, type: 'button', disabled: pending || null, 'aria-pressed': String(c.liked), 'aria-label': c.liked ? 'Quitar me gusta' : 'Me gusta' }, icon('heart', 18), c.likes > 0 ? h('span', null, num(c.likes)) : null);
     like.addEventListener('click', async () => {
       const on = !c.liked;
       c.liked = on; c.likes += on ? 1 : -1; paint();
       try { await api('POST', `/api/comments/${c.id}/like`, { on }); } catch (e) { c.liked = !on; c.likes += on ? -1 : 1; paint(); toast(e.message, true); }
     });
-    const more = h('button', { class: 'cmt-more', type: 'button', 'aria-label': 'Más opciones del comentario', onClick: () => actionSheet(root, 'Comentario', [
+    const more = h('button', { class: 'cmt-more', type: 'button', disabled: pending || null, 'aria-label': 'Más opciones del comentario', onClick: () => actionSheet(root, 'Comentario', [
       c.canDelete && { label: 'Eliminar comentario', danger: true, run: async () => { const r = await api('DELETE', `/api/comments/${c.id}`); onCount(r.total ?? null); toast('Comentario eliminado'); await load(); } },
       !c.mine && { label: 'Denunciar comentario', run: async () => { await api('POST', `/api/comments/${c.id}/report`); toast('Gracias, lo revisaremos'); } },
     ]) }, icon('more', 18));
-    return h('div', { class: `cmt${reply ? ' reply' : ''}` },
+    return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}` },
       h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
       h('div', { class: 'cbody' },
-        h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, ago(c.at))),
+        h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, pending ? 'Enviando…' : ago(c.at))),
         h('div', { class: `ctext${isSticker(c.body) ? ' stk' : ''}` }, bodyEl(c.body)),
-        h('div', { class: 'cacts' }, h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder'))),
+        !pending && h('div', { class: 'cacts' }, h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder'))),
       h('div', { class: 'cside' }, like, more));
   }
 
@@ -238,21 +241,37 @@ export async function openComments(root, post, onCount = () => {}) {
   }
   function stopReply() { replyTo = null; replyBar.hidden = true; replyBar.replaceChildren(); }
 
+  // Comentar tiene que sentirse instantáneo, igual que reaccionar o guardar: el comentario aparece
+  // en el acto (optimista, marcado "Enviando…" y sin acciones hasta confirmarse) y, si el servidor
+  // lo rechaza, se quita solo y se devuelve el texto al campo — nunca se deja a la persona mirando
+  // el cuadro de texto congelado mientras espera la red.
+  let tempSeq = 0;
   async function send(body) {
     const text = (body ?? input.value).trim();
     if (!text) return;
-    sendBtn.disabled = true;
+    const replying = replyTo;
+    const temp = { id: `tmp${++tempSeq}`, parentId: replying ? replying.id : null, user: store.me, body: text, at: Date.now(), liked: false, likes: 0, canDelete: false, mine: true, byAuthor: post.user.username === store.me.username, pending: true };
+    if (replying) open.add(replying.id);
+    if (body === undefined) input.value = '';
+    stopReply();
+    sendBtn.disabled = input.value.trim() === '';
+    items.push(temp);
+    onCount(items.length);
+    paint();
+    list.scrollTop = replying ? list.scrollTop : 0;
     try {
-      const r = await api('POST', `/api/posts/${post.id}/comments`, { body: text, ...(replyTo ? { parentId: replyTo.id } : {}) });
-      if (replyTo) open.add(replyTo.id);
-      if (body === undefined) input.value = '';
-      stopReply();
-      items.push(r.comment);
+      const r = await api('POST', `/api/posts/${post.id}/comments`, { body: text, ...(replying ? { parentId: replying.id } : {}) });
+      const i = items.findIndex((x) => x.id === temp.id);
+      if (i === -1) items.push(r.comment); else items[i] = r.comment;
       onCount(r.total);
       paint();
-      list.scrollTop = replyTo ? list.scrollTop : 0;
-    } catch (e) { toast(e.message, true); }
-    sendBtn.disabled = input.value.trim() === '';
+    } catch (e) {
+      items = items.filter((x) => x.id !== temp.id);
+      onCount(items.length);
+      if (body === undefined) input.value = text; // no se pierde lo escrito si falla el envío
+      paint();
+      toast(e.message, true);
+    }
   }
   input.addEventListener('input', () => { sendBtn.disabled = input.value.trim() === ''; });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
