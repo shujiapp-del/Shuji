@@ -2005,7 +2005,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cr-text { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-size: 17px; line-height: 1.5; resize: none; min-height: 96px; padding: 8px 0 0; font-family: inherit; }
 .cr-text:focus { outline: none; }
 .cr-text::placeholder { color: var(--muted); }
-.cr-tools { display: flex; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
+.cr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
 .cr-tools .cr-photo { flex: none; }
 .cr-photo { gap: 8px; }
 .cr-photo[hidden] { display: none; }
