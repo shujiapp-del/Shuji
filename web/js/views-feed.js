@@ -9,6 +9,7 @@ import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
 import { openCreator as openStoryCreator } from './views-stories.js';
+import { bellBadge } from './views-notifications.js';
 
 const enc = encodeURIComponent;
 const compact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
@@ -697,8 +698,12 @@ export function feedView(root) {
   const pull = h('div', { class: 'pull', 'aria-hidden': 'true' }, icon('undo', 20));
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
+  const bell = bellBadge();
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' }, h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
+    h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
+      h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')),
+      h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' }, icon('bell'), bell.el),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     h('div', { class: 'feed-tabbar' }, tabsEl),
     pull, feed, sentinel);
 
@@ -844,6 +849,7 @@ export function feedView(root) {
     clearTimeout(seenTimer);
     io.disconnect();
     moreIO.disconnect();
+    bell.stop();
     for (const c of ctls.values()) c.destroy();
     ctls.clear();
   };

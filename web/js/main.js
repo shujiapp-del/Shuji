@@ -9,6 +9,7 @@ import { communitiesView, groupChatView, groupInfoView, groupsView, joinView, st
 import { startCallAlerts } from './calls.js';
 import { anonInboxView } from './views-anon.js';
 import { archiveView } from './views-archive.js';
+import { notificationsView } from './views-notifications.js';
 import { createPostView, feedView, hashtagView, informationView, peopleView, postView } from './views-feed.js';
 import { blockedView, editView, hiddenStoriesView, noteView, privacyView, profileView, themeView, visitsView } from './views-profile.js';
 import { adminReportsView } from './views-admin.js';
@@ -122,6 +123,7 @@ function resolve(hash) {
   if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupChatView(root, b) };
   if (a === 'inicio') return { tab: 'inicio', nav: true, mount: feedView };
   if (a === 'informacion') return { tab: 'inicio', nav: false, mount: informationView };
+  if (a === 'actividad') return { tab: 'inicio', nav: false, mount: notificationsView };
   if (a === 'crear') return { tab: 'inicio', nav: false, mount: createPostView };
   if (a === 'post' && b) return { tab: 'inicio', nav: false, mount: (root) => postView(root, b) };
   if (a === 'tag' && b) return { tab: 'inicio', nav: false, mount: (root) => hashtagView(root, decodeURIComponent(b)) };

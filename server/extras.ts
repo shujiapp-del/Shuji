@@ -74,6 +74,7 @@ export interface ExtrasContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
+  notify: (userId: number, type: "follow" | "comment" | "mention", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -83,7 +84,7 @@ export interface ExtrasContext {
 }
 
 export function registerExtras(c: ExtrasContext) {
-  const { db, route, json, body, text, HttpError, push, userById, userByName, publicUser } = c;
+  const { db, route, json, body, text, HttpError, push, notify, userById, userByName, publicUser } = c;
   const noteLimit = c.makeLimiter(30, 3_600_000);
   const gifLimit = c.makeLimiter(10, 3_600_000);
 
@@ -214,7 +215,7 @@ export function registerExtras(c: ExtrasContext) {
     db.query("UPDATE users SET note_text = ?, note_music = ?, note_at = ? WHERE id = ?").run(t, music ? JSON.stringify(music) : null, Date.now(), me.id);
     const fresh = userById(me.id)!;
     const note = noteView(fresh);
-    for (const u of targets) if (!before.includes(u.username.toLowerCase())) push(u.id, { t: "mention", from: { username: me.username, name: me.name }, text: t });
+    for (const u of targets) if (!before.includes(u.username.toLowerCase())) { push(u.id, { t: "mention", from: { username: me.username, name: me.name }, text: t }); notify(u.id, "mention", me.id, { noteText: t }); }
     return json({ note });
   });
 

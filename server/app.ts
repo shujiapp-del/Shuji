@@ -306,6 +306,22 @@ export function openDb(path: string): Database {
       ended_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_dm_calls_pair ON dm_calls (a, b, status);
+    -- Actividad que de verdad importa (dic-2026): quién te siguió, quién comentó tu publicación y
+    -- quién te mencionó — no reacciones, que son más ruido que señal (ver aprendizajes-y-errores).
+    -- Esto es lo que queda guardado para verse después en "Actividad"; el aviso al momento (toast en
+    -- vivo, mientras la persona está dentro de la app) ya existe por separado vía WebSocket.
+    CREATE TABLE IF NOT EXISTS notifications (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL,
+      type TEXT NOT NULL,
+      actor_id INTEGER NOT NULL,
+      post_id INTEGER,
+      comment_id INTEGER,
+      note_text TEXT,
+      created_at INTEGER NOT NULL,
+      read_at INTEGER
+    );
+    CREATE INDEX IF NOT EXISTS idx_notifications_user ON notifications (user_id, id DESC);
   `);
   createGroupsSchema(db);
   createPremiumSchema(db);
@@ -432,6 +448,17 @@ export function createApp(opts: AppOptions) {
     if (!set) return;
     const msg = JSON.stringify(payload);
     for (const ws of set) ws.send(msg);
+  }
+
+  /** Guarda en "Actividad" lo que de verdad importa (seguir, comentar, mencionar) — nunca "le gustó"
+   *  ni "reaccionó", que son ruido, no señal: ver `aprendizajes-y-errores`. Esto es la memoria
+   *  durable; el aviso al momento (toast, vía `push`) ya pasa aparte en cada sitio donde se llama. No
+   *  se guarda un autoaviso de una misma persona hacia ella misma (no debería llegar aquí, pero por
+   *  si acaso). */
+  function notify(userId: number, type: "follow" | "comment" | "mention", actorId: number, extra: { postId?: number; commentId?: number; noteText?: string } = {}) {
+    if (userId === actorId) return;
+    db.query("INSERT INTO notifications (user_id, type, actor_id, post_id, comment_id, note_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(userId, type, actorId, extra.postId ?? null, extra.commentId ?? null, extra.noteText ?? null, Date.now());
   }
 
   const userById = (id: number): Row | null => db.query("SELECT * FROM users WHERE id = ?").get(id) as Row | null;
@@ -820,6 +847,38 @@ export function createApp(opts: AppOptions) {
   });
 
   route("GET", "/api/health", false, () => json({ ok: true, time: Date.now() }));
+
+  // ---------- actividad (lo que de verdad importa: te siguieron, comentaron o te mencionaron) ----------
+  const NOTIF_PAGE = 20;
+  route("GET", "/api/notifications", true, ({ url, me }) => {
+    const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
+    const rows = db.query("SELECT * FROM notifications WHERE user_id = ? ORDER BY id DESC LIMIT ? OFFSET ?").all(me.id, NOTIF_PAGE + 1, offset) as Row[];
+    const hasMore = rows.length > NOTIF_PAGE;
+    const items = rows
+      .slice(0, NOTIF_PAGE)
+      .map((n) => {
+        const actor = userById(n.actor_id as number);
+        if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
+        let post: { id: number; kind: string; media: string | null } | null = null;
+        if (n.post_id != null) {
+          const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
+          if (p && !p.hidden && !p.archived) post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
+        }
+        let commentBody: string | null = null;
+        if (n.type === "comment" && n.comment_id != null) {
+          const cm = db.query("SELECT body FROM comments WHERE id = ?").get(n.comment_id) as Row | null;
+          commentBody = cm ? (cm.body as string) : null;
+        }
+        return { id: n.id as number, type: n.type as string, actor: publicUser(actor, me), post, commentBody, noteText: (n.note_text as string | null) ?? null, at: n.created_at as number, read: n.read_at != null };
+      })
+      .filter((x): x is NonNullable<typeof x> => x !== null);
+    return json({ items, next: hasMore ? offset + NOTIF_PAGE : null });
+  });
+  route("GET", "/api/notifications/unread-count", true, ({ me }) => json({ count: (db.query("SELECT COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL").get(me.id) as Row).n as number }));
+  route("POST", "/api/notifications/read-all", true, ({ me }) => {
+    db.query("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").run(Date.now(), me.id);
+    return json({ ok: true });
+  });
 
   // Errores que la app detecta en el navegador. Sin datos personales: solo el mensaje, la pantalla (sin parámetros) y la hora.
   route("POST", "/api/errors", false, async ({ req, server }) => {
@@ -1817,7 +1876,7 @@ export function createApp(opts: AppOptions) {
   const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true });
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
-  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
+  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
 
   // ---------- Premium (server/premium.ts) ----------
   registerPremium({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, selfUser, blockedEither, makeLimiter, testMode: opts.premiumTestMode ?? true });
@@ -1854,7 +1913,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
   {
-    const postsApi = registerPosts({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir });
+    const postsApi = registerPosts({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
   }

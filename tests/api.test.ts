@@ -3033,6 +3033,54 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     await d.call("POST", `/api/posts/${p1.id}/repost`, { on: true });
     expect((await b.call("GET", "/api/feed?tab=people")).body.posts.map((x: any) => x.id)).not.toContain(p1.id);
   });
+
+  test("Actividad: guarda seguir/comentar/mencionar (nunca reacciones), con conteo y marcar como leído", async () => {
+    const a = await register("pst.not1");
+    const b = await register("pst.not2");
+    const p = await publish(a, "kind=image&caption=hola");
+
+    // seguir: una sola notificación para quien fue seguida
+    await follow(b, "pst.not1");
+    let list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ type: "follow", actor: { username: "pst.not2" }, read: false });
+    expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(1);
+
+    // reaccionar NUNCA genera una notificación (es ruido, no señal) — la lista sigue igual
+    await b.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
+    expect((await a.call("GET", "/api/notifications")).body.items).toHaveLength(1);
+
+    // comentar sí: con una vista previa del texto, y enlazada a la publicación (para la miniatura)
+    const c1 = await b.call("POST", `/api/posts/${p.id}/comments`, { body: "qué linda foto" });
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(2);
+    expect(list[0]).toMatchObject({ type: "comment", actor: { username: "pst.not2" }, commentBody: "qué linda foto", post: { id: p.id } });
+
+    // mencionar en el pie de foto de una publicación nueva
+    const mentionPost = await publish(b, "kind=image&caption=" + encodeURIComponent("Hola @pst.not1 mira esto"));
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(3);
+    expect(list[0]).toMatchObject({ type: "mention", actor: { username: "pst.not2" }, post: { id: mentionPost.id } });
+
+    // mencionar en una nota también cuenta
+    await b.call("PUT", "/api/me/note", { text: "pensando en @pst.not1" });
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(4);
+    expect(list[0]).toMatchObject({ type: "mention", actor: { username: "pst.not2" }, post: null, noteText: "pensando en @pst.not1" });
+    expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(4);
+
+    // marcar como leído: el conteo baja a cero, pero la lista se conserva (con read:true)
+    expect((await a.call("POST", "/api/notifications/read-all")).status).toBe(200);
+    expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(0);
+    list = (await a.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(4);
+    expect(list.every((n: any) => n.read)).toBe(true);
+
+    // bloquear a quien generó las notificaciones las saca de la lista (igual que en el resto de la app)
+    await a.call("POST", "/api/users/pst.not2/block");
+    expect((await a.call("GET", "/api/notifications")).body.items).toHaveLength(0);
+    expect((await a.call("GET", "/api/notifications/unread-count")).body.count).toBe(0);
+  });
 });
 
 describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archivar y estadísticas", () => {

@@ -46,6 +46,7 @@ export interface PostsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
+  notify: (userId: number, type: "follow" | "comment" | "mention", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -277,6 +278,7 @@ export function registerPosts(c: PostsContext) {
       if (!u || u.id === me.id || c.blockedEither(me.id, u.id)) continue;
       db.query("INSERT OR IGNORE INTO post_mentions (post_id, user_id) VALUES (?, ?)").run(p.id, u.id);
       c.push(u.id, { t: "postmention", post: p.id, from: { username: me.username, name: me.name } });
+      c.notify(u.id, "mention", me.id, { postId: p.id });
       n++;
     }
     for (const tag of parseHashtags(caption)) db.query("INSERT OR IGNORE INTO post_hashtags (post_id, tag) VALUES (?, ?)").run(p.id, tag);
@@ -357,7 +359,7 @@ export function registerPosts(c: PostsContext) {
     if (b.on) {
       if (num("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?", me.id) >= MAX_FOLLOWING) throw new HttpError(400, "Has llegado al máximo de personas que puedes seguir");
       const r = db.query("INSERT OR IGNORE INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, ?)").run(me.id, u.id, Date.now());
-      if (r.changes) c.push(u.id, { t: "follow", from: { username: me.username, name: me.name } });
+      if (r.changes) { c.push(u.id, { t: "follow", from: { username: me.username, name: me.name } }); c.notify(u.id, "follow", me.id); }
     } else db.query("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?").run(me.id, u.id);
     return json({ following: b.on, followers: num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id) });
   });
@@ -906,8 +908,8 @@ export function registerPosts(c: PostsContext) {
     const r = db.query("INSERT INTO comments (post_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(p.id, me.id, parent ? parent.id : null, t, Date.now());
     const row = db.query("SELECT * FROM comments WHERE id = ?").get(Number(r.lastInsertRowid)) as Row;
     const from = { username: me.username, name: me.name };
-    if (p.user_id !== me.id) c.push(p.user_id, { t: "postcomment", post: p.id, from });
-    if (parent && parent.user_id !== me.id && parent.user_id !== p.user_id) c.push(parent.user_id, { t: "postcomment", post: p.id, from, reply: true });
+    if (p.user_id !== me.id) { c.push(p.user_id, { t: "postcomment", post: p.id, from }); c.notify(p.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
+    if (parent && parent.user_id !== me.id && parent.user_id !== p.user_id) { c.push(parent.user_id, { t: "postcomment", post: p.id, from, reply: true }); c.notify(parent.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
     return json({ comment: commentView(row, me, p), total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) }, 201);
   });
   const commentOf = (id: string, me: Row) => {
