@@ -694,12 +694,13 @@ export function feedView(root) {
   let seenTimer = null;
 
   const tabsEl = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Qué ver' });
+  const pull = h('div', { class: 'pull', 'aria-hidden': 'true' }, icon('undo', 20));
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' }, h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     h('div', { class: 'feed-tabbar' }, tabsEl),
-    feed, sentinel);
+    pull, feed, sentinel);
 
   // tocar la pestaña ya activa sube al principio; tocar la otra la recuerda y recarga
   function selectTab(id) {
@@ -793,12 +794,48 @@ export function feedView(root) {
     } catch { /* se reintenta al seguir bajando */ } finally { if (token === st.token) st.loading = false; }
   }
 
+  // Deslizar hacia abajo desde arriba del todo refresca el feed: el gesto que cualquiera ya conoce
+  // de otras apps, y la forma más directa de decir "quiero algo nuevo ahora" sin buscar un botón.
+  const PULL_TRIGGER = 64;
+  let pullStartY = null;
+  let pulling = 0;
+  const resetPull = () => { pull.style.height = '0px'; pull.style.opacity = '0'; pull.classList.remove('ready'); };
+  const onPullStart = (e) => { pullStartY = root.scrollTop <= 0 && e.touches.length === 1 ? e.touches[0].clientY : null; };
+  const onPullMove = (e) => {
+    if (pullStartY == null || pull.classList.contains('spin')) return;
+    const dy = e.touches[0].clientY - pullStartY;
+    if (dy <= 0 || root.scrollTop > 0) { pulling = 0; resetPull(); return; }
+    e.preventDefault();
+    pulling = Math.min(dy * 0.5, 90);
+    pull.style.height = `${pulling}px`;
+    pull.style.opacity = String(Math.min(pulling / PULL_TRIGGER, 1));
+    pull.firstChild.style.transform = `rotate(${pulling * 3}deg)`;
+    pull.classList.toggle('ready', pulling >= PULL_TRIGGER);
+  };
+  const onPullEnd = () => {
+    if (pullStartY == null) return;
+    pullStartY = null;
+    if (pulling >= PULL_TRIGGER) {
+      pull.firstChild.style.transform = '';
+      pull.classList.add('spin');
+      pull.style.height = '48px'; pull.style.opacity = '1';
+      reload().finally(() => { pull.classList.remove('spin', 'ready'); resetPull(); });
+    } else resetPull();
+    pulling = 0;
+  };
+  root.addEventListener('touchstart', onPullStart, { passive: true });
+  root.addEventListener('touchmove', onPullMove, { passive: false });
+  root.addEventListener('touchend', onPullEnd);
+
   const vis = () => { if (document.hidden) current?.pause(); else current?.play(); };
   document.addEventListener('visibilitychange', vis);
   paintTabs();
   reload();
   return () => {
     document.removeEventListener('visibilitychange', vis);
+    root.removeEventListener('touchstart', onPullStart);
+    root.removeEventListener('touchmove', onPullMove);
+    root.removeEventListener('touchend', onPullEnd);
     clearTimeout(seenTimer);
     io.disconnect();
     moreIO.disconnect();
