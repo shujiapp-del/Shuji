@@ -1549,9 +1549,10 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .seg { display: flex; gap: 4px; padding: 4px; border-radius: 999px; background: var(--surface); margin: 4px 0 16px; }
 .seg-btn { flex: 1; min-height: 42px; border: none; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 700; font-size: 14px; }
 .seg-btn[aria-selected="true"] { background: var(--accent); color: var(--bg); }
-.chips.row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 2px 20px 6px; scroll-snap-type: x proximity; }
+.chips.row { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 0 -20px; padding: 2px 20px 6px; scroll-snap-type: x proximity; -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%); mask-image: linear-gradient(90deg, transparent 0, #000 20px, #000 calc(100% - 20px), transparent 100%); }
 .chips.row::-webkit-scrollbar { display: none; }
 .chips.row > * { flex: none; }
+.chips.row > *:first-child { scroll-margin-left: 20px; }
 .chips.thumbs { gap: 12px; }
 .thumb { flex: none; display: flex; flex-direction: column; align-items: center; gap: 6px; width: 72px; background: transparent; border: none; padding: 0; color: var(--text); }
 .thumb .disc { position: relative; width: 64px; height: 64px; border-radius: 50%; border: 3px solid transparent; box-shadow: 0 0 0 1px var(--line); display: grid; place-items: center; transition: transform .14s; }

@@ -471,6 +471,12 @@ export function editView(root) {
 
   // marcos, efectos, nombres y stickers: el catálogo llega del servidor (así se pueden añadir más sin tocar la app)
   const covers = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Portada' });
+  // Portada (15-dic, a pedido explícito): la lista larga de fondos con nombre ("Aurora", "Ondas",
+  // "Atardecer"...) se sentía como relleno que nadie iba a usar — lo que de verdad importa es tu
+  // foto, tu vídeo o tu color. El resto no se quita del catálogo (rompería Temática y a quien ya
+  // tenga uno puesto), pero queda oculto por defecto detrás de "Más fondos".
+  const moreCoversBtn = h('button', { class: 'chip', type: 'button', hidden: true });
+  let showMoreCovers = false;
   const frames = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Marco de la foto' });
   const effects = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Efecto del perfil' });
   const nameStyles = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Estilo del nombre' });
@@ -621,7 +627,25 @@ export function editView(root) {
     coverDel.hidden = !myImage();
     coverVideoDel.hidden = !myVideo();
     frameDel.hidden = !myFrameImage();
-    covers.replaceChildren(...catalog.covers.map((c) => thumb(c, draft.cover.style, (id) => { draft.cover.style = id; paintDecor(); paintPreview(); })));
+    // Portada (15-dic): solo quedan Tu foto y Tu vídeo a la vista — ni "Tu color" ni los fondos con
+    // nombre ("Aurora" incluida, aunque sea el valor de fábrica de toda cuenta nueva) se muestran por
+    // defecto; el resto del catálogo sigue existiendo por debajo y aparece con "Más fondos".
+    const basicIds = ['photo', 'video'];
+    const basics = catalog.covers.filter((c) => basicIds.includes(c.id));
+    const rest = catalog.covers.filter((c) => !basicIds.includes(c.id));
+    // "aurora" es el valor de fábrica, no algo que alguien eligió — nunca se fija como "lo que ya tenías
+    // puesto". Cualquier otro fondo que sí se haya elegido a propósito (tocando "Más fondos", o puesto
+    // por una Temática) se sigue viendo igual aunque el panel esté colapsado — nunca desaparece sin avisar.
+    const current = draft.cover.style !== 'aurora' ? rest.find((c) => c.id === draft.cover.style) : null;
+    const pickCover = (id) => { draft.cover.style = id; paintDecor(); paintPreview(); };
+    moreCoversBtn.hidden = !rest.length;
+    moreCoversBtn.textContent = showMoreCovers ? 'Ocultar más fondos' : 'Más fondos';
+    moreCoversBtn.onclick = () => { showMoreCovers = !showMoreCovers; paintDecor(); };
+    covers.replaceChildren(
+      ...basics.map((c) => thumb(c, draft.cover.style, pickCover)),
+      ...(!showMoreCovers && current ? [thumb(current, draft.cover.style, pickCover)] : []),
+      ...(showMoreCovers ? rest.map((c) => thumb(c, draft.cover.style, pickCover)) : []),
+    );
     frames.replaceChildren(...catalog.frames.map((f) => frameThumb(f, draft.frame, (id) => {
       draft.frame = id; paintDecor(); paintPreview();
     })));
@@ -757,7 +781,7 @@ export function editView(root) {
     h('p', { class: 'hint' }, 'Según lo que elijas, verás antes portadas y efectos que combinan con eso.'));
   const openCoverSheet = () => sheet('Portada',
     covers,
-    h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile),
+    h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile, moreCoversBtn),
     h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya o un vídeo corto propio: se recorta y se reduce solo.'),
     sec('gem', 'Color'),
     swatches);
