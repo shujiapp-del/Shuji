@@ -2718,6 +2718,30 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(await ids(c, "foryou")).not.toContain(pa.id);
   });
 
+  test("Para ti aprende de tus intereses reales (no solo de lo que ya es popular)", async () => {
+    const a = await register("pst.a4b");
+    const c = await register("pst.c4b"); // quien ve el feed
+    const d = await register("pst.d4b"); // otra persona, sin ningún historial — sirve de control
+    // c construye interés de verdad en "#gatos": guarda una publicación con esa etiqueta (guardar
+    // pesa más que comentar, y comentar más que reaccionar — ver myInterestTags).
+    const seed = await publish(a, "kind=image&caption=" + encodeURIComponent("Mi gato dormilón #gatos"));
+    await c.call("POST", `/api/posts/${seed.id}/save`, { on: true });
+    // dos publicaciones nuevas de la misma persona (mismo autor → mismo factor de "a quién sigues"),
+    // sin ninguna reacción ni comentario (misma base de popularidad): la de "#gatos" se publica
+    // ANTES (normalmente perdería por antigüedad) y la otra DESPUÉS (normalmente ganaría por ser
+    // más nueva). Si el interés real no pesara nada, "later" saldría primero en los dos casos.
+    const tagged = await publish(a, "kind=image&caption=" + encodeURIComponent("Otro gato más #gatos"));
+    const later = await publish(a, "kind=image&caption=" + encodeURIComponent("Buenos días a todos"));
+    const mine = new Set([tagged.id, later.id]);
+    const ids = async (who: ReturnType<typeof client>) =>
+      ((await who.call("GET", "/api/feed?tab=foryou")).body.posts as any[]).map((p) => p.id).filter((i) => mine.has(i));
+    // a quien no tiene ningún historial con "#gatos", el orden normal (más nuevo primero) se respeta
+    expect(await ids(d)).toEqual([later.id, tagged.id]);
+    // a quien sí le interesan los gatos, la publicación con esa etiqueta sube por encima de la más
+    // nueva — el algoritmo aprendió de su comportamiento real, no solo repite lo popular
+    expect(await ids(c)).toEqual([tagged.id, later.id]);
+  });
+
   test("reaccionar con sticker (sin corazón aparte), guardar y ocultar el número de reacciones", async () => {
     const a = await register("pst.a5");
     const b = await register("pst.b5");

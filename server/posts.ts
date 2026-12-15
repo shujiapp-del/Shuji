@@ -569,6 +569,25 @@ export function registerPosts(c: PostsContext) {
 
   // ---------- feed ----------
   const score = (p: Row, now: number, reacts: number, comments: number) => (reacts * 3 + comments * 5 + 1) / Math.pow((now - p.created_at) / 3_600_000 + 2, 1.3);
+
+  /** Intereses reales de la persona (no solo a quién sigue): etiquetas de las publicaciones con las
+   *  que de verdad interactuó hace poco. Guardar pesa más que comentar, y comentar más que
+   *  reaccionar — es una escalera de intención real (guardar algo para después dice mucho más que
+   *  un simple toque de reacción), no un conteo plano de "me gusta". Esto es lo que hace que "Para
+   *  ti" aprenda de tu comportamiento y no solo repita lo que ya es popular para todo el mundo. */
+  function myInterestTags(userId: number): Map<string, number> {
+    const weight = new Map<string, number>();
+    const bump = (ids: number[], w: number) => {
+      if (!ids.length) return;
+      const rows = db.query(`SELECT tag FROM post_hashtags WHERE post_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as Row[];
+      for (const r of rows) weight.set(r.tag as string, (weight.get(r.tag as string) ?? 0) + w);
+    };
+    bump((db.query("SELECT post_id FROM post_saves WHERE user_id = ? ORDER BY created_at DESC LIMIT 60").all(userId) as Row[]).map((r) => r.post_id as number), 3);
+    bump((db.query("SELECT post_id FROM comments WHERE user_id = ? ORDER BY created_at DESC LIMIT 60").all(userId) as Row[]).map((r) => r.post_id as number), 2);
+    bump((db.query("SELECT post_id FROM post_reactions WHERE user_id = ? ORDER BY created_at DESC LIMIT 60").all(userId) as Row[]).map((r) => r.post_id as number), 1);
+    return weight;
+  }
+
   route("GET", "/api/feed", true, ({ url, me }) => {
     const tab = url.searchParams.get("tab") === "people" ? "following" : "foryou";
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
@@ -599,7 +618,25 @@ export function registerPosts(c: PostsContext) {
     } else {
       const seen = new Set((db.query("SELECT post_id FROM post_views WHERE user_id = ?").all(me.id) as Row[]).map((r) => r.post_id as number));
       const cand = (db.query("SELECT * FROM posts WHERE hidden = 0 AND archived = 0 AND audience = 'everyone' AND user_id != ? AND created_at > ? ORDER BY id DESC LIMIT 300").all(me.id, now - 30 * DAY) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
-      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) }));
+      // etiquetas de todos los candidatos, en una sola consulta (no una por publicación) — y los
+      // intereses reales de la persona, para que lo que de verdad le importa suba en el orden.
+      const tagsByPost = new Map<number, string[]>();
+      if (cand.length) {
+        const ids = cand.map((p) => p.id);
+        for (const r of db.query(`SELECT post_id, tag FROM post_hashtags WHERE post_id IN (${ids.map(() => "?").join(",")})`).all(...ids) as Row[]) {
+          const arr = tagsByPost.get(r.post_id as number) ?? [];
+          arr.push(r.tag as string);
+          tagsByPost.set(r.post_id as number, arr);
+        }
+      }
+      const interests = myInterestTags(me.id);
+      const interestBoost = (p: Row) => {
+        const tags = tagsByPost.get(p.id);
+        if (!tags?.length) return 1;
+        const hit = tags.reduce((s, t) => s + (interests.get(t) ?? 0), 0);
+        return hit ? 1 + Math.min(hit / 10, 1.2) : 1; // tope +120%: un tema que te interesa pesa mucho, pero nunca tapa todo lo demás
+      };
+      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) }));
       scored.sort((a, b) => b.s - a.s || b.p.id - a.p.id);
       list = scored.map((x) => x.p);
     }
