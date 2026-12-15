@@ -89,6 +89,7 @@ const ICONS = {
   down: '<path d="M5 9l7 7 7-7"/>',
   list: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',
   pin: '<path d="M12 17v5"/><path d="M9 10.8a2 2 0 0 1-1.1 1.8l-1.8.9A2 2 0 0 0 5 15.2V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.8a2 2 0 0 0-1.1-1.8l-1.8-.9A2 2 0 0 1 15 10.8V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1Z"/>',
+  stats: '<path d="M5 20v-9"/><path d="M12 20V4"/><path d="M19 20v-6"/>',
   thread: '<path d="M4 5h16v10H9l-4 4V5Z"/><path d="M8 9h8"/><path d="M8 12h5"/>',
   mic: '<rect x="9" y="3.5" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0"/><path d="M12 17.5V21"/>',
   micoff: '<path d="M3 3l18 18"/><path d="M9 6.3V7.5a3 3 0 0 0 4.6 2.5"/><path d="M15 9.5v-3a3 3 0 0 0-5.8-1.1"/><path d="M5.5 11a6.5 6.5 0 0 0 9.3 5.9"/><path d="M18.5 11a6.4 6.4 0 0 1-.9 3.3"/><path d="M12 17.5V21"/>',

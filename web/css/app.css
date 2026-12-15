@@ -1966,7 +1966,13 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cmt-replying[hidden] { display: none; }
 .cmt-replying button { border: 0; background: none; color: var(--muted); width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; }
 .share-list { max-height: 44vh; overflow-y: auto; }
-.act-list .btn { justify-content: flex-start; padding: 0 20px; }
+/* Filas de la hoja "⋯" de una publicación: mismo patrón que las filas de ajustes (icono + texto),
+   para que se reconozcan de un vistazo en vez de botones de solo texto apilados. */
+.act-list { gap: 2px; }
+.act-row { min-height: 56px; border-radius: 12px; color: var(--text); }
+.act-row:active { background: var(--surface-2); }
+.act-row.danger { color: var(--danger); }
+.act-row.danger .name { color: var(--danger); }
 
 /* ---------- crear publicación (texto primero, foto opcional) ---------- */
 .cr-body { padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; flex-direction: column; gap: 20px; max-width: 520px; width: 100%; margin: 0 auto; }
@@ -2010,10 +2016,8 @@ a.soc:active { opacity: .6; }
 .pgrid:empty { display: none; }
 .gitem { position: relative; aspect-ratio: 4 / 5; background: var(--surface); overflow: hidden; display: block; }
 .gitem img, .gitem video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.gbadge2 { position: absolute; right: 6px; top: 6px; color: #fff; display: flex; gap: 4px; filter: drop-shadow(0 1px 4px rgba(0,0,0,.6)); }
+.gbadge2 { position: absolute; right: 6px; top: 6px; color: #fff; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.65)); }
 .gbadge2 svg { fill: currentColor; }
-.gbadge2.l { right: auto; left: 6px; }
-.gbadge2.l svg { fill: none; }
 .pempty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 36px 24px; color: var(--muted); }
 .pempty[hidden] { display: none; }
 .pempty b { color: var(--text); font-size: 16px; }
@@ -2734,10 +2738,13 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 
 /* ---------- Perfil: la placa ---------- */
 .pplate { position: relative; padding: 10px 10px 0; }
-.pplate > .cover { height: 150px; border-radius: 16px; }
+/* 15-dic: la portada pasa de bloque protagonista (150px) a franja discreta detrás del avatar — se
+   pidió explícitamente "serio y moderno", no un cartel de color a todo ancho. Sigue siendo
+   personalizable (color/foto/vídeo/efecto); solo ocupa mucho menos sitio. */
+.pplate > .cover { height: 84px; border-radius: 16px; }
 /* la cabecera: foto y nombre forman un bloque (la foto a la izquierda, montada sobre el borde de
    la portada; el nombre a su lado, siempre por debajo de la portada); el resto, a todo lo ancho */
-.profile-head:not(.ginfo-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: end; padding: 0 16px; margin-top: -44px; }
+.profile-head:not(.ginfo-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: end; padding: 0 16px; margin-top: -26px; }
 .profile-head:not(.ginfo-head) > * { grid-column: 1 / -1; min-width: 0; }
 .profile-head:not(.ginfo-head) > .avatar-wrap, .profile-head:not(.ginfo-head) > .avatar-edit { grid-column: 1; grid-row: 1; align-self: start; margin-left: 6px; position: relative; }
 .profile-head:not(.ginfo-head) > .pid { grid-column: 2; grid-row: 1; align-self: end; margin-top: 50px; padding-bottom: 4px; min-width: 0; }
@@ -2794,11 +2801,16 @@ a.soc:hover b { color: var(--accent-text); }
    comentar y compartir en tu feed después; enviar y guardar a la derecha */
 .facts { padding: 8px 8px 8px 10px; gap: 2px; }
 .fbtn { min-height: 44px; min-width: 44px; }
-.freact-wrap { min-height: 40px; margin-right: 6px; padding: 0 2px; border-radius: 999px; background: var(--surface-2); transition: background .15s; }
+.freact-wrap { position: relative; min-height: 40px; margin-right: 6px; padding: 0 2px; border-radius: 999px; background: var(--surface-2); transition: background .15s; }
 .freact-wrap:has(.fbtn.react.on) { background: var(--accent-soft); }
 .freact-wrap .fbtn.react { min-height: 40px; min-width: 40px; padding: 0 8px; border-radius: 999px; }
 .freact-wrap .freact { min-height: 40px; padding: 0 12px 0 0; color: var(--text); }
 .freact-wrap:has(.fbtn.react.on) .freact { color: var(--accent-text); }
+.freact-quick { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 3; display: flex; gap: 2px; padding: 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.28); animation: freact-pop .15s ease-out; }
+.freact-quick[hidden] { display: none; }
+.freact-quick-btn { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 21px; border-radius: 999px; transition: transform .1s; }
+.freact-quick-btn:active { transform: scale(1.25); }
+@keyframes freact-pop { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .fbtn.share { margin-left: auto; }
 .fbtn.save { margin-left: 0; }
 /* compartir en tu feed: el color de marca, no el verde de otra app */
@@ -2832,9 +2844,7 @@ a.soc:hover b { color: var(--accent-text); }
    presencia y una sombra muy suave le dan peso propio sin usar color. */
 .profile-card { margin: 14px 16px 0; padding: 4px 16px 12px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--line-soft) 55%, var(--text) 12%); border-radius: 18px; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 6px 20px color-mix(in srgb, var(--text) 3%, transparent); }
 .profile-card .purpose-block { padding: 0; margin-top: 12px; }
-.profile-card .soc-stats { margin: 12px 0 0; }
-.profile-card .conns { padding: 12px 0 0; }
-.profile-card .prof-actions, .profile-card .actions { padding: 12px 0 0; }
+.profile-card .prof-actions, .profile-card .actions { padding: 4px 0 0; }
 
 /* ---------- Editar perfil (11-dic, tarde): modernización visual, sin quitar nada ---------- */
 /* Queja: "quitar las cosas antiguas, modernizarlo... un sistema moderno, que llegue a las
@@ -3050,3 +3060,27 @@ a.soc:hover b { color: var(--accent-text); }
 .pgrid { gap: 1px; padding: 0; }
 .gitem { border-radius: 0; aspect-ratio: 1 / 1; }
 .gitem.txt { border-radius: 0; }
+
+/* ---------- Perfil: cabecera real (15-dic, rediseño pedido explícito) ----------
+   Una sola fila arriba (avatar + las 3 cifras, a la derecha, con el mismo peso), nombre y bio
+   debajo, enlaces, y los botones de acción fuera de esta caja (ver .profile-card). La portada
+   personalizable queda como franja discreta detrás, nunca protagonista ni "arcoíris": los colores
+   los elige la persona en Editar perfil, aquí solo se le da menos sitio. Clase propia (.ph-user),
+   sin tocar .profile-head que todavía usan la vista previa de Editar perfil y la cabecera de grupos. */
+.ph-user { padding: 0 16px; margin-top: -34px; position: relative; z-index: 1; }
+.ph-top { display: flex; align-items: center; gap: 16px; }
+.ph-top .avatar-wrap { flex: none; position: relative; }
+.ph-top .soc-stats.inline { flex: 1; min-width: 0; }
+.soc-stats.inline { display: flex; gap: 4px; }
+.soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0 2px; }
+.soc-stats.inline .soc b { font-size: 18px; }
+.soc-stats.inline .soc span { font-size: 12px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; min-width: 0; width: 100%; overflow-wrap: break-word; word-break: break-word; }
+.ph-user .pid { margin-top: 14px; }
+.ph-user .pid .name { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
+.ph-user .pid .handle { margin-top: 2px; font-size: 14px; color: var(--muted); }
+.ph-user .bio-wrap { margin-top: 10px; }
+.ph-user .bio.clamp { margin: 0; font-size: 14.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ph-user .bio.clamp.open { -webkit-line-clamp: unset; overflow: visible; }
+.ph-user .bio-more { margin-top: 2px; border: 0; background: none; padding: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.ph-user .conns { margin-top: 10px; padding: 0; }
+.ph-user .pmeta { margin-top: 10px; }

@@ -6,8 +6,9 @@ import { confirmSheet, openSheet, sendToGroupChannel } from './views-groups.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
-import { customStickerEl, customToken, stickerBody, stickerImg } from './mystickers.js';
+import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
+import { openCreator as openStoryCreator } from './views-stories.js';
 
 const enc = encodeURIComponent;
 const compact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
@@ -84,11 +85,13 @@ const updateFollow = (username, on) => {
 };
 
 /** Hoja con una lista corta de acciones. */
+/** Hoja de opciones con filas amplias: icono claro a la izquierda, texto a la derecha — nunca
+ *  solo texto suelto, para que cada acción se reconozca de un vistazo (pedido explícito). */
 function actionSheet(root, title, actions) {
-  const list = h('div', { class: 'stack act-list' }, ...actions.filter(Boolean).map((a) => h('button', { class: `btn line block${a.danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
+  const list = h('div', { class: 'stack act-list' }, ...actions.filter(Boolean).map((a) => h('button', { class: `row act-row${a.danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
     close();
     try { await a.run(); } catch (e) { toast(e.message, true); }
-  } }, a.label)));
+  } }, icon(a.ic || 'more', 21), h('div', { class: 'body' }, h('div', { class: 'name' }, a.label)))));
   const close = openSheet(root, title, list);
 }
 
@@ -442,9 +445,9 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   };
   // se construyen al abrir el menú, para que las etiquetas reflejen el estado actual de la publicación
   const ownerActions = () => [
-    { label: 'Editar publicación', run: editPost },
-    post.kind === 'image' ? { label: 'Editar foto', run: editPhotoOfPost } : null,
-    { label: post.pinned ? 'Quitar de fijadas' : 'Fijar en la parte superior del perfil', run: async () => {
+    { ic: 'edit', label: 'Editar publicación', run: editPost },
+    post.kind === 'image' ? { ic: 'image', label: 'Editar foto', run: editPhotoOfPost } : null,
+    { ic: 'pin', label: post.pinned ? 'Quitar de fijadas' : 'Fijar en la parte superior del perfil', run: async () => {
       try {
         const r = await api('POST', `/api/posts/${post.id}/pin`, { on: !post.pinned });
         post.pinned = r.post.pinned;
@@ -452,38 +455,38 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
         onGone('refresh');
       } catch (e) { toast(e.message, true); }
     } },
-    { label: post.archived ? 'Desarchivar' : 'Archivar', run: async () => {
+    { ic: 'archive', label: post.archived ? 'Desarchivar' : 'Archivar', run: async () => {
       const r = await api('POST', `/api/posts/${post.id}/archive`, { on: !post.archived });
       post.archived = r.post.archived;
       post.pinned = r.post.pinned;
       toast(post.archived ? 'Archivada. Solo tú la ves, en tu perfil → Archivadas' : 'Publicación restaurada a tu perfil');
       onGone('refresh');
     } },
-    { label: 'Ver estadísticas', run: openStats },
-    { label: post.hideReacts ? 'Mostrar el número de reacciones' : 'Ocultar el número de reacciones', run: async () => {
+    { ic: 'stats', label: 'Ver estadísticas', run: openStats },
+    { ic: post.hideReacts ? 'eye' : 'eyeoff', label: post.hideReacts ? 'Mostrar el número de reacciones' : 'Ocultar el número de reacciones', run: async () => {
       const r = await patchPost({ hideReacts: !post.hideReacts });
       post.hideReacts = r.post.hideReacts;
       toast(post.hideReacts ? 'Los demás ya no ven el número de reacciones' : 'Ahora se ve el número de reacciones');
     } },
-    { label: post.commentsOn ? 'Desactivar comentarios' : 'Activar comentarios', run: async () => {
+    { ic: 'chat', label: post.commentsOn ? 'Desactivar comentarios' : 'Activar comentarios', run: async () => {
       const r = await patchPost({ commentsOn: !post.commentsOn });
       toast(r.post.commentsOn ? 'Comentarios activados' : 'Comentarios desactivados');
       onGone('refresh');
     } },
-    { label: 'Eliminar publicación', danger: true, run: () => confirmSheet(root, { title: '¿Eliminar publicación?', text: 'Se borra para siempre, con sus comentarios. No se puede deshacer.', action: 'Eliminar', onYes: async () => {
+    { ic: 'trash', label: 'Eliminar publicación', danger: true, run: () => confirmSheet(root, { title: '¿Eliminar publicación?', text: 'Se borra para siempre, con sus comentarios. No se puede deshacer.', action: 'Eliminar', onYes: async () => {
       await api('DELETE', `/api/posts/${post.id}`);
       toast('Publicación eliminada');
       onGone(post);
     } }) },
   ];
   const viewerActions = () => [
-    { label: `Ver perfil de ${post.user.name}`, run: () => { location.hash = `#/u/${enc(post.user.username)}`; } },
-    { label: 'No me interesa', run: async () => {
+    { ic: 'user', label: `Ver perfil de ${post.user.name}`, run: () => { location.hash = `#/u/${enc(post.user.username)}`; } },
+    { ic: 'eyeoff', label: 'No me interesa', run: async () => {
       await api('POST', `/api/posts/${post.id}/not-interested`);
       toast('No verás más esta publicación');
       onGone(post);
     } },
-    { label: 'Denunciar publicación', run: async () => {
+    { ic: 'flag', label: 'Denunciar publicación', run: async () => {
       const r = await api('POST', `/api/posts/${post.id}/report`);
       toast(r.hidden ? 'Gracias. La hemos ocultado' : 'Gracias, lo revisaremos');
       if (r.hidden) onGone(post);
@@ -546,10 +549,34 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const reactBtn = stickerButton(factsRow, (st) => setReaction(stickerBody(st)));
   reactBtn.classList.remove('icon-btn', 'sticker-btn');
   reactBtn.classList.add('fbtn', 'react');
+
+  // Mantener pulsado el botón de reaccionar: igual que WhatsApp/Instagram, una fila corta con las
+  // reacciones más usadas, sin tener que abrir el selector completo. Un toque normal (sin mantener
+  // pulsado) sigue abriendo el selector completo de siempre.
+  const QUICK_REACTS = [[':stk:heart:', '💖'], [':stk:fire:', '🔥'], [':stk:joy:', '😂'], [':stk:mindblown:', '🤯'], [':stk:sob:', '😭'], [':stk:clap:', '👏']];
+  const quickRow = h('div', { class: 'freact-quick', role: 'menu', 'aria-label': 'Reacciones rápidas' },
+    ...QUICK_REACTS.map(([code, emoji]) => h('button', { class: 'freact-quick-btn', type: 'button', role: 'menuitem', 'aria-label': emoji, onClick: () => { closeQuick(); setReaction(code); } }, emoji)));
+  quickRow.hidden = true;
+  const awayQuick = (e) => { if (!quickRow.contains(e.target) && e.target !== reactBtn) closeQuick(); };
+  const closeQuick = () => { quickRow.hidden = true; document.removeEventListener('pointerdown', awayQuick, true); };
+  const openQuick = () => { quickRow.hidden = false; document.addEventListener('pointerdown', awayQuick, true); };
+  let pressTimer = null;
+  let longPressed = false;
+  reactBtn.addEventListener('pointerdown', (e) => {
+    if (e.button && e.button !== 0) return;
+    longPressed = false;
+    pressTimer = setTimeout(() => { longPressed = true; reactBtn.disabled = true; openQuick(); }, 350);
+  });
+  const endPress = () => {
+    clearTimeout(pressTimer);
+    if (longPressed) setTimeout(() => { reactBtn.disabled = false; }, 50); // deja pasar el "click" fantasma del toque largo antes de reactivar
+  };
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) reactBtn.addEventListener(ev, endPress);
+
   // Orden propio (6-dic): la reacción con sticker es lo que distingue a Shuji, así que va primero y
   // como una pastilla (tu sticker + el total); luego comentar y compartir en tu feed; enviar y
   // guardar, que son "para después", a la derecha.
-  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, reactSummary), comBtn, post.mine ? null : repostBtn, shareBtn, saveBtn);
+  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, quickRow, reactSummary), comBtn, post.mine ? null : repostBtn, shareBtn, saveBtn);
 
   const repostBanner = post.repostedBy ? h('a', { class: 'frepost-banner', href: `#/u/${enc(post.repostedBy.username)}` }, icon('repost', 15), `${post.repostedBy.name} compartió esto`) : null;
 
@@ -622,6 +649,20 @@ export async function informationView(root) {
   }
 }
 
+/** Menú del botón "+": todo lo que se puede crear, con icono y texto, a un toque — en vez de
+ *  saltar directo a publicar y esconder el resto (pedido explícito, "cero símbolos raros").
+ *  Solo entran aquí cosas que de verdad funcionan hoy: no hay "Transmitir en directo" todavía
+ *  porque esta app no tiene retransmisión en vivo real (necesita infraestructura propia), y poner
+ *  un botón que no hace nada sería justo el tipo de "cosa rara" que se pidió evitar. */
+function openCreateMenu(root) {
+  actionSheet(root, 'Crear', [
+    { ic: 'image', label: 'Publicación', run: () => { location.hash = '#/crear'; } },
+    { ic: 'clock', label: 'Historia', run: () => openStoryCreator() },
+    { ic: 'video', label: 'Vídeo', run: () => { location.hash = '#/crear'; } },
+    { ic: 'sticker', label: 'Crear sticker', run: () => openStickerMaker() },
+  ]);
+}
+
 // ---------- Inicio ----------
 export function feedView(root) {
   root.classList.add('feedv');
@@ -637,7 +678,7 @@ export function feedView(root) {
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' }, h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')), h('a', { class: 'icon-btn', href: '#/crear', 'aria-label': 'Nueva publicación' }, icon('plus')))),
+    h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' }, h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     h('div', { class: 'feed-tabbar' }, tabsEl),
     feed, sentinel);
 
@@ -963,16 +1004,21 @@ export function profileSocial(user, self) {
 
 function thumb(p) {
   const isVideo = p.kind === 'video';
-  // Fijada y privada pueden darse a la vez: van juntas en la misma esquina, no una encima de otra.
-  const leftBadge = (p.pinned || (p.mine && p.audience !== 'everyone'))
-    ? h('span', { class: 'gbadge2 l' }, p.pinned ? icon('pin', 14) : null, p.mine && p.audience !== 'everyone' ? icon('lock', 14) : null)
-    : null;
-  if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), leftBadge);
+  // Un único badge en la esquina superior derecha, como en Instagram: solo iconos (nunca texto),
+  // apilados si hace falta más de uno (fijada + privada + vídeo a la vez son poco frecuentes, pero caben).
+  const outline = (name) => { const el = icon(name, 16); el.style.fill = 'none'; return el; }; // pin/lock son de trazo, no rellenos
+  const icons = [
+    p.pinned ? outline('pin') : null,
+    p.mine && p.audience !== 'everyone' ? outline('lock') : null,
+    isVideo ? icon('play', 16) : null,
+  ].filter(Boolean);
+  const badge = icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null;
+  if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), badge);
   const media = isVideo
     ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
     : h('img', { src: p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
   if (isVideo) media.muted = true;
-  return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, isVideo ? h('span', { class: 'gbadge2' }, icon('play', 16)) : null, leftBadge);
+  return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, badge);
 }
 
 export function postsSection(user, self) {

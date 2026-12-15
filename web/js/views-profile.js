@@ -33,21 +33,39 @@ const plate = (coverEl) => h('div', { class: 'pplate' }, coverEl);
 // Emoji por efecto, para que el selector (y esta hoja) se lean de un vistazo en vez de solo texto.
 const EFFECT_EMOJI = { none: '✦', sparkles: '✨', hearts: '💗', snow: '❄️', confetti: '🎉', bubbles: '🫧', rain: '🌧️', leaves: '🍂', stars: '⭐', music: '🎵', fireflies: '✨', embers: '🔥', galaxy: '🌌', sakura: '🌸', aurora: '🌈', butterflies: '🦋', clovers: '🍀', paws: '🐾', ghosts: '👻', bats: '🦇', fireworks: '🎆', lightning: '⛈️', matrix: '💻', diamonds: '💎', shuriken: '🗡️', fire: '🔥', rockets: '🚀', planets: '🪐' };
 
-/** Cabecera del perfil: la foto y el nombre forman un solo bloque (la foto montada sobre el borde de
- *  la portada y el nombre a su lado, siempre por debajo); debajo, a todo lo ancho, la bio y el estado.
- *  (14-dic: se quitó el bloque de "nivel" del perfil — la persona dijo que no aportaba nada aquí.) */
-function headCard(user, self, extras = {}) {
+/** Bio limpia a máximo 3 líneas, con "Ver más/Ver menos" si no entra — nunca un muro de texto
+ *  debajo del nombre. Se mide después de montar, porque el recorte depende del ancho real. */
+function bioBlock(text) {
+  const p = h('p', { class: 'bio clamp' }, text);
+  const more = h('button', { class: 'bio-more', type: 'button', hidden: true }, 'Ver más');
+  more.addEventListener('click', () => {
+    const open = p.classList.toggle('open');
+    more.textContent = open ? 'Ver menos' : 'Ver más';
+  });
+  requestAnimationFrame(() => { if (p.scrollHeight > p.clientHeight + 1) more.hidden = false; });
+  return h('div', { class: 'bio-wrap' }, p, more);
+}
+
+/** Cabecera del perfil, al estilo de las apps modernas: una sola fila simétrica arriba con el
+ *  avatar a la izquierda y las 3 cifras (publicaciones/seguidores/seguidos) a la derecha —
+ *  nunca una debajo de la otra en tarjetas sueltas — y debajo, nombre, bio y enlaces.
+ *  (15-dic: rehecha a pedido explícito — antes la portada y las cifras quedaban en bloques
+ *  separados, con la tira de datos centrada en una tarjeta aparte; ahora es una sola jerarquía.) */
+function headCard(user, self, extras = {}, statsEl) {
   const status = self || user.presenceHidden ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, h('i'), lastSeenText(user));
   return h(
     'div',
-    { class: 'profile-head' },
-    h('div', { class: 'avatar-wrap' },
-      avatar(user, { size: 96, framed: true }),
-      extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
+    { class: 'ph-user' },
+    h('div', { class: 'ph-top' },
+      h('div', { class: 'avatar-wrap' },
+        avatar(user, { size: 84, framed: true }),
+        extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
+      statsEl),
     h('div', { class: 'pid' },
       h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#5B6EF5' } }, ...nameWithMarks(user.name, user)),
       h('div', { class: 'handle' }, `@${user.username}`)),
-    user.bio ? h('p', { class: 'bio' }, user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
+    user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
+    extras.links,
     status && h('div', { class: 'pmeta' }, status),
     extras.stickerRow,
     user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
@@ -161,13 +179,13 @@ export async function profileView(root, username) {
   const head = h('div');
   const purposeBox = h('div');
   const social = profileSocial(user, self);
-  social.stats.classList.add('centered');
+  social.stats.classList.add('inline');
   const conns = linksChips(user, root);
   let note = null;
   let catalog = [];
   let purposes = [];
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }));
+    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), links: conns.el }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
@@ -298,10 +316,10 @@ export async function profileView(root, username) {
       } }, icon('logout', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Salir'), h('div', { class: 'sub' }, 'Cerrar sesión en este aparato')))
     : null;
 
-  // Tarjeta que agrupa propósito, cifras, conexiones y acciones: antes quedaban sueltas sobre el
-  // fondo, con mucho negro vacío entre la portada y las publicaciones; ahora es un solo bloque con
-  // fondo propio (6-dic, a pedido explícito: "hay que expandir las cosas, se ve muy feo").
-  const card = h('div', { class: 'profile-card' }, purposeBox, social.stats, conns.el, actions);
+  // Cifras y enlaces ahora viven arriba, junto al avatar y la bio (ver headCard); aquí solo queda
+  // lo que de verdad es "más abajo": el propósito de cuenta (si lo hay) y los botones de acción,
+  // en un bloque con fondo propio para no dejar negro vacío entre la cabecera y las publicaciones.
+  const card = h('div', { class: 'profile-card' }, purposeBox, actions);
   root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox, ...(self ? [h('a', { class: 'row setting', href: '#/perfil/nota' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Mi nota'), h('div', { class: 'sub' }, 'Texto corto, música o GIF que dura 24 horas')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/premium' }, h('span', { class: 'pstar', style: { 'font-size': '20px', margin: '0' } }, '✦'), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Premium'), h('div', { class: 'sub' }, store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/promocion' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Promoción'), h('div', { class: 'sub' }, store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/visitas' }, icon('user', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Visitas a tu perfil'), h('div', { class: 'sub' }, 'Quién ha entrado a verlo')))] : []), ...(self ? [archiveRow()] : []), ...(self ? [anonRow()] : []), ...(self ? [linksRow(root, (l) => { user = { ...user, links: l }; conns.paint(l); })] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/tema' }, icon('theme', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Tema'), h('div', { class: 'sub' }, 'Oscuro, claro y color de acento')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/privacidad' }, icon('lock', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Privacidad'), h('div', { class: 'sub' }, 'En línea, última vez, lectura y quién ve tu perfil')))] : []), ...(self && store.me.isAdmin ? [h('a', { class: 'row setting', href: '#/perfil/admin' }, icon('shield', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Administración'), h('div', { class: 'sub' }, 'Ver y resolver denuncias')))] : []), ...(self ? [logoutRow] : []));
 
   // la presencia de otras personas se actualiza en vivo
