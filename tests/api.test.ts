@@ -2742,6 +2742,40 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(await ids(c)).toEqual([tagged.id, later.id]);
   });
 
+  test("Para ti varía un poco en cada recarga (semilla), pero sin repetir ni saltarse nada al paginar", async () => {
+    const a = await register("pst.a4c");
+    const b = await register("pst.b4c"); // quien ve el feed
+    // varias publicaciones del mismo autor, sin ninguna reacción ni comentario: casi empatadas en
+    // puntaje (solo cambia por milisegundos de antigüedad), para que la pequeña variación (±10%)
+    // sea lo que decide el orden entre ellas.
+    const posts = [];
+    for (let i = 0; i < 10; i++) posts.push(await publish(a, "kind=image&caption=" + encodeURIComponent(`post ${i}`)));
+    const mine = new Set(posts.map((p) => p.id));
+    const page = async (q: string) => ((await b.call("GET", `/api/feed?tab=foryou${q}`)).body) as { posts: any[]; next: number | null };
+    const allPages = async (q: string) => {
+      // basta con reunir las 10 que son nuestras: el resto del universo de candidatos (publicaciones
+      // de otras pruebas) no importa aquí y seguir paginando hasta el final sería lento sin añadir nada.
+      let offset = 0, out: number[] = [], next: number | null = 0;
+      while (next !== null && out.length < mine.size) {
+        const d = await page(`${q}&offset=${offset}`);
+        out.push(...d.posts.map((p: any) => p.id).filter((i: number) => mine.has(i)));
+        next = d.next; offset = d.next ?? 0;
+      }
+      return out;
+    };
+    // sin semilla: determinista, siempre el mismo orden exacto (compatibilidad con lo de antes)
+    expect(await allPages("")).toEqual(await allPages(""));
+    // con la MISMA semilla: también determinista — paginar con scroll no repite ni se salta nada
+    const withSeedA1 = await allPages("&seed=abc123");
+    const withSeedA2 = await allPages("&seed=abc123");
+    expect(withSeedA1).toEqual(withSeedA2);
+    expect([...withSeedA1].sort((x, y) => x - y)).toEqual([...mine].sort((x, y) => x - y));
+    // con OTRA semilla, el orden entre publicaciones tan parecidas puede variar de verdad
+    const withSeedB = await allPages("&seed=xyz789");
+    expect(withSeedB.sort((x, y) => x - y)).toEqual([...mine].sort((x, y) => x - y)); // mismo conjunto, nada perdido
+    expect(withSeedA1).not.toEqual(withSeedB); // pero no siempre el mismo orden exacto
+  });
+
   test("reaccionar con sticker (sin corazón aparte), guardar y ocultar el número de reacciones", async () => {
     const a = await register("pst.a5");
     const b = await register("pst.b5");

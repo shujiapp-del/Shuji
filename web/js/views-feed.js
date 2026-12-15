@@ -765,10 +765,15 @@ export function feedView(root) {
   async function reload() {
     const token = ++st.token;
     clear();
-    st = { items: [], next: null, loading: true, token };
+    // una semilla nueva por cada recarga real (al entrar, cambiar de pestaña o deslizar para
+    // refrescar): "Para ti" no repite siempre el mismo orden exacto entre publicaciones parecidas,
+    // pero sí se mantiene estable mientras se sigue bajando con la misma semilla (ver seededJitter
+    // en el servidor) — nada se repite ni se salta al paginar.
+    const seed = Math.random().toString(36).slice(2);
+    st = { items: [], next: null, loading: true, token, seed };
     feed.append(h('div', { class: 'fskel', 'aria-label': 'Cargando' }, h('i'), h('i'), h('i')));
     try {
-      const d = await api('GET', `/api/feed?tab=${tab}`);
+      const d = await api('GET', `/api/feed?tab=${tab}&seed=${seed}`);
       if (token !== st.token) return;
       feed.replaceChildren();
       st.items = d.posts; st.next = d.next; st.loading = false;
@@ -785,7 +790,7 @@ export function feedView(root) {
     const token = st.token;
     st.loading = true;
     try {
-      const d = await api('GET', `/api/feed?tab=${tab}&offset=${st.next}`);
+      const d = await api('GET', `/api/feed?tab=${tab}&offset=${st.next}&seed=${st.seed}`);
       if (token !== st.token) return;
       const known = new Set(st.items.map((p) => p.id));
       const fresh = d.posts.filter((p) => !known.has(p.id));

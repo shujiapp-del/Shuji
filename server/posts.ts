@@ -588,9 +588,24 @@ export function registerPosts(c: PostsContext) {
     return weight;
   }
 
+  /** Variación pequeña y estable (±10%) para que "Para ti" no muestre SIEMPRE el mismo orden exacto
+   *  entre publicaciones de calidad parecida — la recompensa variable que hace que valga la pena
+   *  volver a mirar. "Estable" es la parte importante: para un mismo `seed` (una sola sesión de
+   *  feed, desde que se abre hasta que se recarga) el número es siempre el mismo para la misma
+   *  publicación, así que recorrer varias páginas con scroll nunca repite ni se salta nada — solo
+   *  cambia de verdad cuando se pide un `seed` nuevo (reload / deslizar para refrescar). Sin
+   *  `seed` (compatibilidad con quien no lo manda) no hay variación: mismo orden de siempre. */
+  function seededJitter(seed: string, id: number): number {
+    let h = 2166136261;
+    const s = `${seed}:${id}`;
+    for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
+    return 0.9 + ((h >>> 0) / 4294967296) * 0.2;
+  }
+
   route("GET", "/api/feed", true, ({ url, me }) => {
     const tab = url.searchParams.get("tab") === "people" ? "following" : "foryou";
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
+    const seed = c.text(url.searchParams.get("seed") ?? "", 40); // una por sesión de feed, no por página (ver seededJitter)
     const now = Date.now();
     let list: Row[];
     let repostedBy: Map<number, Row | null> | null = null;
@@ -636,7 +651,7 @@ export function registerPosts(c: PostsContext) {
         const hit = tags.reduce((s, t) => s + (interests.get(t) ?? 0), 0);
         return hit ? 1 + Math.min(hit / 10, 1.2) : 1; // tope +120%: un tema que te interesa pesa mucho, pero nunca tapa todo lo demás
       };
-      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) }));
+      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) * (seed ? seededJitter(seed, p.id) : 1) }));
       scored.sort((a, b) => b.s - a.s || b.p.id - a.p.id);
       list = scored.map((x) => x.p);
     }
