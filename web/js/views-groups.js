@@ -13,8 +13,11 @@ import { openReport, setBlocked } from './safety.js';
 import { openOverlayEditor } from './overlay-editor.js';
 
 export const GROUP_ICONS = ['💬', '🎮', '🎵', '📚', '🌍', '⚽', '🎨', '🍕', '🚀', '🌙', '🔥', '🐾'];
-const COLORS = ['#4F5DF0', '#FF7A00', '#3DDC84', '#FF5C8A', '#4FD1FF', '#B07CFF'];
-const COLOR_NAMES = ['Índigo', 'Naranja', 'Verde', 'Rosa', 'Cian', 'Violeta'];
+// Paleta de "color de comunidad" ya aprobada para el resto de la identidad de la app (tonos
+// suaves y armoniosos, pensados para combinar entre sí — ver docs/plan del proyecto). El color
+// del grupo usaba antes una paleta mucho más saturada/neón; se unifica aquí con esa paleta.
+const COLORS = ['#8F7BF6', '#4FBDBE', '#D9A64E', '#E2735B', '#C97BA3', '#5C8FC9', '#B98B6B'];
+const COLOR_NAMES = ['Morado', 'Teal', 'Dorado', 'Terracota', 'Malva', 'Azul', 'Tostado'];
 const COVER_NAMES = {
   aurora: 'Aurora', waves: 'Ondas', particles: 'Partículas', pro: 'Profesional', graphite: 'Grafito', mint: 'Menta', forest: 'Bosque',
   lavender: 'Lavanda', ocean: 'Océano', cotton: 'Algodón de azúcar', sunset: 'Atardecer',
