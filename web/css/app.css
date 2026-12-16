@@ -961,6 +961,9 @@ a.at { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 
 /* ---------- vitrina de logros: insignias y roles de todos los grupos, con destacados ---------- */
 .vitrina-pinned { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vitrina-pinned.showcase { gap: 14px 10px; }
+.showcase-it { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 64px; text-align: center; }
+.showcase-label { font-size: 10.5px; font-weight: 600; color: var(--muted); line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .vitrina-all { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
 .vitrina-pick { display: inline-flex; align-items: center; gap: 5px; border: none; background: transparent; padding: 0; border-radius: 11px; cursor: pointer; color: var(--muted); }
 .vitrina-pick .icon { width: 13px; height: 13px; stroke-width: 2.2; }
@@ -2079,9 +2082,11 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .conn2 svg { color: var(--muted); flex: none; margin-left: auto; }
 .conn2 .body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .conn2 .name { font-size: 13.5px; font-weight: 600; color: var(--text); }
-.conn-ic { position: relative; width: 36px; height: 36px; flex: none; display: flex; align-items: center; justify-content: center;
-  clip-path: polygon(50% 2%, 95% 25%, 95% 75%, 50% 98%, 5% 75%, 5% 25%); background: var(--c); color: var(--t); font-size: 14px; font-weight: 700; }
-.conn-ic::after { content: ''; position: absolute; inset: 0; clip-path: inherit; background: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,0) 45%); pointer-events: none; }
+/* Molde hexagonal compartido: insignia con aro y brillo, mismo lenguaje visual en Conexiones,
+   Logros del perfil y (más adelante) roles/insignias de grupo. Tamaño y color por variable. */
+.hexbadge { position: relative; width: var(--s, 40px); height: var(--s, 40px); flex: none; display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(50% 2%, 95% 25%, 95% 75%, 50% 98%, 5% 75%, 5% 25%); background: var(--c); color: var(--t); font-weight: 700; }
+.hexbadge::after { content: ''; position: absolute; inset: 0; clip-path: inherit; background: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,0) 45%); pointer-events: none; }
 .conn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 600; max-width: 100%; }
 .conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
 .conn svg { color: var(--muted); flex: none; }

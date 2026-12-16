@@ -1,7 +1,7 @@
 // Conexiones del perfil: cada persona enlaza sus otras apps y sitios (como en Discord).
 // Antes de salir de la app siempre se avisa a qué sitio lleva el enlace.
 import { api, store } from './core.js';
-import { h, icon, toast } from './dom.js';
+import { h, icon, toast, hexBadge } from './dom.js';
 import { confirmSheet, openSheet } from './views-groups.js';
 
 /** Colores suaves por sitio, a juego con la paleta de la app. */
@@ -12,17 +12,6 @@ const SITE_COLORS = {
   Pinterest: '#FF4D6D', WhatsApp: '#3DDC84', SoundCloud: '#FF7A00', Roblox: '#C9CCD6',
 };
 const siteColor = (l) => SITE_COLORS[l.site] ?? '#98A4FF';
-
-/** Texto blanco o casi negro según qué se lea mejor sobre ese color (luminancia relativa, W3C). */
-function readableOn(hex) {
-  const n = parseInt(hex.replace('#', ''), 16);
-  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
-    const s = c / 255;
-    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
-  });
-  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-  return lum > 0.5 ? '#17151E' : '#fff';
-}
 
 /** Aviso claro antes de abrir un enlace que sale de la app. */
 export function openExternal(root, link) {
@@ -43,7 +32,7 @@ function connRow(root, l) {
   let host = '';
   try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch { host = l.url; }
   return h('button', { class: 'conn2', type: 'button', 'aria-label': `Abrir ${l.label} (enlace externo)`, onClick: () => openExternal(root, l) },
-    h('span', { class: 'conn-ic', style: { '--c': c, '--t': readableOn(c) }, 'aria-hidden': 'true' }, l.site?.[0]?.toUpperCase() ?? '?'),
+    hexBadge(c, l.site?.[0]?.toUpperCase() ?? '?', 36),
     h('span', { class: 'body' }, h('span', { class: 'name' }, l.label), h('span', { class: 'sub ellip' }, host)),
     icon('external', 16));
 }

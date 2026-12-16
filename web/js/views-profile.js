@@ -5,7 +5,7 @@ import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers2.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
 import { openGiftSheet } from './views-premium.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
@@ -108,6 +108,13 @@ function vitrinaSection(user, self) {
       ? h('span', { class: 'gaward', style: { '--c': item.color }, title: `${item.name} · ${item.groupName}` }, h('i', null, item.emoji), item.name)
       : h('span', { class: 'grole', style: { '--c': item.color }, title: item.groupName }, item.name);
 
+  // Lo destacado se presume, no se repasa de corrido: ícono con el molde hexagonal (igual que
+  // Conexiones) en vez del chip de texto plano que usan las listas densas de grupos/chat.
+  const showcaseItem = (item) =>
+    h('div', { class: 'showcase-it', title: `${item.name} · ${item.groupName}` },
+      hexBadge(item.color, item.isBadge ? item.emoji : item.name[0]?.toUpperCase(), 48),
+      h('span', { class: 'showcase-label' }, item.name));
+
   async function togglePin(item) {
     if (busy || !data) return;
     const pinned = data.pins.includes(item.key);
@@ -145,7 +152,7 @@ function vitrinaSection(user, self) {
     box.replaceChildren(
       h('h3', null, h('span', null, 'Vitrina de logros'), self && h('span', { class: 'hint' }, `${data.pins.length}/6 destacados`)),
       pinnedItems.length
-        ? h('div', { class: 'vitrina-pinned' }, ...pinnedItems.map(chip))
+        ? h('div', { class: 'vitrina-pinned showcase' }, ...pinnedItems.map(showcaseItem))
         : h('p', { class: 'hint' }, self ? (items.length ? 'Toca una insignia o rol de abajo para destacarlo aquí (hasta 6).' : 'Consigue insignias o roles en tus grupos para destacarlos aquí.') : 'Sin destacados todavía.'),
       self && items.length
         ? h(

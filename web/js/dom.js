@@ -297,6 +297,23 @@ export const businessMark = (user) => (user?.accountType === 'business' ? h('spa
 /** Insignia dada por la administración del grupo (símbolo + nombre, con su color). */
 export const awardChip = (a, { name = true } = {}) => h('span', { class: `gaward${name ? '' : ' only'}`, style: { '--c': a.color }, title: a.name }, h('i', null, a.emoji), name && a.name);
 
+/** Texto blanco o casi negro según qué se lea mejor sobre ese color (luminancia relativa, W3C). */
+export function readableOn(hex) {
+  const n = parseInt((hex || '#98A4FF').replace('#', ''), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.5 ? '#17151E' : '#fff';
+}
+
+/** Insignia hexagonal: mismo molde (aro + brillo) usado en logros del perfil y conexiones, con el
+ * color real de lo que representa. `content` es un emoji o una inicial, nunca un logo ajeno. */
+export function hexBadge(color, content, size = 40) {
+  return h('span', { class: 'hexbadge', style: { '--c': color, '--t': readableOn(color), '--s': `${size}px`, 'font-size': `${Math.round(size * 0.4)}px` }, 'aria-hidden': 'true' }, content);
+}
+
 /** Estrella dorada de Premium, junto al nombre. */
 export const premiumStar = (user) => (user?.premium ? h('span', { class: 'pstar', title: 'Premium', role: 'img', 'aria-label': 'Premium' }, '✦') : null);
 
