@@ -13,6 +13,17 @@ const SITE_COLORS = {
 };
 const siteColor = (l) => SITE_COLORS[l.site] ?? '#98A4FF';
 
+/** Texto blanco o casi negro según qué se lea mejor sobre ese color (luminancia relativa, W3C). */
+function readableOn(hex) {
+  const n = parseInt(hex.replace('#', ''), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  });
+  const lum = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  return lum > 0.5 ? '#17151E' : '#fff';
+}
+
 /** Aviso claro antes de abrir un enlace que sale de la app. */
 export function openExternal(root, link) {
   let host = '';
@@ -26,13 +37,27 @@ export function openExternal(root, link) {
   });
 }
 
-/** Chips de conexiones que se ven en un perfil. */
+/** Fila de una conexión: ícono con el color real del sitio + nombre + dirección, como en Discord. */
+function connRow(root, l) {
+  const c = siteColor(l);
+  let host = '';
+  try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch { host = l.url; }
+  return h('button', { class: 'conn2', type: 'button', 'aria-label': `Abrir ${l.label} (enlace externo)`, onClick: () => openExternal(root, l) },
+    h('span', { class: 'conn-ic', style: { '--c': c, '--t': readableOn(c) }, 'aria-hidden': 'true' }, l.site?.[0]?.toUpperCase() ?? '?'),
+    h('span', { class: 'body' }, h('span', { class: 'name' }, l.label), h('span', { class: 'sub ellip' }, host)),
+    icon('external', 16));
+}
+
+/** Conexiones de un perfil: cada persona enlaza sus otras apps y sitios (como en Discord). */
 export function linksChips(user, root) {
   const box = h('div', { class: 'conns' });
   const paint = (links) => {
-    box.hidden = !(links ?? []).length;
-    box.replaceChildren(...(links ?? []).map((l) =>
-      h('button', { class: 'conn', type: 'button', style: { '--c': siteColor(l) }, 'aria-label': `Abrir ${l.label} (enlace externo)`, onClick: () => openExternal(root, l) }, h('i', { 'aria-hidden': 'true' }), l.label, icon('external', 14))));
+    links = links ?? [];
+    box.hidden = !links.length;
+    box.replaceChildren(
+      links.length ? h('h3', { class: 'conns-h' }, 'Conexiones') : null,
+      ...links.map((l) => connRow(root, l)),
+    );
   };
   paint(user.links);
   return { el: box, paint };
