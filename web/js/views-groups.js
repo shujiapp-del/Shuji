@@ -4,7 +4,7 @@ import { stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
 import { sharedPostEl } from './views-feed.js';
 import { sharedStoryEl } from './views-stories.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hour, icon, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, levelUpFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './views-links.js';
@@ -605,7 +605,9 @@ async function openGroupMiniProfile(root, username, members = []) {
         const rest = tier ? (m.roles ?? []) : (m.roles ?? []).slice(1);
         return rest.length > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Roles'), h('div', { class: 'chips' }, ...rest.map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name))));
       })(),
-      (m.awards?.length ?? 0) > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Insignias'), h('div', { class: 'chips' }, ...m.awards.map((a) => awardChip(a)))),
+      // Las insignias son un logro, no una etiqueta funcional como el rol — se muestran con el mismo
+      // molde hexagonal que la Vitrina del perfil, no como chip de texto plano.
+      (m.awards?.length ?? 0) > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Insignias'), h('div', { class: 'vitrina-pinned showcase' }, ...m.awards.map((a) => h('div', { class: 'showcase-it', title: a.name }, hexBadge(a.color, a.emoji, 44), h('span', { class: 'showcase-label' }, a.name))))),
       h('div', { class: 'mini-actions' },
         u.username !== store.me.username && h('a', { class: 'btn primary block', href: `#/chat/${encodeURIComponent(u.username)}` }, icon('chat', 18), 'Enviar mensaje'),
         h('a', { class: 'btn line block', href: `#/u/${encodeURIComponent(u.username)}`, style: { 'margin-top': '8px' } }, icon('user', 18), 'Ver perfil completo'),
