@@ -1809,8 +1809,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .smention { background: rgba(255,255,255,.92); color: #5B5BFF; font-weight: 800; padding: 6px 12px; border-radius: 99px; font-size: 13px; text-decoration: none; }
 .repostbadge { margin-left: 8px; opacity: .85; }
 .sfoot .repost { align-self: flex-start; margin-bottom: 8px; background: rgba(255,255,255,.16); color: #fff; border: 0; }
-.sview .sstage img { object-fit: contain; }
-
 /* música en historias */
 .songbody { display: grid; gap: 10px; margin-top: 10px; }
 .tagrow { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }

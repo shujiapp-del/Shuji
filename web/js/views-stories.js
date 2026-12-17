@@ -204,7 +204,13 @@ export function openViewer(groups, startGroup, onClose) {
       s.kind === 'text' ? h('p', { class: 'stext' }, s.text)
         : s.kind === 'post' ? h('div', { class: 'spost-wrap' }, h('p', { class: 'spost-label' }, icon('repost', 15), 'Publicación compartida'), sharedPostEl(`:post:${s.sharedPostId}:`))
         : s.kind === 'video' ? framedVideo(s)
-        : s.widgets?.length ? framedWithWidgets(s) : h('img', { src: s.image, alt: s.alt || s.caption || 'Foto de la historia', decoding: 'async', draggable: 'false' }),
+        : s.widgets?.length ? framedWithWidgets(s)
+        // antes esta foto (la más común: sin pegatinas) iba suelta dentro de .sstage con
+        // object-fit:contain — cualquier foto que no fuera ya 9:16 (la mayoría de fotos reales,
+        // que vienen cuadradas o en 4:3) quedaba con barras negras arriba y abajo, mostrando la
+        // imagen a la mitad de alto. El mismo .sframe que ya se usa para pegatinas (recorta para
+        // llenar los 9:16 enteros, como una historia real) soluciona esto igual aquí.
+        : h('div', { class: 'sframe' }, h('img', { src: s.image, alt: s.alt || s.caption || 'Foto de la historia', decoding: 'async', draggable: 'false' })),
       (s.kind === 'image' || s.kind === 'video') && s.caption && h('p', { class: 'scap' }, s.caption),
       s.music ? h('div', { class: 'smusic' }, h('span', null, `♪ ${s.music.title} — ${s.music.artist}`), s.music.licenseName && !/propia|dominio/i.test(s.music.licenseName) && h('small', null, s.music.credit)) : null,
       s.link ? h('button', { class: 'smusic link', type: 'button', onClick: () => { paused = true; openExternal(layer, { url: s.link.url, label: s.link.label || 'la canción' }); } }, h('span', null, `♪ ${s.link.label || 'Escuchar canción'}`), h('small', null, `Abrir en ${s.link.service || 'la plataforma'} ↗`)) : null,
