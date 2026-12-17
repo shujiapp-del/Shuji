@@ -5,7 +5,7 @@ import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers2.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
 import { openGiftSheet } from './views-premium.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
@@ -14,10 +14,22 @@ import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { archiveRow } from './views-archive.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
 import { highlightsRow } from './views-stories.js';
-import { linksChips, linksRow, openExternal } from './views-links.js';
+import { openExternal } from './views-links.js';
 
-const COLORS = ['#4F5DF0', '#FFC83D', '#3DDC84', '#FF6FA8', '#4FD1FF', '#C9CCD6'];
-const COLOR_NAMES = ['Índigo', 'Dorado', 'Verde', 'Rosa', 'Cian', 'Plata'];
+// Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
+// persona) — ahora cada opción es una pareja pensada (un tono de fondo, más oscuro y con cuerpo,
+// + un tono vivo que lo acompaña), al estilo de los degradados de historia de Instagram. `c` es el
+// principal (también tiñe el nombre, el aro del avatar, etc.) y `c2` el secundario, solo de la portada.
+const COVER_DUOS = [
+  { name: 'Violeta', c: '#8F7BF6', c2: '#2B2250' },
+  { name: 'Medianoche', c: '#5B6EF0', c2: '#161A3D' },
+  { name: 'Atardecer', c: '#FF8A5C', c2: '#4A1E3A' },
+  { name: 'Coral', c: '#FF6F91', c2: '#3A1530' },
+  { name: 'Esmeralda', c: '#2FD9A8', c2: '#0E2E2A' },
+  { name: 'Cian', c: '#4FD1FF', c2: '#132B3D' },
+  { name: 'Grafito', c: '#9AA3C4', c2: '#17151F' },
+  { name: 'Dorado', c: '#FFC83D', c2: '#3A2A10' },
+];
 
 /** Portada con el efecto animado del perfil encima. */
 function styledCover(user) {
@@ -28,7 +40,7 @@ function styledCover(user) {
 }
 
 /** La placa: la portada enmarcada (con el corte grande del shuriken arriba a la derecha). */
-const plate = (coverEl) => h('div', { class: 'pplate' }, coverEl);
+const plate = (coverEl, extra) => h('div', { class: 'pplate' }, coverEl, extra);
 
 // Emoji por efecto, para que el selector (y esta hoja) se lean de un vistazo en vez de solo texto.
 const EFFECT_EMOJI = { none: '✦', sparkles: '✨', hearts: '💗', snow: '❄️', confetti: '🎉', bubbles: '🫧', rain: '🌧️', leaves: '🍂', stars: '⭐', music: '🎵', fireflies: '✨', embers: '🔥', galaxy: '🌌', sakura: '🌸', aurora: '🌈', butterflies: '🦋', clovers: '🍀', paws: '🐾', ghosts: '👻', bats: '🦇', fireworks: '🎆', lightning: '⛈️', matrix: '💻', diamonds: '💎', shuriken: '🗡️', fire: '🔥', rockets: '🚀', planets: '🪐' };
@@ -58,14 +70,13 @@ function headCard(user, self, extras = {}, statsEl) {
     { class: 'ph-user' },
     h('div', { class: 'ph-top' },
       h('div', { class: 'avatar-wrap' },
-        avatar(user, { size: 84, framed: true }),
+        avatar(user, { size: 78, framed: true }),
         extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
       statsEl),
     h('div', { class: 'pid' },
-      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#5B6EF5' } }, ...nameWithMarks(user.name, user)),
+      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#8F7BF6' } }, ...nameWithMarks(user.name, user)),
       h('div', { class: 'handle' }, `@${user.username}`)),
     user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
-    extras.links,
     status && h('div', { class: 'pmeta' }, status),
     extras.stickerRow,
     user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
@@ -187,12 +198,15 @@ export async function profileView(root, username) {
   const purposeBox = h('div');
   const social = profileSocial(user, self);
   social.stats.classList.add('inline');
-  const conns = linksChips(user, root);
   let note = null;
   let catalog = [];
   let purposes = [];
+  // El botón de ajustes (☰) se arma más abajo, junto con la lista que abre — pero vive aquí arriba,
+  // sobre la portada, como en TikTok/Instagram. `paint` lo pinta cada vez que repinta la cabecera;
+  // antes de que exista todavía (primer pintado) simplemente no se muestra nada en su lugar.
+  let menuBtn = null;
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user)), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), links: conns.el }, social.stats));
+    head.replaceChildren(plate(styledCover(user), menuBtn), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
@@ -306,28 +320,50 @@ export async function profileView(root, username) {
   const actions = self
     ? h(
         'div',
-        { class: 'actions prof-actions symmetric' },
-        h('a', { class: 'btn primary', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
-        h('button', { class: 'btn soft', type: 'button', onClick: shareProfile }, icon('share', 18), 'Compartir'),
+        // Un botón protagonista ("Editar perfil", como en Instagram) en vez de dos mitades iguales
+        // peleando por la atención; Compartir queda chico, al lado, solo con el ícono.
+        { class: 'actions prof-actions' },
+        h('a', { class: 'btn primary block', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
+        h('button', { class: 'btn soft icon-only', type: 'button', 'aria-label': 'Compartir perfil', title: 'Compartir perfil', onClick: shareProfile }, icon('share', 18)),
       )
     : otherActions();
 
   const logoutRow = self
-    ? h('button', { class: 'row setting', type: 'button', onClick: async () => {
+    ? navRow('logout', 'Salir', 'Cerrar sesión en este aparato', { onClick: async () => {
         await api('POST', '/api/logout').catch(() => {});
         disconnect();
         store.me = null;
         store.chats = [];
         store.groups = [];
         bus.emit('logout');
-      } }, icon('logout', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Salir'), h('div', { class: 'sub' }, 'Cerrar sesión en este aparato')))
+      } }, h('span', { 'aria-hidden': 'true' }))
     : null;
 
   // Cifras y enlaces ahora viven arriba, junto al avatar y la bio (ver headCard); aquí solo queda
   // lo que de verdad es "más abajo": el propósito de cuenta (si lo hay) y los botones de acción,
   // en un bloque con fondo propio para no dejar negro vacío entre la cabecera y las publicaciones.
   const card = h('div', { class: 'profile-card' }, purposeBox, actions);
-  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox, ...(self ? [h('a', { class: 'row setting', href: '#/perfil/nota' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Mi nota'), h('div', { class: 'sub' }, 'Texto corto, música o GIF que dura 24 horas')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/premium' }, h('span', { class: 'pstar', style: { 'font-size': '20px', margin: '0' } }, '✦'), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Premium'), h('div', { class: 'sub' }, store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/promocion' }, icon('sparkle', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Promoción'), h('div', { class: 'sub' }, store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/visitas' }, icon('user', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Visitas a tu perfil'), h('div', { class: 'sub' }, 'Quién ha entrado a verlo')))] : []), ...(self ? [archiveRow()] : []), ...(self ? [anonRow()] : []), ...(self ? [linksRow(root, (l) => { user = { ...user, links: l }; conns.paint(l); })] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/tema' }, icon('theme', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Tema'), h('div', { class: 'sub' }, 'Oscuro, claro y color de acento')))] : []), ...(self ? [h('a', { class: 'row setting', href: '#/perfil/privacidad' }, icon('lock', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Privacidad'), h('div', { class: 'sub' }, 'En línea, última vez, lectura y quién ve tu perfil')))] : []), ...(self && store.me.isAdmin ? [h('a', { class: 'row setting', href: '#/perfil/admin' }, icon('shield', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Administración'), h('div', { class: 'sub' }, 'Ver y resolver denuncias')))] : []), ...(self ? [logoutRow] : []));
+  // Ajustes: antes era una lista larga pegada al final del perfil, obligando a bajar un montón
+  // para llegar a las publicaciones. Ahora vive en un menú (☰, como TikTok/Instagram) que se abre
+  // aparte — el perfil en sí queda corto, y lo que de verdad importa (logros, publicaciones) se ve
+  // enseguida. Mismo componente de fila (navRow) de siempre, solo que dentro de una hoja.
+  const settingsList = [
+    self && navRow('sparkle', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
+    self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
+    self && navRow('sparkle', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
+    self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
+    self && archiveRow(),
+    self && anonRow(),
+    self && navRow('theme', 'Tema', 'Oscuro, claro y color de acento', '#/perfil/tema'),
+    self && navRow('lock', 'Privacidad', 'En línea, última vez, lectura y quién ve tu perfil', '#/perfil/privacidad'),
+    self && store.me.isAdmin && navRow('shield', 'Administración', 'Ver y resolver denuncias', '#/perfil/admin'),
+    self && logoutRow,
+  ].filter(Boolean);
+  if (self) {
+    menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings' }, ...settingsList)) }, icon('list', 20));
+    paint(); // repinta la cabecera ahora que el botón ya existe
+  }
+  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {
@@ -373,7 +409,7 @@ export function editView(root) {
     h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
       avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
       h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),
-    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#5B6EF5' } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
+    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
   const paintPreview = () => {
     paintCover();
     paintHead();
@@ -449,11 +485,14 @@ export function editView(root) {
     }
   });
 
-  const swatches = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color de la portada' });
+  const swatches = h('div', { class: 'chips duo-swatches', role: 'group', 'aria-label': 'Colores de la portada' });
+  const isDuo = (d) => draft.cover.color.toUpperCase() === d.c && (draft.cover.color2 || '').toUpperCase() === d.c2;
   const paintSwatches = () => {
     swatches.replaceChildren(
-      ...COLORS.map((c, i) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': COLOR_NAMES[i], 'aria-pressed': String(draft.cover.color.toUpperCase() === c), onClick: () => { draft.cover.color = c; paintSwatches(); paintPreview(); } })),
-      h('label', { class: 'swatch custom', 'aria-pressed': String(!COLORS.includes(draft.cover.color.toUpperCase())) }, h('span', { class: 'sr-only' }, 'Elegir otro color'), h('input', { type: 'color', value: draft.cover.color.toLowerCase(), onInput: (e) => { draft.cover.color = e.target.value.toUpperCase(); paintPreview(); }, onChange: paintSwatches })),
+      ...COVER_DUOS.map((d) => h('button', { class: 'swatch duo', type: 'button', style: { '--c': d.c, '--c2': d.c2 }, 'aria-label': d.name, 'aria-pressed': String(isDuo(d)), onClick: () => { draft.cover.color = d.c; draft.cover.color2 = d.c2; paintSwatches(); paintPreview(); } })),
+      h('label', { class: 'swatch custom', 'aria-pressed': String(!COVER_DUOS.some(isDuo)) },
+        h('span', { class: 'sr-only' }, 'Elegir otro color'),
+        h('input', { type: 'color', value: draft.cover.color.toLowerCase(), onInput: (e) => { draft.cover.color = e.target.value.toUpperCase(); draft.cover.color2 = darken(draft.cover.color); paintPreview(); }, onChange: paintSwatches })),
     );
   };
 
@@ -657,7 +696,7 @@ export function editView(root) {
       draft.frame = id; paintDecor(); paintPreview();
     })));
     effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); }, h('span', { class: 'fx-label' }, h('span', { class: 'fx-emoji', 'aria-hidden': 'true' }, EFFECT_EMOJI[e.id] ?? '✦'), ' ', e.label))));
-    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#5B6EF5' } }, n.label))));
+    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, n.label))));
     // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
     // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.
     const nameColorLocked = myTier < catalog.nameColorTier;
@@ -945,14 +984,16 @@ export function privacyView(root) {
       toggle('p-ach', 'Mostrar mis logros', 'Las insignias y niveles de tus grupos se ven en tu perfil y en la lista de miembros. Si lo ocultas, solo tú los ves.', 'achievements'),
       toggle('p-ghost', 'Modo fantasma', 'Mira perfiles sin dejar rastro. A cambio, tú tampoco ves quién visita el tuyo.', 'ghost'),
       pushRow,
-      h('a', { class: 'row setting', href: '#/perfil/bloqueados', style: { padding: '14px 0', 'border-top': '1px solid var(--line-soft)', margin: '8px 0 0' } }, icon('block', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Personas bloqueadas'), h('div', { class: 'sub' }, 'Ver y desbloquear'))),
-      h('a', { class: 'row setting', href: '#/perfil/historia-oculta', style: { padding: '14px 0', 'border-bottom': '1px solid var(--line-soft)', margin: '0 0 8px' } }, icon('eyeoff', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Personas a las que ocultas tu historia'), h('div', { class: 'sub' }, 'Dejan de ver todas tus historias'))),
+      h('div', { class: 'gsettings', style: { margin: '16px 0' } },
+        navRow('block', 'Personas bloqueadas', 'Ver y desbloquear', '#/perfil/bloqueados'),
+        navRow('eyeoff', 'Personas a las que ocultas tu historia', 'Dejan de ver todas tus historias', '#/perfil/historia-oculta')),
       h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién ve tu perfil completo'),
       who,
       h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Las demás personas siempre verán tu nombre y usuario para poder encontrarte.'),
       h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Documentos legales'),
-      h('a', { class: 'row setting', href: '/terminos.html', target: '_blank', rel: 'noopener' }, icon('info', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Términos de uso'), h('div', { class: 'sub' }, 'Lo que puedes y no puedes hacer en la app'))),
-      h('a', { class: 'row setting', href: '/privacidad.html', target: '_blank', rel: 'noopener' }, icon('info', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Política de privacidad'), h('div', { class: 'sub' }, 'Qué datos guardamos y para qué'))),
+      h('div', { class: 'gsettings', style: { margin: '0 0 16px' } },
+        navRow('info', 'Términos de uso', 'Lo que puedes y no puedes hacer en la app', { href: '/terminos.html', target: '_blank', rel: 'noopener' }),
+        navRow('info', 'Política de privacidad', 'Qué datos guardamos y para qué', { href: '/privacidad.html', target: '_blank', rel: 'noopener' })),
       h('button', { class: 'btn danger block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => openDeleteSheet(root) }, 'Borrar mi cuenta'),
     ),
   );

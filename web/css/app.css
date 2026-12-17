@@ -149,6 +149,12 @@ svg.icon { flex: none; }
 .nav a[aria-current="page"] .nicon { background: var(--accent-soft); }
 .nav a[aria-current="page"] .nicon .icon { transform: translateY(-1px) scale(1.06); }
 .nav .count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--bg); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+/* "+" de crear/publicar en la propia barra (como Instagram/TikTok): antes la única puerta de
+ * entrada era un botón dentro del perfil vacío, que nadie asociaba con "publicar". */
+.nav a.nav-cta { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; }
+.nav-cta-ic { width: 42px; height: 32px; border-radius: 12px; background: var(--accent-deep); color: #fff; display: flex; align-items: center; justify-content: center; transition: background .2s, transform .12s; }
+.nav-cta:active .nav-cta-ic { transform: scale(.9); }
+.nav-cta:hover .nav-cta-ic { background: color-mix(in srgb, var(--accent-deep) 86%, #000); }
 .shell.no-nav .nav { display: none; }
 
 /* ---------- botones y campos ---------- */
@@ -194,6 +200,10 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .swatch.custom { background: conic-gradient(#FF6FA8, #FFC83D, #3DDC84, #4FD1FF, #4F5DF0, #FF6FA8); }
 .swatch.custom.locked { background: var(--surface-2); display: grid; place-items: center; cursor: default; opacity: .7; }
 .swatch .lock { font-size: 15px; }
+/* Dúo de portada: mitad oscura (fondo) + mitad viva (acento), para que el propio botón del selector
+ * ya muestre la pareja de colores, no un tono plano. */
+.duo-swatches { row-gap: 14px; }
+.swatch.duo { width: 52px; height: 52px; border-radius: 26px; background: linear-gradient(135deg, var(--c) 0 50%, var(--c2) 50% 100%); }
 
 .section-label { padding: 24px 16px 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .pad { padding: 0 16px; }
@@ -217,9 +227,16 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 3px var(--tint, var(--accent)), 0 0 0 3px transparent; } 50% { box-shadow: 0 0 0 3px var(--tint, var(--accent)), 0 0 0 10px color-mix(in srgb, var(--tint, var(--accent)) 22%, transparent); } }
 
 /* ---------- portada ---------- */
-.cover { --tint: var(--accent); position: relative; height: 168px; background: var(--surface); overflow: hidden; flex: none; }
-.cover .blob { position: absolute; width: 280px; height: 280px; border-radius: 50%; background: var(--tint); filter: blur(60px); opacity: .55; left: -50px; top: -150px; animation: drift 10s ease-in-out infinite; }
-.cover .blob.b2 { background: var(--tint); opacity: .25; left: auto; right: -70px; top: -110px; width: 240px; height: 240px; animation: drift2 12s ease-in-out infinite; }
+/* --tint2 es el color secundario del dúo de portada (ver COVER_DUOS, views-profile.js): si una
+ * portada solo define --tint (escenas viejas, marcos), el segundo tono cae de vuelta al primero,
+ * así nada se rompe. El fondo base lleva ahora un tinte muy sutil del color oscuro del dúo, en vez
+ * de quedar gris neutro — es lo que le da el aire "de noche, con luz propia" que pedía la persona. */
+.cover { --tint: var(--accent); --tint2: var(--tint); position: relative; height: 168px; background: color-mix(in srgb, var(--tint2) 16%, var(--surface)); overflow: hidden; flex: none; }
+/* Portada plana (aurora/tint y el resto de colores lisos): un degradado de los dos tonos, sin
+ * manchas borrosas — lo serio y moderno que se pidió, no el efecto "lámpara de lava". */
+.cover.cover-flat { background: linear-gradient(120deg, var(--tint) 0%, var(--tint2) 100%); }
+.cover .blob { position: absolute; width: 300px; height: 300px; border-radius: 50%; background: var(--tint); filter: blur(60px); opacity: .6; left: -60px; top: -160px; animation: drift 10s ease-in-out infinite; }
+.cover .blob.b2 { background: var(--tint2); opacity: .5; left: auto; right: -80px; top: -100px; width: 260px; height: 260px; animation: drift2 12s ease-in-out infinite; }
 .cover .waves { position: absolute; left: 0; bottom: 0; width: 700px; height: 120px; animation: slide 5s linear infinite; }
 .cover .waves path { fill: var(--tint); opacity: .55; }
 .cover .waves.w2 { animation-duration: 8s; bottom: -10px; }
@@ -2074,14 +2091,20 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .role-demo { font-weight: 700; font-size: 15px; }
 
 /* ---------- conexiones del perfil ---------- */
-.conns { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px 2px; border: 1px solid var(--line-soft); border-radius: 16px; background: var(--surface); margin-top: 10px; }
+.conns { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-soft); border-radius: 16px; background: var(--surface); margin-top: 10px; }
 .conns[hidden] { display: none; }
-.conns-h { font-size: 13px; font-weight: 700; margin: 0 0 4px; color: var(--text); }
-.conn2 { display: flex; align-items: center; gap: 12px; width: 100%; padding: 7px 2px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
-.conn2:hover { background: var(--surface-2); }
-.conn2 svg { color: var(--muted); flex: none; margin-left: auto; }
-.conn2 .body { display: flex; flex-direction: column; min-width: 0; flex: 1; }
-.conn2 .name { font-size: 13.5px; font-weight: 600; color: var(--text); }
+.conns-h { font-size: 13px; font-weight: 700; margin: 0; color: var(--text); }
+/* Cuadrícula de "cuadritos" (como las Connections de Discord): un casillero propio y chico por
+ * cada app enlazada. La primera versión los hizo demasiado grandes y con el color a toda pantalla
+ * del cuadrito — se ve mejor con el color solo en el ícono (más discreto, sin competir con la
+ * portada) y cuadritos más chicos y apretados, como insignias, no como tarjetas. */
+.conns-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.conn-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 0; border-radius: 14px; background: var(--surface-2); cursor: pointer; text-align: center; transition: background .15s, transform .1s; }
+.conn-tile:hover { background: color-mix(in srgb, var(--c) 14%, var(--surface-2)); }
+.conn-tile:active { transform: scale(.95); }
+.conn-tile .conn-ic { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--c); font-weight: 700; font-size: 13.5px; flex: none; }
+.conn-tile .conn-name { font-size: 11px; font-weight: 600; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (min-width: 460px) { .conns-grid { grid-template-columns: repeat(6, 1fr); } }
 /* Molde hexagonal compartido: insignia con aro y brillo, mismo lenguaje visual en Conexiones,
    Logros del perfil y (más adelante) roles/insignias de grupo. Tamaño y color por variable. */
 .hexbadge { position: relative; width: var(--s, 40px); height: var(--s, 40px); flex: none; display: flex; align-items: center; justify-content: center;
@@ -2779,6 +2802,10 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 
 /* ---------- Perfil: la placa ---------- */
 .pplate { position: relative; padding: 10px 10px 0; }
+/* Botón de ajustes (☰), sobre la portada, arriba a la derecha — así la lista larga de ajustes
+ * (antes pegada al final del perfil) vive en su propio menú y el perfil en sí queda corto. */
+.ph-menu { position: absolute; top: 18px; right: 18px; z-index: 2; background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
+.ph-menu:hover { background: color-mix(in srgb, #000 46%, transparent); }
 /* 15-dic: la portada pasa de bloque protagonista (150px) a franja discreta detrás del avatar — se
    pidió explícitamente "serio y moderno", no un cartel de color a todo ancho. Sigue siendo
    personalizable (color/foto/vídeo/efecto); solo ocupa mucho menos sitio. */
@@ -3109,18 +3136,21 @@ a.soc:hover b { color: var(--accent-text); }
    los elige la persona en Editar perfil, aquí solo se le da menos sitio. Clase propia (.ph-user),
    sin tocar .profile-head que todavía usan la vista previa de Editar perfil y la cabecera de grupos. */
 .ph-user { padding: 0 16px; margin-top: -34px; position: relative; z-index: 1; }
-.ph-top { display: flex; align-items: center; gap: 16px; }
+.ph-top { display: flex; align-items: center; gap: 14px; }
 .ph-top .avatar-wrap { flex: none; position: relative; }
 .ph-top .soc-stats.inline { flex: 1; min-width: 0; }
-.soc-stats.inline { display: flex; gap: 4px; }
-.soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0 2px; }
+/* El error real que señaló la persona: con el aro de 4px separando las tres cifras, "publicaciones"
+ * no cabía en su columna y se partía a la mitad ("publicacione" + "s"). Más aire entre columnas,
+ * letra un pelín más chica y SIN forzar el corte a mitad de palabra. */
+.soc-stats.inline { display: flex; gap: 10px; }
+.soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0; }
 .soc-stats.inline .soc b { font-size: 18px; }
-.soc-stats.inline .soc span { font-size: 12px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.2; min-width: 0; width: 100%; overflow-wrap: break-word; word-break: break-word; }
-.ph-user .pid { margin-top: 14px; }
+.soc-stats.inline .soc span { font-size: 11.5px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; min-width: 0; width: 100%; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.ph-user .pid { margin-top: 20px; }
 .ph-user .pid .name { margin: 0; font-family: var(--font-display); font-size: 21px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
-.ph-user .pid .handle { margin-top: 2px; font-size: 14px; color: var(--muted); }
-.ph-user .bio-wrap { margin-top: 10px; }
+.ph-user .pid .handle { margin-top: 5px; font-size: 14px; color: var(--muted); }
+.ph-user .bio-wrap { margin-top: 14px; }
 .ph-user .bio.clamp { margin: 0; font-size: 14.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-user .bio.clamp.open { -webkit-line-clamp: unset; overflow: visible; }
 .ph-user .bio-more { margin-top: 2px; border: 0; background: none; padding: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
-.ph-user .pmeta { margin-top: 10px; }
+.ph-user .pmeta { margin-top: 12px; }

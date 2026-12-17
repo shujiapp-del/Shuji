@@ -1,6 +1,6 @@
 // Archivo de historias (solo lo ves tú) y creación de destacadas, como en Instagram.
 import { api, store } from './core.js';
-import { h, icon, shortTime, toast } from './dom.js';
+import { h, icon, navRow, shortTime, toast } from './dom.js';
 import { openSheet } from './views-groups.js';
 import { openViewer, videoThumb } from './views-stories.js';
 
@@ -76,4 +76,4 @@ export async function archiveView(root) {
 }
 
 /** Fila del perfil propio hacia el archivo. */
-export const archiveRow = () => h('a', { class: 'row setting', href: '#/perfil/archivo' }, icon('archive', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Archivo y destacadas'), h('div', { class: 'sub' }, 'Tus historias pasadas y las que quieres conservar')));
+export const archiveRow = () => navRow('archive', 'Archivo y destacadas', 'Tus historias pasadas y las que quieres conservar', '#/perfil/archivo');

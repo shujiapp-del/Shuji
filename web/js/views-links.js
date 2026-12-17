@@ -1,7 +1,7 @@
 // Conexiones del perfil: cada persona enlaza sus otras apps y sitios (como en Discord).
 // Antes de salir de la app siempre se avisa a qué sitio lleva el enlace.
 import { api, store } from './core.js';
-import { h, icon, toast, hexBadge } from './dom.js';
+import { h, icon, navRow, readableOn, toast } from './dom.js';
 import { confirmSheet, openSheet } from './views-groups.js';
 
 /** Colores suaves por sitio, a juego con la paleta de la app. */
@@ -26,18 +26,20 @@ export function openExternal(root, link) {
   });
 }
 
-/** Fila de una conexión: ícono con el color real del sitio + nombre + dirección, como en Discord. */
-function connRow(root, l) {
+/** Un cuadrito de conexión, al estilo "Connections" de Discord: color real del sitio, en su propia
+ * casilla chica — solo el ícono y el nombre, sin convertirse en una tarjeta grande. La dirección
+ * (antes en una tercera línea) ahora va solo en el título, para que el cuadrito sea eso: chico. */
+function connTile(root, l) {
   const c = siteColor(l);
   let host = '';
   try { host = new URL(l.url).hostname.replace(/^www\./, ''); } catch { host = l.url; }
-  return h('button', { class: 'conn2', type: 'button', 'aria-label': `Abrir ${l.label} (enlace externo)`, onClick: () => openExternal(root, l) },
-    hexBadge(c, l.site?.[0]?.toUpperCase() ?? '?', 36),
-    h('span', { class: 'body' }, h('span', { class: 'name' }, l.label), h('span', { class: 'sub ellip' }, host)),
-    icon('external', 16));
+  return h('button', { class: 'conn-tile', type: 'button', style: { '--c': c }, title: host, 'aria-label': `Abrir ${l.label} (enlace externo, ${host})`, onClick: () => openExternal(root, l) },
+    h('span', { class: 'conn-ic', style: { color: readableOn(c) } }, l.site?.[0]?.toUpperCase() ?? '?'),
+    h('span', { class: 'conn-name' }, l.label));
 }
 
-/** Conexiones de un perfil: cada persona enlaza sus otras apps y sitios (como en Discord). */
+/** Conexiones de un perfil: cada persona enlaza sus otras apps y sitios, en una cuadrícula de
+ * cuadritos (como las "Connections" de Discord), cada uno con el color real del sitio. */
 export function linksChips(user, root) {
   const box = h('div', { class: 'conns' });
   const paint = (links) => {
@@ -45,7 +47,7 @@ export function linksChips(user, root) {
     box.hidden = !links.length;
     box.replaceChildren(
       links.length ? h('h3', { class: 'conns-h' }, 'Conexiones') : null,
-      ...links.map((l) => connRow(root, l)),
+      links.length ? h('div', { class: 'conns-grid' }, ...links.map((l) => connTile(root, l))) : null,
     );
   };
   paint(user.links);
@@ -54,9 +56,7 @@ export function linksChips(user, root) {
 
 /** Fila de ajustes del perfil propio. */
 export function linksRow(root, onChange = () => {}) {
-  return h('button', { class: 'row setting', type: 'button', onClick: () => openLinksEditor(root, onChange) },
-    icon('link', 20),
-    h('div', { class: 'body' }, h('div', { class: 'name' }, 'Conexiones'), h('div', { class: 'sub' }, 'Tus otras apps y sitios, en tu perfil')));
+  return navRow('link', 'Conexiones', 'Tus otras apps y sitios, en tu perfil', { onClick: () => openLinksEditor(root, onChange) });
 }
 
 function openLinksEditor(root, onChange) {

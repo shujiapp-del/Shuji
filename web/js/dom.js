@@ -138,7 +138,7 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
   const frame = framed ? user.frame : 'none';
   const el = h('div', {
     class: `avatar ${framed && frame !== 'none' ? `framed f-${frame}` : ''}`,
-    style: { '--s': `${size}px`, '--bgc': toneFor(user.username), '--tint': user.cover?.color ?? '#5B6EF5' },
+    style: { '--s': `${size}px`, '--bgc': toneFor(user.username), '--tint': user.cover?.color ?? '#8F7BF6' },
     role: 'img',
     'aria-label': `Foto de ${user.name}`,
   });
@@ -163,8 +163,8 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
 }
 
 /** Portada animada: aurora, ondas o partículas, con el color elegido. */
-export function cover({ style = 'aurora', color = '#5B6EF5', image = null, video = null } = {}) {
-  const el = h('div', { class: `cover cover-${style}`, style: { '--tint': color }, 'aria-hidden': 'true' });
+export function cover({ style = 'aurora', color = '#8F7BF6', color2 = '#4C3B91', image = null, video = null } = {}) {
+  const el = h('div', { class: `cover cover-${style}`, style: { '--tint': color, '--tint2': color2 }, 'aria-hidden': 'true' });
   // portadas de archivo: animaciones SVG guardadas en /anim/
   if (style.startsWith('anim-')) {
     const img = h('img', { class: 'cover-img', src: `/anim/${style.slice(5)}.svg`, alt: '', draggable: 'false' });
@@ -211,7 +211,11 @@ export function cover({ style = 'aurora', color = '#5B6EF5', image = null, video
       el.append(h('span', { class: 'star', style: { left: `${Math.round(Math.random() * 98)}%`, top: `${Math.round(Math.random() * 80)}%`, width: `${s}px`, height: `${s}px`, 'animation-duration': `${2 + Math.random() * 3}s`, 'animation-delay': `${Math.random() * 3}s` } }));
     }
   } else {
-    el.append(h('div', { class: 'blob' }), h('div', { class: 'blob b2' }));
+    // Portada por color (aurora, tint, y el resto de "sabores" planos del catálogo): antes dos
+    // manchas difuminadas superpuestas — se veían "raras", nadie las usaba. Ahora un degradado
+    // limpio y plano de los dos tonos del dúo, sin manchas ni animación: serio, no cartel de
+    // feria. La clase .cover-flat lo distingue de las escenas animadas (olas, nebulosa, etc).
+    el.classList.add('cover-flat');
   }
   return el;
 }
@@ -308,6 +312,15 @@ export function readableOn(hex) {
   return lum > 0.5 ? '#17151E' : '#fff';
 }
 
+/** Oscurece un color hex hacia el negro en `amt` (0–1). Sirve para sacar, de un solo color elegido
+ * a mano, un segundo tono de portada que haga pareja con el primero sin pedirle dos colores a la
+ * persona. */
+export function darken(hex, amt = 0.55) {
+  const n = parseInt((hex || '#8F7BF6').replace('#', ''), 16);
+  const [r, g, b] = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((c) => Math.round(c * (1 - amt)));
+  return `#${[r, g, b].map((c) => c.toString(16).padStart(2, '0')).join('').toUpperCase()}`;
+}
+
 /** Insignia hexagonal: mismo molde (aro + brillo) usado en logros del perfil y conexiones, con el
  * color real de lo que representa. `content` es un emoji o una inicial, nunca un logo ajeno. */
 export function hexBadge(color, content, size = 40) {
@@ -316,6 +329,26 @@ export function hexBadge(color, content, size = 40) {
 
 /** Estrella dorada de Premium, junto al nombre. */
 export const premiumStar = (user) => (user?.premium ? h('span', { class: 'pstar', title: 'Premium', role: 'img', 'aria-label': 'Premium' }, '✦') : null);
+
+/** Fila de ajustes/navegación: icono dentro de un círculo + título + flecha — el único tratamiento
+ * de fila de ajustes en toda la app (perfil, editar perfil, privacidad, grupos). Antes convivían
+ * dos estilos distintos (con círculo y sin él, más una estrella dorada suelta para Premium); ahora
+ * todas pasan por aquí, para que nada se vea "de otro color" sin motivo. */
+export function navRow(iconName, title, sub, hrefOrOpts = {}, trailing = null) {
+  const opts = typeof hrefOrOpts === 'string' ? { href: hrefOrOpts } : hrefOrOpts;
+  const base = { class: 'gset-row' };
+  const el = opts.href
+    ? h('a', { ...base, href: opts.href, target: opts.target, rel: opts.rel }, ...rowKids())
+    : h('button', { ...base, type: 'button', onClick: opts.onClick }, ...rowKids());
+  function rowKids() {
+    return [
+      h('span', { class: 'gcard-ic' }, icon(iconName, 17)),
+      h('div', { class: 'body' }, h('div', { class: 'name' }, title), sub ? h('div', { class: 'sub' }, sub) : null),
+      trailing ?? h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)),
+    ];
+  }
+  return el;
+}
 
 /** Junta el nombre de una persona con todas sus insignias (premium, oficial, verificada, destacada,
  * negocio, y cualquier `extra` como el rol de un grupo) en una fila que usa flex-wrap en vez de una

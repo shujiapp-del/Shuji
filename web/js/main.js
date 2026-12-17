@@ -85,10 +85,14 @@ window.addEventListener('unhandledrejection', (e) => unexpected(e.reason, 'prome
 window.addEventListener('offline', () => showNet(false));
 window.addEventListener('online', () => showNet(true));
 
+// "crear" (antes solo alcanzable desde el botón vacío de "Publicar" en el propio perfil, que nadie
+// encontraba) ahora vive en la barra, como el "+" de Instagram/TikTok: no es una pestaña que se
+// quede marcada como activa, así que no lleva label ni cuenta, solo el botón redondo relleno.
 const TABS = [
   { id: 'inicio', label: 'Inicio', href: '#/inicio', icon: 'home' },
   { id: 'chats', label: 'Chats', href: '#/', icon: 'chat' },
   { id: 'grupos', label: 'Grupos', href: '#/grupos', icon: 'group' },
+  { id: 'crear', label: 'Publicar', href: '#/crear', icon: 'plus', special: true },
   { id: 'buscar', label: 'Buscar', href: '#/buscar', icon: 'search' },
   { id: 'perfil', label: 'Perfil', href: '#/perfil', icon: 'user' },
 ];
@@ -96,6 +100,7 @@ const TABS = [
 function paintNav(active) {
   nav.replaceChildren(
     ...TABS.map((t) => {
+      if (t.special) return h('a', { class: 'nav-cta', href: t.href, 'aria-label': t.label }, h('span', { class: 'nav-cta-ic' }, icon(t.icon, 22)));
       const count = t.id === 'chats' ? unreadTotal() : t.id === 'grupos' ? unreadGroups() : 0;
       return h('a', { href: t.href, 'aria-current': t.id === active ? 'page' : null }, h('span', { class: 'nicon' }, icon(t.icon)), t.label, count > 0 && h('span', { class: 'count', 'aria-label': `${count} sin leer` }, count > 99 ? '99+' : count));
     }),

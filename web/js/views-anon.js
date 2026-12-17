@@ -1,6 +1,6 @@
 // Mensajes anónimos a un perfil, al estilo de la caja de preguntas de Instagram.
 import { api, bus, store } from './core.js';
-import { h, icon, shortTime, toast } from './dom.js';
+import { h, icon, navRow, shortTime, toast } from './dom.js';
 import { openSheet } from './views-groups.js';
 
 /** Hoja para escribir un mensaje anónimo a otra persona. */
@@ -68,11 +68,11 @@ export async function anonInboxView(root) {
 
 /** Fila del perfil propio con contador de nuevos. */
 export function anonRow() {
-  const badge = h('span', { class: 'badge', hidden: true });
+  const badge = h('span', { class: 'badge', hidden: true, style: { 'margin-right': '2px' } });
   const refresh = () => api('GET', '/api/anon/settings').then((d) => { badge.textContent = String(d.unread); badge.hidden = !d.unread; }).catch(() => {});
   refresh();
   bus.on('anon', refresh);
-  return h('a', { class: 'row setting', href: '#/perfil/anonimos' }, icon('lock', 20), h('div', { class: 'body' }, h('div', { class: 'name' }, 'Mensajes anónimos'), h('div', { class: 'sub' }, 'Recibe mensajes sin ver quién los envía')), badge);
+  return navRow('lock', 'Mensajes anónimos', 'Recibe mensajes sin ver quién los envía', '#/perfil/anonimos', h('span', { class: 'row-chev' }, badge, icon('back', 16)));
 }
 
 bus.on('anon', () => { if (location.hash !== '#/perfil/anonimos') toast('Tienes un mensaje anónimo nuevo'); });

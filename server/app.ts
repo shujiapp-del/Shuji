@@ -172,7 +172,7 @@ export function openDb(path: string): Database {
       bio TEXT NOT NULL DEFAULT '',
       frame TEXT NOT NULL DEFAULT 'ring',
       cover_style TEXT NOT NULL DEFAULT 'aurora',
-      cover_color TEXT NOT NULL DEFAULT '#5B6EF5',
+      cover_color TEXT NOT NULL DEFAULT '#8F7BF6',
       created_at INTEGER NOT NULL,
       last_seen INTEGER,
       show_online INTEGER NOT NULL DEFAULT 1,
@@ -356,6 +356,10 @@ export function openDb(path: string): Database {
   if (!cols.includes("is_notable")) db.exec("ALTER TABLE users ADD COLUMN is_notable INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("account_type")) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'personal'");
   if (!cols.includes("promoted_until")) db.exec("ALTER TABLE users ADD COLUMN promoted_until INTEGER");
+  // Segundo color de la portada: antes cada portada tenía un solo color plano; ahora es un dúo
+  // (principal + secundario) para que se vea con más carácter. Bases viejas quedan con el dúo
+  // "Violeta" (el morado de marca + su sombra), que es también el nuevo valor por defecto.
+  if (!cols.includes("cover_color2")) db.exec("ALTER TABLE users ADD COLUMN cover_color2 TEXT NOT NULL DEFAULT '#4C3B91'");
   // "Entregado": un tercer estado entre "Enviado" y "Visto", para bases creadas antes de que existiera.
   const msgCols = (db.query("PRAGMA table_info(messages)").all() as Row[]).map((c) => c.name);
   if (!msgCols.includes("delivered_at")) db.exec("ALTER TABLE messages ADD COLUMN delivered_at INTEGER");
@@ -516,12 +520,12 @@ export function createApp(opts: AppOptions) {
     const style = allowed(COVERS, u.cover_style, premiumTier(u)).id;
     if (style === "video") {
       const v = bg.getView("profile", String(u.id));
-      if (v.kind !== "video") return { style: "aurora", color: u.cover_color };
-      return { style: "video", color: u.cover_color, video: v.url };
+      if (v.kind !== "video") return { style: "aurora", color: u.cover_color, color2: u.cover_color2 };
+      return { style: "video", color: u.cover_color, color2: u.cover_color2, video: v.url };
     }
     const ver = style === "photo" ? coverVersion(u.id) : null;
-    if (style === "photo" && !ver) return { style: "aurora", color: u.cover_color };
-    return { style, color: u.cover_color, image: ver ? `/api/cover/${u.username}?v=${ver}` : null };
+    if (style === "photo" && !ver) return { style: "aurora", color: u.cover_color, color2: u.cover_color2 };
+    return { style, color: u.cover_color, color2: u.cover_color2, image: ver ? `/api/cover/${u.username}?v=${ver}` : null };
   }
 
   /** Marco de la foto de perfil; «photo» es un diseño propio (igual que el icono/portada de un grupo): se
@@ -622,7 +626,7 @@ export function createApp(opts: AppOptions) {
       tier: premiumTier(u),
       frame: frameInfo.id,
       frameImage: frameInfo.image,
-      cover: full ? coverOf(u) : { style: "aurora", color: "#5B6EF5" },
+      cover: full ? coverOf(u) : { style: "aurora", color: "#8F7BF6", color2: "#4C3B91" },
       photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
       ...(full ? profileDecor(u) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
       limited: !full,
@@ -986,6 +990,7 @@ export function createApp(opts: AppOptions) {
     if (frame !== me.frame && fr.tier > premiumTier(me)) throw new HttpError(403, `Este marco es parte de ${TIER_NAMES[fr.tier]}`);
     let style = me.cover_style;
     let color = me.cover_color;
+    let color2 = me.cover_color2;
     if (b.cover !== undefined) {
       const c = (b.cover ?? {}) as Row;
       if (c.style !== undefined) {
@@ -998,6 +1003,12 @@ export function createApp(opts: AppOptions) {
       if (c.color !== undefined) {
         if (typeof c.color !== "string" || !HEX_RE.test(c.color)) throw new HttpError(400, "Color no válido");
         color = c.color.toUpperCase();
+      }
+      // Segundo color del dúo (ver COVER_DUOS en el cliente); si solo llega `color`, el secundario
+      // no cambia, para no romper a quien todavía mande el formato viejo de un color.
+      if (c.color2 !== undefined) {
+        if (typeof c.color2 !== "string" || !HEX_RE.test(c.color2)) throw new HttpError(400, "Color secundario no válido");
+        color2 = c.color2.toUpperCase();
       }
     }
     let showOnline = me.show_online;
@@ -1072,7 +1083,7 @@ export function createApp(opts: AppOptions) {
       if (!ACCOUNT_TYPES.includes(b.accountType)) throw new HttpError(400, "Tipo de cuenta no válido");
       accountType = b.accountType;
     }
-    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ? WHERE id = ?").run(name, bio, frame, style, color, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, me.id);
+    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, me.id);
     if (showOnline !== me.show_online) notifyPresence(me.id);
     return json({ user: selfUser(userById(me.id)!) });
   });
