@@ -990,7 +990,7 @@ export function createPostView(root) {
     try {
       if (/^video\//.test(f.type)) { await pickVideo(f); return; }
       if (!/^image\//.test(f.type)) throw new Error('Usa una foto (PNG, JPG o WebP) o un vídeo (MP4, MOV o WebM).');
-      const blob = await openCropper(f, { aspect: 4 / 5, outW: 1080, outH: 1350, title: 'Ajusta tu foto', maxBytes: 1_400_000 });
+      const blob = await openCropper(f, { aspect: 'auto', title: 'Ajusta tu foto', maxBytes: 1_400_000 });
       if (!blob) return;
       const bmp = await createImageBitmap(blob);
       // tras encuadrar, se puede embellecer con el mismo editor que las historias: texto, stickers, dibujo y filtros

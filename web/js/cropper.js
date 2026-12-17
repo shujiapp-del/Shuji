@@ -4,7 +4,12 @@ import { h, icon } from './dom.js';
 
 /**
  * @param {File} file imagen elegida en la galería
- * @param {{aspect:number,outW:number,outH:number,round?:boolean,title?:string,maxBytes?:number}} opts
+ * @param {{aspect:number|'auto',outW?:number,outH?:number,round?:boolean,title?:string,maxBytes?:number}} opts
+ *   `aspect: 'auto'` (publicaciones): en vez de forzar un recorte fijo que siempre recorta algo de
+ *   la foto (una horizontal perdía los lados, una cuadrada perdía arriba/abajo — "se ve
+ *   entrecortada"), el marco toma la proporción real de la foto, recortada solo lo justo para caer
+ *   dentro del mismo rango que ya acepta el feed (entre 4:5 vertical y 16:9 apaisada, igual que
+ *   Instagram). outW/outH se vuelven opcionales con 'auto': se calculan para esa proporción.
  * @returns {Promise<Blob|null>} la imagen ya recortada, o null si se cancela
  */
 export async function openCropper(file, { aspect, outW, outH, round = false, title = 'Ajusta la imagen', maxBytes = 650 * 1024 }) {
@@ -14,6 +19,11 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
     bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
     throw new Error('No se pudo leer esa imagen');
+  }
+  if (aspect === 'auto') {
+    aspect = Math.min(1.78, Math.max(0.8, bmp.width / bmp.height));
+    outW = 1080;
+    outH = Math.round(1080 / aspect);
   }
   return new Promise((resolve) => {
     const previous = document.activeElement;
@@ -49,28 +59,51 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
       ctx.drawImage(bmp, cx - frameW / 2 / s, cy - frameH / 2 / s, frameW / s, frameH / s, 0, 0, canvas.width, canvas.height);
     };
 
-    // arrastrar
+    // Arrastrar con un dedo, pellizcar con dos para acercar — como la cámara del teléfono o
+    // cualquier editor de fotos de ahora, en vez del control deslizante de antes (que se sentía
+    // "viejo", y encima competía por espacio con los dedos en pantallas pequeñas). La rueda del
+    // ratón se mantiene para quien no tiene pantalla táctil.
+    const frame = h('div', { class: `crop-frame${round ? ' round' : ''}` }, canvas, h('div', { class: 'crop-grid', 'aria-hidden': 'true' }));
+    const pts = new Map(); // pointerId -> {x,y}, para distinguir arrastrar (1 dedo) de pellizcar (2)
     let drag = null;
-    canvas.addEventListener('pointerdown', (e) => { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); });
-    canvas.addEventListener('pointermove', (e) => {
-      if (!drag) return;
-      const s = base * zoom;
-      cx -= (e.clientX - drag.x) / s;
-      cy -= (e.clientY - drag.y) / s;
-      drag = { x: e.clientX, y: e.clientY };
-      draw();
+    let pinch = null; // {dist, zoom} al empezar a pellizcar
+    const setZoom = (z) => { zoom = Math.min(4, Math.max(1, z)); draw(); };
+    const showGrid = (on) => frame.classList.toggle('active', on);
+    const dist2 = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId);
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      showGrid(true);
+      if (pts.size === 2) { pinch = { dist: dist2(), zoom }; drag = null; }
+      else if (pts.size === 1) drag = { x: e.clientX, y: e.clientY };
     });
-    for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, () => { drag = null; });
+    canvas.addEventListener('pointermove', (e) => {
+      if (!pts.has(e.pointerId)) return;
+      pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 2 && pinch) {
+        setZoom(pinch.zoom * (dist2() / pinch.dist));
+      } else if (pts.size === 1 && drag) {
+        const s = base * zoom;
+        cx -= (e.clientX - drag.x) / s;
+        cy -= (e.clientY - drag.y) / s;
+        drag = { x: e.clientX, y: e.clientY };
+        draw();
+      }
+    });
+    for (const ev of ['pointerup', 'pointercancel']) canvas.addEventListener(ev, (e) => {
+      pts.delete(e.pointerId);
+      if (pts.size < 2) pinch = null;
+      drag = pts.size === 1 ? [...pts.values()][0] : null;
+      if (pts.size === 0) showGrid(false);
+    });
     canvas.addEventListener('wheel', (e) => { e.preventDefault(); setZoom(zoom * (e.deltaY < 0 ? 1.08 : 0.93)); }, { passive: false });
     canvas.addEventListener('keydown', (e) => {
       const step = 24 / (base * zoom);
       const moves = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
       if (moves[e.key]) { e.preventDefault(); cx += moves[e.key][0]; cy += moves[e.key][1]; draw(); }
+      if (e.key === '+' || e.key === '=') setZoom(zoom * 1.1);
+      if (e.key === '-') setZoom(zoom * 0.9);
     });
-
-    const slider = h('input', { class: 'crop-zoom', type: 'range', min: '1', max: '4', step: '0.01', value: '1', 'aria-label': 'Acercar' });
-    const setZoom = (z) => { zoom = Math.min(4, Math.max(1, z)); slider.value = String(zoom); draw(); };
-    slider.addEventListener('input', () => setZoom(Number(slider.value)));
 
     const done = (blob) => {
       document.removeEventListener('keydown', onKey);
@@ -98,11 +131,9 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
 
     const layer = h('div', { class: 'crop-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
       h('div', { class: 'crop-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar', onClick: () => done(null) }, icon('close')), h('h2', null, title)),
-      h('div', { class: 'crop-stage' },
-        h('div', { class: `crop-frame${round ? ' round' : ''}` }, canvas)),
+      h('div', { class: 'crop-stage' }, frame),
       h('div', { class: 'crop-bottom' },
-        h('p', { class: 'hint' }, 'Arrastra para mover y usa el control para acercar.'),
-        h('div', { class: 'crop-zoomrow' }, h('span', { 'aria-hidden': 'true' }, '−'), slider, h('span', { 'aria-hidden': 'true' }, '+')),
+        h('p', { class: 'hint' }, 'Arrastra para mover. Pellizca con dos dedos (o la rueda del ratón) para acercar.'),
         h('div', { class: 'crop-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => done(null) }, 'Cancelar'), ok)));
     document.addEventListener('keydown', onKey);
     (document.getElementById('app') ?? document.body).append(layer);

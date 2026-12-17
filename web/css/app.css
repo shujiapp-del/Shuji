@@ -1624,14 +1624,18 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .crop-head .icon-btn:hover { background: rgba(255,255,255,.14); }
 .crop-head h2 { font-size: 16px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.4); }
 .crop-stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
-.crop-frame { border-radius: 0; overflow: hidden; box-shadow: none; touch-action: none; line-height: 0; }
+.crop-frame { position: relative; border-radius: 0; overflow: hidden; box-shadow: none; touch-action: none; line-height: 0; }
 .crop-frame.round { border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.22); }
 .crop-canvas { cursor: grab; touch-action: none; display: block; }
 .crop-canvas:active { cursor: grabbing; }
+/* Cuadrícula de encuadre (regla de tercios), como el recorte de una cámara o editor de fotos de
+ * ahora: aparece solo mientras se arrastra o se pellizca, para no ensuciar la vista el resto del
+ * tiempo. Sustituye al control deslizante de antes — ahora se acerca con dos dedos. */
+.crop-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; }
+.crop-grid::before { content: ''; position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(255,255,255,.55) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.55) 1px, transparent 1px); background-size: calc(100% / 3) calc(100% / 3); }
+.crop-frame.active .crop-grid { opacity: 1; }
 .crop-bottom { flex: none; width: min(100%, 420px); margin: 0 auto; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; align-items: center; background: linear-gradient(to top, rgba(0,0,0,.55), transparent); }
 .crop-bottom .hint { color: rgba(255,255,255,.75); margin: 0; text-align: center; }
-.crop-zoomrow { display: flex; align-items: center; gap: 10px; width: 100%; color: rgba(255,255,255,.75); font-size: 20px; }
-.crop-zoom { flex: 1; accent-color: #fff; }
 .crop-actions { display: flex; gap: 10px; width: 100%; }
 .crop-actions .btn { flex: 1; white-space: nowrap; padding-inline: 12px; }
 .crop-actions .btn.line { border-color: rgba(255,255,255,.3); color: #fff; }
