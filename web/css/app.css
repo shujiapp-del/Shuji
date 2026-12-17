@@ -2810,6 +2810,16 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
    pidió explícitamente "serio y moderno", no un cartel de color a todo ancho. Sigue siendo
    personalizable (color/foto/vídeo/efecto); solo ocupa mucho menos sitio. */
 .pplate > .cover { height: 84px; border-radius: 16px; }
+/* En el perfil real (no en la vista previa de "Editar perfil"), el relleno de color por defecto
+ * (ninguna foto ni vídeo propios) deja de pintarse — se pidió varias veces, y la referencia que
+ * se pasó no tiene portada de color en absoluto. Una foto, un vídeo o una portada animada (las de
+ * Premium) sí se siguen viendo normal: eso es contenido de verdad, no un relleno. */
+.pplate.bare > .cover:not(.cover-photo):not(.cover-video) { height: 48px; background: transparent !important; }
+.pplate.bare > .cover:not(.cover-photo):not(.cover-video) > * { display: none; }
+.pplate.bare .ph-menu { top: 4px; background: transparent; backdrop-filter: none; color: var(--muted); }
+.pplate.bare .ph-menu:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.pplate.bare > .cover.cover-photo, .pplate.bare > .cover.cover-video { height: 84px; }
+.pplate.bare > .cover.cover-photo ~ .ph-menu, .pplate.bare > .cover.cover-video ~ .ph-menu { top: 18px; background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
 /* la cabecera: foto y nombre forman un bloque (la foto a la izquierda, montada sobre el borde de
    la portada; el nombre a su lado, siempre por debajo de la portada); el resto, a todo lo ancho */
 .profile-head:not(.ginfo-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: end; padding: 0 16px; margin-top: -26px; }

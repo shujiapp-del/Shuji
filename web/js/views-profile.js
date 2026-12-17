@@ -41,8 +41,15 @@ function styledCover(user) {
   return el;
 }
 
-/** La placa: la portada enmarcada (con el corte grande del shuriken arriba a la derecha). */
-const plate = (coverEl, extra) => h('div', { class: 'pplate' }, coverEl, extra);
+/** La placa: la portada enmarcada (con el corte grande del shuriken arriba a la derecha).
+ * `bare`: en el perfil real (no en la vista previa del editor), una portada sin foto ni vídeo
+ * propios —el degradado genérico de color— no se pinta: se pidió varias veces que "los colores"
+ * dejaran de ser lo primero que se ve, y la referencia que se pasó (perfil real de Instagram) no
+ * tiene portada de color en absoluto, solo la foto y las estadísticas desde arriba. La portada
+ * sigue existiendo como función (se ve y se elige en Editar perfil, y una foto o vídeo SUBIDO por
+ * la persona sí se sigue mostrando ahí) — solo el relleno de color por defecto, que nadie pidió
+ * ver, deja de pintarse en la pantalla real. */
+const plate = (coverEl, extra, bare) => h('div', { class: `pplate${bare ? ' bare' : ''}` }, coverEl, extra);
 
 // Emoji por efecto, para que el selector (y esta hoja) se lean de un vistazo en vez de solo texto.
 const EFFECT_EMOJI = { none: '✦', sparkles: '✨', hearts: '💗', snow: '❄️', confetti: '🎉', bubbles: '🫧', rain: '🌧️', leaves: '🍂', stars: '⭐', music: '🎵', fireflies: '✨', embers: '🔥', galaxy: '🌌', sakura: '🌸', aurora: '🌈', butterflies: '🦋', clovers: '🍀', paws: '🐾', ghosts: '👻', bats: '🦇', fireworks: '🎆', lightning: '⛈️', matrix: '💻', diamonds: '💎', shuriken: '🗡️', fire: '🔥', rockets: '🚀', planets: '🪐' };
@@ -208,7 +215,7 @@ export async function profileView(root, username) {
   // antes de que exista todavía (primer pintado) simplemente no se muestra nada en su lugar.
   let menuBtn = null;
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user), menuBtn), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }, social.stats));
+    head.replaceChildren(plate(styledCover(user), menuBtn, true), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
