@@ -17,17 +17,19 @@ import { highlightsRow } from './views-stories.js';
 import { openExternal } from './views-links.js';
 
 // Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
-// persona) — ahora cada opción es una pareja pensada (un tono de fondo, más oscuro y con cuerpo,
-// + un tono vivo que lo acompaña), al estilo de los degradados de historia de Instagram. `c` es el
-// principal (también tiñe el nombre, el aro del avatar, etc.) y `c2` el secundario, solo de la portada.
+// persona), y luego un dúo vivo (violeta) de entrada que seguía sin convencer ("los colores la
+// cagan mucho"). Ahora el que se ve al entrar es "Grafito": un gris que casi se funde con el fondo
+// — normal, discreto, no un cartel — y los colores con más carácter quedan como opción, para quien
+// sí quiera destacar, no como algo que se le impone a todo el mundo. `c` es el principal (también
+// tiñe el nombre, el aro del avatar, etc.) y `c2` el secundario, solo de la portada.
 const COVER_DUOS = [
-  { name: 'Violeta', c: '#8F7BF6', c2: '#2B2250' },
+  { name: 'Grafito', c: '#9AA3C4', c2: '#17151F' },
   { name: 'Medianoche', c: '#5B6EF0', c2: '#161A3D' },
+  { name: 'Violeta', c: '#8F7BF6', c2: '#2B2250' },
   { name: 'Atardecer', c: '#FF8A5C', c2: '#4A1E3A' },
   { name: 'Coral', c: '#FF6F91', c2: '#3A1530' },
   { name: 'Esmeralda', c: '#2FD9A8', c2: '#0E2E2A' },
   { name: 'Cian', c: '#4FD1FF', c2: '#132B3D' },
-  { name: 'Grafito', c: '#9AA3C4', c2: '#17151F' },
   { name: 'Dorado', c: '#FFC83D', c2: '#3A2A10' },
 ];
 

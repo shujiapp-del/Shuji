@@ -149,12 +149,14 @@ svg.icon { flex: none; }
 .nav a[aria-current="page"] .nicon { background: var(--accent-soft); }
 .nav a[aria-current="page"] .nicon .icon { transform: translateY(-1px) scale(1.06); }
 .nav .count { position: absolute; top: 4px; left: calc(50% + 6px); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: var(--bg); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-/* "+" de crear/publicar en la propia barra (como Instagram/TikTok): antes la única puerta de
- * entrada era un botón dentro del perfil vacío, que nadie asociaba con "publicar". */
-.nav a.nav-cta { flex: 1; min-height: 52px; display: flex; align-items: center; justify-content: center; }
-.nav-cta-ic { width: 42px; height: 32px; border-radius: 12px; background: var(--accent-deep); color: #fff; display: flex; align-items: center; justify-content: center; transition: background .2s, transform .12s; }
-.nav-cta:active .nav-cta-ic { transform: scale(.9); }
-.nav-cta:hover .nav-cta-ic { background: color-mix(in srgb, var(--accent-deep) 86%, #000); }
+/* Botón flotante de publicar: aparte de la barra (la barra ya tiene sus cinco pestañas con su
+ * propio ritmo; meter un sexto icono ahí la apretaba y "dañaba el diseño"). Flota encima de todo,
+ * siempre en el mismo sitio, sin competir por espacio con nada. */
+.create-fab { position: absolute; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; border-radius: 26px; background: var(--accent-deep); color: #fff; display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-brand, 0 8px 20px rgba(0,0,0,.3)); z-index: 5; transition: background .2s, transform .12s; }
+.create-fab:hover { background: color-mix(in srgb, var(--accent-deep) 86%, #000); }
+.create-fab:active { transform: scale(.92); }
+.shell.no-nav .create-fab, .create-fab.is-hidden { display: none; }
+@media (min-width: 900px) { .create-fab { bottom: 20px; right: 20px; } }
 .shell.no-nav .nav { display: none; }
 
 /* ---------- botones y campos ---------- */

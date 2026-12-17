@@ -172,7 +172,7 @@ export function openDb(path: string): Database {
       bio TEXT NOT NULL DEFAULT '',
       frame TEXT NOT NULL DEFAULT 'ring',
       cover_style TEXT NOT NULL DEFAULT 'aurora',
-      cover_color TEXT NOT NULL DEFAULT '#8F7BF6',
+      cover_color TEXT NOT NULL DEFAULT '#9AA3C4',
       created_at INTEGER NOT NULL,
       last_seen INTEGER,
       show_online INTEGER NOT NULL DEFAULT 1,
@@ -359,7 +359,7 @@ export function openDb(path: string): Database {
   // Segundo color de la portada: antes cada portada tenía un solo color plano; ahora es un dúo
   // (principal + secundario) para que se vea con más carácter. Bases viejas quedan con el dúo
   // "Violeta" (el morado de marca + su sombra), que es también el nuevo valor por defecto.
-  if (!cols.includes("cover_color2")) db.exec("ALTER TABLE users ADD COLUMN cover_color2 TEXT NOT NULL DEFAULT '#4C3B91'");
+  if (!cols.includes("cover_color2")) db.exec("ALTER TABLE users ADD COLUMN cover_color2 TEXT NOT NULL DEFAULT '#17151F'");
   // "Entregado": un tercer estado entre "Enviado" y "Visto", para bases creadas antes de que existiera.
   const msgCols = (db.query("PRAGMA table_info(messages)").all() as Row[]).map((c) => c.name);
   if (!msgCols.includes("delivered_at")) db.exec("ALTER TABLE messages ADD COLUMN delivered_at INTEGER");
@@ -626,7 +626,7 @@ export function createApp(opts: AppOptions) {
       tier: premiumTier(u),
       frame: frameInfo.id,
       frameImage: frameInfo.image,
-      cover: full ? coverOf(u) : { style: "aurora", color: "#8F7BF6", color2: "#4C3B91" },
+      cover: full ? coverOf(u) : { style: "aurora", color: "#9AA3C4", color2: "#17151F" },
       photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
       ...(full ? profileDecor(u) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
       limited: !full,
@@ -867,9 +867,12 @@ export function createApp(opts: AppOptions) {
     // creada por `ensureOfficialAccount` antes de que nadie se registre; si se contara, nunca
     // habría un "primer" registro real y nadie llegaría a ser administradora sola).
     const isFirst = (db.query("SELECT COUNT(*) AS n FROM users WHERE username != 'shuji'").get() as Row).n === 0;
+    // cover_color/cover_color2 se ponen explícitos (no basta con el DEFAULT de la columna: en una
+    // base ya migrada, ALTER TABLE no cambia el default de una columna que ya existía — cambiar el
+    // DEFAULT en el CREATE TABLE del código no mueve nada en una base real que ya pasó por ahí).
     const info = db
-      .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(username, name, hash, Date.now(), Date.now(), isFirst ? 1 : 0, birthDate);
+      .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date, cover_color, cover_color2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(username, name, hash, Date.now(), Date.now(), isFirst ? 1 : 0, birthDate, "#9AA3C4", "#17151F");
     const user = userById(Number(info.lastInsertRowid))!;
     return json({ user: selfUser(user) }, 201, { "Set-Cookie": createSession(user.id, isSecure(req)) });
   });

@@ -85,14 +85,10 @@ window.addEventListener('unhandledrejection', (e) => unexpected(e.reason, 'prome
 window.addEventListener('offline', () => showNet(false));
 window.addEventListener('online', () => showNet(true));
 
-// "crear" (antes solo alcanzable desde el botón vacío de "Publicar" en el propio perfil, que nadie
-// encontraba) ahora vive en la barra, como el "+" de Instagram/TikTok: no es una pestaña que se
-// quede marcada como activa, así que no lleva label ni cuenta, solo el botón redondo relleno.
 const TABS = [
   { id: 'inicio', label: 'Inicio', href: '#/inicio', icon: 'home' },
   { id: 'chats', label: 'Chats', href: '#/', icon: 'chat' },
   { id: 'grupos', label: 'Grupos', href: '#/grupos', icon: 'group' },
-  { id: 'crear', label: 'Publicar', href: '#/crear', icon: 'plus', special: true },
   { id: 'buscar', label: 'Buscar', href: '#/buscar', icon: 'search' },
   { id: 'perfil', label: 'Perfil', href: '#/perfil', icon: 'user' },
 ];
@@ -100,12 +96,16 @@ const TABS = [
 function paintNav(active) {
   nav.replaceChildren(
     ...TABS.map((t) => {
-      if (t.special) return h('a', { class: 'nav-cta', href: t.href, 'aria-label': t.label }, h('span', { class: 'nav-cta-ic' }, icon(t.icon, 22)));
       const count = t.id === 'chats' ? unreadTotal() : t.id === 'grupos' ? unreadGroups() : 0;
       return h('a', { href: t.href, 'aria-current': t.id === active ? 'page' : null }, h('span', { class: 'nicon' }, icon(t.icon)), t.label, count > 0 && h('span', { class: 'count', 'aria-label': `${count} sin leer` }, count > 99 ? '99+' : count));
     }),
   );
 }
+
+// Botón de publicar: se probó como sexta pestaña dentro de la barra y "dañaba el diseño" (seis
+// iconos apretados) — ahora es un botón flotante aparte, de modo que se ve (siempre encima de
+// todo) sin apretar ni competir con las cinco pestañas reales.
+const createFab = h('a', { class: 'create-fab', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 24));
 
 // Cada ruta dice qué pestaña resalta y si lleva la barra inferior.
 function resolve(hash) {
@@ -190,6 +190,9 @@ async function render() {
   syncSide(wide && route.tab === 'chats' && !route.guest);
   currentTab = route.tab;
   paintNav(currentTab);
+  // En Inicio ya hay un "+" propio en la cabecera del feed — mostrar también el flotante ahí
+  // sería redundante (dos sitios para lo mismo, uno al lado del otro sin necesidad).
+  createFab.classList.toggle('is-hidden', currentTab === 'inicio');
   document.title = 'Shuji';
 
   let result;
@@ -212,7 +215,7 @@ async function render() {
 }
 
 function start() {
-  shell.append(netbar, nav);
+  shell.append(netbar, createFab, nav);
   app.replaceChildren(shell);
   window.addEventListener('hashchange', render);
   wideQuery.addEventListener('change', render);
