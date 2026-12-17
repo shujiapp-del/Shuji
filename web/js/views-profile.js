@@ -350,9 +350,12 @@ export async function profileView(root, username) {
   // aparte — el perfil en sí queda corto, y lo que de verdad importa (logros, publicaciones) se ve
   // enseguida. Mismo componente de fila (navRow) de siempre, solo que dentro de una hoja.
   const settingsList = [
-    self && navRow('sparkle', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
+    // 'sparkle' (muchos trazos finos en forma de estrella de 8 puntas) se veía como una mancha
+    // borrosa dentro del círculo pequeño del icono — todos los demás iconos de esta lista son
+    // formas sólidas y simples a propósito. Cambiados a iconos con el mismo trazo limpio.
+    self && navRow('clock', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
     self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
-    self && navRow('sparkle', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
+    self && navRow('boost', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
     self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
     self && archiveRow(),
     self && anonRow(),
@@ -856,7 +859,7 @@ export function editView(root) {
       settingRow('image', 'Foto de perfil', store.me.photo ? 'Puesta' : 'Sin foto', openPhotoSheet),
       settingRow('user', 'Nombre y biografía', draft.name || store.me.username, openNameSheet),
       settingRow('compass', 'Tipo de cuenta', draft.accountType === 'business' ? '💼 Negocio' : 'Personal', openAccountTypeSheet),
-      settingRow('sparkle', 'Propósito de tu cuenta', purposeLabel, openPurposeSheet),
+      settingRow('flag', 'Propósito de tu cuenta', purposeLabel, openPurposeSheet),
       settingRow('theme', 'Temática', themeLabel, openThemeSheet),
       settingRow('cover', 'Portada', coverLabel, openCoverSheet),
       settingRow('frame', 'Marco de la foto', frameLabel, openFrameSheet),

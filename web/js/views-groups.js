@@ -2015,7 +2015,7 @@ export async function groupInfoView(root, id) {
     rows.push(settingRow('bell', 'Notificaciones', group.muted ? 'Silenciadas' : 'Activadas', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(!group.muted), 'aria-label': 'Notificaciones de este grupo', onClick: toggleMuted }, h('i')) }));
     if (isOwner()) rows.push(settingRow('edit', 'Editar grupo', 'Nombre, icono, color y portada', { onClick: editGroup }));
     if (group.verified && isOwner()) rows.push(settingRow('compass', 'Aparecer en Comunidades', 'Cualquiera podrá entrar sin código', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(group.discoverable), 'aria-label': 'Aparecer en Comunidades', onClick: toggleListed }, h('i')) }));
-    if (isOwner()) rows.push(settingRow('sparkle', 'Promoción', group.sponsored ? 'Activa: sale como «Patrocinado» en Comunidades' : 'Sale antes, marcado como patrocinado', { onClick: openPromotionSheet }));
+    if (isOwner()) rows.push(settingRow('boost', 'Promoción', group.sponsored ? 'Activa: sale como «Patrocinado» en Comunidades' : 'Sale antes, marcado como patrocinado', { onClick: openPromotionSheet }));
     if (hasPerm('fx')) rows.push(settingRow('star', 'Animaciones del grupo', `Unirse: ${fxName('join')} · Salir: ${fxName('leave')}${group.fx.welcome ? ` · Bienvenida: «${group.fx.welcome}»` : ''}`, { onClick: openFxForm }));
     if (hasPerm('fx')) rows.push(settingRow('image', 'Fondo del chat', 'Animado, o tu propia imagen o vídeo', { onClick: () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} }) }));
     if (!rows.length) return [];
