@@ -803,7 +803,6 @@ describe("grupos", () => {
     const g = r.body.group;
     expect(g).toMatchObject({ name: "Club de música", icon: "🎵", color: "#FF7A00", role: "owner", members: 1 });
     expect(g.code).toMatch(/^[A-Z2-9]{8}$/);
-    expect(g.level.level).toBe(1);
     const list = await a.call("GET", "/api/groups");
     expect(list.body.groups.map((x: any) => x.id)).toContain(g.id);
     const det = await a.call("GET", `/api/groups/${g.id}`);
@@ -851,28 +850,28 @@ describe("grupos", () => {
     expect((await b.call("GET", `/api/groups/${g.id}/messages`)).body.messages.filter((m: any) => m.kind === "text")).toHaveLength(2);
   });
 
-  test("niveles: el miembro y el grupo suben, y la portada se desbloquea por nivel", async () => {
+  // 16-dic: se quitó el sistema de niveles de grupo entero (la persona pidió quitarlo, "no sirven
+  // para nada útil") — ya no hay XP ni subida de nivel, ni de grupo ni de cada miembro; las portadas
+  // de catálogo están libres desde el principio (ver el test de portadas, más abajo) y la insignia
+  // "Estrella" (que dependía del nivel) se quitó del todo.
+  test("sin niveles: enviar mensajes no genera levelUp ni avisos de subida de nivel", async () => {
     const a = await register("gr.h");
     const b = await register("gr.i");
-    const g = (await mk(a, "Niveles")).body.group;
+    const g = (await mk(a, "Sin niveles")).body.group;
     await b.call("POST", "/api/groups/join", { code: g.code });
-    expect((await a.call("PATCH", `/api/groups/${g.id}`, { cover: "waves" })).status).toBe(403);
-    const ups: any[] = [];
-    for (let i = 1; i <= 20; i++) ups.push((await say(a, g.id, `mensaje ${i}`)).body.levelUp);
-    expect(ups[9]).toEqual({ member: 2, group: null });
-    expect(ups.filter((u) => u.member).length).toBe(1); // con 20 puntos sigue en el nivel 2 (el 3 pide 40)
-    expect((await a.call("GET", `/api/groups/${g.id}`)).body.group.level.xp).toBe(20);
-    let groupUp = null;
-    for (let i = 1; i <= 20; i++) groupUp = (await say(b, g.id, `respuesta ${i}`)).body.levelUp.group ?? groupUp;
-    expect(groupUp).toBe(2);
+    for (let i = 1; i <= 20; i++) {
+      const r = await say(a, g.id, `mensaje ${i}`);
+      expect(r.body.levelUp).toBeUndefined();
+      expect(r.body.group.level).toBeUndefined();
+    }
     const det = await a.call("GET", `/api/groups/${g.id}`);
-    expect(det.body.group.level.level).toBe(2);
-    expect(det.body.members.find((m: any) => m.user.username === "gr.h").level.level).toBe(2);
-    expect((await a.call("PATCH", `/api/groups/${g.id}`, { cover: "waves", name: "Niveles II" })).status).toBe(200);
-    expect((await b.call("PATCH", `/api/groups/${g.id}`, { name: "Mío" })).status).toBe(403);
+    expect(det.body.group.level).toBeUndefined();
+    expect(det.body.group.unlock).toBeUndefined();
+    expect(det.body.members.find((m: any) => m.user.username === "gr.h").level).toBeUndefined();
+    expect(det.body.members.find((m: any) => m.user.username === "gr.h").badges).not.toContain("star");
     const kinds = (await a.call("GET", `/api/groups/${g.id}/messages?limit=100`)).body.messages.map((m: any) => m.kind);
-    expect(kinds).toContain("levelup");
-    expect(kinds).toContain("grouplevel");
+    expect(kinds).not.toContain("levelup");
+    expect(kinds).not.toContain("grouplevel");
   });
 
   test("salir: el cargo pasa al más antiguo y el último en irse cierra el grupo", async () => {
@@ -922,7 +921,7 @@ describe("grupos", () => {
     expect((await b.call("GET", `/api/groups/${g.id}`)).status).toBe(404);
   });
 
-  test("tiempo real: entrada, mensaje, salida y subida de nivel llegan por WebSocket", async () => {
+  test("tiempo real: entrada, mensaje y salida llegan por WebSocket", async () => {
     const a = await register("gr.s");
     const b = await register("gr.t");
     const g = (await mk(a, "En vivo")).body.group;
@@ -932,12 +931,11 @@ describe("grupos", () => {
     await new Promise((r) => (wsA.onopen = r as any));
     await b.call("POST", "/api/groups/join", { code: g.code });
     await say(b, g.id, "hola");
-    for (let i = 0; i < 9; i++) await say(b, g.id, `m${i}`);
     await b.call("POST", `/api/groups/${g.id}/leave`);
     await Bun.sleep(150);
     expect(events.find((e) => e.t === "group" && e.event === "join")).toMatchObject({ group: g.id, who: { username: "gr.t" } });
     expect(events.find((e) => e.t === "gmsg")).toMatchObject({ group: g.id, message: { body: "hola", mine: false } });
-    expect(events.find((e) => e.event === "levelup")).toMatchObject({ level: 2, who: { username: "gr.t" } });
+    expect(events.find((e) => e.event === "levelup")).toBeUndefined();
     expect(events.find((e) => e.event === "leave")).toMatchObject({ who: { username: "gr.t" } });
     wsA.close();
   });
@@ -1228,15 +1226,14 @@ describe("estilo del perfil: efectos, stickers y notas", () => {
     expect(upd.body.group.theme).toBe("music");
   });
 
-  test("portada de grupo: hay bastantes más que antes, y un grupo de negocio puede ponerse seria desde el nivel 1", async () => {
+  test("portada de grupo: todas las de catálogo están libres desde el principio, las de mejora no", async () => {
     const a = await register("gr.cover");
     const g = (await a.call("POST", "/api/groups", { name: "Estudio Flores", theme: "business" })).body.group;
-    const info = (await a.call("GET", `/api/groups/${g.id}`)).body.group;
-    expect(Object.keys(info.unlock).length).toBeGreaterThan(3); // antes solo había 3
-    expect(info.unlock.pro).toBe(1); // sin esperar a subir de nivel
     const upd = await a.call("PATCH", `/api/groups/${g.id}`, { cover: "pro" });
     expect(upd.status).toBe(200);
     expect(upd.body.group.cover.style).toBe("pro");
+    // ya no hay nivel que esperar: cualquier portada de catálogo, aunque antes pidiera nivel alto, está desde el día 1
+    expect((await a.call("PATCH", `/api/groups/${g.id}`, { cover: "sunset" })).status).toBe(200);
     // una portada de mejora (boost) sigue bloqueada si nadie ha impulsado el grupo
     expect((await a.call("PATCH", `/api/groups/${g.id}`, { cover: "cyber" })).status).toBe(403);
   });
@@ -1741,7 +1738,7 @@ describe("animaciones del grupo", () => {
   test("por defecto no hay ninguna puesta (las decide quien administra) y quien lo crea puede cambiarlas y poner bienvenida", async () => {
     const a = await register("gfx.a");
     const g = (await a.call("POST", "/api/groups", { name: "Fiesta" })).body.group;
-    expect(g.fx).toMatchObject({ join: "none", leave: "none", level: "none", welcome: "" });
+    expect(g.fx).toMatchObject({ join: "none", leave: "none", welcome: "" });
     expect(g.fxTier).toBe(0);
     const r = await a.call("PATCH", `/api/groups/${g.id}/fx`, { join: "hearts", leave: "wave", welcome: "¡Bienvenid@ a la fiesta!" });
     expect(r.status).toBe(200);
@@ -1758,13 +1755,13 @@ describe("animaciones del grupo", () => {
     expect((await a.call("PATCH", `/api/groups/${g.id}/fx`, { join: "fireworks", leave: "leaves" })).status).toBe(200);
     expect((await a.call("PATCH", `/api/groups/${g.id}/fx`, { join: "portal" })).status).toBe(403);
     await a.call("POST", "/api/premium/activate", { plan: "plus-month" });
-    const r = await a.call("PATCH", `/api/groups/${g.id}/fx`, { join: "portal", leave: "portal", level: "aurora" });
+    const r = await a.call("PATCH", `/api/groups/${g.id}/fx`, { join: "portal", leave: "portal" });
     expect(r.status).toBe(200);
     expect(r.body.group.fxTier).toBe(2);
     // si pierde el Plus, se muestran las básicas otra vez
     app.db.query("UPDATE users SET premium_until = ? WHERE username = ?").run(Date.now() - 1000, "gfx.b");
     const g2 = (await a.call("GET", `/api/groups/${g.id}`)).body.group;
-    expect(g2.fx).toMatchObject({ join: "confetti", leave: "dust", level: "medal" });
+    expect(g2.fx).toMatchObject({ join: "confetti", leave: "dust" });
   });
 
   test("las demás personas ven la animación elegida y los miembros normales no la cambian", async () => {

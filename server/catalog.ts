@@ -354,12 +354,6 @@ export const GROUP_FX = {
     { id: "portal", label: "Portal que se cierra", tier: 2 },
     { id: "none", label: "Sin animación", tier: 0 },
   ],
-  level: [
-    { id: "medal", label: "Medalla", tier: 0 },
-    { id: "fireworks", label: "Fuegos artificiales", tier: 1 },
-    { id: "aurora", label: "Aurora", tier: 2 },
-    { id: "none", label: "Sin animación", tier: 0 },
-  ],
 } satisfies Record<string, Item[]>;
 export type FxKind = keyof typeof GROUP_FX;
 export const WELCOME_MAX = 90;

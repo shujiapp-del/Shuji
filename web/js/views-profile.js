@@ -95,7 +95,7 @@ function purposeCard(root, user, purposes) {
   return h('div', { class: 'purpose-block' }, strip, btn);
 }
 
-const BADGE_LABELS = { pioneer: 'Pionero', voice: 'Voz del grupo', veteran: 'Veterano', star: 'Estrella' };
+const BADGE_LABELS = { pioneer: 'Pionero', voice: 'Voz del grupo', veteran: 'Veterano' };
 
 /** Vitrina de logros: junta insignias y roles de todos los grupos en un solo sitio del perfil, con hasta 6 destacados. */
 function vitrinaSection(user, self) {
@@ -234,7 +234,7 @@ export async function profileView(root, username) {
         toggle) : '');
       return;
     }
-    const rows =data.groups.map((g) => h('div', { class: 'ach-g' }, h('span', { class: 'gicon', style: { '--s': '40px', '--g': g.group.color } }, h('span', null, g.group.icon)), h('div', { class: 'body' }, h('div', { class: 'gname' }, g.group.name, verifiedMark(g.group), h('span', { class: 'lvl mini', style: { '--tier': g.group.color } }, `Nv ${g.level}`)), (g.awards.length || g.badges.length || g.role !== 'member') ? h('div', { class: 'tags' }, g.role === 'owner' && h('span', { class: 'gbadge' }, 'Creó el grupo'), g.role === 'admin' && h('span', { class: 'gbadge' }, 'Administrador'), ...g.awards.map((a) => awardChip(a)), ...g.badges.filter((b) => b !== 'founder').map((b) => h('span', { class: 'gbadge' }, BADGE_LABELS[b] ?? b))) : null)));
+    const rows =data.groups.map((g) => h('div', { class: 'ach-g' }, h('span', { class: 'gicon', style: { '--s': '40px', '--g': g.group.color } }, h('span', null, g.group.icon)), h('div', { class: 'body' }, h('div', { class: 'gname' }, g.group.name, verifiedMark(g.group)), (g.awards.length || g.badges.length || g.role !== 'member') ? h('div', { class: 'tags' }, g.role === 'owner' && h('span', { class: 'gbadge' }, 'Creó el grupo'), g.role === 'admin' && h('span', { class: 'gbadge' }, 'Administrador'), ...g.awards.map((a) => awardChip(a)), ...g.badges.filter((b) => b !== 'founder').map((b) => h('span', { class: 'gbadge' }, BADGE_LABELS[b] ?? b))) : null)));
     achBox.replaceChildren(h('div', { class: 'ach' }, header, rows.length ? rows : h('p', { class: 'hint' }, self ? 'Aún no tienes logros. Participa en grupos y la administración puede darte insignias.' : 'No hay logros en grupos que compartáis.'), self && !visible && h('p', { class: 'hint' }, 'Nadie más ve tus logros mientras estén ocultos.')));
   }
 

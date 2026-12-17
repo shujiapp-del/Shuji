@@ -4,8 +4,8 @@ import { stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
 import { sharedPostEl } from './views-feed.js';
 import { sharedStoryEl } from './views-stories.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
-import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, levelUpFx, verifiedFx } from './fx.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './views-links.js';
 import { openCropper } from './cropper.js';
@@ -26,7 +26,7 @@ const COVER_NAMES = {
 /** Qué tema desbloquea un tablón de verdad (catálogo, lanzamientos, eventos o partidos) y cómo se llama. */
 const BOARD_NAMES = { business: 'Catálogo', music: 'Lanzamientos', gaming: 'Eventos y torneos', sports: 'Partidos y eventos' };
 const BADGE_COLORS = ['#4F5DF0', '#FF7A00', '#3DDC84', '#FF5C8A', '#4FD1FF', '#B07CFF', '#F5C451'];
-const RELOAD_EVENTS = ['join', 'leave', 'kick', 'update', 'grouplevel', 'award', 'admin', 'unadmin', 'boost', 'verified', 'roles', 'channels', 'items'];
+const RELOAD_EVENTS = ['join', 'leave', 'kick', 'update', 'award', 'admin', 'unadmin', 'boost', 'verified', 'roles', 'channels', 'items'];
 const STUDY_FOCUS_MS = 25 * 60_000; // igual que server/groups.ts: solo para pintar la barra de progreso, el servidor manda la hora real
 const STUDY_BREAK_MS = 5 * 60_000;
 
@@ -110,7 +110,7 @@ const codeFrom = (text) => {
   return m ? m[m.length - 1] : '';
 };
 
-function groupForm(group, { level = 1, onSave, label }) {
+function groupForm(group, { onSave, label }) {
   const draft = { name: group?.name ?? '', description: group?.description ?? '', icon: group?.icon ?? GROUP_ICONS[0], iconImage: group?.iconImage ?? null, color: group?.color ?? COLORS[0], cover: group?.cover?.style ?? 'aurora', theme: group?.theme ?? '', iconBlob: null, coverBlob: null, coverPreviewUrl: null };
   // 15-dic: al crear un grupo nuevo, antes se veía ya puesto el globo de chat 💬 y el fondo "Aurora" como
   // si alguien los hubiera elegido — nadie los eligió, son solo el valor técnico de respaldo. Ahora, al
@@ -121,9 +121,9 @@ function groupForm(group, { level = 1, onSave, label }) {
   let showCoverPresets = !!group;
   const themes = h('div', { class: 'chips', role: 'group', 'aria-label': 'Temática del grupo' });
   let themeCovers = {};
-  const unlock = group?.unlock ?? { aurora: 1, pro: 1, graphite: 1, waves: 2, mint: 2, particles: 3, forest: 3, lavender: 4, ocean: 4, cotton: 5, sunset: 5 };
   const boostUnlock = group?.boostUnlock ?? { nebula: 1, disco: 1, cyber: 2, arena: 2, storm: 2, galaxy: 3, holo: 3, plasma: 4 };
-  const notLocked = (id) => (boostUnlock[id] !== undefined ? (group?.boost?.tier ?? 0) >= boostUnlock[id] : level >= (unlock[id] ?? 999));
+  // Las portadas de catálogo están libres desde el principio; solo las de mejora (boost) siguen con llave.
+  const notLocked = (id) => (boostUnlock[id] !== undefined ? (group?.boost?.tier ?? 0) >= boostUnlock[id] : true);
   const boardHint = h('p', { class: 'hint', style: { 'margin-top': '6px' } });
   const paintBoardHint = () => {
     const name = BOARD_NAMES[draft.theme];
@@ -323,15 +323,16 @@ function groupForm(group, { level = 1, onSave, label }) {
     const ids = Object.keys(COVER_NAMES).sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
     const makeChip = (id) => {
       const byBoost = boostUnlock[id] !== undefined;
-      const locked = byBoost ? (group?.boost?.tier ?? 0) < boostUnlock[id] : level < unlock[id];
-      const label = !locked ? COVER_NAMES[id] : byBoost ? `${COVER_NAMES[id]} · Mejora ${boostUnlock[id]}` : `${COVER_NAMES[id]} · Nv ${unlock[id]}`;
+      const locked = byBoost && (group?.boost?.tier ?? 0) < boostUnlock[id];
+      const label = !locked ? COVER_NAMES[id] : `${COVER_NAMES[id]} · Mejora ${boostUnlock[id]}`;
       return { locked, el: h('button', { class: 'chip', type: 'button', disabled: locked && draft.cover !== id ? true : null, 'aria-pressed': String(draft.cover === id), onClick: () => { draft.cover = id; paintChoices(); } }, label) };
     };
     const chips = ids.map(makeChip);
     const lockedCount = chips.filter((c) => c.locked).length;
-    // Mostrar de entrada las ~17 portadas, la mayoría bloqueadas, abruma al crear un grupo (igual que pasaba
-    // en el selector del perfil) — por defecto solo se ven las que ya se pueden usar; el resto, que es lo que
-    // se va desbloqueando subiendo de nivel, queda a un toque de distancia en vez de en la cara desde el día 1.
+    // Mostrar de entrada las ~17 portadas, la mayoría bloqueadas con la mejora de la comunidad, abruma
+    // al crear un grupo (igual que pasaba en el selector del perfil) — por defecto solo se ven las que
+    // ya se pueden usar; las de mejora, que es lo que se va desbloqueando con el impulso de la gente,
+    // quedan a un toque de distancia en vez de en la cara desde el día 1.
     moreCoversBtn.hidden = !showCoverPresets || !lockedCount;
     moreCoversBtn.textContent = showLockedCovers ? 'Ocultar las que faltan por desbloquear' : `Ver ${lockedCount} más por desbloquear`;
     moreCoversBtn.onclick = () => { showLockedCovers = !showLockedCovers; paintChoices(); };
@@ -372,7 +373,6 @@ function groupForm(group, { level = 1, onSave, label }) {
     h('div', { class: 'chips', style: { 'margin-top': '8px' } }, toggleCoverPresetsBtn),
     covers,
     moreCoversBtn,
-    level < 3 && h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'El grupo sube de nivel con la actividad de todos. Cada nivel desbloquea portadas nuevas.'),
     error,
     h('div', { style: { 'margin-top': '16px' } }, save),
   );
@@ -439,7 +439,7 @@ export async function groupsView(root) {
   const paint = () => {
     list.replaceChildren();
     if (store.groups.length === 0) {
-      list.append(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Aún no estás en ningún grupo'), h('p', null, 'Crea uno para tus amigos o entra con un código de invitación. Los grupos suben de nivel con la actividad de todos.'), h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => openCreateSheet(root) }, icon('plus', 18), 'Crear un grupo'), h('button', { class: 'btn line', type: 'button', onClick: () => openJoinSheet(root) }, 'Tengo un código'), h('a', { class: 'btn plain', href: '#/comunidades' }, icon('compass', 18), 'Ver comunidades'))));
+      list.append(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Aún no estás en ningún grupo'), h('p', null, 'Crea uno para tus amigos o entra con un código de invitación.'), h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => openCreateSheet(root) }, icon('plus', 18), 'Crear un grupo'), h('button', { class: 'btn line', type: 'button', onClick: () => openJoinSheet(root) }, 'Tengo un código'), h('a', { class: 'btn plain', href: '#/comunidades' }, icon('compass', 18), 'Ver comunidades'))));
       return;
     }
     for (const g of store.groups) {
@@ -449,8 +449,7 @@ export async function groupsView(root) {
           'a',
           { class: `row chat-row${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color } },
           groupIcon(g, 52),
-          // el nivel solo cuando dice algo: "Nv 1" en todos los grupos nuevos era ruido repetido
-          h('div', { class: 'body' }, h('div', { class: 'name' }, g.name, verifiedMark(g), g.level.level > 1 && h('span', { class: 'lvl mini', style: { '--tier': g.color } }, `Nv ${g.level.level}`)), h('div', { class: `sub${g.unread ? ' strong' : ''}` }, last)),
+          h('div', { class: 'body' }, h('div', { class: 'name' }, g.name, verifiedMark(g)), h('div', { class: `sub${g.unread ? ' strong' : ''}` }, last)),
           h('div', { class: 'meta' }, g.last && h('span', null, shortTime(g.last.at)), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
         ),
       );
@@ -529,7 +528,7 @@ export async function joinView(root, code) {
       'div',
       { class: 'invite', style: { '--g': group.color } },
       cover(group.cover),
-      h('div', { class: 'invite-body' }, h('div', { class: 'invite-icon' }, groupIcon(group, 84)), h('h2', null, group.name), group.description && h('p', { class: 'desc' }, group.description), h('div', { class: 'invite-meta' }, h('span', { class: 'pill' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`), levelPill(group.level)), error, btn),
+      h('div', { class: 'invite-body' }, h('div', { class: 'invite-icon' }, groupIcon(group, 84)), h('h2', null, group.name), group.description && h('p', { class: 'desc' }, group.description), h('div', { class: 'invite-meta' }, h('span', { class: 'pill' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`)), error, btn),
     ),
   );
 }
@@ -540,8 +539,6 @@ const SYSTEM_TEXT = {
   join: (m) => (m.mine ? ['Te has unido al grupo'] : [h('b', null, m.sender.name), ' se ha unido']),
   leave: (m) => (m.mine ? ['Has salido del grupo'] : [h('b', null, m.sender.name), ' salió del grupo']),
   kick: (m) => [h('b', null, m.sender.name), ' fue expulsado'],
-  levelup: (m) => [h('b', null, m.sender.name), ` subió al nivel ${m.body}`],
-  grouplevel: (m) => [`El grupo sube al nivel ${m.body}`],
   admin: (m) => [h('b', null, m.sender.name), ' ahora es administrador'],
   unadmin: (m) => [h('b', null, m.sender.name), ' ya no es administrador'],
   award: (m) => {
@@ -551,7 +548,7 @@ const SYSTEM_TEXT = {
   boost: (m) => [h('b', null, m.sender.name), Number(m.body) > 0 ? ` mejoró la comunidad · Mejora ${m.body}` : ' mejoró la comunidad'],
   verified: () => ['La comunidad ya es verificada ✓'],
 };
-const SYSTEM_DOT = { create: '✦', join: '+', leave: '–', kick: '×', levelup: '↑', grouplevel: '★', admin: '◆', unadmin: '◇', award: '✦', boost: '▲', verified: '✓' };
+const SYSTEM_DOT = { create: '✦', join: '+', leave: '–', kick: '×', admin: '◆', unadmin: '◇', award: '✦', boost: '▲', verified: '✓' };
 function parseAward(body) {
   try {
     const b = JSON.parse(body);
@@ -588,7 +585,7 @@ async function openGroupMiniProfile(root, username, members = []) {
     let u = m?.user;
     if (!u) {
       try { ({ user: u } = await api('GET', `/api/users/${encodeURIComponent(username)}`)); } catch { return; }
-      m = { user: u, roles: [], level: u.level ?? { level: 1 }, role: 'member', badges: [], awards: [] };
+      m = { user: u, roles: [], role: 'member', badges: [], awards: [] };
     }
     const topRole = m.roles?.[0] ?? null;
     const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
@@ -598,7 +595,6 @@ async function openGroupMiniProfile(root, username, members = []) {
         h('h3', { class: 'mini-name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null)))),
       h('div', { class: 'mini-handle' }, `@${u.username}`),
       u.bio && h('p', { class: 'mini-bio' }, u.bio),
-      h('div', { class: 'mini-row' }, levelPill(m.level ?? { level: 1 }, 'Nivel')),
       // Si no hay cargo de dueño/admin, el primer rol ya se ve como etiqueta junto al nombre —
       // aquí solo se listan los roles extra, para no repetir la misma pastilla dos veces.
       (() => {
@@ -775,7 +771,6 @@ export async function groupChatView(root, id) {
   }
 
   const headSub = h('span', { class: 'gsub' });
-  const barEl = h('div', { class: 'barwrap' });
   const headTitle = h('b');
   const headIcon = h('span', { class: 'hi' });
   const pinCountEl = h('span', { class: 'pin-count' });
@@ -790,16 +785,12 @@ export async function groupChatView(root, id) {
     const ch = channels.find((c) => c.id === currentChannel);
     const where = !ch ? '' : ch.kind === 'voice' ? `Voz · ${ch.name}` : ch.kind === 'forum' ? `Foro · ${ch.name}` : `#${ch.name}`;
     headSub.textContent = `${where ? `${where} · ` : ''}${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`;
-    headSub.title = `Nivel ${group.level.level}`;
   };
   const paintHead = () => {
     root.style.setProperty('--g', group.color);
     headIcon.replaceChildren(groupIcon(group, 40));
     headTitle.replaceChildren(group.name, verifiedMark(group));
     paintHeadSub();
-    const bar = levelBar(group.level);
-    bar.classList.add('g');
-    barEl.replaceChildren(bar);
   };
 
   let bg = null;
@@ -1407,8 +1398,7 @@ export async function groupChatView(root, id) {
       h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Canales del grupo', onClick: toggleSide }, icon('list', 20)),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
       pinBtn,
-      h('a', { class: 'icon-btn', href: `#/grupo/${id}/info`, 'aria-label': 'Información del grupo' }, icon('info')),
-      barEl),
+      h('a', { class: 'icon-btn', href: `#/grupo/${id}/info`, 'aria-label': 'Información del grupo' }, icon('info'))),
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
@@ -1439,8 +1429,6 @@ export async function groupChatView(root, id) {
     if (more) list.append(h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores'));
     let lastDay = '';
     let before = null;
-    const levels = new Map(); // el nivel que se enseña es el más reciente de cada persona
-    for (const m of messages) if (m.kind === 'text') levels.set(m.sender.username, m.sender.level);
     const animFrom = seenLen === null || mode === 'older' ? messages.length : seenLen;
     seenLen = messages.length;
     for (const [idx, m] of messages.entries()) {
@@ -1463,7 +1451,7 @@ export async function groupChatView(root, id) {
         'div',
         { class: `gm${cont ? ' cont' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}` },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
-        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), (() => { const lvl = levels.get(m.sender.username) ?? m.sender.level; return lvl > 1 && h('span', { class: 'lvl mini', style: { '--tier': group.color } }, `Nv ${lvl}`); })(), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))), h('div', { class: 'gm-text' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))),
+        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))), h('div', { class: 'gm-text' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))),
       );
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
       const canDelete = m.mine || myPerms.has('messages');
@@ -1640,7 +1628,7 @@ export async function groupChatView(root, id) {
       autoGrow();
       closeMention();
     }
-    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body, at: Date.now(), pending: true, sender: { username: store.me.username, name: store.me.name, photo: store.me.photo, level: 1 } };
+    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body, at: Date.now(), pending: true, sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
     messages.push(temp);
     paint('bottom');
     try {
@@ -1650,7 +1638,6 @@ export async function groupChatView(root, id) {
       else messages[i] = res.message;
       group = res.group;
       paintHead();
-      if (res.levelUp?.member) levelUpFx({ title: `¡Subiste al nivel ${res.levelUp.member}!`, subtitle: `en ${group.name}`, level: res.levelUp.member, color: group.color, style: group.fx?.level });
     } catch (err) {
       messages.splice(messages.indexOf(temp), 1);
       if (typed) {
@@ -1865,7 +1852,7 @@ export async function groupInfoView(root, id) {
   // subir de nivel — nadie podía cambiarlas de verdad, ni se disparaba ninguna animación al unirse
   // o salir de un grupo, solo una línea de texto en el chat. Ahora las tres se eligen aquí y las
   // tres se ven de verdad (ver `addMessage`, más arriba en este archivo).
-  const FX_TITLES = { join: 'Cuando alguien se une', leave: 'Cuando alguien se va', level: 'Cuando el grupo sube de nivel' };
+  const FX_TITLES = { join: 'Cuando alguien se une', leave: 'Cuando alguien se va' };
   const badgeInfo = Object.fromEntries(data.badges.map((b) => [b.id, b]));
   const body = h('div');
   const isOwner = () => group.role === 'owner';
@@ -2029,7 +2016,7 @@ export async function groupInfoView(root, id) {
     if (isOwner()) rows.push(settingRow('edit', 'Editar grupo', 'Nombre, icono, color y portada', { onClick: editGroup }));
     if (group.verified && isOwner()) rows.push(settingRow('compass', 'Aparecer en Comunidades', 'Cualquiera podrá entrar sin código', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(group.discoverable), 'aria-label': 'Aparecer en Comunidades', onClick: toggleListed }, h('i')) }));
     if (isOwner()) rows.push(settingRow('sparkle', 'Promoción', group.sponsored ? 'Activa: sale como «Patrocinado» en Comunidades' : 'Sale antes, marcado como patrocinado', { onClick: openPromotionSheet }));
-    if (hasPerm('fx')) rows.push(settingRow('star', 'Animaciones del grupo', `Unirse: ${fxName('join')} · Salir: ${fxName('leave')} · Nivel: ${fxName('level')}${group.fx.welcome ? ` · Bienvenida: «${group.fx.welcome}»` : ''}`, { onClick: openFxForm }));
+    if (hasPerm('fx')) rows.push(settingRow('star', 'Animaciones del grupo', `Unirse: ${fxName('join')} · Salir: ${fxName('leave')}${group.fx.welcome ? ` · Bienvenida: «${group.fx.welcome}»` : ''}`, { onClick: openFxForm }));
     if (hasPerm('fx')) rows.push(settingRow('image', 'Fondo del chat', 'Animado, o tu propia imagen o vídeo', { onClick: () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} }) }));
     if (!rows.length) return [];
     return [h('div', { class: 'section-label ginfo-label' }, 'Ajustes del grupo'), h('div', { class: 'gsettings' }, ...rows)];
@@ -2037,7 +2024,6 @@ export async function groupInfoView(root, id) {
 
   function paint() {
     root.style.setProperty('--g', group.color);
-    const next = Object.entries(group.unlock).filter(([, lv]) => lv > group.level.level).sort((a, b) => a[1] - b[1])[0];
     body.replaceChildren(
       cover(group.cover),
       h('div', { class: 'profile-head ginfo-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 92)), h('h2', { class: 'name' }, group.name, verifiedMark(group)), group.description && h('p', { class: 'desc' }, group.description)),
@@ -2045,7 +2031,6 @@ export async function groupInfoView(root, id) {
         // invitar va primero: es lo que más usa cualquier miembro
         h('div', { class: 'gcard' }, gcardHead('link', h('b', null, 'Invitar')), h('div', { class: 'code-box' }, h('span', { class: 'code' }, group.code.replace(/^(.{4})(.{4})$/, '$1 $2'))), h('div', { class: 'invite-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => copy(group.code, 'Código copiado') }, icon('copy', 18), 'Copiar código'), h('button', { class: 'btn line', type: 'button', onClick: () => copy(`${location.origin}/#/grupos/unirse/${group.code}`, 'Enlace copiado') }, icon('link', 18), 'Copiar enlace')), isOwner() && h('button', { class: 'btn plain', type: 'button', onClick: resetCode }, 'Generar un código nuevo')),
         boardCard(),
-        h('div', { class: 'gcard' }, h('div', { class: 'gcard-row' }, gcardHead('star', levelPill(group.level, 'Nivel')), h('span', { class: 'muted' }, `${group.level.xp} puntos`)), (() => { const b = levelBar(group.level); b.classList.add('g'); return b; })(), h('p', { class: 'hint' }, next ? `Con ${group.level.to - group.level.xp} puntos más, el grupo sube al nivel ${group.level.level + 1}. Próximo desbloqueo: portada ${COVER_NAMES[next[0]]} (nivel ${next[1]}).` : `Con ${group.level.to - group.level.xp} puntos más, el grupo sube al nivel ${group.level.level + 1}. Ya están desbloqueadas todas las portadas.`)),
         !group.verified && h('div', { class: 'gcard' }, h('div', { class: 'gcard-row' }, gcardHead('shield', h('b', null, 'Comunidad verificada')), h('span', { class: 'muted' }, `${group.members} / ${group.verifyAt}`)), h('div', { class: 'bar g' }, h('i', { style: { width: `${Math.min(100, Math.round((group.members / group.verifyAt) * 100))}%` } })), h('p', { class: 'hint' }, `Al llegar a ${group.verifyAt} personas el grupo se verifica ✓ y puede aparecer en Comunidades.`)),
         boostCard(),
         ...settingsList(),
@@ -2150,7 +2135,7 @@ export async function groupInfoView(root, id) {
         h('div', { class: 'name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null))),
         // El primer rol (el que manda en el color) ya se ve junto al nombre como etiqueta — aquí solo
         // se listan los roles extra, para no repetir la misma pastilla dos veces en la misma fila.
-        h('div', { class: 'badges' }, levelPill(m.level), ...(m.roles ?? []).slice(1).map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name)), ...m.badges.map((b) => h('span', { class: 'gbadge', title: badgeInfo[b]?.hint }, badgeInfo[b]?.label ?? b)), ...m.awards.map((a) => awardChip(a)), m.achievementsHidden && h('span', { class: 'lock-note' }, icon('lock', 12), 'Logros ocultos'))),
+        h('div', { class: 'badges' }, ...(m.roles ?? []).slice(1).map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name)), ...m.badges.map((b) => h('span', { class: 'gbadge', title: badgeInfo[b]?.hint }, badgeInfo[b]?.label ?? b)), ...m.awards.map((a) => awardChip(a)), m.achievementsHidden && h('span', { class: 'lock-note' }, icon('lock', 12), 'Logros ocultos'))),
     ];
     return h(
       'div',
@@ -2254,19 +2239,18 @@ export async function groupInfoView(root, id) {
     paintManage();
   }
 
-  const fxName = (kind) => (kind !== 'level' && group.fx[`${kind}Video`]) ? 'tu propio vídeo' : (fxOptions[kind].find((o) => o.id === group.fx[kind])?.label ?? '');
+  const fxName = (kind) => group.fx[`${kind}Video`] ? 'tu propio vídeo' : (fxOptions[kind].find((o) => o.id === group.fx[kind])?.label ?? '');
   // Vista previa de cada animación (12-dic): "join"/"leave" llevaban su catálogo de estilos desde
   // hace tiempo (confeti, globos, corazones… / polvo de luz, hojas, murciélagos…) pero nadie podía
-  // elegirlos de verdad — este formulario solo dejaba tocar la de subir de nivel. Ahora las tres.
+  // elegirlos de verdad — este formulario solo dejaba tocar la de subir de nivel. Ahora las dos.
   const FX_PREVIEW = {
-    level: (st) => levelUpFx({ title: `${group.name} sube de nivel`, subtitle: 'Así se verá', level: group.level.level + 1, color: group.color, label: 'Grupo', style: st }),
     join: (st) => groupJoinFx({ name: 'Así se vería', icon: group.icon, color: group.color, style: st }),
     leave: (st) => groupLeaveFx({ name: 'Así se vería', icon: group.icon, color: group.color, style: st }),
   };
 
-  // --- animaciones de bienvenida, despedida y subida de nivel del grupo ---
+  // --- animaciones de bienvenida y despedida del grupo ---
   function openFxForm() {
-    const draft = { level: group.fx.level, join: group.fx.join, leave: group.fx.leave };
+    const draft = { join: group.fx.join, leave: group.fx.leave };
     // Vídeo propio para unirse/salir (12-dic): pedido explícito de la persona — "la idea es que las
     // animaciones las pongan ellos con sus propios vídeos y cosas, solo que una pequeña cantidad de
     // tiempo". Mientras haya un vídeo propio puesto para ese momento, reemplaza por completo el
@@ -2378,7 +2362,7 @@ export async function groupInfoView(root, id) {
       save.disabled = true;
       error.textContent = '';
       try {
-        ({ group } = await api('PATCH', `/api/groups/${id}/fx`, { join: draft.join, leave: draft.leave, level: draft.level, welcome: welcome.value }));
+        ({ group } = await api('PATCH', `/api/groups/${id}/fx`, { join: draft.join, leave: draft.leave, welcome: welcome.value }));
         close();
         paint();
         refreshGroups().catch(() => {});
@@ -2388,7 +2372,7 @@ export async function groupInfoView(root, id) {
         save.disabled = false;
       }
     } }, 'Guardar');
-    const content = h('div', { class: 'fxset' }, h('p', { class: 'hint' }, 'Toca una para verla. Es solo decoración. Las de 🔒 las abre el Premium de quien creó el grupo o las mejoras de la comunidad.'), section('join'), h('label', { class: 'field', for: 'fx-welcome' }, h('span', null, 'Mensaje de bienvenida al unirse'), welcome), section('leave'), section('level'), error, save);
+    const content = h('div', { class: 'fxset' }, h('p', { class: 'hint' }, 'Toca una para verla. Es solo decoración. Las de 🔒 las abre el Premium de quien creó el grupo o las mejoras de la comunidad.'), section('join'), h('label', { class: 'field', for: 'fx-welcome' }, h('span', null, 'Mensaje de bienvenida al unirse'), welcome), section('leave'), error, save);
     paintAll();
     paintModeTabs('join'); paintVideoBox('join');
     paintModeTabs('leave'); paintVideoBox('leave');
@@ -2483,7 +2467,6 @@ export async function groupInfoView(root, id) {
 
   function editGroup() {
     const form = groupForm(group, {
-      level: group.level.level,
       label: 'Guardar cambios',
       onSave: async (patch) => {
         ({ group } = await api('PATCH', `/api/groups/${id}`, patch));
@@ -2562,7 +2545,7 @@ export async function communitiesView(root) {
             btn.disabled = false;
           }
         } }, g.full ? 'Lleno' : 'Unirme');
-        list.append(h('div', { class: `dcard${g.boostTier >= 2 ? ' hot' : ''}`, style: { '--g': g.color, 'animation-delay': `${i * 60}ms` } }, cover(g.cover), h('div', { class: 'dcard-body' }, groupIcon(g, 60), h('h3', null, g.name, verifiedMark(g)), g.description && h('p', null, g.description), h('div', { class: 'dcard-foot' }, h('span', { class: 'pill' }, `${g.members} personas · Nv ${g.level.level}`), sponsoredPill(g), btn))));
+        list.append(h('div', { class: `dcard${g.boostTier >= 2 ? ' hot' : ''}`, style: { '--g': g.color, 'animation-delay': `${i * 60}ms` } }, cover(g.cover), h('div', { class: 'dcard-body' }, groupIcon(g, 60), h('h3', null, g.name, verifiedMark(g)), g.description && h('p', null, g.description), h('div', { class: 'dcard-foot' }, h('span', { class: 'pill' }, `${g.members} personas`), sponsoredPill(g), btn))));
       });
     } catch (err) {
       list.replaceChildren(h('p', { class: 'error', role: 'alert', style: { padding: '8px 4px' } }, err.message));
@@ -2581,11 +2564,7 @@ export async function communitiesView(root) {
 export function startGroupAlerts() {
   bus.on('grouprole', (ev) => badgeFx({ name: ev.role.name, emoji: '🏷️', color: ev.role.color, eyebrow: 'Nuevo rol', text: `${ev.by.name} te lo dio en ${ev.group.name}` }));
   return bus.on('group', (ev) => {
-    if (ev.event === 'grouplevel') {
-      const g = store.groups.find((x) => x.id === ev.group);
-      const unlocked = g && Object.entries(g.unlock).find(([, lv]) => lv === ev.level);
-      levelUpFx({ title: `${g?.name ?? 'El grupo'} sube al nivel ${ev.level}`, subtitle: unlocked ? `Portada desbloqueada: ${COVER_NAMES[unlocked[0]]}` : 'Gracias a la actividad de todos', level: ev.level, color: g?.color ?? '#4F5DF0', label: 'Grupo', style: ev.fx });
-    } else if (ev.event === 'award' && ev.to.username === store.me.username) {
+    if (ev.event === 'award' && ev.to.username === store.me.username) {
       const g = store.groups.find((x) => x.id === ev.group);
       badgeFx({ name: ev.badge.name, emoji: ev.badge.emoji, color: ev.badge.color, text: `${ev.by.name} te la dio${g ? ` en ${g.name}` : ''}` });
     } else if (ev.event === 'admin' && ev.to.username === store.me.username) {

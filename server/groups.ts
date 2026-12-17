@@ -1,5 +1,5 @@
-// Grupos estilo Discord: se crean, se entra con un código de invitación, tienen nivel propio,
-// niveles por miembro, insignias y avisos de entrada, salida y subida de nivel.
+// Grupos estilo Discord: se crean, se entra con un código de invitación, con insignias y
+// avisos de entrada y salida.
 import type { Database } from "bun:sqlite";
 import { isPremium, premiumTier } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -9,9 +9,9 @@ type Row = Record<string, any>;
 const DAY = 86_400_000;
 
 export const GROUP_ICONS = ["💬", "🎮", "🎵", "📚", "🌍", "⚽", "🎨", "🍕", "🚀", "🌙", "🔥", "🐾"];
-/** El nivel del grupo desbloquea portadas (nunca se paga por ellas). "pro" entra desde el nivel 1 para que un
- *  grupo de negocio tenga de una vez un look serio, sin tener que subir de nivel primero. */
-export const GROUP_COVER_UNLOCK: Record<string, number> = { aurora: 1, pro: 1, graphite: 1, waves: 2, mint: 2, particles: 3, forest: 3, lavender: 4, ocean: 4, cotton: 5, sunset: 5 };
+/** Portadas de catálogo, libres para cualquier grupo desde el principio (nunca se paga por ellas,
+ *  y ya no hace falta subir de nivel: el sistema de niveles se quitó por no aportar nada). */
+export const GROUP_FREE_COVERS = ["aurora", "pro", "graphite", "waves", "mint", "particles", "forest", "lavender", "ocean", "cotton", "sunset"];
 /** Las mejoras de la comunidad (personas con Premium que impulsan el grupo) desbloquean estilo, nunca ventajas. */
 export const GROUP_BOOST_COVERS: Record<string, number> = { nebula: 1, disco: 1, cyber: 2, arena: 2, storm: 2, galaxy: 3, holo: 3, plasma: 4 };
 export const BOOST_TIERS = [2, 5, 10]; // impulsos para el nivel 1, 2 y 3 de mejora
@@ -82,9 +82,7 @@ const parsePermissions = (list: unknown): Permission[] => {
   for (const v of list) if (typeof v === "string" && (PERMISSION_KEYS as string[]).includes(v)) out.add(v as Permission);
   return [...out];
 };
-const GROUP_SCALE = 40; // puntos para el nivel 2; luego crece con la raíz cuadrada
-const MEMBER_SCALE = 10;
-const DAILY_CAP = 20; // mensajes por día y por persona que dan puntos
+const DAILY_CAP = 20; // mensajes por día y por persona que cuentan para la insignia "Voz del grupo"
 const MAX_MEMBERS = 500;
 const MAX_OWNED = 10;
 const MAX_JOINED = 50;
@@ -96,13 +94,7 @@ export const BADGES = [
   { id: "pioneer", label: "Pionero", hint: "Entre las primeras 5 personas" },
   { id: "voice", label: "Voz del grupo", hint: "100 puntos de actividad" },
   { id: "veteran", label: "Veterano", hint: "30 días en el grupo" },
-  { id: "star", label: "Estrella", hint: "Nivel 5 en el grupo" },
 ];
-
-const lvl = (xp: number, scale: number) => {
-  const level = Math.floor(Math.sqrt(xp / scale)) + 1;
-  return { level, xp, from: scale * (level - 1) ** 2, to: scale * level ** 2 };
-};
 
 export interface GroupsContext {
   db: Database;
@@ -309,7 +301,6 @@ export function createGroupsSchema(db: Database) {
   // ninguna de las tres, y quien administra las activa desde "Animaciones del grupo" si quiere.
   if (!gcols.includes("fx_join")) db.exec("ALTER TABLE groups ADD COLUMN fx_join TEXT NOT NULL DEFAULT 'none'");
   if (!gcols.includes("fx_leave")) db.exec("ALTER TABLE groups ADD COLUMN fx_leave TEXT NOT NULL DEFAULT 'none'");
-  if (!gcols.includes("fx_level")) db.exec("ALTER TABLE groups ADD COLUMN fx_level TEXT NOT NULL DEFAULT 'none'");
   if (!gcols.includes("welcome_text")) db.exec("ALTER TABLE groups ADD COLUMN welcome_text TEXT NOT NULL DEFAULT ''");
   if (!gcols.includes("theme_tag")) db.exec("ALTER TABLE groups ADD COLUMN theme_tag TEXT NOT NULL DEFAULT ''");
   if (!gcols.includes("promoted_until")) db.exec("ALTER TABLE groups ADD COLUMN promoted_until INTEGER");
@@ -378,7 +369,6 @@ export function registerGroups(c: GroupsContext) {
     if (rank < 5) out.push("pioneer");
     if (xp >= 100) out.push("voice");
     if (Date.now() - joinedAt >= 30 * DAY) out.push("veteran");
-    if (lvl(xp, MEMBER_SCALE).level >= 5) out.push("star");
     return out;
   }
 
@@ -430,7 +420,6 @@ export function registerGroups(c: GroupsContext) {
     return {
       join: allowed(GROUP_FX.join, g.fx_join, tier).id,
       leave: allowed(GROUP_FX.leave, g.fx_leave, tier).id,
-      level: allowed(GROUP_FX.level, g.fx_level, tier).id,
       welcome: g.welcome_text as string,
       joinVideo: jv.kind === "video" ? jv.url : null,
       leaveVideo: lv.kind === "video" ? lv.url : null,
@@ -439,7 +428,6 @@ export function registerGroups(c: GroupsContext) {
   const myBoostsUsed = (uid: number) => (db.query("SELECT COUNT(*) AS n FROM group_boosts WHERE user_id = ?").get(uid) as Row).n as number;
 
   function groupView(g: Row, me: Row) {
-    const { total } = activity(g.id);
     const boost = boostInfo(g, me);
     const cover = GROUP_BOOST_COVERS[g.cover_style] && boost.tier < GROUP_BOOST_COVERS[g.cover_style] ? "aurora" : g.cover_style;
     const verified = isVerified(g);
@@ -452,7 +440,6 @@ export function registerGroups(c: GroupsContext) {
       color: g.color,
       cover: { style: cover, color: g.color, image: groupCoverImageUrl(g.id) },
       theme: g.theme_tag || null,
-      level: lvl(total, GROUP_SCALE),
       members: countMembers(g.id),
       role: roleOf(g, me.id),
       verified,
@@ -464,7 +451,6 @@ export function registerGroups(c: GroupsContext) {
       boostsLeft: Math.max(0, BOOSTS_PER_USER - myBoostsUsed(me.id)),
       code: g.code,
       createdAt: g.created_at,
-      unlock: GROUP_COVER_UNLOCK,
       boostUnlock: GROUP_BOOST_COVERS,
       sponsored: isPromoted(g),
       muted: (db.query("SELECT muted FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, me.id) as Row | null)?.muted === 1,
@@ -570,7 +556,7 @@ export function registerGroups(c: GroupsContext) {
       const out: Record<string, unknown> = { ...payload };
       if (payload.message) {
         const g = groupById(gid)!;
-        out.message = messageView(payload.message as Row, viewer, activity(g.id).per, roleColorMap(g));
+        out.message = messageView(payload.message as Row, viewer, roleColorMap(g));
       }
       push(uid, out);
     }
@@ -663,7 +649,6 @@ export function registerGroups(c: GroupsContext) {
         roles: myRoles,
         nameColor: (r.name_color as string | null) ?? null,
         joinedAt: r.joined_at,
-        level: lvl(xp, MEMBER_SCALE),
         badges: show ? badgesFor(g, u.id, xp, r.joined_at, rank) : [],
         awards: show ? (awards.get(u.id) ?? []) : [],
         achievementsHidden: !show,
@@ -678,7 +663,6 @@ export function registerGroups(c: GroupsContext) {
   function messageView(
     m: Row,
     me: Row,
-    memberXp: Map<number, number>,
     roleColors: Map<number, { color: string; tier: "owner" | "admin" | null; roleName: string | null }> = new Map(),
     pinnedIds: Set<number> = new Set(),
   ) {
@@ -696,7 +680,7 @@ export function registerGroups(c: GroupsContext) {
       mentions: mentions.map((x) => x.username),
       mentionsMe: mentions.some((x) => x.id === me.id),
       thread: m.thread_id ? null : threadInfoOf(m.id),
-      sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, level: lvl(memberXp.get(u.id) ?? 0, MEMBER_SCALE).level, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
+      sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
     };
   }
 
@@ -715,7 +699,7 @@ export function registerGroups(c: GroupsContext) {
       const out: Record<string, unknown> = { ...payload };
       if (payload.message) {
         const g = groupById(gid)!;
-        out.message = messageView(payload.message as Row, viewer, activity(g.id).per, roleColorMap(g));
+        out.message = messageView(payload.message as Row, viewer, roleColorMap(g));
       }
       push(uid, out);
     }
@@ -756,7 +740,7 @@ export function registerGroups(c: GroupsContext) {
     return g;
   }
 
-  function parseLook(b: Row, g: Row | null, level: number) {
+  function parseLook(b: Row, g: Row | null) {
     const name = b.name === undefined ? g?.name : text(b.name, 30);
     if (!name || name.length < 2) throw new HttpError(400, "El nombre debe tener al menos 2 letras");
     const description = b.description === undefined ? (g?.description ?? "") : text(b.description, 160);
@@ -766,8 +750,7 @@ export function registerGroups(c: GroupsContext) {
     if (typeof color !== "string" || !HEX_RE.test(color)) throw new HttpError(400, "Color no válido");
     const style = b.cover === undefined ? (g?.cover_style ?? "aurora") : b.cover;
     // "photo" (imagen de portada personalizada) no es un estilo del catálogo: se pone sola al subir la imagen.
-    if (style !== "photo" && !(style in GROUP_COVER_UNLOCK) && !(style in GROUP_BOOST_COVERS)) throw new HttpError(400, "Portada no válida");
-    if (style !== g?.cover_style && style in GROUP_COVER_UNLOCK && level < GROUP_COVER_UNLOCK[style]) throw new HttpError(403, `Esta portada se desbloquea en el nivel ${GROUP_COVER_UNLOCK[style]} del grupo`);
+    if (style !== "photo" && !GROUP_FREE_COVERS.includes(style) && !(style in GROUP_BOOST_COVERS)) throw new HttpError(400, "Portada no válida");
     if (style !== g?.cover_style && style in GROUP_BOOST_COVERS && (!g || boostInfo(g, null).tier < GROUP_BOOST_COVERS[style])) throw new HttpError(403, "Esta portada se desbloquea con las mejoras de la comunidad");
     let theme = g?.theme_tag ?? "";
     if (b.theme !== undefined) {
@@ -794,9 +777,9 @@ export function registerGroups(c: GroupsContext) {
     if ((db.query("SELECT COUNT(*) AS n FROM group_members WHERE user_id = ?").get(me.id) as Row).n >= MAX_JOINED) throw new HttpError(400, `Puedes estar en hasta ${MAX_JOINED} grupos`);
     const b = await body(req);
     // Antes esto ignoraba la portada elegida y siempre ponía "aurora": quien crea el grupo ya puede
-    // elegir, desde el propio formulario de creación, cualquier estilo que esté desbloqueado al
-    // nivel 1 (si sube una imagen propia justo después, el PUT a icon-image/cover-image la pisa).
-    const look = parseLook(b, null, 1);
+    // elegir, desde el propio formulario de creación, cualquier estilo de catálogo que quiera (si sube
+    // una imagen propia justo después, el PUT a icon-image/cover-image la pisa).
+    const look = parseLook(b, null);
     const now = Date.now();
     const info = db.query("INSERT INTO groups (name, description, icon, color, cover_style, theme_tag, code, owner_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(look.name, look.description, look.icon, look.color, look.style, look.theme, newCode(), me.id, now);
     const gid = Number(info.lastInsertRowid);
@@ -809,8 +792,7 @@ export function registerGroups(c: GroupsContext) {
   route("GET", "/api/groups/preview/:code", true, ({ params, me }) => {
     const g = db.query("SELECT * FROM groups WHERE code = ?").get(params[0].toUpperCase()) as Row | null;
     if (!g) throw new HttpError(404, "Ese código no corresponde a ningún grupo");
-    const { total } = activity(g.id);
-    return json({ group: { id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, level: lvl(total, GROUP_SCALE), members: countMembers(g.id), joined: isMember(g.id, me.id) } });
+    return json({ group: { id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, members: countMembers(g.id), joined: isMember(g.id, me.id) } });
   });
 
   /** Al irse o ser expulsada, una persona deja sus insignias dadas y su impulso en el grupo. */
@@ -849,7 +831,7 @@ export function registerGroups(c: GroupsContext) {
       .filter((g) => isVerified(g) && !isMember(g.id, me.id) && (!q || g.name.toLowerCase().includes(q)))
       .map((g) => {
         const boost = boostInfo(g, me);
-        return { id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: GROUP_BOOST_COVERS[g.cover_style] && boost.tier < GROUP_BOOST_COVERS[g.cover_style] ? "aurora" : g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, level: lvl(activity(g.id).total, GROUP_SCALE), members: countMembers(g.id), verified: true, boostTier: boost.tier, full: countMembers(g.id) >= MAX_MEMBERS, sponsored: isPromoted(g) };
+        return { id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: GROUP_BOOST_COVERS[g.cover_style] && boost.tier < GROUP_BOOST_COVERS[g.cover_style] ? "aurora" : g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, members: countMembers(g.id), verified: true, boostTier: boost.tier, full: countMembers(g.id) >= MAX_MEMBERS, sponsored: isPromoted(g) };
       })
       // patrocinados primero (visibilidad de pago, sin tocar el boost real de actividad), luego boost y tamaño
       .sort((a, b) => Number(b.sponsored) - Number(a.sponsored) || b.boostTier - a.boostTier || b.members - a.members)
@@ -890,7 +872,6 @@ export function registerGroups(c: GroupsContext) {
             iconImage: groupIconImageUrl(g.id),
             color: g.color,
             cover: { style: GROUP_BOOST_COVERS[g.cover_style] && boost.tier < GROUP_BOOST_COVERS[g.cover_style] ? "aurora" : g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) },
-            level: lvl(activity(g.id).total, GROUP_SCALE),
             members: countMembers(g.id),
             verified: true,
             boostTier: boost.tier,
@@ -919,7 +900,6 @@ export function registerGroups(c: GroupsContext) {
             iconImage: groupIconImageUrl(g.id),
             color: g.color,
             cover: { style: GROUP_BOOST_COVERS[g.cover_style] && boost.tier < GROUP_BOOST_COVERS[g.cover_style] ? "aurora" : g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) },
-            level: lvl(activity(g.id).total, GROUP_SCALE),
             members: countMembers(g.id),
             verified: true,
             boostTier: boost.tier,
@@ -953,7 +933,7 @@ export function registerGroups(c: GroupsContext) {
     // Cambiar solo discoverable requiere el permiso 'publish'; tocar nombre/portada sigue siendo cosa del dueño
     if (!onlyPublish && g.owner_id !== me.id) throw new HttpError(403, "Solo quien creó el grupo puede cambiarlo");
     if (onlyPublish && !hasPerm(g, me.id, "publish")) throw new HttpError(403, "No tienes permiso para cambiar si el grupo aparece en Comunidades");
-    const look = onlyPublish ? { name: g.name, description: g.description, icon: g.icon, color: g.color, style: g.cover_style, theme: g.theme_tag } : parseLook(b, g, lvl(activity(g.id).total, GROUP_SCALE).level);
+    const look = onlyPublish ? { name: g.name, description: g.description, icon: g.icon, color: g.color, style: g.cover_style, theme: g.theme_tag } : parseLook(b, g);
     let discoverable = g.discoverable;
     if (b.discoverable !== undefined) {
       if (typeof b.discoverable !== "boolean") throw new HttpError(400, "Ajuste no válido");
@@ -1032,14 +1012,14 @@ export function registerGroups(c: GroupsContext) {
     return new Response(row.data as Uint8Array, { headers: { "Content-Type": row.mime as string, "Cache-Control": "private, max-age=86400" } });
   });
 
-  /** Animaciones del grupo (entrada, salida, subida de nivel) y mensaje de bienvenida: las pone quien lo crea o lo administra. */
+  /** Animaciones del grupo (entrada y salida) y mensaje de bienvenida: las pone quien lo crea o lo administra. */
   route("PATCH", "/api/groups/:id/fx", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     if (!hasPerm(g, me.id, "fx")) throw new HttpError(403, "No tienes permiso para cambiar las animaciones del grupo");
     const b = await body(req);
     const tier = groupTier(g);
-    const next: Record<string, string> = { join: g.fx_join, leave: g.fx_leave, level: g.fx_level };
-    for (const kind of ["join", "leave", "level"] as FxKind[]) {
+    const next: Record<string, string> = { join: g.fx_join, leave: g.fx_leave };
+    for (const kind of ["join", "leave"] as FxKind[]) {
       if (b[kind] === undefined) continue;
       const it = byId(GROUP_FX[kind], b[kind]);
       if (!it) throw new HttpError(400, "Animación no válida");
@@ -1047,7 +1027,7 @@ export function registerGroups(c: GroupsContext) {
       next[kind] = it.id;
     }
     const welcome = b.welcome === undefined ? g.welcome_text : text(b.welcome, WELCOME_MAX);
-    db.query("UPDATE groups SET fx_join = ?, fx_leave = ?, fx_level = ?, welcome_text = ? WHERE id = ?").run(next.join, next.leave, next.level, welcome, g.id);
+    db.query("UPDATE groups SET fx_join = ?, fx_leave = ?, welcome_text = ? WHERE id = ?").run(next.join, next.leave, welcome, g.id);
     broadcast(g.id, { t: "group", event: "update", group: g.id });
     return json({ group: groupView(groupById(g.id)!, me) });
   });
@@ -1168,11 +1148,10 @@ export function registerGroups(c: GroupsContext) {
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
     const rows = db.query("SELECT * FROM group_messages WHERE group_id = ? AND channel_id = ? AND id < ? AND thread_id IS NULL ORDER BY id DESC LIMIT ?").all(g.id, cid, before, limit) as Row[];
     rows.reverse();
-    const { per } = activity(g.id);
     const visible = rows.filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender));
     const rc = roleColorMap(g);
     const pinned = pinnedIdsOf(cid);
-    return json({ messages: visible.map((m) => messageView(m, me, per, rc, pinned)), more: rows.length === limit });
+    return json({ messages: visible.map((m) => messageView(m, me, rc, pinned)), more: rows.length === limit });
   });
 
   route("POST", "/api/groups/:id/messages", true, async ({ req, params, me }) => {
@@ -1187,15 +1166,9 @@ export function registerGroups(c: GroupsContext) {
     if (!ch0) throw new HttpError(404, "Ese canal no existe");
     if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
     c.checkSticker(msg, me);
-    const before = activity(g.id);
-    const beforeGroup = lvl(before.total, GROUP_SCALE).level;
-    const beforeMe = lvl(before.per.get(me.id) ?? 0, MEMBER_SCALE).level;
     const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msg, cid, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
-    const after = activity(g.id);
-    const afterGroup = lvl(after.total, GROUP_SCALE).level;
-    const afterMe = lvl(after.per.get(me.id) ?? 0, MEMBER_SCALE).level;
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
     const ch = channelOf(g.id, cid)!;
     // Menciones @usuario: aviso directo a cada persona mencionada que sea miembro del grupo (no a una misma, no a quien te bloqueó).
@@ -1211,10 +1184,7 @@ export function registerGroups(c: GroupsContext) {
       if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
     notifyGroupMessage(g, me, ch.name as string, mentioned);
-    const levelUp = { member: afterMe > beforeMe ? afterMe : null, group: afterGroup > beforeGroup ? afterGroup : null };
-    if (levelUp.member) broadcast(g.id, { t: "group", event: "levelup", group: g.id, who: { username: me.username, name: me.name }, level: afterMe, message: addSystem(g.id, me.id, "levelup", String(afterMe)) }, me.id);
-    if (levelUp.group) broadcast(g.id, { t: "group", event: "grouplevel", group: g.id, level: afterGroup, fx: fxOf(g).level, message: addSystem(g.id, g.owner_id, "grouplevel", String(afterGroup)) });
-    return json({ message: messageView(row, me, after.per, roleColorMap(g)), levelUp, group: groupView(g, me) }, 201);
+    return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 
   // ---------- mensajes fijados por canal (como en Discord/Telegram) ----------
@@ -1225,10 +1195,9 @@ export function registerGroups(c: GroupsContext) {
     const rows = db
       .query("SELECT m.* FROM group_pins p JOIN group_messages m ON m.id = p.message_id WHERE p.channel_id = ? ORDER BY p.created_at DESC")
       .all(cid) as Row[];
-    const { per } = activity(g.id);
     const rc = roleColorMap(g);
     const pinned = pinnedIdsOf(cid);
-    return json({ pins: rows.map((m) => messageView(m, me, per, rc, pinned)) });
+    return json({ pins: rows.map((m) => messageView(m, me, rc, pinned)) });
   });
 
   route("POST", "/api/groups/:id/messages/:mid/pin", true, ({ params, me }) => {
@@ -1280,13 +1249,12 @@ export function registerGroups(c: GroupsContext) {
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
     const rows = db.query("SELECT * FROM group_messages WHERE thread_id = ? AND id < ? ORDER BY id DESC LIMIT ?").all(t.id, before, limit) as Row[];
     rows.reverse();
-    const { per } = activity(g.id);
     const rc = roleColorMap(g);
     const visible = rows.filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender));
     return json({
       thread: threadView(t),
-      root: root ? messageView(root, me, per, rc) : null,
-      messages: visible.map((m) => messageView(m, me, per, rc)),
+      root: root ? messageView(root, me, rc) : null,
+      messages: visible.map((m) => messageView(m, me, rc)),
       more: rows.length === limit,
     });
   });
@@ -1311,7 +1279,7 @@ export function registerGroups(c: GroupsContext) {
       notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: t.channel_id, channelName: ch.name }) });
       if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name} · ${t.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
-    return json({ message: messageView(row, me, activity(g.id).per, roleColorMap(g)) }, 201);
+    return json({ message: messageView(row, me, roleColorMap(g)) }, 201);
   });
 
   route("PATCH", "/api/groups/:id/threads/:tid", true, async ({ req, params, me }) => {
@@ -1352,7 +1320,7 @@ export function registerGroups(c: GroupsContext) {
     const thread = threadView(threadById(g.id, Number(tinfo.lastInsertRowid))!);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
     broadcast(g.id, { t: "group", event: "threadcreate", group: g.id, channel: ch.id, messageId: row.id, thread });
-    return json({ thread, message: messageView(row, me, activity(g.id).per, roleColorMap(g)) }, 201);
+    return json({ thread, message: messageView(row, me, roleColorMap(g)) }, 201);
   });
 
   // ---------- canales de voz (como en Discord): la señalización WebRTC se relaya por el WebSocket ----------
@@ -1913,7 +1881,7 @@ export function registerGroups(c: GroupsContext) {
         const rank = memberIds(g.id).indexOf(u.id);
         const xp = per.get(u.id) ?? 0;
         const awards = (db.query("SELECT b.id, b.name, b.emoji, b.color FROM group_awards a JOIN group_badges b ON b.id = a.badge_id WHERE a.group_id = ? AND a.user_id = ? ORDER BY a.created_at").all(g.id, u.id) as Row[]);
-        return { group: { id: g.id, name: g.name, icon: g.icon, color: g.color, verified: isVerified(g) }, role: g.owner_id === u.id ? "owner" : row.role === "admin" ? "admin" : "member", level: lvl(xp, MEMBER_SCALE).level, badges: badgesFor(g, u.id, xp, row.joined_at, rank), awards };
+        return { group: { id: g.id, name: g.name, icon: g.icon, color: g.color, verified: isVerified(g) }, role: g.owner_id === u.id ? "owner" : row.role === "admin" ? "admin" : "member", badges: badgesFor(g, u.id, xp, row.joined_at, rank), awards };
       });
     const awards = groups.reduce((t, x) => t + x.awards.length, 0);
     return json({ hidden: false, groups, totals: { awards, groups: groups.length } });
