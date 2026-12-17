@@ -1634,6 +1634,48 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .crop-grid { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .15s; }
 .crop-grid::before { content: ''; position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(255,255,255,.55) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.55) 1px, transparent 1px); background-size: calc(100% / 3) calc(100% / 3); }
 .crop-frame.active .crop-grid { opacity: 1; }
+.crop-stage-box { position: relative; }
+.crop-boxwrap { position: relative; touch-action: none; line-height: 0; border-radius: 10px; overflow: visible; }
+.crop-boxwrap canvas { display: block; border-radius: 10px; }
+/* El acento del tema puede ser casi monocromo (la app evita colores chillones a propósito), así
+ * que todo el feedback de "lo estás tocando" se hace con blanco/brillo/escala, no con un color
+ * nuevo — en línea con el resto de la app. */
+.crop-box { position: absolute; box-sizing: border-box; border: 1px solid rgba(255,255,255,.55); border-radius: 3px; box-shadow: 0 0 0 9999px rgba(0,0,0,.58), 0 2px 14px rgba(0,0,0,.4); touch-action: none; cursor: grab; transition: box-shadow .15s; }
+.crop-box.dragging { cursor: grabbing; }
+.crop-box.dragging, .crop-box.resizing { box-shadow: 0 0 0 9999px rgba(0,0,0,.58), 0 0 0 1px rgba(255,255,255,.3), 0 2px 18px rgba(0,0,0,.45); }
+/* Cuadrícula de tercios, siempre visible pero discreta — guía de encuadre como en cualquier
+ * editor de fotos actual; se marca un poco más mientras se ajusta el recuadro. */
+.crop-box-grid { position: absolute; inset: 0; pointer-events: none; opacity: .22; transition: opacity .15s; }
+.crop-box-grid::before { content: ''; position: absolute; inset: 0; background-image: linear-gradient(to right, rgba(255,255,255,.9) 1px, transparent 1px), linear-gradient(to bottom, rgba(255,255,255,.9) 1px, transparent 1px); background-size: calc(100% / 3) calc(100% / 3); }
+.crop-box.dragging .crop-box-grid, .crop-box.resizing .crop-box-grid { opacity: .65; }
+/* Esquinas tipo editor profesional (Lightroom/Photoshop): sobresalen un poco del recuadro para
+ * marcar dónde "agarrar" visualmente, aunque el ajuste en sí se hace con los tiradores de los
+ * lados — es lo que hace que un recuadro de recorte se sienta cuidado y no una caja suelta. */
+.crop-corner { position: absolute; width: 18px; height: 18px; pointer-events: none; }
+.crop-corner::before, .crop-corner::after { content: ''; position: absolute; background: #fff; border-radius: 1px; box-shadow: 0 0 4px rgba(0,0,0,.5); }
+.crop-corner::before { width: 2.5px; height: 18px; }
+.crop-corner::after { width: 18px; height: 2.5px; }
+.crop-corner-tl { top: -5px; left: -5px; }
+.crop-corner-tl::before, .crop-corner-tl::after { top: 0; left: 0; }
+.crop-corner-tr { top: -5px; right: -5px; }
+.crop-corner-tr::before { top: 0; right: 0; }
+.crop-corner-tr::after { top: 0; right: 0; }
+.crop-corner-bl { bottom: -5px; left: -5px; }
+.crop-corner-bl::before { bottom: 0; left: 0; }
+.crop-corner-bl::after { bottom: 0; left: 0; }
+.crop-corner-br { bottom: -5px; right: -5px; }
+.crop-corner-br::before, .crop-corner-br::after { bottom: 0; right: 0; }
+.crop-handle { position: absolute; background: #fff; border-radius: 999px; box-shadow: 0 1px 6px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.12); touch-action: none; transition: transform .12s, box-shadow .12s; }
+.crop-handle:hover, .crop-handle.dragging { box-shadow: 0 0 0 5px rgba(255,255,255,.22), 0 1px 6px rgba(0,0,0,.45); }
+.crop-handle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+.crop-handle-top, .crop-handle-bottom { left: 50%; width: 40px; height: 5px; margin-left: -20px; cursor: ns-resize; }
+.crop-handle-left, .crop-handle-right { top: 50%; width: 5px; height: 40px; margin-top: -20px; cursor: ew-resize; }
+.crop-handle-top.dragging, .crop-handle-bottom.dragging { transform: scaleY(1.35); }
+.crop-handle-left.dragging, .crop-handle-right.dragging { transform: scaleX(1.35); }
+.crop-handle-top { top: -2.5px; }
+.crop-handle-bottom { bottom: -2.5px; }
+.crop-handle-left { left: -2.5px; }
+.crop-handle-right { right: -2.5px; }
 .crop-bottom { flex: none; width: min(100%, 420px); margin: 0 auto; padding: 16px 20px calc(16px + env(safe-area-inset-bottom)); display: flex; flex-direction: column; gap: 14px; align-items: center; background: linear-gradient(to top, rgba(0,0,0,.55), transparent); }
 .crop-bottom .hint { color: rgba(255,255,255,.75); margin: 0; text-align: center; }
 .crop-actions { display: flex; gap: 10px; width: 100%; }

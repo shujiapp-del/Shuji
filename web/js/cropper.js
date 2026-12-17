@@ -1,5 +1,9 @@
-// Ajustar una imagen antes de subirla: mover con el dedo (o ratón), acercar con el control o la rueda.
-// Sirve para la portada (panorámica) y para la foto de perfil (redonda).
+// Ajustar una imagen antes de subirla. Dos modelos, según qué se está ajustando:
+// - Foto de perfil e icono de grupo (redondos): arrastrar con el dedo y pellizcar para acercar,
+//   como en TikTok — tiene sentido mover la propia foto porque el marco es pequeño y fijo.
+// - Todo lo demás (portada, publicaciones, historias, stickers): un recuadro de recorte con un
+//   tirador en cada lado — se ve la foto entera y se ajusta el recuadro, más simple y preciso
+//   que mover la imagen por debajo de un marco invisible.
 import { h, icon } from './dom.js';
 
 /**
@@ -25,13 +29,40 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
     outW = 1080;
     outH = Math.round(1080 / aspect);
   }
+  return round
+    ? openMoveCropper(bmp, { aspect, outW, outH, round, title, maxBytes })
+    : openBoxCropper(bmp, { aspect, outW, outH, title, maxBytes });
+}
+
+// Cierra el diálogo y limpia listeners/foco, compartido por los dos modelos.
+function mountLayer(layer, onEscape) {
+  const previous = document.activeElement;
+  const onKey = (e) => e.key === 'Escape' && onEscape();
+  document.addEventListener('keydown', onKey);
+  (document.getElementById('app') ?? document.body).append(layer);
+  return () => {
+    document.removeEventListener('keydown', onKey);
+    layer.remove();
+    previous?.focus?.();
+  };
+}
+
+async function encode(bmp, sx, sy, sw, sh, outW, outH, maxBytes) {
+  const out = document.createElement('canvas');
+  out.width = outW;
+  out.height = outH;
+  out.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, outW, outH);
+  for (const q of [0.88, 0.76, 0.64, 0.52]) {
+    const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', q));
+    if (blob && blob.size <= maxBytes) return blob;
+  }
+  return null;
+}
+
+// Modelo "TikTok": la foto llena siempre un marco fijo (redondo), se arrastra con un dedo y se
+// pellizca con dos para acercar — usado solo para la foto de perfil y el icono de grupo.
+function openMoveCropper(bmp, { aspect, outW, outH, round, title, maxBytes }) {
   return new Promise((resolve) => {
-    const previous = document.activeElement;
-    // el marco ocupa casi toda la pantalla (como el recorte de TikTok o de la cámara del
-    // teléfono), no una tarjeta pequeña flotando en medio de un fondo oscuro: así se ve mejor lo
-    // que se está recortando y no "un cuadrado suelto en el medio" sin relación con el resto. Vale
-    // para todas las fotos que se recortan en la app (portada, perfil, publicaciones, grupos,
-    // stickers, historias), no solo para historias.
     const frameW = Math.max(120, Math.min(window.innerWidth, Math.floor((window.innerHeight - 170) * aspect)));
     const frameH = Math.round(frameW / aspect);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -59,10 +90,6 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
       ctx.drawImage(bmp, cx - frameW / 2 / s, cy - frameH / 2 / s, frameW / s, frameH / s, 0, 0, canvas.width, canvas.height);
     };
 
-    // Arrastrar con un dedo, pellizcar con dos para acercar — como la cámara del teléfono o
-    // cualquier editor de fotos de ahora, en vez del control deslizante de antes (que se sentía
-    // "viejo", y encima competía por espacio con los dedos en pantallas pequeñas). La rueda del
-    // ratón se mantiene para quien no tiene pantalla táctil.
     const frame = h('div', { class: `crop-frame${round ? ' round' : ''}` }, canvas, h('div', { class: 'crop-grid', 'aria-hidden': 'true' }));
     const pts = new Map(); // pointerId -> {x,y}, para distinguir arrastrar (1 dedo) de pellizcar (2)
     let drag = null;
@@ -105,28 +132,14 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
       if (e.key === '-') setZoom(zoom * 0.9);
     });
 
-    const done = (blob) => {
-      document.removeEventListener('keydown', onKey);
-      layer.remove();
-      bmp.close?.();
-      previous?.focus?.();
-      resolve(blob);
-    };
-    const onKey = (e) => e.key === 'Escape' && done(null);
+    let unmount;
+    const done = (blob) => { bmp.close?.(); unmount(); resolve(blob); };
     const ok = h('button', { class: 'btn primary', type: 'button', onClick: async () => {
       ok.disabled = true;
       const s = base * zoom;
-      const out = document.createElement('canvas');
-      out.width = outW;
-      out.height = outH;
-      out.getContext('2d').drawImage(bmp, cx - frameW / 2 / s, cy - frameH / 2 / s, frameW / s, frameH / s, 0, 0, outW, outH);
-      for (const q of [0.88, 0.76, 0.64, 0.52]) {
-        const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', q));
-        if (blob && blob.size <= maxBytes) return done(blob);
-      }
+      const blob = await encode(bmp, cx - frameW / 2 / s, cy - frameH / 2 / s, frameW / s, frameH / s, outW, outH, maxBytes);
+      if (blob) return done(blob);
       ok.disabled = false;
-      resolve(null);
-      layer.remove();
     } }, 'Usar esta imagen');
 
     const layer = h('div', { class: 'crop-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
@@ -135,9 +148,140 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
       h('div', { class: 'crop-bottom' },
         h('p', { class: 'hint' }, 'Arrastra para mover. Pellizca con dos dedos (o la rueda del ratón) para acercar.'),
         h('div', { class: 'crop-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => done(null) }, 'Cancelar'), ok)));
-    document.addEventListener('keydown', onKey);
-    (document.getElementById('app') ?? document.body).append(layer);
+    unmount = mountLayer(layer, () => done(null));
     draw();
     canvas.focus();
+  });
+}
+
+// Recuadro de recorte con un tirador en cada lado: la foto se ve entera y fija, y se ajusta el
+// recuadro (acercándolo desde cualquier lado, o moviéndolo arrastrando dentro). Usado para todo
+// lo que no sea foto de perfil / icono de grupo.
+function openBoxCropper(bmp, { aspect, outW, outH, title, maxBytes }) {
+  return new Promise((resolve) => {
+    const maxW = Math.min(window.innerWidth - 32, 560);
+    const maxH = window.innerHeight - 230;
+    const scale = Math.min(maxW / bmp.width, maxH / bmp.height, 1.5);
+    const dispW = Math.max(60, Math.round(bmp.width * scale));
+    const dispH = Math.max(60, Math.round(bmp.height * scale));
+    const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    const canvas = h('canvas', { class: 'crop-canvas', width: String(Math.round(dispW * dpr)), height: String(Math.round(dispH * dpr)), role: 'img', 'aria-label': 'Vista previa de la imagen' });
+    canvas.style.width = `${dispW}px`;
+    canvas.style.height = `${dispH}px`;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(bmp, 0, 0, dispW, dispH);
+
+    const minSize = Math.min(dispW, dispH, 72);
+    let bw, bh;
+    if (aspect <= dispW / dispH) { bh = dispH; bw = bh * aspect; } else { bw = dispW; bh = bw / aspect; }
+    let bx = (dispW - bw) / 2;
+    let by = (dispH - bh) / 2;
+
+    const clampBox = () => {
+      bw = Math.min(dispW, Math.max(minSize * aspect, bw));
+      bh = bw / aspect;
+      if (bh > dispH) { bh = dispH; bw = bh * aspect; }
+      bx = Math.min(dispW - bw, Math.max(0, bx));
+      by = Math.min(dispH - bh, Math.max(0, by));
+    };
+    const corners = ['tl', 'tr', 'bl', 'br'].map((c) => h('div', { class: `crop-corner crop-corner-${c}`, 'aria-hidden': 'true' }));
+    const grid = h('div', { class: 'crop-box-grid', 'aria-hidden': 'true' });
+    const box = h('div', { class: 'crop-box' }, grid, ...corners);
+    const paint = () => {
+      clampBox();
+      box.style.left = `${bx}px`;
+      box.style.top = `${by}px`;
+      box.style.width = `${bw}px`;
+      box.style.height = `${bh}px`;
+    };
+
+    // Un tirador por lado: arrastrarlo acerca/aleja el recuadro (lo escala desde su propio
+    // centro, manteniendo la proporción), como "acercar y recortar" en vez de mover la foto.
+    const sides = ['top', 'right', 'bottom', 'left'];
+    const handles = sides.map((side) => h('div', { class: `crop-handle crop-handle-${side}`, role: 'slider', 'aria-label': `Ajustar el recorte por ${side === 'top' ? 'arriba' : side === 'bottom' ? 'abajo' : side === 'left' ? 'la izquierda' : 'la derecha'}`, tabindex: '0' }));
+    let resize = null; // {cx0, cy0, w0, h0, side}
+    handles.forEach((handle, i) => {
+      const side = sides[i];
+      handle.addEventListener('pointerdown', (e) => {
+        e.stopPropagation();
+        handle.setPointerCapture(e.pointerId);
+        handle.classList.add('dragging');
+        box.classList.add('resizing');
+        resize = { startX: e.clientX, startY: e.clientY, cx0: bx + bw / 2, cy0: by + bh / 2, w0: bw, h0: bh, side };
+      });
+      handle.addEventListener('pointermove', (e) => {
+        if (!resize) return;
+        const dx = e.clientX - resize.startX;
+        const dy = e.clientY - resize.startY;
+        let delta = 0;
+        if (side === 'right') delta = dx;
+        else if (side === 'left') delta = -dx;
+        else if (side === 'bottom') delta = dy;
+        else delta = -dy;
+        let newW, newH;
+        if (side === 'left' || side === 'right') { newW = resize.w0 + 2 * delta; newH = newW / aspect; }
+        else { newH = resize.h0 + 2 * delta; newW = newH * aspect; }
+        bw = newW; bh = newH;
+        bx = resize.cx0 - bw / 2;
+        by = resize.cy0 - bh / 2;
+        paint();
+      });
+      for (const ev of ['pointerup', 'pointercancel']) handle.addEventListener(ev, () => {
+        resize = null;
+        handle.classList.remove('dragging');
+        box.classList.remove('resizing');
+      });
+      handle.addEventListener('keydown', (e) => {
+        const step = 16;
+        const grow = { ArrowRight: side === 'right', ArrowDown: side === 'bottom', ArrowLeft: side === 'left', ArrowUp: side === 'top' };
+        const shrink = { ArrowLeft: side === 'right', ArrowUp: side === 'bottom', ArrowRight: side === 'left', ArrowDown: side === 'top' };
+        if (!(e.key in grow)) return;
+        e.preventDefault();
+        const delta = grow[e.key] ? step : shrink[e.key] ? -step : 0;
+        if (!delta) return;
+        const cx0 = bx + bw / 2, cy0 = by + bh / 2;
+        if (side === 'left' || side === 'right') { bw += 2 * delta; bh = bw / aspect; }
+        else { bh += 2 * delta; bw = bh * aspect; }
+        bx = cx0 - bw / 2; by = cy0 - bh / 2;
+        paint();
+      });
+    });
+    box.append(...handles);
+
+    // Arrastrar dentro del recuadro (no en un tirador) lo mueve sobre la foto.
+    let drag = null;
+    box.addEventListener('pointerdown', (e) => {
+      if (e.target !== box) return;
+      box.setPointerCapture(e.pointerId);
+      box.classList.add('dragging');
+      drag = { x: e.clientX, y: e.clientY, bx0: bx, by0: by };
+    });
+    box.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      bx = drag.bx0 + (e.clientX - drag.x);
+      by = drag.by0 + (e.clientY - drag.y);
+      paint();
+    });
+    for (const ev of ['pointerup', 'pointercancel']) box.addEventListener(ev, () => { drag = null; box.classList.remove('dragging'); });
+
+    let unmount;
+    const done = (blob) => { bmp.close?.(); unmount(); resolve(blob); };
+    const ok = h('button', { class: 'btn primary', type: 'button', onClick: async () => {
+      ok.disabled = true;
+      const blob = await encode(bmp, bx / scale, by / scale, bw / scale, bh / scale, outW, outH, maxBytes);
+      if (blob) return done(blob);
+      ok.disabled = false;
+    } }, 'Usar esta imagen');
+
+    const stage = h('div', { class: 'crop-stage crop-stage-box' }, h('div', { class: 'crop-boxwrap', style: `width:${dispW}px;height:${dispH}px` }, canvas, box));
+    const layer = h('div', { class: 'crop-layer', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+      h('div', { class: 'crop-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar', onClick: () => done(null) }, icon('close')), h('h2', null, title)),
+      stage,
+      h('div', { class: 'crop-bottom' },
+        h('p', { class: 'hint' }, 'Arrastra los lados del recuadro para recortar. Arrastra dentro para moverlo.'),
+        h('div', { class: 'crop-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => done(null) }, 'Cancelar'), ok)));
+    unmount = mountLayer(layer, () => done(null));
+    paint();
   });
 }
