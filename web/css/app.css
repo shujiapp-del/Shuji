@@ -1939,6 +1939,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .arc-bar { margin-top: 16px; }
 .arc-actions { display: flex; gap: 12px; justify-content: flex-end; }
 .arc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+.arc-grid > .empty { grid-column: 1 / -1; }
 .arc-tile { position: relative; aspect-ratio: 9 / 16; border: none; padding: 0; border-radius: 14px; overflow: hidden; background: var(--surface-2); color: #fff; }
 .arc-tile img, .arc-tile video, .arc-bg { width: 100%; height: 100%; object-fit: cover; display: block; }
 .arc-bg { display: grid; place-items: center; padding: 8px; font-size: 11px; text-align: center; }
