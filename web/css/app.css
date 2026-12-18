@@ -2461,7 +2461,7 @@ button.conn:hover { background: var(--surface-2); }
    (la "línea de identidad"); bio; estado. Se hace con flex que envuelve, sin tocar el HTML. */
 .profile-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
 .profile-head > * { flex: 0 0 100%; min-width: 0; }
-.profile-head > .avatar, .profile-head > .note-float { flex: none; }
+.profile-head > .avatar, .profile-head > .note-float, .profile-head > .ginfo-icon { flex: none; }
 .profile-head > .handle { flex: 0 1 auto; }
 .profile-head .name { font-family: var(--font-display); font-size: 27px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.16; margin-top: 14px; }
 .profile-head .handle { font-size: 14.5px; margin-top: 6px; }
