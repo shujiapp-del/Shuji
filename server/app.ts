@@ -1108,6 +1108,7 @@ export function createApp(opts: AppOptions) {
       }
       db.query("DELETE FROM messages WHERE a = ?1 OR b = ?1").run(me.id);
       db.query("DELETE FROM pair_pets WHERE a = ?1 OR b = ?1").run(me.id);
+      db.query("DELETE FROM notifications WHERE user_id = ?1 OR actor_id = ?1").run(me.id); // esta tabla no tiene FK (se añadió después); si no se borra a mano, los ids reciclados pueden heredar avisos de otra persona
       db.query("DELETE FROM users WHERE id = ?").run(me.id); // el resto se borra en cascada (sesiones, foto, bloqueos, visitas, denuncias, grupos…)
     })();
     for (const ws of sockets.get(me.id) ?? []) {
