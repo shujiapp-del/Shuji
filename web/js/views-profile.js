@@ -250,11 +250,11 @@ export async function profileView(root, username) {
     } }, icon(visible ? 'eye' : 'eyeoff', 16), visible ? 'Visibles' : 'Ocultos');
     const header = h('h3', null, h('span', null, self ? 'Tus logros' : 'Logros en grupos que compartís'), toggle);
     if (!data.groups.length) {
-      // vacío: a otras personas no se les enseña nada; a ti, una sola línea que explica cómo conseguirlos
-      achBox.replaceChildren(self ? h('div', { class: 'ach compact' },
-        h('span', { class: 'ach-ic', 'aria-hidden': 'true' }, icon('award', 20)),
-        h('div', { class: 'body' }, h('b', null, 'Tus logros'), h('span', null, visible ? 'Se consiguen participando en tus grupos.' : 'Ocultos: nadie más los ve.')),
-        toggle) : '');
+      // Vacío: no se muestra nada — ni a otras personas, ni a ti. Una caja explicando "cómo
+      // conseguir logros" en cada visita al perfil era una promoción molesta sin nada real que
+      // mostrar (Instagram tampoco tiene nada así), y el control de mostrar/ocultar ya vive en
+      // Ajustes → Privacidad, así que no hace falta duplicarlo aquí solo para tener algo que poner.
+      achBox.replaceChildren('');
       return;
     }
     const rows =data.groups.map((g) => h('div', { class: 'ach-g' }, h('span', { class: 'gicon', style: { '--s': '40px', '--g': g.group.color } }, h('span', null, g.group.icon)), h('div', { class: 'body' }, h('div', { class: 'gname' }, g.group.name, verifiedMark(g.group)), (g.awards.length || g.badges.length || g.role !== 'member') ? h('div', { class: 'tags' }, g.role === 'owner' && h('span', { class: 'gbadge' }, 'Creó el grupo'), g.role === 'admin' && h('span', { class: 'gbadge' }, 'Administrador'), ...g.awards.map((a) => awardChip(a)), ...g.badges.filter((b) => b !== 'founder').map((b) => h('span', { class: 'gbadge' }, BADGE_LABELS[b] ?? b))) : null)));
