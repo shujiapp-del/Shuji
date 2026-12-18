@@ -79,7 +79,7 @@ function headCard(user, self, extras = {}, statsEl) {
     { class: 'ph-user' },
     h('div', { class: 'ph-top' },
       h('div', { class: 'avatar-wrap' },
-        avatar(user, { size: 78, framed: true }),
+        avatar(user, { size: 92, framed: true }),
         extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
       statsEl),
     h('div', { class: 'pid' },
