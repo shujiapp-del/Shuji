@@ -190,9 +190,10 @@ async function render() {
   syncSide(wide && route.tab === 'chats' && !route.guest);
   currentTab = route.tab;
   paintNav(currentTab);
-  // En Inicio ya hay un "+" propio en la cabecera del feed — mostrar también el flotante ahí
-  // sería redundante (dos sitios para lo mismo, uno al lado del otro sin necesidad).
-  createFab.classList.toggle('is-hidden', currentTab === 'inicio');
+  // En Inicio ya hay un "+" propio en la cabecera del feed, y en Perfil ya está "Publicar"/"Nueva"
+  // — mostrar también el flotante ahí es redundante y, en perfil, llega a superponerse con
+  // tarjetas del final (como "Tus logros"), ensuciando la pantalla sin necesidad.
+  createFab.classList.toggle('is-hidden', currentTab === 'inicio' || currentTab === 'perfil');
   document.title = 'Shuji';
 
   let result;
