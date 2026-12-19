@@ -77,10 +77,13 @@ function headCard(user, self, extras = {}, statsEl) {
   return h(
     'div',
     { class: 'ph-user' },
+    // La nota va ENCIMA de la fila avatar+cifras, en su sitio normal (no flotando superpuesta): con
+    // portadas sin foto propia la franja de arriba mide muy poco y una burbuja flotante se salía de
+    // la pantalla o tapaba las cifras de al lado — aquí nunca puede tapar ni mover nada (19-dic).
+    extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })),
     h('div', { class: 'ph-top' },
       h('div', { class: 'avatar-wrap' },
-        avatar(user, { size: 104, framed: true }),
-        extras.note && h('div', { class: 'note-float' }, noteBubble(extras.note, { big: false }))),
+        avatar(user, { size: 104, framed: true })),
       statsEl),
     h('div', { class: 'pid' },
       h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#8F7BF6' } }, ...nameWithMarks(user.name, user)),

@@ -3224,6 +3224,18 @@ a.soc:hover b { color: var(--accent-text); }
 .ph-top { display: flex; align-items: center; gap: 16px; }
 .ph-top .avatar-wrap { flex: none; position: relative; }
 .ph-top .soc-stats.inline { flex: 1; min-width: 0; }
+/* Fallo real encontrado (19-dic): esta cabecera (`.ph-user`/`.ph-top`, del 15-dic) nunca tuvo su
+ * propia regla para la burbuja de "Mi nota" — todas las reglas de `.note-float` que ya existían
+ * eran para la vista previa de Editar perfil (`.profile-head`), una clase que esta cabecera no usa.
+ * Sin posición propia, la burbuja se colaba en el flujo normal y empujaba o tapaba las cifras de
+ * publicaciones/seguidores/seguidos de al lado. Probar a hacerla flotar (posición absoluta, por
+ * encima o al lado del avatar) se topó siempre con el mismo límite real: con portada sin foto
+ * propia la franja de arriba mide muy poco a propósito (`.pplate.bare`, decisión ya tomada antes),
+ * así que cualquier cosa flotando ahí se sale de la pantalla o tapa las cifras. La solución robusta:
+ * la nota va en su sitio normal, su propia línea justo encima de avatar+cifras — nunca flota sobre
+ * nada, así que nunca puede tapar ni mover otra cosa, en cualquier pantalla y con cualquier nota. */
+.note-above { display: flex; margin-bottom: 10px; }
+.note-above .note { box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 10%, transparent); text-align: left; }
 /* El error real que señaló la persona: con el aro de 4px separando las tres cifras, "publicaciones"
  * no cabía en su columna y se partía a la mitad ("publicacione" + "s"). Más aire entre columnas,
  * letra un pelín más chica y SIN forzar el corte a mitad de palabra. */
