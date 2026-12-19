@@ -206,6 +206,9 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
  * ya muestre la pareja de colores, no un tono plano. */
 .duo-swatches { row-gap: 14px; }
 .swatch.duo { width: 52px; height: 52px; border-radius: 26px; background: linear-gradient(135deg, var(--c) 0 50%, var(--c2) 50% 100%); }
+/* Colores de la nota: cuadrados redondeados, no círculos — la persona pidió explícitamente no usar
+ * círculos ni un selector de espectro completo, solo unos pocos tonos sólidos para tocar y listo. */
+.swatch.note-swatch { border-radius: 12px; }
 
 .section-label { padding: 24px 16px 0; font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
 .pad { padding: 0 16px; }
@@ -356,10 +359,14 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .msg.them { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: 6px; }
 .msg.mine { align-self: flex-end; background: var(--accent); color: var(--bg); border-bottom-right-radius: 6px; }
 .msg.cont { margin-top: -1px; }
-.msg.them.cont { border-top-left-radius: 6px; }
-.msg.mine.cont { border-top-right-radius: 6px; }
-.msg.them.more { border-bottom-left-radius: 6px; }
-.msg.mine.more { border-bottom-right-radius: 6px; }
+/* Antes, el mensaje que seguía a otro del mismo remitente se cuadraba por arriba (para "unirse" al
+ * de encima, como una sola pieza continua). Con burbujas de ancho variable (lo normal, cada mensaje
+ * mide lo que mida su texto) eso se veía mal: si el segundo mensaje era más ancho que el primero, su
+ * esquina plana quedaba flotando en el aire en vez de tocar nada, y el conjunto parecía "doblado" o
+ * desordenado en vez de agrupado. Cada burbuja conserva su redondeo completo siempre (con el pico
+ * inferior ya de por sí un poco más recto, como un detalle fijo de toda burbuja); lo que de verdad
+ * agrupa visualmente los mensajes seguidos del mismo remitente es solo la separación más pequeña
+ * entre ellos (justo debajo), no las esquinas. */
 .msg:not(.more) { margin-bottom: 4px; }
 .row[aria-current="page"] { background: var(--surface-2); }
 .msg.failed { background: #3A1B1D; }
@@ -947,6 +954,13 @@ a.at { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .note.big { max-width: 300px; font-size: 15px; padding: 12px 18px; }
 .note.mention { border-color: var(--accent-line); background: var(--accent-soft); }
 .note.mention::before, .note.mention::after { background: var(--accent-soft); border-color: var(--accent-line); }
+/* Color de fondo elegido a mano para la nota (opcional, gratis): unos pocos tonos sólidos, no un
+ * selector de espectro — texto e icono en blanco porque toda la paleta de "color de comunidad" ya
+ * aprobada es de tono medio/oscuro, donde el blanco siempre se lee bien. */
+.note.tinted { background: var(--note-bg); border-color: transparent; color: #fff; }
+.note.tinted::before, .note.tinted::after { background: var(--note-bg); border-color: transparent; }
+.note.tinted .music { color: rgba(255, 255, 255, .78); }
+.note.tinted button.music { color: #fff; }
 @keyframes noteIn { from { opacity: 0; transform: translateY(10px) scale(.7); } }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
 .eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--accent-text); transform-origin: 50% 100%; animation: eq 1s ease-in-out infinite; }
@@ -2646,7 +2660,11 @@ a.soc:hover span { color: var(--text); }
 .msg.mine time { opacity: .78; }
 .msg.sticker time, .msg.voice-msg time { float: none; margin: 0; }
 .msg.sticker time { display: block; text-align: right; }
-.msg:not(.more) { margin-bottom: 6px; }
+/* Entre grupos de mensajes (cuando cambia quién escribe, o el último de una racha propia) el hueco
+ * es bastante más grande que entre mensajes seguidos del mismo remitente (casi pegados, ver
+ * `.msg.cont` más arriba) — así se nota de un vistazo, como en WhatsApp, quién dijo cada cosa sin
+ * tener que leer con cuidado. */
+.msg:not(.more) { margin-bottom: 10px; }
 .day { margin: 14px 0 8px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--muted); background: color-mix(in srgb, var(--surface-2) 70%, transparent); border-radius: 999px; }
 .receipt { font-size: 11.5px; font-weight: 600; margin-top: -2px; }
 .voice-note { gap: 10px; }
