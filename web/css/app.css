@@ -2990,17 +2990,6 @@ a.soc:hover b { color: var(--accent-text); }
 .profile-card { margin: 14px 16px 0; padding: 4px 16px 12px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--line-soft) 55%, var(--text) 12%); border-radius: 18px; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 6px 20px color-mix(in srgb, var(--text) 3%, transparent); }
 .profile-card .purpose-block { padding: 0; margin-top: 12px; }
 .profile-card .prof-actions, .profile-card .actions { padding: 4px 0 0; }
-/* Premium: tarjeta propia, aparte de Ajustes (ver premiumCard en views-profile.js) — mismo molde de
- * tarjeta que .profile-card pero con un filo dorado sutil, para que se note que es "lo de pago",
- * distinto de un ajuste normal, sin tener que abrir nada. */
-.prof-premium { display: flex; align-items: center; gap: 12px; margin: 10px 16px 0; padding: 12px 14px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--gold) 35%, var(--line-soft)); border-radius: 18px; color: var(--text); text-decoration: none; }
-.prof-premium:active { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
-.prof-premium.active { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 7%, var(--surface)); }
-.prof-premium-ic { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); }
-.prof-premium .body { flex: 1; min-width: 0; }
-.prof-premium .name { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.prof-premium .sub { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--muted); }
-.prof-premium .row-chev svg { width: 16px; height: 16px; color: var(--muted); }
 
 /* ---------- Editar perfil (11-dic, tarde): modernización visual, sin quitar nada ---------- */
 /* Queja: "quitar las cosas antiguas, modernizarlo... un sistema moderno, que llegue a las
