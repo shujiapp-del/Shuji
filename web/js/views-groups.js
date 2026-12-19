@@ -1289,9 +1289,9 @@ export async function groupChatView(root, id) {
       chanListEl,
       formTitle,
       h('label', { class: 'field', for: 'chan-name' }, h('span', null, 'Nombre'), nameIn, h('p', { class: 'hint' }, 'En minúsculas; los espacios se vuelven guiones, como en Discord.')),
-      h('label', { class: 'field' }, h('span', null, 'Tipo de canal'), kindSelect, h('p', { class: 'hint' }, 'No se puede cambiar después de crear el canal.')),
+      h('label', { class: 'field' }, h('span', null, 'Tipo de canal'), h('div', { class: 'sel-wrap' }, kindSelect, icon('down', 18)), h('p', { class: 'hint' }, 'No se puede cambiar después de crear el canal.')),
       studyField,
-      categories.length > 0 && h('label', { class: 'field' }, h('span', null, 'Categoría'), catSelect),
+      categories.length > 0 && h('label', { class: 'field' }, h('span', null, 'Categoría'), h('div', { class: 'sel-wrap' }, catSelect, icon('down', 18))),
       error, addBtn, cancelEdit));
     paintSelect();
     paintCatList();

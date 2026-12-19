@@ -175,6 +175,12 @@ svg.icon { flex: none; }
 .input::-webkit-calendar-picker-indicator { filter: invert(.8); cursor: pointer; }
 .input:focus { border-color: var(--accent-line); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 25%, transparent); }
 .field-input-wrap { position: relative; }
+/* <select> sin su flecha nativa del navegador (distinta en cada sistema y la única pieza "de
+   formulario antiguo" que quedaba en toda la app) — se tapa con una flecha propia (mismo icono
+   lineal de siempre) dentro de un envoltorio con posición relativa (19-dic). */
+.sel-wrap { position: relative; }
+.sel-wrap select.input { appearance: none; -webkit-appearance: none; padding-right: 42px; }
+.sel-wrap .icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .field.has-icon .input { padding-left: 44px; }
 .field.has-icon-right .input { padding-right: 44px; }
 .field.has-toggle .input { padding-right: 44px; }

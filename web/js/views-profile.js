@@ -790,9 +790,11 @@ export function editView(root) {
     const myLinks = store.me.links ?? [];
     const linkField = myLinks.length
       ? h('label', { class: 'field' }, h('span', null, 'Enlace principal (lo abre el botón)'),
-          h('select', { class: 'input', onChange: (e) => { draft.purposeData = { ...draft.purposeData, linkUrl: e.target.value || undefined }; } },
-            h('option', { value: '', selected: !draft.purposeData.linkUrl }, 'Ninguno — el botón muestra una tarjeta con tus datos'),
-            ...myLinks.map((l) => h('option', { value: l.url, selected: draft.purposeData.linkUrl === l.url }, l.label))))
+          h('div', { class: 'sel-wrap' },
+            h('select', { class: 'input', onChange: (e) => { draft.purposeData = { ...draft.purposeData, linkUrl: e.target.value || undefined }; } },
+              h('option', { value: '', selected: !draft.purposeData.linkUrl }, 'Ninguno — el botón muestra una tarjeta con tus datos'),
+              ...myLinks.map((l) => h('option', { value: l.url, selected: draft.purposeData.linkUrl === l.url }, l.label))),
+            icon('down', 18)))
       : h('p', { class: 'hint' }, 'Si enlazas una de tus "Conexiones" (más abajo), puedes elegirla aquí para que el botón de tu perfil abra justo eso.');
     if (p.custom) {
       // Propósito "Otro": sin campos fijos, la persona escribe sus propias etiquetas y valores (hasta 4).
