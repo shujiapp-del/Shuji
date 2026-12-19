@@ -2018,22 +2018,21 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fsound[hidden] { display: none; }
 .fbar { position: absolute; z-index: 3; left: 0; right: 0; bottom: 0; height: 3px; background: rgba(255,255,255,.22); }
 .fbar i { display: block; height: 100%; width: 0; background: #fff; }
-.facts { position: relative; display: flex; align-items: center; gap: 2px; padding: 4px 8px 0; }
-.fbtn { min-height: 44px; min-width: 46px; padding: 0 10px; border: 0; border-radius: 22px; background: none; color: var(--text); display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; }
+.facts { position: relative; display: flex; align-items: center; gap: 2px; }
+/* .fbtn/.frepost-banner/.finfo: el tamaño y color "de verdad" se fijan una sola vez,
+ * más abajo (rediseños de "Inicio: tarjetas con tono propio" y "Tarjeta de publicación") —
+ * aquí solo queda lo que esos rediseños no tocan (19-dic). */
+.fbtn { padding: 0 10px; border: 0; border-radius: 22px; background: none; display: flex; align-items: center; font-weight: 600; }
 .fbtn svg { transition: transform .15s; }
 .fbtn:active svg { transform: scale(.85); }
 .fbtn span { min-width: 8px; text-align: left; }
-.fbtn.save { margin-left: auto; }
-.fbtn.save.on { color: var(--text); }
 .fbtn.save.on svg { fill: currentColor; }
 .fbtn.off { opacity: .5; }
-.fbtn.on { color: var(--accent); }
 .fbtn.react.on { color: #FF4D6D; }
-.fbtn.react .stk { width: 24px; height: 24px; font-size: 16px; border: 0; background: none; box-shadow: none; }
-.frepost-banner { display: flex; align-items: center; gap: 6px; padding: 10px 14px 0; font-size: 12.5px; font-weight: 600; color: var(--muted); }
-.frepost-banner svg { width: 14px; height: 14px; flex: none; }
-.finfo { padding: 2px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-.finfo:empty { padding: 0 0 10px; }
+.fbtn.react .stk { border: 0; background: none; box-shadow: none; }
+.frepost-banner { display: flex; align-items: center; }
+.frepost-banner svg { flex: none; }
+.finfo { display: flex; flex-direction: column; }
 .fcap { margin: 0; font-size: 14.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; cursor: pointer; }
 .fcap.open { -webkit-line-clamp: unset; }
 .fcap[hidden] { display: none; }
@@ -2570,8 +2569,7 @@ a.soc:hover span { color: var(--text); }
 .fmediabox { margin: 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
 
 /* fila de acciones: iconos en gris, números al lado; cada estado con su color propio */
-.facts { gap: 2px; padding: 6px 6px 6px; }
-.fbtn { min-height: 42px; min-width: 44px; padding: 0 10px; gap: 5px; color: var(--muted); font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; transition: color .15s; }
+.fbtn { gap: 5px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; transition: color .15s; }
 .fbtn svg { width: 20px; height: 20px; }
 .fbtn:hover { color: var(--text); }
 .fbtn.on { color: var(--accent-text); }
