@@ -617,7 +617,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .gm-tag.admin { color: #FF7A5C; background: color-mix(in srgb, #FF7A5C 16%, transparent); border: 1px solid color-mix(in srgb, #FF7A5C 35%, transparent); }
 .gm-tag.custom { color: var(--c); background: color-mix(in srgb, var(--c) 16%, transparent); border: 1px solid color-mix(in srgb, var(--c) 35%, transparent); }
 .name .gm-tag, .mini-name .gm-tag { margin-left: 6px; }
-.gm-head time { margin-left: 8px; font-size: 12px; color: var(--muted); }
+.gm-head time { color: var(--muted); }
 .gm-text { display: inline-block; max-width: 100%; margin-top: 3px; padding: 8px 13px; border-radius: 4px 16px 16px 16px; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--surface-2); }
 .gm.cont .gm-text { border-radius: 14px; margin-top: 2px; }
 .gm.mine .gm-text { background: linear-gradient(145deg, color-mix(in srgb, var(--accent) 82%, #fff), color-mix(in srgb, var(--accent) 85%, #000)); color: #fff; }
@@ -989,15 +989,16 @@ a.at { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .nitem .ring { padding: 3px; border-radius: 50%; background: conic-gradient(var(--accent), color-mix(in srgb, var(--accent) 55%, var(--bg)), var(--accent)); }
 .nitem .ring.m { background: conic-gradient(#FF6FA8, #FFC83D, #FF6FA8); }
 
-.ach { margin: 18px 16px 0; padding: 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
-.ach h3 { font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+/* .ach/.ach.hidden: el aspecto "de verdad" se fija una sola vez, más abajo (rediseño de
+ * Logros/vitrina) — aquí solo queda lo que ese rediseño no toca (19-dic). */
+.ach h3 { font-weight: 700; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ach-g { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-top: 1px solid var(--line-soft); }
 .ach-g:first-of-type { margin-top: 10px; }
 .ach-g .body { flex: 1; min-width: 0; }
 .ach-g .gname { font-weight: 600; font-size: 15px; display: flex; align-items: center; }
 .ach-g .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
 .ach .hint { margin-top: 10px; }
-.ach.hidden { text-align: center; color: var(--muted); font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 22px 16px; }
+.ach.hidden { color: var(--muted); display: flex; align-items: center; }
 
 /* ---------- vitrina de logros: insignias y roles de todos los grupos, con destacados ---------- */
 .vitrina-pinned { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
@@ -2305,9 +2306,8 @@ button.conn:hover { background: var(--surface-2); }
 .chancat-head { display: flex; align-items: center; gap: 6px; width: 100%; min-height: 30px; padding: 10px 6px 4px; border: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 700; }
 .chancat-head .chev { display: flex; transition: transform .18s ease; }
 .chancat-head.collapsed .chev { transform: rotate(-90deg); }
-.chanrow { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 0 10px; border: 0; border-radius: 9px; background: none; color: var(--muted); font-size: 14.5px; font-weight: 600; text-align: left; }
+.chanrow { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 14.5px; font-weight: 600; text-align: left; }
 .chanrow:hover { background: var(--surface-2); color: var(--text); }
-.chanrow[aria-current="true"] { background: var(--accent-soft); color: var(--accent-text); }
 .chanrow .hash { opacity: .55; font-weight: 700; }
 .chanrow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chanrow .chdot { display: none; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--accent-text); }
@@ -2335,11 +2335,11 @@ button.conn:hover { background: var(--surface-2); }
 .voice-roster-row .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Barra de llamada: no reemplaza el chat, va encima de él (lista de mensajes + composer siguen debajo,
    igual que en Discord un canal de voz también tiene su propio chat de texto con stickers). */
-.voice-bar { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 10px 14px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.voice-bar { flex: none; display: flex; justify-content: space-between; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
 .voice-bar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
 .voice-bar-head { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 12.5px; font-weight: 700; }
 .voice-bar-head b { color: var(--text); font-size: 13.5px; }
-.voice-bar-members { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.voice-bar-members { display: flex; align-items: center; }
 .voice-chip { display: flex; align-items: center; gap: 6px; max-width: 150px; padding: 2px 8px 2px 2px; border-radius: 999px; background: var(--surface-2); }
 .voice-chip .n { font-size: 12.5px; font-weight: 600; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .voice-muted-tag { display: flex; color: var(--danger); }
@@ -2452,7 +2452,7 @@ button.conn:hover { background: var(--surface-2); }
 /* ---------- nota de voz en el chat 1 a 1 — estilo "normal" como WhatsApp: forma de onda real,
    botón redondo y control de velocidad, en vez de una barra plana ---------- */
 .msg.voice-msg { display: flex; align-items: flex-end; gap: 8px; padding: 8px 12px; }
-.voice-note { display: flex; align-items: center; gap: 8px; min-width: 212px; max-width: 260px; }
+.voice-note { display: flex; align-items: center; max-width: 260px; }
 .vn-play { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; cursor: pointer; }
 .vn-play:disabled { opacity: .5; cursor: default; }
 .vn-wave { position: relative; flex: 1; height: 26px; min-width: 90px; }
