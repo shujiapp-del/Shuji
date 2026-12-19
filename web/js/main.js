@@ -148,7 +148,7 @@ function resolve(hash) {
   if (a === 'perfil' && b === 'editar') return { tab: 'perfil', nav: false, mount: editView };
   if (a === 'perfil') return { tab: 'perfil', nav: true, mount: (root) => profileView(root) };
   if (a === 'u' && b) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: true, mount: (root) => profileView(root, b) };
-  if (a === 'chat' && b) return { tab: 'chats', nav: false, mount: (root) => chatView(root, b) };
+  if (a === 'chat' && b) return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatView(root, b) };
   return { redirect: '#/' };
 }
 
@@ -192,8 +192,11 @@ async function render() {
   paintNav(currentTab);
   // En Inicio ya hay un "+" propio en la cabecera del feed, en Perfil ya está "Publicar"/"Nueva",
   // y en Grupos el "+" de la cabecera ya es "Crear un grupo" — mostrar también el flotante ahí
-  // es redundante y, peor, pone dos "+" en pantalla con significados distintos a la vez.
-  createFab.classList.toggle('is-hidden', ['inicio', 'perfil', 'grupos'].includes(currentTab));
+  // es redundante y, peor, pone dos "+" en pantalla con significados distintos a la vez. Dentro de
+  // una conversación abierta (`hideFab`) tampoco: en escritorio la barra lateral se queda fija y,
+  // sin este aviso, el botón flotante de "Publicar" se quedaba encima del todo del cuadro de
+  // escribir mensaje — ruido visual justo donde la persona está escribiendo (19-dic).
+  createFab.classList.toggle('is-hidden', ['inicio', 'perfil', 'grupos'].includes(currentTab) || !!route.hideFab);
   document.title = 'Shuji';
 
   let result;
