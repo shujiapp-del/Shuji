@@ -2772,8 +2772,13 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .gset-row .row-chev svg { width: 16px; height: 16px; }
 .gset-row .switch { flex: none; }
 /* roles e insignias: el color propio se oscurece en tema claro para que se lea (verde o dorado
-   sobre blanco no se veían) */
+   sobre blanco no se veían). OJO (19-dic): dentro de un grupo (`.group-view`) el fondo es SIEMPRE
+   oscuro (paleta propia de Discord, ver arriba), pase lo que pase con el tema claro/oscuro del
+   resto de la app — así que oscurecer el texto ahí (con tema claro puesto) lo dejaba apagado y
+   difícil de leer sobre ese fondo que sigue oscuro: justo lo contrario de lo que esta regla busca.
+   La segunda línea deshace el oscurecido solo dentro del grupo, donde nunca hace falta. */
 :root[data-theme="light"] .grole, :root[data-theme="light"] .gaward { color: color-mix(in srgb, var(--c) 58%, #000); }
+:root[data-theme="light"] .group-view .grole, :root[data-theme="light"] .group-view .gaward { color: var(--c); }
 /* gestionar a alguien: el texto de "Dar"/"Quitar" quedaba pegado arriba de la pastilla;
    "Dar" es la acción (acento suave) y "Quitar" va en neutro */
 .award-list .chip.mchip { display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; font-size: 13.5px; background: var(--accent-soft); color: var(--accent-text); }
