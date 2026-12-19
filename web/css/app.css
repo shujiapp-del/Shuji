@@ -1979,11 +1979,14 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .feed-tabs { display: flex; gap: 8px; }
 .feed-tabs button { min-height: 38px; padding: 0 18px; border-radius: 19px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; }
 .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
-.feed { display: flex; flex-direction: column; gap: 18px; padding: 2px 12px 28px; width: 100%; max-width: 520px; margin: 0 auto; }
+/* .feed/.fpost/.fhead: el resto de sus propiedades (relleno, espacio, fondo, borde) se fijan más
+ * abajo, en "Inicio: tarjetas con tono propio" y "Tarjeta de publicación" — quedaban repetidas
+ * aquí con valores que el navegador nunca llegaba a pintar (19-dic, limpieza de peso muerto). */
+.feed { display: flex; flex-direction: column; width: 100%; max-width: 520px; margin: 0 auto; }
 .fsentinel { height: 1px; }
-.fpost { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 22px; overflow: hidden; }
+.fpost { overflow: hidden; }
 .fpost.sticker-open { overflow: visible; }
-.fhead { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 14px; }
+.fhead { display: flex; align-items: center; }
 .fuser { flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; color: var(--text); }
 .fuser > span { min-width: 0; }
 .fuser b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2547,9 +2550,8 @@ a.soc:hover span { color: var(--text); }
 .view.feedv, .feedv .feed-tabbar { background: var(--feed-bg); }
 .feedv .feed-tabs button { background: var(--card); border-color: var(--card-line); }
 .feedv .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
-.feed { gap: 12px; padding: 2px 10px 28px; }
-.fpost { background: var(--card); border: 1px solid var(--card-line); border-radius: 20px; box-shadow: inset 0 1px 0 var(--card-hi); }
-.fhead { gap: 10px; padding: 12px 6px 8px 14px; }
+.feed { padding: 2px 10px 28px; }
+.fpost { background: var(--card); }
 .fuser b { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .fuser small { font-size: 13px; margin-top: 1px; }
 
