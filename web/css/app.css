@@ -2136,7 +2136,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 
 /* publicación de solo texto */
 .ftext { margin: 0; padding: 2px 16px 6px; font-size: 16.5px; line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
-.gitem.txt { display: flex; align-items: center; justify-content: center; padding: 10px; background: var(--surface-2); }
+.gitem.txt { display: flex; }
 .gtxt { font-size: 12.5px; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .sc-thumb.txt { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 
@@ -2149,12 +2149,15 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .soc { color: var(--text); }
 a.soc:active { opacity: .6; }
 .psec { margin: 18px 0 8px; }
-.ptabs { display: flex; border-bottom: 1px solid var(--line-soft); margin-bottom: 2px; }
-.ptabs button { flex: 1; min-height: 48px; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; border-bottom: 2px solid transparent; }
-.ptabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
-.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+/* .ptabs/.pgrid/.gitem: igual que arriba con .soc — el tamaño/disposición "de verdad" vive una
+ * sola vez, en el rediseño final más abajo ("Perfil: pestañas y cuadrícula estilo Instagram,
+ * 13-dic"). Aquí solo quedan las propiedades que ese rediseño no toca (19-dic). */
+.ptabs { display: flex; }
+.ptabs button { flex: 1; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ptabs button[aria-selected="true"] { color: var(--text); }
+.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); }
 .pgrid:empty { display: none; }
-.gitem { position: relative; aspect-ratio: 4 / 5; background: var(--surface); overflow: hidden; display: block; }
+.gitem { position: relative; background: var(--surface); overflow: hidden; display: block; }
 .gitem img, .gitem video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .gbadge2 { position: absolute; right: 6px; top: 6px; color: #fff; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.65)); }
 .gbadge2 svg { fill: currentColor; }
@@ -2542,8 +2545,7 @@ a.soc:hover span { color: var(--text); }
 
 /* ---- perfil: cuadrícula ---- */
 .psec { margin: 16px 0 8px; }
-.psec > .pgrid:first-child { border-top: 1px solid var(--line-soft); padding-top: 2px; }
-.gitem.txt { align-items: flex-start; justify-content: flex-start; padding: 12px 11px; background: linear-gradient(165deg, color-mix(in srgb, var(--accent) 20%, var(--surface-2)), var(--surface) 75%); }
+.gitem.txt { align-items: flex-start; justify-content: flex-start; padding: 12px 11px; }
 .gtxt { font-size: 13px; font-weight: 600; line-height: 1.38; letter-spacing: -0.005em; -webkit-line-clamp: 6; }
 
 /* ---- Inicio: tarjetas con tono propio sobre el fondo ---- */
@@ -2951,15 +2953,10 @@ a.soc:hover b { color: var(--accent-text); }
 .purpose-cta.btn.primary, .purpose-cta.btn.primary:hover { background: var(--accent-soft); color: var(--accent-text); box-shadow: none; border-radius: 14px; min-height: 46px; }
 .purpose-cta.btn.primary:hover { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
 
-/* publicaciones / guardados: el mismo control de pestañas que en Entrar, no un subrayado */
+/* publicaciones / guardados: el mismo control de pestañas que en Entrar, no un subrayado
+ * (este diseño de pestaña-píldora quedó luego sustituido por el de "estilo Instagram" del 13-dic,
+ * más abajo — de ahí que ya no quede casi nada que fijar aquí, 19-dic). */
 .psec { margin: 18px 0 8px; }
-.ptabs { margin: 0 16px 12px; padding: 4px; gap: 4px; border: 0; border-radius: 999px; background: var(--surface-2); }
-.ptabs button { min-height: 40px; border: 0; border-radius: 999px; font-size: 14px; }
-.ptabs button[aria-selected="true"] { background: var(--text); color: var(--bg); }
-.ptabs button svg { width: 18px; height: 18px; }
-.psec > .pgrid:first-child { border-top: 0; padding-top: 0; }
-.pgrid { gap: 4px; padding: 0 12px; }
-.gitem { border-radius: 12px; }
 .gitem.txt { background: var(--surface-2); }
 .gtxt { font-size: 13px; font-weight: 600; }
 /* filas de ajustes al final del perfil propio: un solo filo entre fila y fila (antes eran dos) */
@@ -3064,9 +3061,8 @@ a.soc:hover b { color: var(--accent-text); }
    el resto de la pantalla, ahora más sobria y de tonos apagados (la tarjeta nueva, bordes finos,
    sin blancos puros). Se cambia a la misma familia visual que el resto del perfil: fondo
    --surface con borde fino (igual que la tarjeta de arriba), sin blanco puro ni inversión de
-   color. */
-.ptabs { background: var(--surface); border: 1px solid var(--line-soft); }
-.ptabs button[aria-selected="true"] { background: var(--surface-2); color: var(--text); }
+   color. (19-dic: esta pastilla quedó sustituida del todo por las pestañas estilo Instagram del
+   13-dic, más abajo — se deja el relato pero se quita la regla, ya muerta sin efecto.) */
 
 /* ---------- Login/registro, identidad final (9-dic) ---------- */
 /* Historial completo de esta pantalla en claude/plan-y-pendientes.md. La persona mandó la imagen
