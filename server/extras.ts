@@ -17,6 +17,11 @@ const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 const NOTE_MAX = 60;
 const NOTE_LIFE = DAY; // como en Instagram: dura 24 horas
+// Color de fondo de la nota (opcional, gratis para cualquiera — no es decoración de pago): la misma
+// paleta ya aprobada de "color de comunidad" que se usa en grupos (ver claude/plan-y-pendientes.md),
+// para no inventar colores nuevos pantalla por pantalla. Unos pocos colores sólidos para elegir, no
+// un selector de espectro completo — simple, como el de las notas de Instagram.
+export const NOTE_COLORS = ["#8F7BF6", "#4FBDBE", "#D9A64E", "#E2735B", "#C97BA3", "#5C8FC9", "#B98B6B"];
 const GIF_MAX_BYTES = 700 * 1024;
 const GIF_MAX_PX = 480;
 const MENTIONS_MAX = 3;
@@ -56,6 +61,7 @@ export function createExtrasSchema(db: Database) {
   add("name_color", "TEXT");
   add("note_text", "TEXT NOT NULL DEFAULT ''");
   add("note_music", "TEXT");
+  add("note_color", "TEXT");
   add("note_at", "INTEGER");
   db.exec(`
     CREATE TABLE IF NOT EXISTS note_gifs (
@@ -102,7 +108,7 @@ export function registerExtras(c: ExtrasContext) {
     themeCovers: THEME_COVERS,
     themeEffects: THEME_EFFECTS,
     purposes: [...PURPOSES, CUSTOM_PURPOSE],
-    note: { max: NOTE_MAX, gifMaxKb: GIF_MAX_BYTES / 1024, hosts: MUSIC_HOSTS },
+    note: { max: NOTE_MAX, gifMaxKb: GIF_MAX_BYTES / 1024, hosts: MUSIC_HOSTS, colors: NOTE_COLORS },
   }));
 
   route("PATCH", "/api/me/decor", true, async ({ req, me }) => {
@@ -167,6 +173,7 @@ export function registerExtras(c: ExtrasContext) {
     return {
       text: u.note_text,
       music,
+      color: u.note_color && NOTE_COLORS.includes(u.note_color) ? u.note_color : null,
       gif: ver ? `/api/note-gif/${u.username}?v=${ver}` : null,
       at: u.note_at,
       expiresAt: u.note_at + NOTE_LIFE,
@@ -201,6 +208,8 @@ export function registerExtras(c: ExtrasContext) {
     const b = await body(req);
     const t = text(b.text, NOTE_MAX);
     const music = parseMusic(b.music);
+    if (b.color !== undefined && b.color !== null && !NOTE_COLORS.includes(b.color)) throw new HttpError(400, "Color no válido");
+    const color = b.color && NOTE_COLORS.includes(b.color) ? b.color : null;
     if (!t && !music && !hasGif(me.id)) throw new HttpError(400, "Escribe algo, añade una canción o un GIF");
     // menciones: solo a personas que existen y no tienen bloqueo con quien escribe
     const names = mentionsIn(t);
@@ -212,7 +221,7 @@ export function registerExtras(c: ExtrasContext) {
       if (u.id !== me.id && !c.blockedEither(u.id, me.id)) targets.push(u);
     }
     const before = active(me) ? mentionsIn(me.note_text as string) : [];
-    db.query("UPDATE users SET note_text = ?, note_music = ?, note_at = ? WHERE id = ?").run(t, music ? JSON.stringify(music) : null, Date.now(), me.id);
+    db.query("UPDATE users SET note_text = ?, note_music = ?, note_color = ?, note_at = ? WHERE id = ?").run(t, music ? JSON.stringify(music) : null, color, Date.now(), me.id);
     const fresh = userById(me.id)!;
     const note = noteView(fresh);
     for (const u of targets) if (!before.includes(u.username.toLowerCase())) { push(u.id, { t: "mention", from: { username: me.username, name: me.name }, text: t }); notify(u.id, "mention", me.id, { noteText: t }); }
@@ -220,7 +229,7 @@ export function registerExtras(c: ExtrasContext) {
   });
 
   route("DELETE", "/api/me/note", true, ({ me }) => {
-    db.query("UPDATE users SET note_text = '', note_music = NULL, note_at = NULL WHERE id = ?").run(me.id);
+    db.query("UPDATE users SET note_text = '', note_music = NULL, note_color = NULL, note_at = NULL WHERE id = ?").run(me.id);
     db.query("DELETE FROM note_gifs WHERE user_id = ?").run(me.id);
     return json({ note: null });
   });
@@ -236,7 +245,7 @@ export function registerExtras(c: ExtrasContext) {
     if (!info.w || !info.h || info.w > GIF_MAX_PX || info.h > GIF_MAX_PX) throw new HttpError(400, `El GIF no puede pasar de ${GIF_MAX_PX} píxeles de lado`);
     db.query("INSERT INTO note_gifs (user_id, data, ver) VALUES (?1, ?2, 1) ON CONFLICT(user_id) DO UPDATE SET data = ?2, ver = note_gifs.ver + 1").run(me.id, bytes);
     // si la nota había caducado o no existía, empieza una nueva con el GIF
-    if (!active(me)) db.query("UPDATE users SET note_text = '', note_music = NULL, note_at = ? WHERE id = ?").run(Date.now(), me.id);
+    if (!active(me)) db.query("UPDATE users SET note_text = '', note_music = NULL, note_color = NULL, note_at = ? WHERE id = ?").run(Date.now(), me.id);
     return json({ note: noteView(userById(me.id)!) });
   });
 

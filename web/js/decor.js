@@ -114,7 +114,7 @@ function noteText(text, mentions = []) {
 /** Burbuja de nota estilo Instagram: texto, canción con ecualizador y GIF. */
 export function noteBubble(note, { big = false, compact = false, mention = false } = {}) {
   if (!note) return null;
-  const el = h('div', { class: `note${big ? ' big' : ''}${mention ? ' mention' : ''}`, role: 'note' });
+  const el = h('div', { class: `note${big ? ' big' : ''}${mention ? ' mention' : ''}${note.color ? ' tinted' : ''}`, role: 'note', style: note.color ? { '--note-bg': note.color } : null });
   if (note.gif && !compact) el.append(h('img', { class: 'gif', src: note.gif, alt: 'GIF de la nota', loading: 'lazy', decoding: 'async' }));
   if (note.text) el.append(h('span', { class: 't' }, compact ? note.text : noteText(note.text, note.mentions)));
   if (note.music && !compact) {

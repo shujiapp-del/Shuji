@@ -1170,25 +1170,29 @@ export async function noteView(root) {
     root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mi nota')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir tu nota'), h('p', null, err.message)));
     return;
   }
-  const d = await getDecor().catch(() => ({ note: { max: 60, gifMaxKb: 700 } }));
-  const draft = { text: note?.text ?? '', title: note?.music?.title ?? '', artist: note?.music?.artist ?? '', url: note?.music?.url ?? '' };
+  const d = await getDecor().catch(() => ({ note: { max: 60, gifMaxKb: 700, colors: [] } }));
+  const draft = { text: note?.text ?? '', color: note?.color ?? null };
   let gif = note?.gif ?? null;
   const preview = h('div', { class: 'note-prev' });
   const error = h('p', { class: 'error', role: 'alert' });
-  const counter = h('p', { class: 'hint' });
 
-  const draftNote = () => ({ text: draft.text.trim(), mentions: [...draft.text.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1].toLowerCase()), music: draft.title.trim() ? { title: draft.title.trim(), artist: draft.artist.trim(), url: '' } : null, gif });
+  // La "música" (título escrito a mano, sin audio real) se quitó del todo (19-dic): no sonaba nada
+  // de verdad, solo mostraba un texto con un ecualizador decorativo — ni útil ni claro, justo lo que
+  // la persona pidió no tener. La nota ahora es texto, color de fondo y, si se quiere, un GIF — lo
+  // que de verdad le importa a quien la escribe, sin contadores ni límites técnicos a la vista.
+  const draftNote = () => ({ text: draft.text.trim(), mentions: [...draft.text.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1].toLowerCase()), music: null, color: draft.color, gif });
   const paint = () => {
     const n = draftNote();
-    preview.replaceChildren(n.text || n.music || n.gif ? noteBubble(n, { big: true }) : h('p', { class: 'hint' }, 'Así se verá tu nota'));
-    counter.textContent = `${draft.text.length}/${d.note.max}`;
-    share.disabled = !(n.text || n.music || n.gif);
+    preview.replaceChildren(n.text || n.gif ? noteBubble(n, { big: true }) : h('p', { class: 'hint' }, 'Así se verá tu nota'));
+    share.disabled = !(n.text || n.gif);
   };
+  const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color de la nota' });
+  const paintColors = () => colors.replaceChildren(
+    h('button', { class: 'swatch note-swatch', type: 'button', title: 'Normal', 'aria-label': 'Normal', 'aria-pressed': String(!draft.color), style: { '--c': 'var(--surface-2)' }, onClick: () => { draft.color = null; paintColors(); paint(); } }),
+    ...(d.note.colors ?? []).map((c) => h('button', { class: 'swatch note-swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintColors(); paint(); } })),
+  );
 
   const text = h('input', { class: 'input', id: 'n-text', maxlength: String(d.note.max), placeholder: '¿Qué te pasa por la cabeza? Usa @ para mencionar', autocomplete: 'off', value: draft.text, onInput: (e) => { draft.text = e.target.value; paint(); } });
-  const title = h('input', { class: 'input', id: 'n-title', maxlength: '40', placeholder: 'Canción', value: draft.title, autocomplete: 'off', onInput: (e) => { draft.title = e.target.value; paint(); } });
-  const artist = h('input', { class: 'input', id: 'n-artist', maxlength: '30', placeholder: 'Artista (opcional)', value: draft.artist, autocomplete: 'off', onInput: (e) => { draft.artist = e.target.value; } });
-  const url = h('input', { class: 'input', id: 'n-url', maxlength: '300', type: 'url', inputmode: 'url', placeholder: 'Enlace de Spotify, YouTube, Apple Music… (opcional)', value: draft.url, autocomplete: 'off', onInput: (e) => { draft.url = e.target.value; } });
 
   const file = h('input', { type: 'file', accept: 'image/gif', class: 'sr-only', id: 'n-gif', tabindex: '-1' });
   const gifBtn = h('button', { class: 'btn line', type: 'button', onClick: () => file.click() });
@@ -1230,8 +1234,7 @@ export async function noteView(root) {
     share.disabled = true;
     error.textContent = '';
     try {
-      const music = draft.title.trim() ? { title: draft.title, artist: draft.artist, url: draft.url.trim() } : null;
-      await api('PUT', '/api/me/note', { text: draft.text, music });
+      await api('PUT', '/api/me/note', { text: draft.text, music: null, color: draft.color });
       toast('Nota compartida. Dura 24 horas.');
       location.hash = '#/';
     } catch (err) {
@@ -1250,6 +1253,7 @@ export async function noteView(root) {
   } }, 'Borrar mi nota');
 
   paintGif();
+  paintColors();
   paint();
   root.append(
     h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mi nota')),
@@ -1258,13 +1262,10 @@ export async function noteView(root) {
       { class: 'pad', style: { 'padding-bottom': '32px' } },
       h('div', { class: 'note-stage' }, avatar(store.me, { size: 84, framed: true }), preview),
       h('label', { class: 'field', for: 'n-text' }, h('span', null, 'Texto'), text),
-      counter,
-      h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'Música'),
-      h('div', { class: 'stack' }, title, artist, url),
-      h('p', { class: 'hint', style: { 'margin-top': '8px' } }, 'No se sube audio: se enseña el título con un ecualizador y, si pones enlace, quien lo toque lo abre en esa app.'),
+      h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'Color'),
+      colors,
       h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'GIF'),
       h('div', { class: 'photo-row' }, gifBtn, gifDel, file),
-      h('p', { class: 'hint', style: { 'margin-top': '8px' } }, `Hasta ${d.note.gifMaxKb} KB y 480 píxeles de lado.`),
       error,
       h('div', { style: { 'margin-top': '18px', display: 'grid', gap: '8px' } }, share, note && del),
       h('p', { class: 'hint', style: { 'margin-top': '14px' } }, 'La nota la ve la gente con quien hablas y quien menciones, y desaparece sola a las 24 horas.'),
