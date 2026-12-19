@@ -673,7 +673,9 @@ export async function informationView(root) {
       h('div', { class: 'notice-top' }, h('span', { class: 'vcheck notable', 'aria-hidden': 'true' }, icon('check', 12)), h('b', null, 'Shuji'), h('small', null, new Date(n.at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }))),
       h('h3', null, n.title),
       h('p', null, n.body),
-      n.link && h('a', { class: 'btn line small', href: n.link, target: '_blank', rel: 'noopener', onClick: (e) => { if (!confirm('Vas a salir de la app. ¿Continuar?')) e.preventDefault(); } }, 'Ver más', icon('external', 14)),
+      // El aviso nativo del navegador (confirm()) desentonaba muchísimo con el resto de la app —
+      // justo "lo antiguo" que la constitución de diseño prohíbe. Mismo aviso, con la hoja propia (19-dic).
+      n.link && h('button', { class: 'btn line small', type: 'button', onClick: () => confirmSheet(root, { title: 'Vas a salir de Shuji', text: 'Este enlace abre un sitio fuera de la app, en una pestaña nueva.', action: 'Continuar', danger: false, onYes: async () => { window.open(n.link, '_blank', 'noopener'); } }) }, 'Ver más', icon('external', 14)),
     )));
   } catch (e) {
     list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
