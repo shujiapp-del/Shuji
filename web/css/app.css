@@ -2097,10 +2097,12 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sc-thumb.txt { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 
 /* ---------- perfil: números y cuadrícula ---------- */
-.soc-stats { display: flex; margin: 6px 16px 0; padding: 14px 0; }
-.soc { flex: 1; text-align: center; color: var(--text); display: block; }
-.soc b { display: block; font-size: 19px; }
-.soc span { font-size: 13px; color: var(--muted); }
+/* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla
+ * con tres celdas…") y en su variante .inline — antes había tres rediseños de esto apilados aquí
+ * (19px, luego 16px, luego 20px), todos con las mismas clases sin aislar entre sí: por pura
+ * suerte de especificidad CSS no se notaba hoy, pero cualquier toque futuro podía hacer que el
+ * mismo número saliera con tamaños distintos según la pantalla (justo lo que se pidió revisar). */
+.soc { color: var(--text); }
 a.soc:active { opacity: .6; }
 .psec { margin: 18px 0 8px; }
 .ptabs { display: flex; border-bottom: 1px solid var(--line-soft); margin-bottom: 2px; }
@@ -2469,11 +2471,6 @@ button.conn:hover { background: var(--surface-2); }
 .profile-head .bio { margin-top: 12px; font-size: 15px; line-height: 1.45; }
 .profile-head .status { margin-top: 10px; font-size: 12.5px; }
 
-/* ---- perfil: números en una línea, como en X (número fuerte + etiqueta) ---- */
-.soc-stats { margin: 14px 16px 0; padding: 0; gap: 18px; flex-wrap: wrap; }
-.soc { flex: none; display: inline-flex; align-items: baseline; gap: 5px; text-align: left; }
-.soc b { display: inline; font-family: var(--font-display); font-size: 16px; font-weight: 700; letter-spacing: -0.005em; font-variant-numeric: tabular-nums; }
-.soc span { font-size: 14px; }
 a.soc:hover span { color: var(--text); }
 
 /* ---- perfil: una fila de acciones con jerarquía ---- */
@@ -2849,10 +2846,13 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 
 /* ---------- Perfil: la placa ---------- */
 .pplate { position: relative; padding: 10px 10px 0; }
-/* Botón de ajustes (☰), sobre la portada, arriba a la derecha — así la lista larga de ajustes
- * (antes pegada al final del perfil) vive en su propio menú y el perfil en sí queda corto. */
-.ph-menu { position: absolute; top: 18px; right: 18px; z-index: 2; background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
-.ph-menu:hover { background: color-mix(in srgb, #000 46%, transparent); }
+/* Botón de ajustes (☰) y, junto a él, el de publicar (+) — igual que en Inicio — sobre la
+ * portada, arriba a la derecha — así la lista larga de ajustes (antes pegada al final del
+ * perfil) vive en su propio menú y el perfil en sí queda corto, y siempre hay un sitio arriba
+ * para publicar aunque ya existan publicaciones (antes solo estaba en el estado vacío). */
+.ph-top-actions { position: absolute; top: 18px; right: 18px; z-index: 2; display: flex; gap: 8px; }
+.ph-menu, .ph-create { background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
+.ph-menu:hover, .ph-create:hover { background: color-mix(in srgb, #000 46%, transparent); }
 /* 15-dic: la portada pasa de bloque protagonista (150px) a franja discreta detrás del avatar — se
    pidió explícitamente "serio y moderno", no un cartel de color a todo ancho. Sigue siendo
    personalizable (color/foto/vídeo/efecto); solo ocupa mucho menos sitio. */
@@ -2863,10 +2863,13 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
  * Premium) sí se siguen viendo normal: eso es contenido de verdad, no un relleno. */
 .pplate.bare > .cover:not(.cover-photo):not(.cover-video) { height: 48px; background: transparent !important; }
 .pplate.bare > .cover:not(.cover-photo):not(.cover-video) > * { display: none; }
-.pplate.bare .ph-menu { top: 4px; background: transparent; backdrop-filter: none; color: var(--muted); }
-.pplate.bare .ph-menu:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
+.pplate.bare .ph-top-actions { top: 4px; }
+.pplate.bare .ph-menu, .pplate.bare .ph-create { background: transparent; backdrop-filter: none; color: var(--muted); }
+.pplate.bare .ph-menu:hover, .pplate.bare .ph-create:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
 .pplate.bare > .cover.cover-photo, .pplate.bare > .cover.cover-video { height: 84px; }
-.pplate.bare > .cover.cover-photo ~ .ph-menu, .pplate.bare > .cover.cover-video ~ .ph-menu { top: 18px; background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
+.pplate.bare > .cover.cover-photo ~ .ph-top-actions, .pplate.bare > .cover.cover-video ~ .ph-top-actions { top: 18px; }
+.pplate.bare > .cover.cover-photo ~ .ph-top-actions .ph-menu, .pplate.bare > .cover.cover-photo ~ .ph-top-actions .ph-create,
+.pplate.bare > .cover.cover-video ~ .ph-top-actions .ph-menu, .pplate.bare > .cover.cover-video ~ .ph-top-actions .ph-create { background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
 /* la cabecera: foto y nombre forman un bloque (la foto a la izquierda, montada sobre el borde de
    la portada; el nombre a su lado, siempre por debajo de la portada); el resto, a todo lo ancho */
 .profile-head:not(.ginfo-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: end; padding: 0 16px; margin-top: -26px; }
@@ -3158,16 +3161,6 @@ a.soc:hover b { color: var(--accent-text); }
 .profile-head.pcenter .bio-add { margin-left: auto; margin-right: auto; }
 .profile-head.pcenter .pmeta { justify-content: center; margin-top: 12px; }
 .profile-head.pcenter .stickers.row { justify-content: center; }
-
-/* cifras centradas, en una sola ficha con filos arriba/abajo (como la maqueta), no a los lados */
-.soc-stats.centered { display: flex; justify-content: center; gap: 0; max-width: 320px; margin: 14px auto 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); padding: 12px 0; }
-.soc-stats.centered .soc { flex: 1; align-items: center; text-align: center; padding: 0 10px; border-left: 1px solid var(--line-soft); }
-.soc-stats.centered .soc:first-child { border-left: 0; padding-left: 0; }
-.soc-stats.centered .soc:last-child { padding-right: 0; }
-/* la etiqueta ("Publicaciones", más larga que el "posts" de IG en inglés) salía cortada con "…"
-   porque heredaba white-space:nowrap de la versión angosta anterior — mejor que baje a dos
-   líneas a que se trunque. */
-.soc-stats.centered .soc span { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; }
 
 /* acciones del perfil propio: dos botones iguales ("Editar perfil" / "Compartir"); antes el
    segundo hueco era "Salir", mucho más chico — ahora esa opción vive en los ajustes de abajo. */

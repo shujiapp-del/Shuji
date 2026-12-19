@@ -372,7 +372,13 @@ export async function profileView(root, username) {
     self && logoutRow,
   ].filter(Boolean);
   if (self) {
+    // Botón de publicar (+) junto al de Ajustes, arriba del todo: antes solo existía un punto de
+    // entrada para crear publicación en Perfil cuando no había ninguna todavía (el botón grande
+    // "Publicar" del estado vacío) — en cuanto había al menos una publicación, no quedaba ningún
+    // "+" visible en esta pantalla. Mismo sitio que en Inicio (arriba, junto a los demás iconos).
+    const createBtn = h('a', { class: 'icon-btn ph-create', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 20));
     menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings' }, ...settingsList)) }, icon('list', 20));
+    menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
   root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
