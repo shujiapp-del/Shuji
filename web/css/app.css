@@ -1970,6 +1970,15 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fmore:hover { background: var(--surface-2); }
 .fmediabox { position: relative; background: #000; max-height: 72vh; overflow: hidden; }
 .fmain { width: 100%; height: 100%; object-fit: cover; display: block; }
+/* Carrusel de varias fotos en una publicación: una tira que se desliza con scroll-snap (como
+ * Instagram), con puntos abajo que marcan en cuál se está. */
+.fcarousel { position: relative; overflow: hidden; }
+.ftrack { display: flex; width: 100%; height: 100%; overflow-x: auto; scroll-snap-type: x mandatory; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ftrack::-webkit-scrollbar { display: none; }
+.fslide { flex: none; width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; display: block; }
+.fdots { position: absolute; left: 0; right: 0; bottom: 10px; z-index: 2; display: flex; justify-content: center; gap: 5px; pointer-events: none; }
+.fdots i { width: 5px; height: 5px; border-radius: 50%; background: rgba(255,255,255,.45); transition: background .15s, transform .15s; }
+.fdots i.on { background: #fff; transform: scale(1.3); }
 .ftap { position: absolute; inset: 0; z-index: 1; -webkit-tap-highlight-color: transparent; }
 .fburstbox { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .fburst { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; color: #FF4D6D; animation: burst .85s ease-out forwards; }
@@ -2087,6 +2096,14 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cr-preview[hidden] { display: none; }
 .cr-preview img, .cr-preview video { width: 100%; display: block; }
 .cr-remove { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; }
+/* Tira de miniaturas del carrusel de fotos (la portada ya se ve grande en .cr-preview arriba):
+ * cada foto extra con su propio quitar, y al final una miniatura "+" para seguir añadiendo. */
+.cr-extra { display: flex; gap: 8px; margin: 10px 0 0 54px; overflow-x: auto; }
+.cr-extra[hidden] { display: none; }
+.cr-thumb { position: relative; flex: none; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-soft); }
+.cr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cr-thumb-x { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 10px; border: 0; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
+.cr-thumb-add { background: var(--chip-bg, color-mix(in srgb, var(--text) 6%, transparent)); color: var(--muted); display: flex; align-items: center; justify-content: center; }
 .cr-aud button { font-size: 13px; }
 .sub.wrap { white-space: normal; }
 

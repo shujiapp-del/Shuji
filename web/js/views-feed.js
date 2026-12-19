@@ -300,6 +300,17 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   if (isVideo) {
     media = h('video', { class: 'fmain', src: post.media, loop: true, playsinline: true, preload: 'metadata', 'aria-label': post.caption || 'Vídeo' });
     media.muted = true;
+  } else if (!isText && post.imageCount > 1) {
+    // carrusel: varias fotos en la misma publicación, deslizable, con puntos como Instagram
+    const slides = Array.from({ length: post.imageCount }, (_, i) =>
+      h('img', { class: 'fslide', src: i === 0 ? post.media : `${post.media}?i=${i}`, alt: i === 0 ? (post.caption || `Foto de ${post.user.name}`) : '', decoding: 'async', draggable: 'false', loading: i === 0 ? 'eager' : 'lazy' }));
+    const track = h('div', { class: 'ftrack' }, ...slides);
+    const dots = h('div', { class: 'fdots', 'aria-hidden': 'true' }, ...slides.map((_, i) => h('i', { class: i === 0 ? 'on' : '' })));
+    track.addEventListener('scroll', () => {
+      const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      dots.querySelectorAll('i').forEach((d, n) => d.classList.toggle('on', n === i));
+    }, { passive: true });
+    media = h('div', { class: 'fmain fcarousel' }, track, dots);
   } else if (!isText) {
     media = h('img', { class: 'fmain', src: post.media, alt: post.caption || `Foto de ${post.user.name}`, decoding: 'async', draggable: 'false' });
   }
@@ -913,8 +924,11 @@ function videoDims(blob) {
   });
 }
 
+const POST_IMAGES_MAX = 10; // como el servidor: la portada + hasta 9 fotos más en el mismo carrusel
+
 export function createPostView(root) {
-  let media = null; // { kind: 'image'|'video', blob, url, w, h } — foto o vídeo, opcional
+  let media = null; // { kind: 'image'|'video', blob, url, w, h } — foto o vídeo, opcional (portada del carrusel si hay varias fotos)
+  let extra = []; // { blob, url } — fotos extra del carrusel (solo tiene sentido si media.kind === 'image')
   let audience = 'everyone';
   let commentsOn = true;
   let hideReacts = false;
@@ -928,9 +942,11 @@ export function createPostView(root) {
   const count = h('span', { class: 'cr-count' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
   const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
+  const extraInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Añadir otra foto' });
   const photoBtn = h('button', { class: 'chip cr-photo', type: 'button', onClick: () => file.click() }, icon('image', 18), 'Añadir foto o vídeo');
   const camBtn = h('button', { class: 'chip cr-photo', type: 'button', onClick: () => camInput.click() }, icon('video', 18), 'Grabar vídeo');
   const preview = h('div', { class: 'cr-preview', hidden: true });
+  const extraStrip = h('div', { class: 'cr-extra', hidden: true });
   const audBox = h('div', { class: 'seg cr-aud', role: 'group', 'aria-label': 'Quién puede verlo' });
 
   const maxLen = () => (media ? CAP_MAX : TXT_MAX);
@@ -943,6 +959,19 @@ export function createPostView(root) {
   text.addEventListener('input', () => { error.textContent = ''; paintState(); autoGrow(); });
   function autoGrow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 320) + 'px'; }
 
+  // Tira de miniaturas del carrusel: la portada ya se ve arriba en grande, aquí solo las fotos
+  // extra añadidas, cada una con su quitar, más una miniatura "+" al final para seguir añadiendo
+  // (hasta POST_IMAGES_MAX en total, igual que el límite real del servidor).
+  const paintExtra = () => {
+    const canAddMore = media?.kind === 'image' && 1 + extra.length < POST_IMAGES_MAX;
+    extraStrip.hidden = media?.kind !== 'image' || (!extra.length && !canAddMore);
+    extraStrip.replaceChildren(
+      ...extra.map((ex, i) => h('div', { class: 'cr-thumb' },
+        h('img', { src: ex.url, alt: `Foto ${i + 2} del carrusel` }),
+        h('button', { class: 'cr-thumb-x', type: 'button', 'aria-label': 'Quitar esta foto', onClick: () => { extra.splice(i, 1); paintExtra(); } }, icon('close', 14)))),
+      canAddMore ? h('button', { class: 'cr-thumb cr-thumb-add', type: 'button', 'aria-label': 'Añadir otra foto al carrusel', onClick: () => extraInput.click() }, icon('plus', 20)) : null);
+  };
+
   const paintPreview = () => {
     preview.hidden = !media;
     photoBtn.hidden = !!media;
@@ -950,7 +979,8 @@ export function createPostView(root) {
     if (media) preview.replaceChildren(
       media.kind === 'video' ? h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }) : h('img', { src: media.url, alt: 'Vista previa de tu foto' }),
       media.kind === 'image' ? h('button', { class: 'cr-remove cr-edit', type: 'button', 'aria-label': 'Editar foto', style: { left: '10px', right: 'auto' }, onClick: editPhoto }, icon('edit', 18)) : null,
-      h('button', { class: 'cr-remove', type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: () => { if (media.kind === 'video') URL.revokeObjectURL(media.url); media = null; paintPreview(); paintState(); } }, icon('close', 18)));
+      h('button', { class: 'cr-remove', type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: () => { if (media.kind === 'video') URL.revokeObjectURL(media.url); media = null; extra = []; paintPreview(); paintExtra(); paintState(); } }, icon('close', 18)));
+    paintExtra();
     paintState();
   };
   const paintAud = () => audBox.replaceChildren(...Object.entries(AUD).map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(audience === id), onClick: () => { audience = id; paintAud(); } }, label)));
@@ -1005,6 +1035,22 @@ export function createPostView(root) {
   for (const input of [file, camInput]) {
     input.addEventListener('change', () => { const f = input.files?.[0]; input.value = ''; if (f) onPick(f); });
   }
+  extraInput.addEventListener('change', async () => {
+    const f = extraInput.files?.[0]; extraInput.value = '';
+    if (!f) return;
+    error.textContent = '';
+    try {
+      if (!/^image\//.test(f.type)) throw new Error('Las fotos extra del carrusel solo admiten PNG, JPG o WebP.');
+      const blob = await openCropper(f, { aspect: 'auto', title: 'Ajusta tu foto', maxBytes: 1_400_000 });
+      if (!blob) return;
+      const bmp = await createImageBitmap(blob);
+      openOverlayEditor(bmp, {
+        title: 'Edita tu foto', doneLabel: 'Usar foto', imageMaxKb: 1400,
+        onDone: (outBlob) => { extra.push({ blob: outBlob, url: URL.createObjectURL(outBlob) }); paintExtra(); },
+        onCancel: () => { extra.push({ blob, url: URL.createObjectURL(blob) }); paintExtra(); },
+      });
+    } catch (e) { error.textContent = e.message; }
+  });
 
   publish.addEventListener('click', async () => {
     if (busy) return;
@@ -1017,6 +1063,11 @@ export function createPostView(root) {
       let result;
       if (media) result = await putWithProgress(`/api/posts?${q}`, media.blob, (p) => { publish.textContent = `Subiendo ${Math.round(p * 100)} %`; });
       else result = await api('PUT', `/api/posts?${q}`);
+      // fotos extra del carrusel: se suben una a una después, a la publicación ya creada
+      for (let i = 0; i < extra.length; i++) {
+        publish.textContent = `Subiendo foto ${i + 2} de ${extra.length + 1}`;
+        result = await putWithProgress(`/api/posts/${result.post.id}/images`, extra[i].blob, () => {}, 'POST');
+      }
       toast('Publicado');
       // ver la publicación recién hecha
       location.hash = `#/post/${result.post.id}`;
@@ -1028,8 +1079,8 @@ export function createPostView(root) {
   root.append(
     h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Nueva publicación'), publish),
     h('div', { class: 'cr-body' },
-      file, camInput,
-      h('div', { class: 'cr-card' }, h('div', { class: 'cr-row' }, avatar(store.me, { size: 42 }), text), preview, h('div', { class: 'cr-tools' }, photoBtn, camBtn, count)),
+      file, camInput, extraInput,
+      h('div', { class: 'cr-card' }, h('div', { class: 'cr-row' }, avatar(store.me, { size: 42 }), text), preview, extraStrip, h('div', { class: 'cr-tools' }, photoBtn, camBtn, count)),
       error,
       h('div', { class: 'field' }, h('span', null, 'Quién puede verlo'), audBox, h('p', { class: 'hint' }, 'Mejores amigos son las personas de tu lista en Historias.')),
       toggle('Permitir comentarios', 'Las personas podrán comentar y responder.', () => commentsOn, (v) => { commentsOn = v; }),
@@ -1078,6 +1129,7 @@ function thumb(p) {
     p.pinned ? outline('pin') : null,
     p.mine && p.audience !== 'everyone' ? outline('lock') : null,
     isVideo ? icon('play', 16) : null,
+    p.imageCount > 1 ? outline('copy') : null,
   ].filter(Boolean);
   const badge = icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null;
   if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), badge);

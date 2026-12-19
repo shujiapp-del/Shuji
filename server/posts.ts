@@ -24,6 +24,7 @@ const MAX_FOLLOWING = 5000;
 const MAX_MENTIONS = 5;
 const MAX_TAGS = 20;
 const MAX_PINNED = 3;
+const MAX_POST_IMAGES = 10; // como Instagram: hasta 10 fotos en una misma publicación (carrusel)
 const LINK_RE = /(https?:\/\/|www\.)/i;
 /** #etiqueta dentro de un pie de foto: letras, números y guion bajo, 2 a 30 caracteres, sin tilde para que
  *  "#música" y "#musica" no se separen en dos etiquetas distintas (se guardan siempre sin tildes). */
@@ -85,8 +86,11 @@ export function createPostsSchema(db: Database) {
     );
     CREATE INDEX IF NOT EXISTS idx_posts_user ON posts (user_id, id);
     CREATE INDEX IF NOT EXISTS idx_posts_recent ON posts (created_at);
+    -- Varias fotos por publicación (carrusel, hasta MAX_POST_IMAGES), en orden por "position".
     CREATE TABLE IF NOT EXISTS post_images (
-      post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      position INTEGER NOT NULL DEFAULT 0,
       data BLOB NOT NULL
     );
     CREATE TABLE IF NOT EXISTS post_saves (
@@ -182,6 +186,24 @@ export function createPostsSchema(db: Database) {
   if (!cols.includes("pinned_comment_id")) db.exec("ALTER TABLE posts ADD COLUMN pinned_comment_id INTEGER REFERENCES comments(id) ON DELETE SET NULL");
   const saveCols = (db.query("PRAGMA table_info(post_saves)").all() as Row[]).map((c) => c.name);
   if (!saveCols.includes("collection_id")) db.exec("ALTER TABLE post_saves ADD COLUMN collection_id INTEGER REFERENCES collections(id) ON DELETE SET NULL");
+  // Carrusel de varias fotos por publicación (dic-2026, como Instagram): post_images pasa de una
+  // sola fila por publicación (post_id como clave) a varias filas en orden (position 0, 1, 2…).
+  // Si la tabla ya existía con la forma antigua, se migra sin perder las fotos ya publicadas.
+  const imgCols = (db.query("PRAGMA table_info(post_images)").all() as Row[]).map((c) => c.name);
+  if (imgCols.length && !imgCols.includes("position")) {
+    db.exec(`
+      ALTER TABLE post_images RENAME TO post_images_old;
+      CREATE TABLE post_images (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+        position INTEGER NOT NULL DEFAULT 0,
+        data BLOB NOT NULL
+      );
+      INSERT INTO post_images (post_id, position, data) SELECT post_id, 0, data FROM post_images_old;
+      DROP TABLE post_images_old;
+    `);
+  }
+  db.exec("CREATE INDEX IF NOT EXISTS idx_post_images_post ON post_images (post_id, position);");
 }
 
 /** ¿Parece un vídeo MP4/MOV o WebM de verdad? (no basta con lo que diga la cabecera) */
@@ -322,6 +344,7 @@ export function registerPosts(c: PostsContext) {
       user: c.publicUser(owner, me),
       kind: p.kind,
       media: p.kind === "text" ? null : `/api/posts/${p.id}/media`,
+      imageCount: p.kind === "image" ? num("SELECT COUNT(*) AS n FROM post_images WHERE post_id = ?", p.id) : 0,
       w: p.w,
       h: p.h,
       caption: p.caption,
@@ -438,7 +461,7 @@ export function registerPosts(c: PostsContext) {
     const r = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, location0, Date.now());
     const id = Number(r.lastInsertRowid);
     try {
-      if (kind === "image") db.query("INSERT INTO post_images (post_id, data) VALUES (?, ?)").run(id, bytes);
+      if (kind === "image") db.query("INSERT INTO post_images (post_id, position, data) VALUES (?, 0, ?)").run(id, bytes);
       else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), bytes); db.query("UPDATE posts SET file = ? WHERE id = ?").run(file, id); }
     } catch (e) { db.query("DELETE FROM posts WHERE id = ?").run(id); throw e; }
     const made = postById(id)!;
@@ -447,13 +470,15 @@ export function registerPosts(c: PostsContext) {
     return json({ post: view(made, me) }, 201);
   });
 
-  route("GET", "/api/posts/:id/media", true, ({ req, params, me }) => {
+  route("GET", "/api/posts/:id/media", true, ({ req, url, params, me }) => {
     const p = postById(Number(params[0]));
     if (!p || p.kind === "text" || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
     const base = { "Content-Type": p.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
     if (p.kind === "image") {
-      const row = db.query("SELECT data FROM post_images WHERE post_id = ?").get(p.id) as Row | null;
-      if (!row) throw new HttpError(404, "No encontramos esa publicación");
+      // ?i=N pide la foto N del carrusel (0 = la primera / portada); sin ?i, la primera, igual que antes.
+      const idx = Math.max(0, Math.floor(Number(url.searchParams.get("i") ?? 0)) || 0);
+      const row = db.query("SELECT data FROM post_images WHERE post_id = ? ORDER BY position LIMIT 1 OFFSET ?").get(p.id, idx) as Row | null;
+      if (!row) throw new HttpError(404, "No encontramos esa foto");
       return new Response(row.data as Uint8Array, { headers: base });
     }
     const path = join(c.mediaDir, p.file ?? "");
@@ -508,8 +533,47 @@ export function registerPosts(c: PostsContext) {
     const info = c.imageInfo(bytes);
     if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
     if (info.w < 1 || info.h < 1 || info.w > IMAGE_MAX_PX || info.h > IMAGE_MAX_PX) throw new HttpError(400, "La foto es demasiado grande");
-    db.query("UPDATE post_images SET data = ? WHERE post_id = ?").run(bytes, p.id);
+    db.query("UPDATE post_images SET data = ? WHERE post_id = ? AND position = 0").run(bytes, p.id);
     db.query("UPDATE posts SET mime = ?, w = ?, h = ? WHERE id = ?").run(info.mime, info.w, info.h, p.id);
+    return json({ post: view(postById(p.id)!, me) });
+  });
+
+  /** Añadir otra foto al carrusel de una publicación de imagen propia (hasta MAX_POST_IMAGES en
+   *  total). Se llama una vez por cada foto extra justo después de publicar la primera (que sigue
+   *  yendo por el PUT de siempre), así una publicación de imagen puede llevar varias fotos, como
+   *  un carrusel de Instagram. */
+  route("POST", "/api/posts/:id/images", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    if (p.kind !== "image") throw new HttpError(400, "Solo las publicaciones de foto admiten varias imágenes");
+    const have = num("SELECT COUNT(*) AS n FROM post_images WHERE post_id = ?", p.id);
+    if (have >= MAX_POST_IMAGES) throw new HttpError(400, `Una publicación admite hasta ${MAX_POST_IMAGES} fotos`);
+    const len = Number(req.headers.get("content-length") ?? 0);
+    if (!len) throw new HttpError(411, "Falta el archivo");
+    if (len > IMAGE_MAX_BYTES) throw new HttpError(413, "La foto pesa demasiado");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > IMAGE_MAX_BYTES) throw new HttpError(413, "La foto pesa demasiado");
+    const info = c.imageInfo(bytes);
+    if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
+    if (info.w < 1 || info.h < 1 || info.w > IMAGE_MAX_PX || info.h > IMAGE_MAX_PX) throw new HttpError(400, "La foto es demasiado grande");
+    const nextPos = num("SELECT COALESCE(MAX(position), -1) AS n FROM post_images WHERE post_id = ?", p.id) + 1;
+    db.query("INSERT INTO post_images (post_id, position, data) VALUES (?, ?, ?)").run(p.id, nextPos, bytes);
+    return json({ post: view(postById(p.id)!, me) }, 201);
+  });
+
+  /** Quitar una foto del carrusel (no la primera, que es la portada: para cambiarla se usa el PUT
+   *  de arriba). Vuelve a numerar las que quedan para que las posiciones sigan seguidas (0,1,2…). */
+  route("DELETE", "/api/posts/:id/images/:pos", true, ({ params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    const pos = Number(params[1]);
+    if (!Number.isInteger(pos) || pos <= 0) throw new HttpError(400, "No se puede quitar la foto de portada");
+    const rows = (db.query("SELECT id, position FROM post_images WHERE post_id = ? ORDER BY position").all(p.id) as Row[]);
+    const i = rows.findIndex((r) => r.position === pos);
+    if (i === -1) throw new HttpError(404, "No encontramos esa foto");
+    db.query("DELETE FROM post_images WHERE id = ?").run(rows[i].id);
+    rows.splice(i, 1);
+    rows.forEach((r, n) => { if (r.position !== n) db.query("UPDATE post_images SET position = ? WHERE id = ?").run(n, r.id); });
     return json({ post: view(postById(p.id)!, me) });
   });
 
