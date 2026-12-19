@@ -165,7 +165,7 @@ export function openDb(path: string): Database {
   db.exec("PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;");
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
-      id INTEGER PRIMARY KEY,
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
       username TEXT NOT NULL UNIQUE COLLATE NOCASE,
       name TEXT NOT NULL,
       pass TEXT NOT NULL,
@@ -367,8 +367,36 @@ export function openDb(path: string): Database {
   // que se registró (la que construye la aplicación) se convierte en administradora.
   const anyAdmin = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").get() as Row).n > 0;
   if (!anyAdmin) db.exec("UPDATE users SET is_admin = 1 WHERE id = (SELECT MIN(id) FROM users)");
+  ensureUserIdsNeverReused(db);
   ensureOfficialAccount(db);
   return db;
+}
+
+/** Bug real encontrado el 19-dic (al revisar el perfil a fondo): `users.id` era un `INTEGER PRIMARY
+ *  KEY` normal, SIN `AUTOINCREMENT` — SQLite puede reutilizar el id de una cuenta borrada en la
+ *  siguiente persona que se registre. Combinado con alguna tabla sin borrado en cascada (como pasó
+ *  con "notifications", corregido el 19-dic también), esa nueva persona podía heredar en silencio
+ *  avisos — o, peor, publicaciones o fotos — de una cuenta completamente distinta y ya borrada.
+ *  `AUTOINCREMENT` hace que SQLite recuerde el id más alto usado alguna vez y nunca lo repita,
+ *  aunque se borren cuentas. Como SQLite no permite añadir `AUTOINCREMENT` con `ALTER TABLE`, se
+ *  reconstruye la tabla entera una sola vez (se detecta mirando el SQL guardado de la propia tabla),
+ *  conservando exactamente las mismas columnas, tipos, valores por defecto e ids ya existentes. */
+function ensureUserIdsNeverReused(db: Database) {
+  const row = db.query("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'users'").get() as Row | null;
+  if (!row || /AUTOINCREMENT/i.test(row.sql as string)) return;
+  const colInfo = db.query("PRAGMA table_info(users)").all() as Row[];
+  const colDefs = colInfo.map((c) =>
+    `${c.name} ${c.type}${c.pk ? " PRIMARY KEY AUTOINCREMENT" : ""}${c.notnull ? " NOT NULL" : ""}${c.dflt_value != null ? ` DEFAULT ${c.dflt_value}` : ""}`);
+  const colNames = colInfo.map((c) => c.name).join(", ");
+  db.exec("PRAGMA foreign_keys = OFF;");
+  db.transaction(() => {
+    db.exec(`CREATE TABLE users_new (${colDefs.join(", ")});`);
+    db.exec(`INSERT INTO users_new (${colNames}) SELECT ${colNames} FROM users;`);
+    db.exec("DROP TABLE users;");
+    db.exec("ALTER TABLE users_new RENAME TO users;");
+    db.exec("CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users (username COLLATE NOCASE);");
+  })();
+  db.exec("PRAGMA foreign_keys = ON;");
 }
 
 /** Cuenta oficial de la app ("shuji"), verificada de fábrica, para anuncios o presencia de marca. Nadie puede iniciar sesión con ella: la contraseña es aleatoria y no se comunica. */

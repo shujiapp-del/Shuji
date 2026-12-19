@@ -92,6 +92,21 @@ function headCard(user, self, extras = {}, statsEl) {
   );
 }
 
+/** Premium como su propia tarjeta separada en el perfil (no una fila más dentro de Ajustes): así se
+ *  distingue a simple vista lo de pago/estilo de lo que es un simple ajuste, igual que Instagram
+ *  separa "Suscripción"/insignias de la lista normal de ajustes. Dorado (`--gold`, ya usado en toda
+ *  la pantalla de Premium) para que se note sin tener que entrar. */
+function premiumCard(self) {
+  if (!self) return null;
+  const active = store.me.premium;
+  return h('a', { class: `prof-premium${active ? ' active' : ''}`, href: '#/perfil/premium' },
+    h('span', { class: 'prof-premium-ic', 'aria-hidden': 'true' }, icon('crown', 20)),
+    h('div', { class: 'body' },
+      h('div', { class: 'name' }, 'Premium', active ? h('span', { class: 'pill gold' }, 'Activo') : null),
+      h('div', { class: 'sub' }, active ? 'Insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis')),
+    h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)));
+}
+
 /** Botón protagonista + tira de datos del propósito de cuenta (negocios, música, gaming, deportes):
  *  no es decoración, de verdad ayuda — abre el enlace principal si hay uno, o muestra una tarjeta con los datos. */
 function purposeCard(root, user, purposes) {
@@ -361,7 +376,9 @@ export async function profileView(root, username) {
     // borrosa dentro del círculo pequeño del icono — todos los demás iconos de esta lista son
     // formas sólidas y simples a propósito. Cambiados a iconos con el mismo trazo limpio.
     self && navRow('clock', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
-    self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
+    // Premium ya no va aquí mezclado con ajustes normales (tema, privacidad...): tiene su propia
+    // tarjeta separada en el perfil (ver premiumCard más abajo), como las apps grandes separan lo
+    // de pago del resto de ajustes en vez de esconderlo en una lista larga.
     self && navRow('boost', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
     self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
     self && archiveRow(),
@@ -381,7 +398,7 @@ export async function profileView(root, username) {
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
-  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
+  root.append(head, card, premiumCard(self), vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {
