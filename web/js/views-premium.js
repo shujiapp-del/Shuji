@@ -63,7 +63,9 @@ function packsOf(tier, catalog, itemPrices) {
 function packSwatch(it) {
   if (it.kind === 'frames') return avatar({ username: it.id, frame: it.id, cover: {} }, { size: 40, framed: true });
   if (it.kind === 'effects') return h('div', { class: 'pack-fx', 'aria-hidden': 'true' }, effectLayer(it.id));
-  if (it.kind === 'covers') return h('div', { class: 'pack-cov' });
+  // la escena real de la portada (nebulosa, auroras, partículas...), no un círculo de color liso:
+  // antes ignoraba it.id y se veía igual para todas, sin comunicar nada de la portada de verdad.
+  if (it.kind === 'covers') return h('div', { class: 'pack-cov' }, cover({ style: it.id }));
   if (it.kind === 'nameStyles') return h('span', { class: 'pack-ns' }, h('b', { class: `ns-${it.id}` }, 'Aa'));
   if (it.kind === 'stickers') return stickerEl(it);
   return null;
