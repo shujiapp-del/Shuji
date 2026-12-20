@@ -705,7 +705,7 @@ export function editView(root) {
     return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? lockedMsg(it.tier) : empty ? act() : onPick(it.id)) },
       h('span', { class: `disc${empty ? ' add' : ''}`, style: { background: bgImg ?? ((own || ownVideo) ? '' : coverThumb(it.id)) } },
         hasVideo && h('video', { class: 'disc-video', src: myVideo(), muted: true, autoplay: true, loop: true, playsinline: true }),
-        empty && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
+        empty && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, icon('lock', 12))),
       h('small', null, it.label));
   };
   /** Marco como miniatura con la foto real de la persona puesta — se ve el resultado de verdad,
@@ -721,7 +721,7 @@ export function editView(root) {
       } },
       h('span', { class: 'disc frame-disc' }, avatar(previewUser, { size: 52, framed: f.id !== 'none' }),
         own && !myFrameImage() && h('span', { class: 'frame-add' }, icon('plus', 16)),
-        locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒')),
+        locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, icon('lock', 12))),
       h('small', null, f.label));
   };
   const paintDecor = () => {
