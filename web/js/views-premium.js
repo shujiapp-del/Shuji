@@ -61,7 +61,10 @@ function packsOf(tier, catalog, itemPrices) {
  *  portada, estilo de nombre o sticker de verdad, reutilizando los mismos componentes que ya
  *  pinta Editar perfil — para que el paquete "llame la atención" con algo real, no una promesa. */
 function packSwatch(it) {
-  if (it.kind === 'frames') return avatar({ username: it.id, frame: it.id, cover: {} }, { size: 40, framed: true });
+  // size 32 + el aro del marco (que sobresale 4px por lado, ver .avatar .ring) da un tamaño visual
+  // total de 40px — igual que las otras 4 muestras, que ya son 40x40: antes esta era la única más
+  // grande del grupo ("fuera mejor que estuvieran del mismo tamaño", pedido directo, 20-dic, noche).
+  if (it.kind === 'frames') return avatar({ username: it.id, frame: it.id, cover: {} }, { size: 32, framed: true });
   if (it.kind === 'effects') return h('div', { class: 'pack-fx', 'aria-hidden': 'true' }, effectLayer(it.id));
   // la escena real de la portada (nebulosa, auroras, partículas...), no un círculo de color liso:
   // antes ignoraba it.id y se veía igual para todas, sin comunicar nada de la portada de verdad.
@@ -196,7 +199,13 @@ export async function premiumView(root) {
             h('span', { class: 'pack-ic', 'aria-hidden': 'true' }, icon(pack.icon, 18)),
             h('div', { class: 't' }, h('b', null, `Paquete ${pack.label}`), h('span', { class: 'tagline' }, pack.tagline[tier.tier])),
             h('span', { class: 'pack-count' }, `${pack.perks.length} ventaja${pack.perks.length === 1 ? '' : 's'}`)),
-          pack.preview.length > 0 && h('div', { class: 'pack-preview' }, ...pack.preview.map(packSwatch)),
+          // La primera muestra (la de más variedad, normalmente el marco) va aparte del resto,
+          // con una línea fina en medio: todas pegadas en una sola fila se veían "raras" amontonadas
+          // — pedido directo: "lo mas importante puede ir separado, asi se ve limpio" (20-dic, noche).
+          pack.preview.length > 0 && h('div', { class: 'pack-preview' },
+            packSwatch(pack.preview[0]),
+            pack.preview.length > 1 && h('span', { class: 'pack-preview-sep', 'aria-hidden': 'true' }),
+            pack.preview.length > 1 && h('div', { class: 'pack-preview-rest' }, ...pack.preview.slice(1).map(packSwatch))),
           h('div', { class: 'pack-items' }, ...pack.perks.map((p) => h('div', { class: 'perk' },
             h('span', { class: 'perk-ic', 'aria-hidden': 'true' }, icon(p.icon ?? 'star', 16)),
             h('div', { class: 't' }, h('b', null, p.title), h('span', null, p.text))))),
