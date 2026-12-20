@@ -2134,7 +2134,9 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 /* publicación de solo texto */
 .ftext { margin: 0; padding: 2px 16px 6px; font-size: 16.5px; line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
 .gitem.txt { display: flex; }
-.gtxt { font-size: 12.5px; line-height: 1.4; color: var(--text); display: -webkit-box; -webkit-line-clamp: 5; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
+/* font-size/line-height/-webkit-line-clamp de aquí quedaron pisados por el bloque de abajo
+ * (19-dic, mismo patrón que .psec/.ptabs): las propiedades de recorte de texto viven ahí. */
+.gtxt { color: var(--text); display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .sc-thumb.txt { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 
 /* ---------- perfil: números y cuadrícula ---------- */
@@ -2145,7 +2147,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * mismo número saliera con tamaños distintos según la pantalla (justo lo que se pidió revisar). */
 .soc { color: var(--text); }
 a.soc:active { opacity: .6; }
-.psec { margin: 18px 0 8px; }
+/* .psec margin: igual patrón que arriba — este valor y el de más abajo (16px) quedan pisados
+ * por el último de los tres (19-dic), que es el que de verdad se pinta. */
 /* .ptabs/.pgrid/.gitem: igual que arriba con .soc — el tamaño/disposición "de verdad" vive una
  * sola vez, en el rediseño final más abajo ("Perfil: pestañas y cuadrícula estilo Instagram,
  * 13-dic"). Aquí solo quedan las propiedades que ese rediseño no toca (19-dic). */
@@ -2540,7 +2543,6 @@ a.soc:hover span { color: var(--text); }
 .ach.hidden { flex-direction: row; justify-content: flex-start; gap: 10px; padding: 12px 16px; font-size: 13.5px; text-align: left; background: transparent; }
 
 /* ---- perfil: cuadrícula ---- */
-.psec { margin: 16px 0 8px; }
 .gitem.txt { align-items: flex-start; justify-content: flex-start; padding: 12px 11px; }
 .gtxt { font-size: 13px; font-weight: 600; line-height: 1.38; letter-spacing: -0.005em; -webkit-line-clamp: 6; }
 
@@ -2953,7 +2955,8 @@ a.soc:hover b { color: var(--accent-text); }
  * más abajo — de ahí que ya no quede casi nada que fijar aquí, 19-dic). */
 .psec { margin: 18px 0 8px; }
 .gitem.txt { background: var(--surface-2); }
-.gtxt { font-size: 13px; font-weight: 600; }
+/* .gtxt font-size/font-weight: idénticos a los que ya fija el bloque de más arriba (13-dic) —
+ * esta repetición no añadía nada, se quita (19-dic). */
 /* filas de ajustes al final del perfil propio: un solo filo entre fila y fila (antes eran dos) */
 .view > .row.setting + .row.setting { border-top: 0; }
 
