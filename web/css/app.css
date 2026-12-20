@@ -2046,11 +2046,14 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fcap b { margin-right: 6px; }
 .faud { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .faud.warn { color: var(--danger); }
-.freact { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; background: var(--surface-2); border-radius: 99px; padding: 3px 10px 3px 4px; font-size: 12.5px; font-weight: 700; color: var(--muted); }
+/* .freact: solo lo que las dos generaciones de abajo (rediseño de reacciones, línea ~2625, y el
+ * ajuste final dentro de .freact-wrap, línea ~3022) no vuelven a fijar. Confirmado con estilos
+ * computados reales (Playwright) antes de recortar nada. */
+.freact { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; }
 .freact-icons { display: inline-flex; }
 .freact-icons > * { margin-left: -6px; }
 .freact-icons > *:first-child { margin-left: 0; }
-.freact .stk, .freact .cstk { width: 22px; height: 22px; font-size: 13px; border: 2px solid var(--surface-2); background: var(--surface); box-shadow: none; }
+.freact .stk, .freact .cstk { width: 20px; height: 20px; font-size: 12px; border: 2px solid var(--card); background: var(--surface); box-shadow: none; }
 .freact .cstk { border-radius: 50%; object-fit: cover; }
 .fskel { padding: 48px 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .fskel i { width: 10px; height: 10px; border-radius: 50%; background: var(--muted); opacity: .4; animation: dots 1s ease-in-out infinite; }
@@ -2622,8 +2625,9 @@ a.soc:hover span { color: var(--text); }
 .fbtn.save.on { color: var(--accent-text); }
 .fbtn.react .stk, .fbtn.react .cstk { width: 22px; height: 22px; font-size: 15px; }
 .freact-wrap { display: flex; align-items: center; }
-.freact { min-height: 42px; padding: 0 8px 0 2px; background: none; border-radius: 0; font-size: 13px; font-weight: 600; color: var(--muted); font-variant-numeric: tabular-nums; }
-.freact .stk, .freact .cstk { width: 20px; height: 20px; font-size: 12px; border-color: var(--card); }
+/* min-height/padding/color se fijan de nuevo y de forma definitiva en ".freact-wrap .freact",
+ * más abajo (línea ~3025) — aquí solo lo que esa capa no toca. */
+.freact { background: none; border-radius: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .freact[hidden] { display: none; }
 .finfo { padding: 0 16px 12px; gap: 6px; }
 .finfo:empty { padding: 0 0 2px; }
