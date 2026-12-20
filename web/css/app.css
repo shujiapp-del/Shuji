@@ -62,7 +62,7 @@
   --card: #FFFFFF;
   --card-line: #E3DFEC;
   --card-hi: transparent;
-  --feed-bg: #F4F3F8;
+  /* --feed-bg de este bloque queda pisado por el valor de más abajo (29-nov), que es el real (19-dic) */
   --gold: #B5841B;
   --danger-text: #D3333A;
   color-scheme: light;
@@ -332,9 +332,12 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 
 /* ---------- perfil ---------- */
 .profile-head { padding: 0 16px; margin-top: -48px; position: relative; z-index: 1; }
-.profile-head .name { font-size: 24px; font-weight: 700; margin-top: 12px; letter-spacing: -0.01em; }
+/* .profile-head .name: queda entera pisada por el rediseño de más abajo (mismo valor de
+ * font-weight/letter-spacing, el resto cambia) — nada que fijar aquí (19-dic). */
 .profile-head .handle { font-size: 15px; color: var(--muted); }
-.profile-head .bio { margin-top: 10px; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* margin-top/line-height de aquí quedan pisados por el rediseño de más abajo; font-size es
+ * el mismo en los dos sitios. white-space/overflow-wrap sí viven aquí (19-dic). */
+.profile-head .bio { white-space: pre-wrap; overflow-wrap: anywhere; }
 .profile-head .status { margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
 .profile-head .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
 .profile-head .status.on i { background: var(--ok); }
@@ -343,8 +346,9 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* Propósito de cuenta: botón protagonista de verdad (negocios, música, gaming, deportes), no un chip más. */
 .purpose-block { padding: 0 16px; margin-top: 4px; }
 .purpose-strip { margin: 0 0 8px; font-size: 13px; }
-.purpose-cta.btn.primary { background: linear-gradient(135deg, #FF9F6B, #FF6FA8 55%, #B07CFF); box-shadow: 0 10px 24px -12px rgba(255, 111, 168, .55); font-size: 15px; }
-.purpose-cta.btn.primary:hover { background: linear-gradient(135deg, #FFB07E, #FF84B5 55%, #BE8CFF); }
+/* background/box-shadow de aquí (degradado de marca) y el :hover de abajo quedan enteros
+ * pisados por el rediseño neutro de más abajo (29-nov) — solo font-size sigue vivo aquí (19-dic). */
+.purpose-cta.btn.primary { font-size: 15px; }
 .purpose-cta span { font-size: 18px; }
 .stats { display: flex; margin: 4px 16px 0; padding: 14px 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
 .stats div { flex: 1; text-align: center; }
@@ -579,7 +583,9 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .empty-actions { display: flex; flex-direction: column; gap: 10px; }
 .btn.plain { background: transparent; color: var(--accent-text); min-height: 44px; }
 .btn.danger-solid { background: var(--danger); color: #fff; }
-.pill { display: inline-flex; align-items: center; height: 24px; padding: 0 12px; border-radius: 12px; background: var(--surface-2); font-size: 12px; font-weight: 600; color: var(--muted); }
+/* .pill: esta versión queda pisada entera por el bloque de Premium, más abajo, que es el
+ * que de verdad se pinta en todos los sitios donde se usa (invitación de grupo, mejoras,
+ * tarjeta de grupo destacada...) — no solo en Premium (19-dic). */
 .chip.emoji { width: 48px; padding: 0; font-size: 22px; display: grid; place-items: center; }
 .chips.icons { gap: 6px; }
 .code-input { text-transform: uppercase; letter-spacing: .08em; }
@@ -1024,7 +1030,8 @@ a.at { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 
 /* ---------- gente que quizás conozcas ---------- */
 .row.sugg .btn { flex: none; min-height: 36px; padding: 0 16px; font-size: 14px; }
-.row.sugg .icon-btn { width: 36px; height: 36px; color: var(--muted); }
+/* width/height de aquí quedan pisados por el bloque de más abajo (19-dic); color sigue vivo aquí. */
+.row.sugg .icon-btn { color: var(--muted); }
 
 /* ---------- grupos que quizás te interesen ---------- */
 .gsugg { padding-top: 6px; }
@@ -1806,7 +1813,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .etrash.hot { background: #E5484D; scale: 1.2; }
 .ectl { display: flex; flex-direction: column; gap: 14px; padding: 14px 14px calc(14px + env(safe-area-inset-bottom)); width: min(100%, 520px); margin: 0 auto; }
 /* la "repisa" de herramientas: una sola tarjeta agrupada, no botones sueltos flotando */
-.etools { display: flex; justify-content: space-between; gap: 2px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; padding: 10px 6px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+/* gap/padding de aquí quedan pisados por el bloque "más aire, como en Instagram" de más abajo (19-dic) */
+.etools { display: flex; justify-content: space-between; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
 .etool { flex: 1; display: grid; justify-items: center; gap: 5px; background: none; border: 0; color: #fff; padding: 2px 0; min-width: 0; transition: transform .12s; }
 .etool:active { transform: scale(.95); }
 .etool .ti { width: 44px; height: 44px; border-radius: 15px; display: grid; place-items: center; background: rgba(255,255,255,.09); font-size: 16px; transition: background .16s, box-shadow .16s; }
@@ -1911,7 +1919,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .swidget p { margin: 0; font-weight: 800; font-size: 16px; overflow-wrap: anywhere; }
 .swidget small { display: block; font-size: 12px; opacity: .85; margin-top: 4px; }
 .swidget.poll { width: 250px; background: #fff; color: #111; border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
-.popts { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+/* gap/margin-top de aquí quedan pisados por el bloque "más aire, como en Instagram" de más abajo (19-dic) */
+.popts { display: grid; grid-template-columns: 1fr 1fr; }
 .popt { position: relative; overflow: hidden; min-height: 46px; border: none; border-radius: 18px; background: #ECEEFF; color: #2D2D8A; font-weight: 700; font-size: 15px; padding: 0 6px; display: grid; place-items: center; }
 .popt i { position: absolute; left: 0; top: 0; bottom: 0; background: #C9CDFB; z-index: 0; transition: width .4s ease; }
 .popt span, .popt b { position: relative; z-index: 1; }
