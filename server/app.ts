@@ -11,7 +11,7 @@ import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { createStoriesSchema, registerStories } from "./stories";
 import { createAnonSchema, registerAnon } from "./anon";
 import { createPostsSchema, registerPosts, SHARE_RE } from "./posts";
-import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, allowed, byId, byPurpose, sortByTheme } from "./catalog";
+import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, byId, byPurpose, sortByTheme } from "./catalog";
 import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
 import { registerPush } from "./push";
 
@@ -556,7 +556,9 @@ export function createApp(opts: AppOptions) {
   /** Portada de una persona; «photo» es su propia imagen de la galería (si la quitó, vuelve a Aurora).
    *  «video» (14-dic) es un vídeo corto propio, con el mismo almacenamiento que los fondos de chat. */
   function coverOf(u: Row) {
-    const style = allowed(COVERS, u.cover_style, premiumTier(u)).id;
+    const raw = byId(COVERS, u.cover_style);
+    // una pieza comprada suelta no caduca con la suscripción (igual que el marco, en frameOf, abajo)
+    const style = raw && (raw.tier <= premiumTier(u) || ownsItem(db, u.id, "cover", raw.id)) ? raw.id : COVERS[0].id;
     if (style === "video") {
       const v = bg.getView("profile", String(u.id));
       if (v.kind !== "video") return { style: "aurora", color: u.cover_color, color2: u.cover_color2 };
@@ -1061,7 +1063,7 @@ export function createApp(opts: AppOptions) {
         if (!COVER_STYLES.includes(c.style)) throw new HttpError(400, "Portada no válida");
         if (c.style === "photo" && !coverVersion(me.id)) throw new HttpError(400, "Primero sube una imagen para tu portada");
         if (c.style === "video" && bg.getView("profile", String(me.id)).kind !== "video") throw new HttpError(400, "Primero sube un vídeo para tu portada");
-        if (c.style !== me.cover_style && (byId(COVERS, c.style)?.tier ?? 0) > premiumTier(me)) throw new HttpError(403, "Esta portada es parte de Premium");
+        if (c.style !== me.cover_style && (byId(COVERS, c.style)?.tier ?? 0) > premiumTier(me) && !ownsItem(db, me.id, "cover", c.style)) throw new HttpError(403, "Esta portada es parte de Premium");
         style = c.style;
       }
       if (c.color !== undefined) {

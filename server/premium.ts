@@ -3,17 +3,17 @@
 // Al publicar en la Play Store, el cobro se hará con Google Play Billing y su comprobación en el servidor
 // llamará a `grantPremium` (más abajo) en lugar de las rutas de prueba.
 import type { Database } from "bun:sqlite";
-import { byId, EFFECTS, FRAMES, NAME_STYLES } from "./catalog";
+import { byId, COVERS, EFFECTS, FRAMES, NAME_STYLES, STICKERS } from "./catalog";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
 export const PREMIUM_COVERS = ["nebula"];
 
-/** Piezas sueltas que se pueden comprar una por una, sin el paquete entero (19-dic): hoy solo
- *  marco, efecto y estilo de nombre — son las que el perfil usa para destacar visualmente y las
- *  que la persona mencionó explícitamente ("solo un marco, o solo un efecto"). Portadas, stickers
- *  e impulsos de grupo se quedan fuera de esta primera pasada a propósito. */
-export const ITEM_CATALOGS = { frame: FRAMES, effect: EFFECTS, nameStyle: NAME_STYLES } as const;
+/** Piezas sueltas que se pueden comprar una por una, sin el paquete entero (19-dic, extendido a
+ *  portada y stickers el 20-dic): marco, efecto, estilo de nombre, portada y un sticker concreto.
+ *  Impulsos de grupo se quedan fuera — no son una pieza de catálogo con un `id`+`tier` fijo como
+ *  las demás, sino un cupo de uso sobre una comunidad, así que no encajan en este mecanismo. */
+export const ITEM_CATALOGS = { frame: FRAMES, effect: EFFECTS, nameStyle: NAME_STYLES, cover: COVERS, sticker: STICKERS } as const;
 export type ItemKind = keyof typeof ITEM_CATALOGS;
 /** Precio único por nivel del objeto suelto (no por objeto exacto, para no tener que mantener un
  *  precio distinto por cada uno de los ~28 objetos del catálogo): más barato que el paquete porque

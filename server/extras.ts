@@ -42,7 +42,9 @@ export function profileDecor(u: Row, db: Database) {
   let list: string[] = [];
   try {
     const v = JSON.parse(u.stickers ?? "[]");
-    if (Array.isArray(v)) list = v.filter((x) => STICKER_IDS.includes(x) && (byId(STICKERS, x)?.tier ?? 9) <= tier).slice(0, MAX_STICKERS);
+    // un sticker comprado suelto (ver premium.ts) tampoco caduca con la suscripción, igual que el
+    // marco/efecto/nombre de arriba — si no, "comprarlo" no serviría de nada en cuanto bajara de nivel.
+    if (Array.isArray(v)) list = v.filter((x) => STICKER_IDS.includes(x) && ((byId(STICKERS, x)?.tier ?? 9) <= tier || ownsItem(db, u.id, "sticker", x))).slice(0, MAX_STICKERS);
   } catch {}
   // El color exacto del nombre es independiente del color de portada: ventaja de Premium Plus (nivel 2),
   // como el "nombre brillante, tú eliges el color" de Discord Nitro. Si baja de nivel, el valor se queda
@@ -157,7 +159,7 @@ export function registerExtras(c: ExtrasContext) {
       const keep = new Set(stickers);
       for (const id of new Set<string>(b.stickers)) {
         const st = byId(STICKERS, id)!;
-        if (st.tier > tier && !keep.has(id)) throw new HttpError(403, `El sticker ${st.label} es parte de ${TIER_NAMES[st.tier]}`);
+        if (st.tier > tier && !keep.has(id) && !ownsItem(db, me.id, "sticker", id)) throw new HttpError(403, `El sticker ${st.label} es parte de ${TIER_NAMES[st.tier]}`);
       }
       stickers = [...new Set<string>(b.stickers)];
     }

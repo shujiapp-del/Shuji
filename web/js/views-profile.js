@@ -425,9 +425,9 @@ export function editView(root) {
   // abajo, la primera vez que se abre alguna).
   let activeSheetClose = null;
   let activeSheetReopen = null;
-  /** Comprar una pieza suelta (marco, efecto o estilo de nombre), sin el paquete entero de Premium
-   *  — pedido explícito: "separar premium en varias cosas... así es más rentable". Se abre al tocar
-   *  una pieza bloqueada que sí se puede comprar aparte (no las portadas, que siguen solo con Premium).
+  /** Comprar una pieza suelta (marco, efecto, estilo de nombre, portada o un sticker concreto),
+   *  sin el paquete entero de Premium — pedido explícito: "separar premium en varias cosas... así
+   *  es más rentable", extendido el 20-dic a portada y stickers (antes solo marco/efecto/nombre).
    *  Cierra la hoja del selector antes de abrirse, y la reabre al cerrarse (comprado o cancelado),
    *  en vez de apilarse encima — dos hojas a la vez se cortaban una contra la otra. */
   const openBuyItemSheet = (kind, it) => {
@@ -441,13 +441,20 @@ export function editView(root) {
       try {
         const { premium } = await api('POST', '/api/premium/buy-item', { kind, id: it.id });
         catalog.owned = premium.owned;
-        if (kind === 'frame') { draft.frame = it.id; } else if (kind === 'effect') { draft.effect = it.id; } else if (kind === 'nameStyle') { draft.nameStyle = it.id; }
+        let addedToSlots = true;
+        if (kind === 'frame') { draft.frame = it.id; } else if (kind === 'effect') { draft.effect = it.id; } else if (kind === 'nameStyle') { draft.nameStyle = it.id; } else if (kind === 'cover') { draft.cover.style = it.id; } else if (kind === 'sticker') {
+          // Un sticker no sustituye a otro como pasa con marco/efecto/nombre — se añade a la
+          // lista, si queda hueco; si ya tiene los 5 puestos, queda comprado y desbloqueado, pero
+          // la persona elige ella misma a cuál de los que ya tiene le hace sitio.
+          addedToSlots = draft.stickers.length < catalog.maxStickers;
+          if (addedToSlots) draft.stickers = [...draft.stickers, it.id];
+        }
         paintDecor(); paintPreview();
-        toast(`${it.label} comprado`);
+        toast(addedToSlots ? `${it.label} comprado` : `${it.label} comprado y desbloqueado — ya puedes añadirlo cuando quites otro`);
         close();
         // Al volver al selector, la fila se desplaza sola hasta lo recién comprado (ya seleccionado)
         // — si no, parece que no pasó nada, porque suele quedar fuera de la pantalla a la derecha.
-        const row = { frame: frames, effect: effects, nameStyle: nameStyles }[kind];
+        const row = { frame: frames, effect: effects, nameStyle: nameStyles, cover: covers }[kind];
         row?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       } catch (e) {
         err.textContent = e.message;
@@ -708,14 +715,14 @@ export function editView(root) {
   const myImage = () => draft.cover.image || store.me.cover?.image || null;
   const myFrameImage = () => draft.frameImage || store.me.frameImage || null;
   const thumb = (it, current, onPick) => {
-    const locked = (it.tier ?? 0) > myTier && current !== it.id;
+    const locked = (it.tier ?? 0) > myTier && current !== it.id && !isOwned('cover', it.id);
     const own = it.id === 'photo';
     const ownVideo = it.id === 'video';
     const bgImg = own && myImage() ? `center / cover url("${myImage()}")` : null;
     const hasVideo = ownVideo && myVideo();
     const empty = (own && !bgImg) || (ownVideo && !hasVideo);
     const act = () => (own ? coverFile.click() : coverVideoFile.click());
-    return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? lockedMsg(it.tier) : empty ? act() : onPick(it.id)) },
+    return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? openBuyItemSheet('cover', it) : empty ? act() : onPick(it.id)) },
       h('span', { class: `disc${empty ? ' add' : ''}`, style: { background: bgImg ?? ((own || ownVideo) ? '' : coverThumb(it.id)) } },
         hasVideo && h('video', { class: 'disc-video', src: myVideo(), muted: true, autoplay: true, loop: true, playsinline: true }),
         empty && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, icon('lock', 12))),
@@ -795,8 +802,8 @@ export function editView(root) {
     const packs = [...new Set(catalog.stickers.map((x) => x.pack))];
     picker.replaceChildren(...packs.flatMap((pk) => [h('p', { class: 'pack' }, pk), ...catalog.stickers.filter((x) => x.pack === pk).map((st) => {
       const on = draft.stickers.includes(st.id);
-      const locked = st.tier > myTier && !on;
-      return stickerEl(st, { pressed: on, locked, disabled: full && !on && !locked, onClick: () => { if (locked) return lockedMsg(st.tier); draft.stickers = on ? draft.stickers.filter((x) => x !== st.id) : [...draft.stickers, st.id]; paintDecor(); paintHead(); } });
+      const locked = st.tier > myTier && !on && !isOwned('sticker', st.id);
+      return stickerEl(st, { pressed: on, locked, disabled: full && !on && !locked, onClick: () => { if (locked) return openBuyItemSheet('sticker', st); draft.stickers = on ? draft.stickers.filter((x) => x !== st.id) : [...draft.stickers, st.id]; paintDecor(); paintHead(); } });
     })]));
     stickCount.textContent = `${draft.stickers.length} de ${catalog.maxStickers}. Se ven en tu perfil, con movimiento. Los de 🔒 son de Premium.`;
     paintRows();
