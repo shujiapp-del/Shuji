@@ -16,7 +16,7 @@ import { avatar, businessMark, dayLabel, h, hour, icon, lastSeenText, levelBar, 
 // y control de velocidad 1×/1.5×/2× — en vez de la barra de progreso plana anterior.
 const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
 const voiceNoteOf = (body) => { const m = VOICE_RE.exec(body ?? ''); return m ? { token: m[1], ms: Number(m[2]) } : null; };
-const fmtVoiceDur = (ms) => `0:${String(Math.max(0, Math.round(ms / 1000))).padStart(2, '0')}`;
+const fmtVoiceDur = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }; // antes daba «0:75» en notas de más de un minuto
 
 const WAVE_BARS = 32;
 const waveCache = new Map(); // src -> Promise<number[] | null>
@@ -101,6 +101,9 @@ function voiceNoteEl(src, ms, pending) {
   return wrap;
 }
 
+/** Mismo set fijo que acepta el servidor (MSG_REACTIONS en server/app.ts). */
+const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
+
 export async function chatView(root, username) {
   let other;
   let messages = []; // {id, mine, body, at, seen, pending?, failed?}
@@ -113,6 +116,8 @@ export async function chatView(root, username) {
   let typingTimer = null;
   let lastTypingSent = 0;
   let tempId = 0;
+  let replyingTo = null; // mensaje al que se está respondiendo (barra encima del cuadro de escribir)
+  let poppedReact = null; // id del mensaje cuya reacción acaba de cambiar (anima la pastilla una vez)
 
   let data;
   try {
@@ -182,6 +187,7 @@ export async function chatView(root, username) {
   let stickers = [];
   getDecor().then((d) => { stickers = d.stickers; paint(); }).catch(() => {});
   const composerEl = h('div', { class: 'composer dm' });
+  const replyBar = h('div', { class: 'reply-bar', hidden: true });
   const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
   wireHoldToRecord(micBtn);
   function paintComposer() {
@@ -199,6 +205,7 @@ export async function chatView(root, username) {
     bgSlot,
     h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
     list,
+    replyBar,
     composerEl,
   );
 
@@ -247,21 +254,206 @@ export async function chatView(root, username) {
     }
   }
 
-  // mantén pulsado (o clic derecho) un mensaje de la otra persona para denunciarlo
-  function reportable(m) {
+  // ---------- responder y reaccionar (como WhatsApp/Instagram, a nuestro modo) ----------
+  // Mantener pulsado (móvil) o clic derecho / botones al pasar el ratón (ordenador) abre el menú del
+  // mensaje: reacciones rápidas arriba y, debajo, Responder · Copiar · Denunciar. En móvil, además,
+  // deslizar la burbuja hacia la derecha responde, y doble toque pone ❤️.
+  const previewOf = (body) => {
+    const v = voiceNoteOf(body);
+    if (v) return `Nota de voz · ${fmtVoiceDur(v.ms)}`;
+    if (stickerOf(body, stickers) || customToken(body)) return 'Sticker';
+    if (SHARE_RE.test(body ?? '')) return 'Publicación compartida';
+    if (STORY_SHARE_RE.test(body ?? '')) return 'Historia compartida';
+    return body ?? '';
+  };
+  const isPlainText = (m) => !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body);
+  const canAct = (m) => typeof m.id === 'number' && !m.pending && !m.failed;
+
+  function startReply(m) {
+    if (blocked || !canAct(m)) return;
+    replyingTo = m;
+    paintReplyBar();
+    input.focus();
+  }
+  function takeReply() {
+    const r = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, body: replyingTo.body } : null;
+    replyingTo = null;
+    paintReplyBar();
+    return r;
+  }
+  function paintReplyBar() {
+    replyBar.hidden = !replyingTo;
+    if (!replyingTo) { replyBar.replaceChildren(); return; }
+    replyBar.replaceChildren(
+      icon('reply', 20),
+      h('div', { class: 'rb-t' }, h('b', null, replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${other.name}`), h('span', null, previewOf(replyingTo.body))),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar respuesta', onClick: () => { replyingTo = null; paintReplyBar(); input.focus(); } }, icon('close', 18)),
+    );
+  }
+
+  function jumpTo(id) {
+    const el = list.querySelector(`.msg[data-id="${id}"]`);
+    if (!el) { toast(more ? 'Es un mensaje más antiguo: carga los anteriores para verlo' : 'Ese mensaje ya no está disponible', true); return; }
+    el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.classList.remove('flash');
+    void el.offsetWidth;
+    el.classList.add('flash');
+    setTimeout(() => el.classList.remove('flash'), 1400);
+  }
+
+  /** Cambia (o quita) mi reacción a un mensaje: se ve al momento y se confirma con el servidor. */
+  async function react(m, emoji) {
+    if (blocked || !canAct(m)) return;
+    const before = m.reactions ?? [];
+    const myPrev = before.find((r) => r.mine)?.emoji ?? null;
+    const next = before.map((r) => (r.mine ? { ...r, count: r.count - 1, mine: false } : { ...r })).filter((r) => r.count > 0);
+    const target = emoji === myPrev ? null : emoji;
+    if (target) {
+      const e = next.find((r) => r.emoji === target);
+      if (e) { e.count++; e.mine = true; } else next.push({ emoji: target, count: 1, mine: true });
+    }
+    m.reactions = next;
+    poppedReact = m.id;
+    paint();
+    try {
+      const r = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/react`, { emoji: target });
+      m.reactions = r.reactions;
+    } catch (err) {
+      m.reactions = before;
+      toast(err.message, true);
+    }
+    poppedReact = null;
+    paint();
+  }
+
+  function openMsgMenu(m, el) {
+    if (!canAct(m)) return;
+    const previous = document.activeElement;
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); previous?.focus?.(); };
+    const onKey = (e) => e.key === 'Escape' && close();
+    const myEmoji = (m.reactions ?? []).find((r) => r.mine)?.emoji;
+    const item = (label, ic, fn, cls) => h('button', { class: cls ?? null, type: 'button', onClick: () => { close(); fn(); } }, h('span', null, label), icon(ic, 19));
+    const panel = h(
+      'div',
+      { class: `mmenu ${m.mine ? 'mine' : 'them'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones del mensaje' },
+      !blocked && h('div', { class: 'mmenu-bar', role: 'group', 'aria-label': 'Reaccionar' }, ...MSG_REACTIONS.map((e) => h('button', { type: 'button', class: e === myEmoji ? 'on' : null, 'aria-label': e === myEmoji ? `Quitar ${e}` : `Reaccionar ${e}`, 'aria-pressed': String(e === myEmoji), onClick: () => { close(); react(m, e); } }, e))),
+      h(
+        'div',
+        { class: 'mmenu-list' },
+        !blocked && item('Responder', 'reply', () => startReply(m)),
+        isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
+        !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
+      ),
+    );
+    // la burbuja elegida queda nítida por encima del fondo difuminado (una copia en su mismo sitio),
+    // para que se vea claro a qué mensaje van la reacción o la respuesta
+    const box = root.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const focus = el.cloneNode(true);
+    focus.classList.remove('new', 'flash', 'swiping', 'swipe-armed', 'swipe-back');
+    focus.classList.add('mmenu-focus');
+    focus.removeAttribute('data-id');
+    focus.setAttribute('aria-hidden', 'true');
+    Object.assign(focus.style, { top: `${r.top - box.top}px`, left: `${r.left - box.left}px`, width: `${r.width}px` });
+    const wrap = h('div', { class: 'mmenu-wrap' }, h('div', { class: 'mmenu-back', onClick: close }), focus, panel);
+    root.append(wrap);
+    // colocarlo pegado a la burbuja: encima si cabe; si no, debajo; siempre dentro de la pantalla
+    const pw = panel.offsetWidth;
+    const ph = panel.offsetHeight;
+    const pad = 12;
+    let top = r.top - box.top - ph - 8;
+    if (top < pad + 56) top = r.bottom - box.top + 8;
+    top = Math.max(pad, Math.min(top, box.height - ph - pad));
+    let left = m.mine ? r.right - box.left - pw : r.left - box.left;
+    left = Math.max(pad, Math.min(left, box.width - pw - pad));
+    panel.style.top = `${top}px`;
+    panel.style.left = `${left}px`;
+    document.addEventListener('keydown', onKey);
+    (panel.querySelector('.mmenu-bar button') ?? panel.querySelector('.mmenu-list button'))?.focus({ preventScroll: true });
+  }
+
+  /** Gestos de una burbuja: menú (pulsación larga / clic derecho), deslizar para responder, doble toque ❤️. */
+  function wireMsg(el, m) {
     let timer = null;
-    const ask = () => openReport(root, other, m);
-    return {
-      title: 'Mantén pulsado para denunciar',
-      onContextmenu: (e) => { e.preventDefault(); ask(); },
-      onTouchstart: () => { timer = setTimeout(ask, 600); },
-      onTouchend: () => clearTimeout(timer),
-      onTouchmove: () => clearTimeout(timer),
-      onTouchcancel: () => clearTimeout(timer),
+    let sx = 0, sy = 0, dx = 0, mode = null; // mode: null | 'swipe' | 'scroll'
+    let ic = null;
+    const SWIPE_AT = 56;
+    el.addEventListener('contextmenu', (e) => { e.preventDefault(); openMsgMenu(m, el); });
+    el.addEventListener('touchstart', (e) => {
+      const t = e.touches[0];
+      sx = t.clientX; sy = t.clientY; dx = 0; mode = null;
+      timer = setTimeout(() => { timer = null; mode = 'scroll'; navigator.vibrate?.(8); openMsgMenu(m, el); }, 450);
+    }, { passive: true });
+    el.addEventListener('touchmove', (e) => {
+      const t = e.touches[0];
+      const mx = t.clientX - sx, my = t.clientY - sy;
+      if (timer && Math.hypot(mx, my) > 8) { clearTimeout(timer); timer = null; }
+      if (mode === null && Math.hypot(mx, my) > 10) mode = mx > 0 && Math.abs(mx) > Math.abs(my) * 1.4 && !blocked ? 'swipe' : 'scroll';
+      if (mode !== 'swipe') return;
+      dx = Math.min(Math.max(mx, 0), 90);
+      const shown = dx < 60 ? dx : 60 + (dx - 60) * 0.3; // resistencia al final, como WhatsApp
+      el.style.transform = `translateX(${shown}px)`;
+      if (!ic) { ic = h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)); el.append(ic); el.classList.add('swiping'); }
+      const armed = dx >= SWIPE_AT;
+      if (armed !== el.classList.contains('swipe-armed')) { el.classList.toggle('swipe-armed', armed); if (armed) navigator.vibrate?.(6); }
+    }, { passive: true });
+    const end = () => {
+      clearTimeout(timer); timer = null;
+      if (mode === 'swipe') {
+        const fire = dx >= SWIPE_AT;
+        el.classList.remove('swiping', 'swipe-armed');
+        el.classList.add('swipe-back');
+        el.style.transform = '';
+        setTimeout(() => { el.classList.remove('swipe-back'); ic?.remove(); ic = null; }, 230);
+        if (fire) startReply(m);
+      }
+      mode = null;
     };
+    el.addEventListener('touchend', end);
+    el.addEventListener('touchcancel', end);
+    el.addEventListener('dblclick', (e) => {
+      if (e.target.closest('button, a, .voice-note')) return;
+      window.getSelection?.()?.removeAllRanges();
+      if (!(m.reactions ?? []).some((r) => r.mine && r.emoji === '❤️')) react(m, '❤️');
+    });
   }
 
   // ---------- pintar mensajes ----------
+  function msgEl(m, cls) {
+    const voice = m.voicePreview ?? voiceNoteOf(m.body);
+    const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
+    const reacts = m.reactions ?? [];
+    const total = reacts.reduce((n, r) => n + r.count, 0);
+    const myReact = reacts.find((r) => r.mine);
+    const el = h(
+      'div',
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.replyTo ? ' has-quote' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      m.replyTo && h(
+        'button',
+        { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } },
+        h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.mine ? 'Tú' : other.name),
+        h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : previewOf(m.replyTo.body)),
+      ),
+      voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? m.body,
+      h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
+      total > 0 && h(
+        'button',
+        { class: `mreacts${poppedReact === m.id ? ' pop' : ''}${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${r.emoji} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: (e) => { e.stopPropagation(); if (myReact) react(m, myReact.emoji); else openMsgMenu(m, el); } },
+        ...reacts.map((r) => h('span', { class: 'e' }, r.emoji)),
+        total > 1 && h('span', { class: 'n' }, String(total)),
+      ),
+      canAct(m) && h(
+        'div',
+        { class: 'mhover' },
+        !blocked && h('button', { type: 'button', 'aria-label': 'Reaccionar', title: 'Reaccionar', onClick: (e) => { e.stopPropagation(); openMsgMenu(m, el); } }, icon('smile', 18)),
+        !blocked && h('button', { type: 'button', 'aria-label': 'Responder', title: 'Responder', onClick: (e) => { e.stopPropagation(); startReply(m); } }, icon('reply', 18)),
+        h('button', { type: 'button', 'aria-label': 'Más opciones del mensaje', title: 'Más', onClick: (e) => { e.stopPropagation(); openMsgMenu(m, el); } }, icon('more', 18)),
+      ),
+    );
+    if (canAct(m)) wireMsg(el, m);
+    return el;
+  }
+
   let typingEl = null;
   let firstPaint = true;
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
@@ -285,16 +477,7 @@ export async function chatView(root, username) {
         list.append(h('div', { class: 'day' }, label));
         lastDay = label;
       }
-      const voice = m.voicePreview ?? voiceNoteOf(m.body);
-      const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
-      list.append(
-        h(
-          'div',
-          { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) ? ' sticker' : ''}`, ...(!m.mine && typeof m.id === 'number' ? reportable(m) : {}), ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
-          voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? m.body,
-          h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
-        ),
-      );
+      list.append(msgEl(m, cls));
     }
     const lastMine = [...messages].reverse().find((m) => m.mine);
     if (lastMine && messages[messages.length - 1] === lastMine) {
@@ -329,7 +512,7 @@ export async function chatView(root, username) {
   // ---------- enviar ----------
   async function deliver(temp) {
     try {
-      const { message, link: l, level, levelUp } = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/messages`, { body: temp.body });
+      const { message, link: l, level, levelUp } = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/messages`, { body: temp.body, replyTo: temp.replyTo?.id ?? null });
       link = l;
       paintLink();
       loadPet();
@@ -357,20 +540,20 @@ export async function chatView(root, username) {
     if (!body) return;
     input.value = '';
     autoGrow();
-    const temp = { id: `t${++tempId}`, mine: true, body, at: Date.now(), seen: false, pending: true };
+    const temp = { id: `t${++tempId}`, mine: true, body, at: Date.now(), seen: false, pending: true, replyTo: takeReply(), reactions: [] };
     messages.push(temp);
     paint('bottom');
     deliver(temp);
   }
   function sendSticker(st) {
-    const temp = { id: `t${++tempId}`, mine: true, body: stickerBody(st), at: Date.now(), seen: false, pending: true };
+    const temp = { id: `t${++tempId}`, mine: true, body: stickerBody(st), at: Date.now(), seen: false, pending: true, replyTo: takeReply(), reactions: [] };
     messages.push(temp);
     paint('bottom');
     deliver(temp);
   }
   function sendVoiceBlob(blob, ms) {
     const url = URL.createObjectURL(blob);
-    const temp = { id: `t${++tempId}`, mine: true, body: '', voicePreview: { url, ms }, voiceBlob: blob, at: Date.now(), seen: false, pending: true };
+    const temp = { id: `t${++tempId}`, mine: true, body: '', voicePreview: { url, ms }, voiceBlob: blob, at: Date.now(), seen: false, pending: true, replyTo: takeReply(), reactions: [] };
     messages.push(temp);
     paint('bottom');
     deliverVoice(temp, blob, ms);
@@ -428,7 +611,7 @@ export async function chatView(root, username) {
   }
   async function deliverVoice(temp, blob, ms) {
     try {
-      const { message, link: l, level, levelUp } = await upload('PUT', `/api/chats/${encodeURIComponent(other.username)}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms) });
+      const { message, link: l, level, levelUp } = await upload('PUT', `/api/chats/${encodeURIComponent(other.username)}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) });
       link = l;
       paintLink();
       loadPet();
@@ -477,6 +660,9 @@ export async function chatView(root, username) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       send();
+    } else if (e.key === 'Escape' && replyingTo) {
+      replyingTo = null;
+      paintReplyBar();
     }
   });
   sendBtn.addEventListener('click', send);
@@ -520,6 +706,16 @@ export async function chatView(root, username) {
       if (ev.by !== other.username) return;
       for (const m of messages) if (m.mine) m.seen = true;
       paint();
+    }),
+    bus.on('msgreact', (ev) => {
+      if (ev.from !== other.username) return;
+      const m = messages.find((x) => x.id === ev.id);
+      if (!m) return;
+      const theirsBefore = (m.reactions ?? []).filter((r) => !r.mine).map((r) => r.emoji).join();
+      m.reactions = ev.reactions;
+      if (ev.reactions.filter((r) => !r.mine).map((r) => r.emoji).join() !== theirsBefore) poppedReact = m.id;
+      paint();
+      poppedReact = null;
     }),
     bus.on('delivered', (ev) => {
       if (ev.by !== other.username) return;

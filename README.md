@@ -9,7 +9,7 @@ moderno en el navegador, sin paso de compilación.
 
 - `iniciar.bat`: instala Bun si falta, crea personas de ejemplo la primera vez y arranca la app. Abre `http://localhost:3000`.
 - Desde el móvil o la tablet (misma wifi): usa la dirección "En tu móvil o tablet" que sale en la ventana.
-- `probar.bat`: ejecuta las pruebas automáticas (240 a día de hoy).
+- `probar.bat`: ejecuta las pruebas automáticas (246 a día de hoy).
 - `errores.bat`: muestra el registro de errores de la app. `metrics.bat`: muestra sus métricas.
 - Usuarios de ejemplo: `marcos.vidal`, `ana.lopez`, `daniel.r`, contraseña `demo-password-1`.
 
@@ -29,7 +29,7 @@ Variables opcionales: `PORT` (3000 por defecto) y `DB_PATH` (donde se guarda la 
 
 - **Cuentas**: registro, entrada y salida, contraseñas con argon2, sesión en cookie `HttpOnly`, borrar la cuenta y todos sus datos.
 - **Perfil**: nombre, bio, portada animada, color y marco de foto, nota de 24 horas (texto, canción enlazada, GIF), efectos y stickers sobre la portada, enlaces, propósito de cuenta (negocios, música, gaming, deportes), vitrina de logros, visitas con modo fantasma.
-- **Chat 1 a 1**: mensajes en tiempo real, "escribiendo…", visto, en línea/última vez, llamadas de voz, fondo de chat personalizado, mascota de pareja (nace, crece y se viste según la racha hablando).
+- **Chat 1 a 1**: mensajes en tiempo real, "escribiendo…", enviado/entregado/visto, en línea/última vez, notas de voz, responder a un mensaje concreto (cita, deslizar para responder) y reacciones rápidas (❤️😂😮😢🔥👍, doble toque = ❤️), llamadas de voz, fondo de chat personalizado, mascota de pareja (nace, crece y se viste según la racha hablando).
 - **Publicaciones y feed**: fotos, vídeo o solo texto, reacciones, comentarios, republicar, guardar, archivar, hashtags, "no me interesa", denunciar.
 - **Historias**: foto, vídeo o texto; encuestas, preguntas y cuenta atrás interactivas; archivo de 24 horas en adelante, ocultar a personas concretas, compartir publicaciones como historia.
 - **Grupos** (estilo Discord): canales de texto y de voz, categorías, roles e insignias propias, hilos, fijar mensajes, comunidades verificadas y mejoras (boosts) de estilo, código/enlace de invitación, moderación (expulsar, silenciar, denunciar).
@@ -41,8 +41,7 @@ Variables opcionales: `PORT` (3000 por defecto) y `DB_PATH` (donde se guarda la 
 
 ## Qué falta (lo iremos sumando poco a poco)
 
-Recibo "entregado" en mensajes, respuestas y reacciones a mensajes, mensajes de voz en el chat 1 a 1,
-eventos de grupo y mensajes programados, buscador de GIF (necesita una clave externa), cobro real de
+Responder y reaccionar a mensajes dentro de los grupos, eventos de grupo y mensajes programados, buscador de GIF (necesita una clave externa), cobro real de
 Premium (Google Play Billing), compresión de vídeo. Ver `claude/plan-y-pendientes.md` (documentos del
 Proyecto Shuji) para la lista completa y el orden previsto.
 

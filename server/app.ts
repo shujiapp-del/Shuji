@@ -284,6 +284,14 @@ export function openDb(path: string): Database {
     );
     CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages (a, b, id);
     CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (sender, read_at);
+    -- Reacciones a mensajes del chat 1 a 1 (como WhatsApp): una por persona y mensaje; tocar otra la cambia.
+    CREATE TABLE IF NOT EXISTS message_reactions (
+      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      emoji TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (message_id, user_id)
+    );
     CREATE TABLE IF NOT EXISTS voice_notes (
       id INTEGER PRIMARY KEY,
       token TEXT NOT NULL UNIQUE,
@@ -363,6 +371,9 @@ export function openDb(path: string): Database {
   // "Entregado": un tercer estado entre "Enviado" y "Visto", para bases creadas antes de que existiera.
   const msgCols = (db.query("PRAGMA table_info(messages)").all() as Row[]).map((c) => c.name);
   if (!msgCols.includes("delivered_at")) db.exec("ALTER TABLE messages ADD COLUMN delivered_at INTEGER");
+  // Responder a un mensaje concreto (la cita que sale encima de la burbuja). Sin FK: si el original
+  // desaparece, la respuesta sigue viva y la cita se muestra como "mensaje no disponible".
+  if (!msgCols.includes("reply_to")) db.exec("ALTER TABLE messages ADD COLUMN reply_to INTEGER");
   // Si la base de datos ya tenía cuentas de antes de que existiera "is_admin", la primera persona
   // que se registró (la que construye la aplicación) se convierte en administradora.
   const anyAdmin = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").get() as Row).n > 0;
@@ -829,11 +840,31 @@ export function createApp(opts: AppOptions) {
 
   const pair = (x: number, y: number) => (x < y ? [x, y] : [y, x]);
 
+  /** Reacciones rápidas permitidas en el chat 1 a 1: un set corto y fijo (como WhatsApp), nunca texto libre. */
+  const MSG_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👍"];
+  /** Reacciones de un mensaje agrupadas por emoji, en el orden en que aparecieron, marcando la propia. */
+  function reactionsOf(messageId: number, viewerId: number) {
+    const rows = db.query("SELECT user_id, emoji FROM message_reactions WHERE message_id = ? ORDER BY created_at, user_id").all(messageId) as Row[];
+    const out: { emoji: string; count: number; mine: boolean }[] = [];
+    for (const r of rows) {
+      let e = out.find((x) => x.emoji === r.emoji);
+      if (!e) out.push((e = { emoji: r.emoji as string, count: 0, mine: false }));
+      e.count++;
+      if (r.user_id === viewerId) e.mine = true;
+    }
+    return out;
+  }
+
   function messageView(m: Row, viewer: Row, other: Row) {
     const mine = m.sender === viewer.id;
+    let replyTo: { id: number; mine: boolean; body: string } | { id: number; gone: true } | null = null;
+    if (m.reply_to != null) {
+      const p = db.query("SELECT id, sender, body FROM messages WHERE id = ? AND a = ? AND b = ?").get(m.reply_to, m.a, m.b) as Row | null;
+      replyTo = p ? { id: p.id as number, mine: p.sender === viewer.id, body: p.body as string } : { id: m.reply_to as number, gone: true };
+    }
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
-    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer) };
+    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number) };
   }
 
   /** Al conectar: todo lo que le mandaron mientras no tenía ninguna conexión abierta ya "llegó" de
@@ -1737,8 +1768,10 @@ export function createApp(opts: AppOptions) {
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
    *  a una historia (que no pasa por checkSticker, porque no es un sticker/compartido, es texto libre). */
-  function sendDirectMessage(me: Row, other: Row, msg: string) {
+  function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null) {
     const [a, bb] = pair(me.id, other.id);
+    // solo se puede citar un mensaje de esta misma conversación (nunca de otra, aunque se adivine el id)
+    if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
     const before = { self: personLevel(me.id).level, link: linkStats(me.id, other.id).level };
     // al responder, lo anterior de la otra persona queda como leído
     const seen = db.query("UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL").run(Date.now(), a, bb, other.id);
@@ -1750,7 +1783,7 @@ export function createApp(opts: AppOptions) {
     // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
     // donde no haría falta es si ya se iba a enterar al momento de todas formas.
     if (!deliveredAt) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
-    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt);
+    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo);
     const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
     push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
@@ -1760,6 +1793,13 @@ export function createApp(opts: AppOptions) {
     push(other.id, { t: "link", from: me.username, link, levelUp: levelUp.link });
     return { message: messageView(row, me, other), link, level: self, levelUp };
   }
+  /** «replyTo» llega del cliente: un id de mensaje o nada. */
+  const replyIdOf = (v: unknown): number | null => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    return n;
+  };
 
   route("POST", "/api/chats/:username/messages", true, async ({ req, me, params }) => {
     if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
@@ -1772,7 +1812,30 @@ export function createApp(opts: AppOptions) {
     const msg = text(b.body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
     checkSticker(msg, me);
-    return json(sendDirectMessage(me, other, msg), 201);
+    return json(sendDirectMessage(me, other, msg, replyIdOf(b.replyTo)), 201);
+  });
+
+  /** Reaccionar a un mensaje (de cualquiera de los dos): el mismo emoji otra vez lo quita, otro lo cambia. */
+  route("POST", "/api/chats/:username/messages/:id/react", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    if (hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id)) throw new HttpError(403, "No puedes reaccionar en este chat");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    const b = await body(req);
+    const emoji = b.emoji == null ? null : String(b.emoji);
+    if (emoji !== null && !MSG_REACTIONS.includes(emoji)) throw new HttpError(400, "Reacción no válida");
+    const prev = db.query("SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?").get(m.id, me.id) as Row | null;
+    if (emoji === null || prev?.emoji === emoji) db.query("DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?").run(m.id, me.id);
+    else db.query("INSERT INTO message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at").run(m.id, me.id, emoji, Date.now());
+    const added = emoji !== null && prev?.emoji !== emoji;
+    push(other.id, { t: "msgreact", from: me.username, id: m.id, reactions: reactionsOf(m.id as number, other.id as number) });
+    push(me.id, { t: "msgreact", from: other.username, id: m.id, reactions: reactionsOf(m.id as number, me.id as number) });
+    // como WhatsApp: si reaccionan a TU mensaje y no tienes la app abierta, te llega un aviso
+    if (added && m.sender === other.id && !online(other.id)) sendPush(other.id, { title: me.name, body: `Reaccionó ${emoji} a tu mensaje`, url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
+    return json({ id: m.id, reactions: reactionsOf(m.id as number, me.id as number) });
   });
 
   /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta
@@ -1808,29 +1871,14 @@ export function createApp(opts: AppOptions) {
     if (bytes.length > VOICE_NOTE_BYTES) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(VOICE_NOTE_BYTES / 1024)} KB)`);
     const dur = Number(req.headers.get("x-voice-duration-ms") ?? NaN);
     if (!Number.isFinite(dur) || dur <= 0 || dur > VOICE_NOTE_MS_MAX + 500) throw new HttpError(400, `La nota de voz no puede durar más de ${VOICE_NOTE_MS_MAX / 1000} segundos`);
-    const token = newVoiceToken();
     const [a, bb] = pair(me.id, other.id);
+    // la cita se valida antes de guardar el audio, para no dejar notas de voz huérfanas si falla
+    const replyTo = replyIdOf(req.headers.get("x-reply-to"));
+    if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    const token = newVoiceToken();
     db.query("INSERT INTO voice_notes (token, a, b, sender, mime, data, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(token, a, bb, me.id, ctype, bytes, Math.round(dur), Date.now());
     const msg = `:voice:${token}:${Math.round(dur)}:`;
-    const before = { self: personLevel(me.id).level, link: linkStats(me.id, other.id).level };
-    const seen = db.query("UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL").run(Date.now(), a, bb, other.id);
-    if (seen.changes > 0 && receiptsVisible(me, other)) push(other.id, { t: "read", by: me.username });
-    // si ya está conectada (una pestaña abierta de verdad), el mensaje "llega" al momento; si no,
-    // queda sin entregar hasta que abra la app y conecte (ver flushDeliveries, al conectar)
-    const deliveredAt = online(other.id) ? Date.now() : null;
-    // Si no tiene la app abierta en ningún aparato en este instante, además del evento en vivo
-    // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
-    // donde no haría falta es si ya se iba a enterar al momento de todas formas.
-    if (!deliveredAt) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
-    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at) VALUES (?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt);
-    const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
-    push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
-    push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
-    const link = linkStats(me.id, other.id);
-    const self = personLevel(me.id);
-    const levelUp = { self: self.level > before.self ? self.level : null, link: link.level > before.link ? link.level : null };
-    push(other.id, { t: "link", from: me.username, link, levelUp: levelUp.link });
-    return json({ message: messageView(row, me, other), link, level: self, levelUp }, 201);
+    return json(sendDirectMessage(me, other, msg, replyTo), 201);
   });
   /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación. */
   route("GET", "/api/voice-note/:token", true, ({ params, me }) => {

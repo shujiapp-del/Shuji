@@ -336,6 +336,78 @@ describe("chat", () => {
   });
 });
 
+describe("chat: responder y reaccionar a mensajes", () => {
+  test("responder cita el mensaje original y solo dentro de la misma conversación", async () => {
+    const a = await register("rep.a");
+    const b = await register("rep.b");
+    const c = await register("rep.c");
+    const orig = (await a.call("POST", "/api/chats/rep.b/messages", { body: "¿Vamos al cine el sábado?" })).body.message;
+    const ans = await b.call("POST", "/api/chats/rep.a/messages", { body: "¡Sí!", replyTo: orig.id });
+    expect(ans.status).toBe(201);
+    expect(ans.body.message.replyTo).toEqual({ id: orig.id, mine: false, body: "¿Vamos al cine el sábado?" });
+    // desde el otro lado, la cita es "mía"
+    const seenByA = (await a.call("GET", "/api/chats/rep.b/messages")).body.messages.at(-1);
+    expect(seenByA.replyTo).toEqual({ id: orig.id, mine: true, body: "¿Vamos al cine el sábado?" });
+    // un mensaje normal no lleva cita
+    expect(orig.replyTo).toBeNull();
+    // no se puede citar un mensaje de otra conversación ni un id inventado
+    const otherChat = (await c.call("POST", "/api/chats/rep.a/messages", { body: "secreto" })).body.message;
+    expect((await b.call("POST", "/api/chats/rep.a/messages", { body: "x", replyTo: otherChat.id })).status).toBe(400);
+    expect((await b.call("POST", "/api/chats/rep.a/messages", { body: "x", replyTo: 99999999 })).status).toBe(400);
+    expect((await b.call("POST", "/api/chats/rep.a/messages", { body: "x", replyTo: "abc" })).status).toBe(400);
+    // una nota de voz también puede responder
+    const put = await fetch(base + "/api/chats/rep.b/voice", { method: "PUT", headers: { "Content-Type": "audio/webm", "X-Voice-Duration-Ms": "1200", "X-Reply-To": String(ans.body.message.id), cookie: a.cookie() }, body: new Uint8Array([1, 2, 3]) });
+    expect(put.status).toBe(201);
+    expect(((await put.json()) as any).message.replyTo).toMatchObject({ id: ans.body.message.id, mine: false, body: "¡Sí!" });
+    const badVoice = await fetch(base + "/api/chats/rep.b/voice", { method: "PUT", headers: { "Content-Type": "audio/webm", "X-Voice-Duration-Ms": "1200", "X-Reply-To": String(otherChat.id), cookie: a.cookie() }, body: new Uint8Array([1, 2, 3]) });
+    expect(badVoice.status).toBe(400);
+  });
+
+  test("reaccionar: una por persona, cambiar, quitar y solo emojis permitidos", async () => {
+    const a = await register("rx.a");
+    const b = await register("rx.b");
+    const c = await register("rx.c");
+    const m = (await a.call("POST", "/api/chats/rx.b/messages", { body: "Aprobé el examen" })).body.message;
+    expect(m.reactions).toEqual([]);
+    const r1 = await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "🔥" });
+    expect(r1.status).toBe(200);
+    expect(r1.body.reactions).toEqual([{ emoji: "🔥", count: 1, mine: true }]);
+    // quien escribió también puede reaccionar a su propio mensaje
+    await a.call("POST", `/api/chats/rx.b/messages/${m.id}/react`, { emoji: "🔥" });
+    let view = (await a.call("GET", "/api/chats/rx.b/messages")).body.messages[0];
+    expect(view.reactions).toEqual([{ emoji: "🔥", count: 2, mine: true }]);
+    // cambiar de emoji reemplaza la reacción anterior
+    await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "❤️" });
+    view = (await b.call("GET", "/api/chats/rx.a/messages")).body.messages[0];
+    expect(view.reactions).toEqual([{ emoji: "🔥", count: 1, mine: false }, { emoji: "❤️", count: 1, mine: true }]);
+    // el mismo emoji otra vez la quita
+    const off = await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "❤️" });
+    expect(off.body.reactions).toEqual([{ emoji: "🔥", count: 1, mine: false }]);
+    // solo el set fijo, nada de texto libre
+    expect((await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "<b>hola</b>" })).status).toBe(400);
+    // una tercera persona no puede reaccionar a un mensaje que no es de su conversación
+    expect((await c.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "👍" })).status).toBe(404);
+    // con un bloqueo de por medio, no se puede
+    await a.call("POST", "/api/users/rx.b/block");
+    expect((await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "👍" })).status).toBe(403);
+  });
+
+  test("al borrar la cuenta se borran también sus reacciones", async () => {
+    const a = await register("rxd.a");
+    const b = await register("rxd.b");
+    const c = await register("rxd.c");
+    // a reacciona en el chat con c; al borrar a, ese chat entero desaparece con sus reacciones
+    const m = (await c.call("POST", "/api/chats/rxd.a/messages", { body: "hola" })).body.message;
+    await a.call("POST", `/api/chats/rxd.c/messages/${m.id}/react`, { emoji: "👍" });
+    expect((await a.call("DELETE", "/api/me", { password: "contraseña-segura" })).status).toBeLessThan(300);
+    expect((await c.call("GET", "/api/chats")).body.chats).toHaveLength(0);
+    expect(app.db.query("SELECT COUNT(*) AS n FROM message_reactions WHERE message_id = ?").get(m.id)).toMatchObject({ n: 0 });
+    // el resto de conversaciones no se ve afectado
+    const m2 = (await b.call("POST", "/api/chats/rxd.c/messages", { body: "sigo aquí" })).body.message;
+    expect((await c.call("POST", `/api/chats/rxd.b/messages/${m2.id}/react`, { emoji: "😂" })).body.reactions).toEqual([{ emoji: "😂", count: 1, mine: true }]);
+  });
+});
+
 describe("privacidad", () => {
   test("por defecto todo se ve y los ajustes se guardan", async () => {
     const c = await register("ajustes.a");
