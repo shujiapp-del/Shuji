@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createGroupsSchema, registerGroups } from "./groups";
-import { createPremiumSchema, isPremium, premiumTier, registerPremium } from "./premium";
+import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { createStoriesSchema, registerStories } from "./stories";
 import { createAnonSchema, registerAnon } from "./anon";
@@ -560,7 +560,9 @@ export function createApp(opts: AppOptions) {
    *  recorta en cuadrado y se pinta como anillo con una máscara CSS, no como una foto encima de la cara.
    *  Si quitó la imagen, vuelve al marco por defecto («ring»). */
   function frameOf(u: Row) {
-    const id = allowed(FRAMES, u.frame, premiumTier(u), 2).id;
+    const raw = byId(FRAMES, u.frame);
+    // una pieza comprada suelta no caduca con la suscripción, así que no se puede clampar solo por nivel
+    const id = raw && (raw.tier <= premiumTier(u) || ownsItem(db, u.id, "frame", raw.id)) ? raw.id : FRAMES[2].id;
     const ver = id === "photo" ? frameVersion(u.id) : null;
     if (id === "photo" && !ver) return { id: "ring", image: null };
     return { id, image: ver ? `/api/frame-image/${u.username}?v=${ver}` : null };
@@ -656,7 +658,7 @@ export function createApp(opts: AppOptions) {
       frameImage: frameInfo.image,
       cover: full ? coverOf(u) : { style: "aurora", color: "#9AA3C4", color2: "#17151F" },
       photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
-      ...(full ? profileDecor(u) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
+      ...(full ? profileDecor(u, db) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
       limited: !full,
       links: full ? linksOf(u) : [],
       presenceHidden: !showPresence,
@@ -1018,7 +1020,7 @@ export function createApp(opts: AppOptions) {
     const fr = byId(FRAMES, frame);
     if (!fr) throw new HttpError(400, "Marco no válido");
     if (frame === "photo" && !frameVersion(me.id)) throw new HttpError(400, "Primero sube una imagen para tu marco");
-    if (frame !== me.frame && fr.tier > premiumTier(me)) throw new HttpError(403, `Este marco es parte de ${TIER_NAMES[fr.tier]}`);
+    if (frame !== me.frame && fr.tier > premiumTier(me) && !ownsItem(db, me.id, "frame", fr.id)) throw new HttpError(403, `Este marco es parte de ${TIER_NAMES[fr.tier]}`);
     let style = me.cover_style;
     let color = me.cover_color;
     let color2 = me.cover_color2;

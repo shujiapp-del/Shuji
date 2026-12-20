@@ -1556,6 +1556,54 @@ describe("premium", () => {
   });
 });
 
+describe("premium: piezas sueltas (comprar un marco/efecto/estilo de nombre aparte)", () => {
+  test("comprar una pieza suelta la desbloquea para siempre, sin tener Premium", async () => {
+    const a = await register("item.a");
+    const o = await register("item.b");
+    expect((await a.call("PATCH", "/api/me", { frame: "aura" })).status).toBe(403); // todavía no la compró
+    const buy = await a.call("POST", "/api/premium/buy-item", { kind: "frame", id: "aura" });
+    expect(buy.status).toBe(201);
+    expect(buy.body.premium.owned).toContainEqual({ kind: "frame", id: "aura" });
+    const set = await a.call("PATCH", "/api/me", { frame: "aura" });
+    expect(set.status).toBe(200);
+    expect(set.body.user.frame).toBe("aura");
+    // se ve igual para otra persona, y no depende de tener Premium activo
+    expect((await o.call("GET", "/api/users/item.a")).body.user).toMatchObject({ premium: false, frame: "aura" });
+  });
+
+  test("no se puede comprar dos veces, ni lo que ya es gratis, ni lo que ya cubre tu Premium", async () => {
+    const a = await register("item.c");
+    await a.call("POST", "/api/premium/buy-item", { kind: "frame", id: "aura" });
+    expect((await a.call("POST", "/api/premium/buy-item", { kind: "frame", id: "aura" })).status).toBe(400); // ya la tiene
+    expect((await a.call("POST", "/api/premium/buy-item", { kind: "frame", id: "ring" })).status).toBe(400); // tier 0, ya es gratis
+    expect((await a.call("POST", "/api/premium/buy-item", { kind: "frame", id: "no-existe" })).status).toBe(400);
+    expect((await a.call("POST", "/api/premium/buy-item", { kind: "grupo", id: "aura" })).status).toBe(400); // tipo no válido
+    await a.call("POST", "/api/premium/activate", { plan: "plus-month" }); // Premium Plus ya cubre todo
+    expect((await a.call("POST", "/api/premium/buy-item", { kind: "frame", id: "flame" })).status).toBe(400);
+  });
+
+  test("también funciona para efecto y estilo de nombre, y sin modo prueba no hay cobro falso", async () => {
+    const a = await register("item.d");
+    const buyEffect = await a.call("POST", "/api/premium/buy-item", { kind: "effect", id: "galaxy" });
+    expect(buyEffect.status).toBe(201);
+    expect((await a.call("PATCH", "/api/me/decor", { effect: "galaxy" })).status).toBe(200);
+    const buyName = await a.call("POST", "/api/premium/buy-item", { kind: "nameStyle", id: "neon" });
+    expect(buyName.status).toBe(201);
+    expect((await a.call("PATCH", "/api/me/decor", { nameStyle: "neon" })).status).toBe(200);
+
+    const strict = createApp({ dbPath: ":memory:", webDir: join(import.meta.dir, "..", "web"), port: 0, premiumTestMode: false });
+    try {
+      const sb = `http://localhost:${strict.port}`;
+      const reg = await fetch(sb + "/api/register", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ username: "real.b", name: "Real", password: "contraseña-segura", acceptedTerms: true, birthDate: ADULT_BIRTH }) });
+      const cookie = reg.headers.get("set-cookie")!.split(";")[0];
+      const post = (path: string, data: unknown) => fetch(sb + path, { method: "POST", headers: { "Content-Type": "application/json", cookie }, body: JSON.stringify(data) });
+      expect((await post("/api/premium/buy-item", { kind: "frame", id: "aura" })).status).toBe(403);
+    } finally {
+      strict.stop();
+    }
+  });
+});
+
 describe("borrar la cuenta", () => {
   test("pide la contraseña, borra todo y traspasa los grupos", async () => {
     const a = await register("del.a");

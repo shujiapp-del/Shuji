@@ -420,6 +420,32 @@ export function editView(root) {
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
   const myTier = store.me.tier ?? 0;
   const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
+  /** Comprar una pieza suelta (marco, efecto o estilo de nombre), sin el paquete entero de Premium
+   *  — pedido explícito: "separar premium en varias cosas... así es más rentable". Se abre al tocar
+   *  una pieza bloqueada que sí se puede comprar aparte (no las portadas, que siguen solo con Premium). */
+  const openBuyItemSheet = (kind, it) => {
+    const price = catalog.itemPrices?.[it.tier] ?? '—';
+    const err = h('p', { class: 'error', role: 'alert' });
+    const buyBtn = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
+      err.textContent = '';
+      buyBtn.disabled = true;
+      try {
+        const { premium } = await api('POST', '/api/premium/buy-item', { kind, id: it.id });
+        catalog.owned = premium.owned;
+        close();
+        toast(`${it.label} comprado`);
+        if (kind === 'frame') { draft.frame = it.id; } else if (kind === 'effect') { draft.effect = it.id; } else if (kind === 'nameStyle') { draft.nameStyle = it.id; }
+        paintDecor(); paintPreview();
+      } catch (e) {
+        err.textContent = e.message;
+        buyBtn.disabled = false;
+      }
+    } }, `Comprar por ${price}`);
+    const close = openSheet(root, it.label, h('div', { class: 'stack' },
+      h('p', { class: 'hint' }, `Se queda contigo para siempre, sin suscripción — no hace falta llevar Premium activo. Si prefieres tenerlo todo de una vez, mira los paquetes completos en Perfil → Premium.`),
+      err, buyBtn,
+    ));
+  };
   let paintRows = () => {}; // se asigna más abajo, en cuanto existe la lista de filas
 
   const preview = h('div');
@@ -655,10 +681,14 @@ export function editView(root) {
   const picker = h('div', { class: 'stickers pick', role: 'group', 'aria-label': 'Stickers' });
   const stickCount = h('p', { class: 'hint', style: { 'margin-top': '8px' } });
   const tag = () => null; // los de pago se ven con candado, sin etiquetas
-  /** Una opción del catálogo: bloqueada si es de otro plan (sigue visible para que se vea lo que hay). */
-  const chip = (it, current, onPick, extra) => {
-    const locked = (it.tier ?? 0) > myTier && current !== it.id;
-    return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), onClick: () => (locked ? lockedMsg(it.tier) : onPick(it.id)) },
+  /** Piezas sueltas (marco/efecto/estilo de nombre) ya compradas aparte, aunque la suscripción no las cubra. */
+  const isOwned = (kind, id) => (catalog.owned ?? []).some((o) => o.kind === kind && o.id === id);
+  /** Al tocar una pieza bloqueada: comprarla suelta (si existe ese tipo) o, si no, el aviso de siempre. */
+  const onLocked = (kind, it) => (kind ? openBuyItemSheet(kind, it) : lockedMsg(it.tier));
+  /** Una opción del catálogo: bloqueada si es de otro plan y no se compró suelta (sigue visible para que se vea lo que hay). */
+  const chip = (it, current, onPick, extra, kind) => {
+    const locked = (it.tier ?? 0) > myTier && current !== it.id && !isOwned(kind, it.id);
+    return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), onClick: () => (locked ? onLocked(kind, it) : onPick(it.id)) },
       extra ?? it.label, locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒'));
   };
   /** Portada como miniatura redonda con su nombre debajo (se entiende de un vistazo). */
@@ -681,11 +711,11 @@ export function editView(root) {
   /** Marco como miniatura con la foto real de la persona puesta — se ve el resultado de verdad,
    *  no solo un nombre de texto (igual que ya hace la portada arriba). */
   const frameThumb = (f, current, onPick) => {
-    const locked = (f.tier ?? 0) > myTier && current !== f.id;
+    const locked = (f.tier ?? 0) > myTier && current !== f.id && !isOwned('frame', f.id);
     const own = f.id === 'photo';
     const previewUser = { username: store.me.username, name: store.me.name, photo: store.me.photo, frame: f.id, frameImage: myFrameImage(), cover: { color: draft.cover.color } };
     return h('button', { class: `thumb frame-thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === f.id), 'aria-label': f.label, onClick: () => {
-        if (locked) return lockedMsg(f.tier);
+        if (locked) return openBuyItemSheet('frame', f);
         if (own && !myFrameImage()) return frameFile.click();
         onPick(f.id);
       } },
@@ -720,8 +750,8 @@ export function editView(root) {
     frames.replaceChildren(...catalog.frames.map((f) => frameThumb(f, draft.frame, (id) => {
       draft.frame = id; paintDecor(); paintPreview();
     })));
-    effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); }, h('span', { class: 'fx-label' }, h('span', { class: 'fx-emoji', 'aria-hidden': 'true' }, EFFECT_EMOJI[e.id] ?? '✦'), ' ', e.label))));
-    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, n.label))));
+    effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); }, h('span', { class: 'fx-label' }, h('span', { class: 'fx-emoji', 'aria-hidden': 'true' }, EFFECT_EMOJI[e.id] ?? '✦'), ' ', e.label), 'effect')));
+    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, n.label), 'nameStyle')));
     // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
     // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.
     const nameColorLocked = myTier < catalog.nameColorTier;

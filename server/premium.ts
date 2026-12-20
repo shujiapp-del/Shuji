@@ -3,10 +3,22 @@
 // Al publicar en la Play Store, el cobro se hará con Google Play Billing y su comprobación en el servidor
 // llamará a `grantPremium` (más abajo) en lugar de las rutas de prueba.
 import type { Database } from "bun:sqlite";
+import { byId, EFFECTS, FRAMES, NAME_STYLES } from "./catalog";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
 export const PREMIUM_COVERS = ["nebula"];
+
+/** Piezas sueltas que se pueden comprar una por una, sin el paquete entero (19-dic): hoy solo
+ *  marco, efecto y estilo de nombre — son las que el perfil usa para destacar visualmente y las
+ *  que la persona mencionó explícitamente ("solo un marco, o solo un efecto"). Portadas, stickers
+ *  e impulsos de grupo se quedan fuera de esta primera pasada a propósito. */
+export const ITEM_CATALOGS = { frame: FRAMES, effect: EFFECTS, nameStyle: NAME_STYLES } as const;
+export type ItemKind = keyof typeof ITEM_CATALOGS;
+/** Precio único por nivel del objeto suelto (no por objeto exacto, para no tener que mantener un
+ *  precio distinto por cada uno de los ~28 objetos del catálogo): más barato que el paquete porque
+ *  es solo esa pieza, para siempre, sin suscripción. */
+export const ITEM_PRICES: Record<number, string> = { 1: "1,49 €", 2: "2,49 €" };
 /** Dos niveles: Premium (1) y Premium Plus (2). Todo lo básico es gratis y nada da ventaja. */
 export const PLANS = [
   { id: "month", label: "Un mes", days: 30, tier: 1, price: "3,99 €" },
@@ -83,7 +95,25 @@ export function createPremiumSchema(db: Database) {
       accepted_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_gifts_to ON premium_gifts (to_id, accepted_at);
+    CREATE TABLE IF NOT EXISTS premium_owned (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL,
+      item_id TEXT NOT NULL,
+      acquired_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, kind, item_id)
+    );
   `);
+}
+
+/** Si la persona tiene esta pieza suelta comprada aparte (independiente de si su suscripción de
+ *  Premium la cubre hoy): una vez comprada, es para siempre, no caduca con la suscripción. */
+export function ownsItem(db: Database, userId: number, kind: ItemKind, itemId: string): boolean {
+  return !!db.query("SELECT 1 FROM premium_owned WHERE user_id = ? AND kind = ? AND item_id = ?").get(userId, kind, itemId);
+}
+
+/** Todas las piezas sueltas que la persona tiene compradas, para mostrarlas ya desbloqueadas en el editor. */
+export function ownedItems(db: Database, userId: number): { kind: string; id: string }[] {
+  return (db.query("SELECT kind, item_id AS id FROM premium_owned WHERE user_id = ?").all(userId) as Row[]).map((r) => ({ kind: r.kind, id: r.id }));
 }
 
 export function registerPremium(c: PremiumContext) {
@@ -121,10 +151,30 @@ export function registerPremium(c: PremiumContext) {
       plans: PLANS,
       perks: PERKS,
       gifts,
+      itemPrices: ITEM_PRICES,
+      owned: ownedItems(db, me.id),
     };
   }
 
   route("GET", "/api/premium", true, ({ me }) => json({ premium: state(me) }));
+
+  /** Comprar una pieza suelta (un marco, un efecto o un estilo de nombre concretos) sin pagar el
+   *  paquete entero — pedido explícito: "separar premium en varias cosas... así es más rentable y
+   *  no tan costoso para las personas". Queda comprada para siempre, no depende de la suscripción. */
+  route("POST", "/api/premium/buy-item", true, async ({ req, me }) => {
+    if (!c.testMode) throw new HttpError(403, "Los pagos todavía no están activados");
+    const b = await body(req);
+    const kind = String(b.kind) as ItemKind;
+    const catalog = ITEM_CATALOGS[kind];
+    if (!catalog) throw new HttpError(400, "Tipo de pieza no válido");
+    const item = byId(catalog, b.id);
+    if (!item) throw new HttpError(400, "Pieza no válida");
+    if (item.tier === 0) throw new HttpError(400, "Esto ya es gratis para todos");
+    if (premiumTier(userById(me.id)!) >= item.tier) throw new HttpError(400, "Ya tienes esto incluido con tu Premium");
+    if (ownsItem(db, me.id, kind, item.id)) throw new HttpError(400, "Ya compraste esta pieza");
+    db.query("INSERT INTO premium_owned (user_id, kind, item_id, acquired_at) VALUES (?, ?, ?, ?)").run(me.id, kind, item.id, Date.now());
+    return json({ premium: state(me) }, 201);
+  });
 
   route("POST", "/api/premium/trial", true, ({ me }) => {
     const u = userById(me.id)!;

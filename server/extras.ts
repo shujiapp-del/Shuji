@@ -2,7 +2,7 @@
 // (texto corto con menciones, música y GIF). Todo es decoración: nada da ventajas.
 // Para añadir stickers de moda basta con sumar elementos a STICKERS (y su animación en el CSS).
 import type { Database } from "bun:sqlite";
-import { premiumTier } from "./premium";
+import { ITEM_PRICES, ownedItems, ownsItem, premiumTier } from "./premium";
 import { COVERS, CUSTOM_PURPOSE, EFFECTS, FRAMES, NAME_STYLES, PURPOSES, STICKERS, THEME_COVERS, THEME_EFFECTS, THEMES, TIER_NAMES, allowed, byId, sortByTheme } from "./catalog";
 
 type Row = Record<string, any>;
@@ -35,8 +35,9 @@ export function gifInfo(b: Uint8Array): { w: number; h: number } | null {
   return { w: b[6] | (b[7] << 8), h: b[8] | (b[9] << 8) };
 }
 
-/** Estilo guardado de una persona, tal como lo ven los demás (el Premium caducado se oculta). */
-export function profileDecor(u: Row) {
+/** Estilo guardado de una persona, tal como lo ven los demás (el Premium caducado se oculta, pero
+ *  una pieza suelta comprada aparte —ver `premium.ts`— no caduca nunca con la suscripción). */
+export function profileDecor(u: Row, db: Database) {
   const tier = premiumTier(u);
   let list: string[] = [];
   try {
@@ -47,7 +48,11 @@ export function profileDecor(u: Row) {
   // como el "nombre brillante, tú eliges el color" de Discord Nitro. Si baja de nivel, el valor se queda
   // guardado (no se borra solo) pero deja de aplicarse hasta que vuelva a tener Premium Plus.
   const nameColor = tier >= NAME_COLOR_TIER && u.name_color ? (u.name_color as string) : null;
-  return { effect: allowed(EFFECTS, u.profile_effect, tier).id, stickers: list, nameStyle: allowed(NAME_STYLES, u.name_style, tier).id, nameColor };
+  const effRaw = byId(EFFECTS, u.profile_effect);
+  const effect = effRaw && (effRaw.tier <= tier || ownsItem(db, u.id, "effect", effRaw.id)) ? effRaw.id : EFFECTS[0].id;
+  const nsRaw = byId(NAME_STYLES, u.name_style);
+  const nameStyle = nsRaw && (nsRaw.tier <= tier || ownsItem(db, u.id, "nameStyle", nsRaw.id)) ? nsRaw.id : NAME_STYLES[0].id;
+  return { effect, stickers: list, nameStyle, nameColor };
 }
 
 export function createExtrasSchema(db: Database) {
@@ -109,28 +114,32 @@ export function registerExtras(c: ExtrasContext) {
     themeEffects: THEME_EFFECTS,
     purposes: [...PURPOSES, CUSTOM_PURPOSE],
     note: { max: NOTE_MAX, gifMaxKb: GIF_MAX_BYTES / 1024, hosts: MUSIC_HOSTS, colors: NOTE_COLORS },
+    // piezas sueltas (marco/efecto/estilo de nombre) que esta persona ya compró aparte, aunque su
+    // suscripción de Premium no las cubra — para pintarlas como ya desbloqueadas en el editor.
+    itemPrices: ITEM_PRICES,
+    owned: me ? ownedItems(db, me.id) : [],
   }));
 
   route("PATCH", "/api/me/decor", true, async ({ req, me }) => {
     const b = await body(req);
     const tier = premiumTier(me);
-    const need = (it: { tier: number }, what: string, current: boolean) => {
-      if (it.tier > tier && !current) throw new HttpError(403, `${what} es parte de ${TIER_NAMES[it.tier]}`);
+    const need = (it: { id: string; tier: number }, what: string, current: boolean, kind: "effect" | "nameStyle") => {
+      if (it.tier > tier && !current && !ownsItem(db, me.id, kind, it.id)) throw new HttpError(403, `${what} es parte de ${TIER_NAMES[it.tier]}`);
     };
     let effect = me.profile_effect as string;
     let nameStyle = me.name_style as string;
     let nameColor = (me.name_color as string | null) ?? null;
-    let stickers = profileDecor(me).stickers;
+    let stickers = profileDecor(me, db).stickers;
     if (b.effect !== undefined) {
       const e = byId(EFFECTS, b.effect);
       if (!e) throw new HttpError(400, "Efecto no válido");
-      need(e, "Este efecto", e.id === me.profile_effect);
+      need(e, "Este efecto", e.id === me.profile_effect, "effect");
       effect = e.id;
     }
     if (b.nameStyle !== undefined) {
       const n = byId(NAME_STYLES, b.nameStyle);
       if (!n) throw new HttpError(400, "Estilo de nombre no válido");
-      need(n, "Este estilo de nombre", n.id === me.name_style);
+      need(n, "Este estilo de nombre", n.id === me.name_style, "nameStyle");
       nameStyle = n.id;
     }
     if (b.nameColor !== undefined) {
