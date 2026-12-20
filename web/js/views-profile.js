@@ -920,7 +920,9 @@ export function editView(root) {
     nameColorRow);
   const openStickersSheet = () => sheet('Stickers', picker, stickCount);
 
-  const rows = h('div', { class: 'gsettings', style: { 'margin-top': '4px' } });
+  // Antes solo 4px separaban la lista del bloque de arriba (avatar/nombre/stickers) — la persona lo
+  // notó "súper pegado" mirándolo de verdad en su móvil. 24px da aire real sin mover nada más.
+  const rows = h('div', { class: 'gsettings', style: { 'margin-top': '24px' } });
   paintRows = () => {
     const coverLabel = catalog.covers.find((c) => c.id === draft.cover.style)?.label ?? 'Aurora';
     const frameLabel = catalog.frames.find((f) => f.id === draft.frame)?.label ?? 'Sin marco';
@@ -938,7 +940,9 @@ export function editView(root) {
       settingRow('frame', 'Marco de la foto', frameLabel, openFrameSheet),
       settingRow('boost', 'Efecto del perfil', effectLabel, openEffectSheet),
       settingRow('font', 'Estilo del nombre', nameStyleLabel, openNameStyleSheet),
-      settingRow('sticker', 'Stickers', `${draft.stickers.length} de ${catalog.maxStickers}`, openStickersSheet),
+      // "Stickers · 0 de 5" solo, sin más, confundía ("no entiendo la función de eso, parecen
+      // GIFs") — se añade qué son en pocas palabras, igual que ya se explica dentro de la hoja.
+      settingRow('sticker', 'Stickers', `Se ven en tu perfil · ${draft.stickers.length} de ${catalog.maxStickers}`, openStickersSheet),
     );
   };
   paintRows();
