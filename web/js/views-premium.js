@@ -1,6 +1,7 @@
 // Premium: opcional, regalable y solo de estilo. Ahora funciona en modo prueba (sin cobro real).
-import { api, bus, store } from './core.js';
-import { avatar, h, icon, toast } from './dom.js';
+import { api, bus, getDecor, store } from './core.js';
+import { avatar, cover, h, icon, toast } from './dom.js';
+import { effectLayer, stickerEl } from './decor.js';
 import { joinFx } from './fx.js';
 
 const GOLD = '#F5C451';
@@ -21,14 +22,51 @@ const PACKS = [
 ];
 // Un color por paquete, pero más intenso en Premium Plus — mismo paquete, versión "top".
 const PACK_COLOR = { estilo: { 1: '#8F7BF6', 2: '#D9A64E' }, comunidad: { 1: '#4FBDBE', 2: '#E2735B' } };
+// Qué lista real del catálogo (/api/decor) corresponde a cada icono de ventaja — para mostrar una
+// muestra real (marco, efecto, portada, estilo de nombre o sticker de verdad) en vez de un icono
+// genérico, y para calcular cuánto costaría cada pieza suelta (ver server/premium.ts, piezas
+// sueltas) si se comprara aparte. "Insignia dorada" e impulsos de grupo no son piezas de catálogo
+// con id/tier propio, así que no entran aquí — no se pueden comprar sueltas.
+const ICON_CATALOG = { frame: 'frames', sparkle: 'effects', cover: 'covers', font: 'nameStyles', sticker: 'stickers' };
+const parsePrice = (s) => parseFloat(String(s ?? '0').replace(/[^0-9,]/g, '').replace(',', '.')) || 0;
+const fmtPrice = (n) => `${n.toFixed(2).replace('.', ',')} €`;
 
 /** Reparte las ventajas de un nivel en sus paquetes (y separa la de "incluye todo lo de
- *  abajo", que no es un paquete en sí — es la entradilla de Premium Plus). */
-function packsOf(tier) {
+ *  abajo", que no es un paquete en sí — es la entradilla de Premium Plus). Para cada paquete,
+ *  suma también las piezas reales del catálogo que cubre en ese nivel (muestra visual + precio
+ *  real si se compraran sueltas — ver `ICON_CATALOG`) — pedido explícito: los paquetes tienen que
+ *  "llamar la atención" y "estar bien equipados", no solo un texto describiéndolos. */
+function packsOf(tier, catalog, itemPrices) {
   const lead = tier.perks.find((p) => p.icon === 'all');
   const rest = tier.perks.filter((p) => p.icon !== 'all');
-  const packs = PACKS.map((def) => ({ ...def, perks: rest.filter((p) => def.match.includes(p.icon)) })).filter((p) => p.perks.length);
+  const price = parsePrice(itemPrices?.[tier.tier]);
+  const packs = PACKS.map((def) => {
+    const perks = rest.filter((p) => def.match.includes(p.icon));
+    const items = [];
+    for (const p of perks) {
+      const key = ICON_CATALOG[p.icon];
+      for (const it of catalog?.[key] ?? []) if (it.tier === tier.tier) items.push({ kind: key, ...it });
+    }
+    // muestra: variedad primero (una pieza de cada tipo), y si sobra hueco, se llena con más del
+    // tipo que tenga más piezas (ej. stickers), hasta un máximo de 4 para no saturar la tarjeta.
+    const seen = new Set();
+    const preview = items.filter((it) => (seen.has(it.kind) ? false : (seen.add(it.kind), true))).slice(0, 4);
+    for (const it of items) { if (preview.length >= 4) break; if (!preview.includes(it)) preview.push(it); }
+    return { ...def, perks, preview, value: items.length * price };
+  }).filter((p) => p.perks.length);
   return { lead, packs };
+}
+
+/** Una muestra pequeña y real (no un icono genérico) de una pieza del catálogo: el marco, efecto,
+ *  portada, estilo de nombre o sticker de verdad, reutilizando los mismos componentes que ya
+ *  pinta Editar perfil — para que el paquete "llame la atención" con algo real, no una promesa. */
+function packSwatch(it) {
+  if (it.kind === 'frames') return avatar({ username: it.id, frame: it.id, cover: {} }, { size: 40, framed: true });
+  if (it.kind === 'effects') return h('div', { class: 'pack-fx', 'aria-hidden': 'true' }, effectLayer(it.id));
+  if (it.kind === 'covers') return h('div', { class: 'pack-cov' });
+  if (it.kind === 'nameStyles') return h('span', { class: 'pack-ns' }, h('b', { class: `ns-${it.id}` }, 'Aa'));
+  if (it.kind === 'stickers') return stickerEl(it);
+  return null;
 }
 
 export const premiumFx = (text) => joinFx({ name: 'Premium', icon: '✦', color: GOLD, eyebrow: 'Activado', text });
@@ -103,8 +141,11 @@ export async function premiumView(root) {
   const body = h('div', { class: 'prem-body' });
   root.append(body);
   let st;
+  let catalog = { frames: [], effects: [], covers: [], nameStyles: [], stickers: [] };
   try {
-    ({ premium: st } = await api('GET', '/api/premium'));
+    const [premiumRes, decorRes] = await Promise.all([api('GET', '/api/premium'), getDecor().catch(() => null)]);
+    st = premiumRes.premium;
+    if (decorRes) catalog = decorRes;
   } catch (err) {
     body.append(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar Premium'), h('p', null, err.message)));
     return;
@@ -143,7 +184,7 @@ export async function premiumView(root) {
 
       // Ventajas: dos niveles (Premium y Premium Plus), cada uno con sus ventajas repartidas
       // en paquetes con nombre y color propio — no una lista plana (ver PACKS, arriba).
-      ...st.tiers.map((tier) => { const { lead, packs } = packsOf(tier); return h('div', { class: `tierbox t${tier.tier}${st.active && st.tier === tier.tier ? ' current' : ''}` },
+      ...st.tiers.map((tier) => { const { lead, packs } = packsOf(tier, catalog, st.itemPrices); return h('div', { class: `tierbox t${tier.tier}${st.active && st.tier === tier.tier ? ' current' : ''}` },
         h('div', { class: 'tierbox-head' },
           h('div', { class: 't' }, h('h3', null, tier.name), h('p', null, tier.text)),
           st.active && st.tier === tier.tier && h('span', { class: 'pill gold' }, 'Tu plan')),
@@ -153,9 +194,11 @@ export async function premiumView(root) {
             h('span', { class: 'pack-ic', 'aria-hidden': 'true' }, icon(pack.icon, 18)),
             h('div', { class: 't' }, h('b', null, `Paquete ${pack.label}`), h('span', { class: 'tagline' }, pack.tagline[tier.tier])),
             h('span', { class: 'pack-count' }, `${pack.perks.length} ventaja${pack.perks.length === 1 ? '' : 's'}`)),
+          pack.preview.length > 0 && h('div', { class: 'pack-preview' }, ...pack.preview.map(packSwatch)),
           h('div', { class: 'pack-items' }, ...pack.perks.map((p) => h('div', { class: 'perk' },
             h('span', { class: 'perk-ic', 'aria-hidden': 'true' }, icon(p.icon ?? 'star', 16)),
-            h('div', { class: 't' }, h('b', null, p.title), h('span', null, p.text)))))))),
+            h('div', { class: 't' }, h('b', null, p.title), h('span', null, p.text))))),
+          pack.value > 0 && h('p', { class: 'pack-value' }, h('span', { class: 'ic' }, icon('check', 13)), `Comprado suelto costaría ${fmtPrice(pack.value)} — incluido en este paquete`)))),
         // Planes
         st.testMode && h('div', { class: 'plan-grid' }, ...st.plans.filter((p) => p.tier === tier.tier).map((p) =>
           h('button', { class: 'plan-card', type: 'button', onClick: () => run(() => api('POST', '/api/premium/activate', { plan: p.id }), `¡Bienvenida a ${tier.name}! Elige tu nuevo estilo.`) },
