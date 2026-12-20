@@ -2302,7 +2302,14 @@ button.conn:hover { background: var(--surface-2); }
 .pack-preview { display: flex; gap: 8px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; }
 .pack-preview::-webkit-scrollbar { display: none; }
 .pack-preview .avatar { flex: none; }
-.pack-preview .stk { width: 40px; height: 40px; font-size: 21px; flex: none; }
+/* Pedido explícito tras ver la fila: "que se pueda ver simetrico, se puede rodear con algo fino...
+ * cada paquete tiene que llevar su tono atractivo" — el marco ya trae su propio aro de color (es
+ * la pieza real que se vende) y no hace falta tocarlo, pero el resto de muestras (sticker, efecto,
+ * portada, nombre) no tenían ningún borde, o uno neutro sin relación con el paquete: ahora las
+ * cuatro comparten el mismo aro fino, teñido con el color real de ESE paquete (--pack-color, no un
+ * tono fijo), para que la fila se lea como un conjunto, no como círculos sueltos de peso distinto. */
+.pack-preview .stk { width: 40px; height: 40px; font-size: 21px; flex: none; border-color: color-mix(in srgb, var(--pack-color) 55%, var(--line)); }
+.pack-fx, .pack-cov, .pack-ns { border: 1.5px solid color-mix(in srgb, var(--pack-color) 45%, transparent); }
 .pack-fx, .pack-cov { position: relative; flex: none; width: 40px; height: 40px; border-radius: 50%; overflow: hidden; background: color-mix(in srgb, var(--pack-color) 20%, var(--surface-2)); }
 /* La escena real de la portada (nebulosa, auroras...), recortada en el círculo — mismo patrón ya
  * usado en Editar perfil (".thumb .disc > .cover"). Antes esto era un círculo de color liso, sin
