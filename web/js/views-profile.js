@@ -420,10 +420,19 @@ export function editView(root) {
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
   const myTier = store.me.tier ?? 0;
   const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
+  // Qué hoja de selector (marco/efecto/estilo...) está abierta ahora mismo y cómo volver a abrirla
+  // — lo usa openBuyItemSheet para no dejar dos hojas apiladas a la vez (se asignan en sheet(), más
+  // abajo, la primera vez que se abre alguna).
+  let activeSheetClose = null;
+  let activeSheetReopen = null;
   /** Comprar una pieza suelta (marco, efecto o estilo de nombre), sin el paquete entero de Premium
    *  — pedido explícito: "separar premium en varias cosas... así es más rentable". Se abre al tocar
-   *  una pieza bloqueada que sí se puede comprar aparte (no las portadas, que siguen solo con Premium). */
+   *  una pieza bloqueada que sí se puede comprar aparte (no las portadas, que siguen solo con Premium).
+   *  Cierra la hoja del selector antes de abrirse, y la reabre al cerrarse (comprado o cancelado),
+   *  en vez de apilarse encima — dos hojas a la vez se cortaban una contra la otra. */
   const openBuyItemSheet = (kind, it) => {
+    const reopen = activeSheetReopen;
+    activeSheetClose?.();
     const price = catalog.itemPrices?.[it.tier] ?? '—';
     const err = h('p', { class: 'error', role: 'alert' });
     const buyBtn = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
@@ -432,10 +441,14 @@ export function editView(root) {
       try {
         const { premium } = await api('POST', '/api/premium/buy-item', { kind, id: it.id });
         catalog.owned = premium.owned;
-        close();
-        toast(`${it.label} comprado`);
         if (kind === 'frame') { draft.frame = it.id; } else if (kind === 'effect') { draft.effect = it.id; } else if (kind === 'nameStyle') { draft.nameStyle = it.id; }
         paintDecor(); paintPreview();
+        toast(`${it.label} comprado`);
+        close();
+        // Al volver al selector, la fila se desplaza sola hasta lo recién comprado (ya seleccionado)
+        // — si no, parece que no pasó nada, porque suele quedar fuera de la pantalla a la derecha.
+        const row = { frame: frames, effect: effects, nameStyle: nameStyles }[kind];
+        row?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
       } catch (e) {
         err.textContent = e.message;
         buyBtn.disabled = false;
@@ -444,7 +457,7 @@ export function editView(root) {
     const close = openSheet(root, it.label, h('div', { class: 'stack' },
       h('p', { class: 'hint' }, `Se queda contigo para siempre, sin suscripción — no hace falta llevar Premium activo. Si prefieres tenerlo todo de una vez, mira los paquetes completos en Perfil → Premium.`),
       err, buyBtn,
-    ));
+    ), { onClose: () => reopen?.() });
   };
   let paintRows = () => {}; // se asigna más abajo, en cuanto existe la lista de filas
 
@@ -864,7 +877,15 @@ export function editView(root) {
     h('span', { class: 'gcard-ic' }, icon(iconName, 17)),
     h('div', { class: 'body' }, h('div', { class: 'name' }, title), sub && h('div', { class: 'sub' }, sub)),
     h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)));
-  const sheet = (title, ...content) => openSheet(root, title, h('div', { class: 'stack' }, ...content), { onClose: () => paintRows() });
+  // Se recuerda cómo reabrir la última hoja de selector (marco/efecto/estilo...), para que la hoja
+  // de comprar una pieza suelta pueda cerrarla primero y volver a ella después, en vez de apilarse
+  // encima (dos hojas a la vez se veían mal: la de abajo se cortaba contra el borde de la de arriba).
+  const sheet = (title, ...content) => {
+    activeSheetClose?.(); // por si quedó otra abierta, nunca dos a la vez
+    activeSheetClose = openSheet(root, title, h('div', { class: 'stack' }, ...content), { onClose: () => { activeSheetClose = null; paintRows(); } });
+    activeSheetReopen = () => sheet(title, ...content);
+    return activeSheetClose;
+  };
 
   const openPhotoSheet = () => sheet('Foto de perfil',
     h('div', { class: 'photo-row' }, photoBtn, removeBtn, fileInput),
