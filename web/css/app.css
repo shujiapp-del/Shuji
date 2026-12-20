@@ -2265,7 +2265,8 @@ button.conn:hover { background: var(--surface-2); }
 
 .tierbox { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 22px; padding: 18px 16px; display: flex; flex-direction: column; gap: 16px; }
 .tierbox.t2 { border-color: rgba(245, 196, 81, .35); background: linear-gradient(150deg, rgba(245, 196, 81, .07), var(--surface) 55%); }
-.tierbox.current { border-color: #F5C451; box-shadow: 0 0 0 1px #F5C451 inset; }
+/* .tierbox.current (color de borde del nivel activo) se fija más abajo, con var(--gold) en vez de
+ * un hex fijo, para que se adapte sola entre temas (ver limpieza de CSS duplicado, 20-dic). */
 .tierbox-head { display: flex; align-items: flex-start; gap: 10px; }
 .tierbox-head .t { flex: 1; min-width: 0; }
 .tierbox h3 { margin: 0; font-size: 19px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
