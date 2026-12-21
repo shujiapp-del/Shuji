@@ -281,6 +281,32 @@ function suggestionReason(s) {
   return '';
 }
 
+// 21-dic: "Buscar" entraba siempre sin nada propio que mostrar hasta escribir algo — ni una sola
+// app real hace esto (Instagram, Twitter, Discord, todas recuerdan a quién buscaste la última vez,
+// para no tener que volver a teclear el mismo @usuario cada vez). Se guarda localmente (en este
+// dispositivo, nunca en el servidor) a quién se visitó desde aquí, con lo mínimo necesario para
+// pintar su fila sin pedirlo de nuevo a la red (foto, nombre, insignias) — nunca el texto exacto
+// que se tecleó, que es menos útil y podría incluir búsquedas que no llevaron a nadie.
+const RECENTS_KEY = 'shuji-recent-searches';
+const MAX_RECENTS = 8;
+function loadRecents() {
+  try {
+    const list = JSON.parse(localStorage.getItem(RECENTS_KEY) || '[]');
+    return Array.isArray(list) ? list : [];
+  } catch { return []; }
+}
+function saveRecents(list) {
+  try { localStorage.setItem(RECENTS_KEY, JSON.stringify(list)); } catch { /* localStorage puede fallar (privado/lleno); no es crítico */ }
+}
+function pushRecent(u) {
+  const entry = { username: u.username, name: u.name, photo: u.photo ?? null, cover: u.cover ?? null, premium: !!u.premium, sponsored: !!u.sponsored, official: !!u.official, verified: !!u.verified, notable: !!u.notable };
+  const list = [entry, ...loadRecents().filter((r) => r.username !== entry.username)].slice(0, MAX_RECENTS);
+  saveRecents(list);
+}
+function removeRecent(username) {
+  saveRecents(loadRecents().filter((r) => r.username !== username));
+}
+
 export function searchView(root) {
   const results = h('div', { class: 'list' });
   const trending = h('div', { class: 'pad trend-wrap', hidden: true });
@@ -324,7 +350,7 @@ export function searchView(root) {
     const dismissBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar sugerencia', onClick: (e) => { e.preventDefault(); e.stopPropagation(); removed.add(u.username); paintSuggestions(); } }, icon('close', 16));
     return h(
       'a',
-      { class: 'row sugg', href: `#/u/${encodeURIComponent(u.username)}` },
+      { class: 'row sugg', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => pushRecent(u) },
       avatar(u, { size: 52 }),
       h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u), sponsoredPill(u)), h('div', { class: 'sub' }, suggestionReason(s) || `@${u.username}`)),
       followBtn,
@@ -332,13 +358,39 @@ export function searchView(root) {
     );
   }
 
+  // Fila de "Recientes": mismo patrón visual que una sugerencia (avatar + nombre + insignias +
+  // @usuario), pero sin botón de "Seguir" (ya se decidió qué hacer con esta persona la vez
+  // anterior) y con una única "X" para quitarla de la lista si ya no interesa recordarla.
+  function recentRow(u) {
+    const dismissBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Quitar a ${u.name} de recientes`, onClick: (e) => { e.preventDefault(); e.stopPropagation(); removeRecent(u.username); paintSuggestions(); } }, icon('close', 16));
+    return h(
+      'a',
+      { class: 'row sugg', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => pushRecent(u) },
+      avatar(u, { size: 52 }),
+      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`)),
+      dismissBtn,
+    );
+  }
+
   function paintSuggestions() {
-    const list = (suggestions ?? []).filter((s) => !removed.has(s.user.username));
-    if (!list.length) {
-      results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Encuentra a tu gente'), h('span', null, 'Escribe al menos 2 letras de su nombre o @usuario.')));
-      return;
+    const recents = loadRecents();
+    const list = (suggestions ?? []).filter((s) => !removed.has(s.user.username) && !recents.some((r) => r.username === s.user.username));
+    const blocks = [];
+    if (recents.length) {
+      blocks.push(
+        h('div', { class: 'list-title-row' },
+          h('h2', { class: 'list-title' }, 'Recientes'),
+          h('button', { class: 'text-btn', type: 'button', onClick: () => { saveRecents([]); paintSuggestions(); } }, 'Borrar todo')),
+        ...recents.map(recentRow),
+      );
     }
-    results.replaceChildren(h('h2', { class: 'list-title' }, 'Gente que quizás conozcas'), ...list.map(suggestionRow));
+    if (list.length) {
+      blocks.push(h('h2', { class: 'list-title' }, 'Gente que quizás conozcas'), ...list.map(suggestionRow));
+    }
+    if (!blocks.length) {
+      blocks.push(h('div', { class: 'list-note' }, h('b', null, 'Encuentra a tu gente'), h('span', null, 'Escribe al menos 2 letras de su nombre o @usuario.')));
+    }
+    results.replaceChildren(...blocks);
   }
 
   async function loadSuggestions() {
@@ -408,7 +460,7 @@ export function searchView(root) {
         results.append(
           h(
             'a',
-            { class: 'row', href: `#/u/${encodeURIComponent(u.username)}` },
+            { class: 'row', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => pushRecent(u) },
             avatar(u, { size: 52, presence: true }),
             h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u), sponsoredPill(u)), h('div', { class: 'sub' }, `@${u.username}`)),
             h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 18)),

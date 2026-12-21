@@ -195,8 +195,12 @@ async function render() {
   // es redundante y, peor, pone dos "+" en pantalla con significados distintos a la vez. Dentro de
   // una conversación abierta (`hideFab`) tampoco: en escritorio la barra lateral se queda fija y,
   // sin este aviso, el botón flotante de "Publicar" se quedaba encima del todo del cuadro de
-  // escribir mensaje — ruido visual justo donde la persona está escribiendo (19-dic).
-  createFab.classList.toggle('is-hidden', ['inicio', 'perfil', 'grupos'].includes(currentTab) || !!route.hideFab);
+  // escribir mensaje — ruido visual justo donde la persona está escribiendo (19-dic). 21-dic:
+  // también se quita de Buscar, señalado por la persona como "cosa innecesaria" ahí — tiene sentido
+  // en Inicio/Chats (se puede querer publicar o escribir en cualquier momento), pero no mientras se
+  // busca a alguien: no tiene relación con lo que se está haciendo en esa pantalla, solo tapaba la
+  // esquina sin ninguna razón ligada a buscar.
+  createFab.classList.toggle('is-hidden', ['inicio', 'perfil', 'grupos', 'buscar'].includes(currentTab) || !!route.hideFab);
   document.title = 'Shuji';
 
   let result;

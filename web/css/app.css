@@ -2709,6 +2709,16 @@ a.soc:hover span { color: var(--text); }
 .search-field .input { min-height: 46px; padding-left: 44px; border-radius: 23px; border-color: transparent; background: var(--surface-2); }
 .search-field .input:focus { background: var(--bg); border-color: var(--accent-line); }
 .list-title { padding: 18px 16px 6px; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.008em; }
+/* 21-dic: cabecera de la sección "Recientes" — mismo título de siempre, más un "Borrar todo" a la
+ * derecha en la misma fila. Ojo: `.bio-more` (el patrón de "Ver más"/"Ver menos" de la bio) NO sirve
+ * para reutilizar tal cual fuera de `.ph-user` — su reseteo real (`border:0; background:none;
+ * padding:0`) está escrito como `.ph-user .bio-more`, no como `.bio-more` sola, así que usada aquí
+ * se queda con el botón de fábrica del navegador (fondo gris, borde en relieve) en vez de verse como
+ * un enlace de texto. Clase propia, con su propio reseteo completo, para no depender de ese ámbito. */
+.list-title-row { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 16px 6px; }
+.list-title-row .list-title { padding: 0; }
+.list-title-row .text-btn { border: 0; background: none; padding: 0; margin: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
+.list-title-row .text-btn:hover { color: var(--text); }
 .btn.follow { background: var(--text); color: var(--bg); box-shadow: none; }
 .btn.follow:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .row.sugg .btn.follow { min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 700; }
