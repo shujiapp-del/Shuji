@@ -3331,15 +3331,23 @@ a.soc:hover b { color: var(--accent-text); }
  * seguía fallando — la persona lo vio enseguida ("publi caci ones, se gui do res"): a 320px de ancho
  * "publicaciones" no cabía ni en dos líneas con guion, así que el navegador seguía partiendo por
  * cada sílaba posible y la etiqueta se desparramaba en 3 líneas ("publi-" / "cacio-" / "nes"),
- * irreconocible. Tope duro de 2 líneas (`-webkit-line-clamp: 2` + `max-height`) con puntos
- * suspensivos si de verdad no entra ni así ("publi-" / "cacio…") — nunca una tercera línea, pase lo
- * que pase con el ancho real de la columna. Verificado en 320/360/390/414px y escritorio (1280px),
- * perfil propio y ajeno, con datos reales (seguir real entre dos cuentas de prueba): una o dos
- * líneas limpias siempre, nunca tres, nunca solapamiento. */
+ * irreconocible. Un tope de 2 líneas con guion arregló ese caso concreto, pero la persona dejó claro
+ * que NINGÚN corte de palabra es aceptable, ni siquiera uno "limpio" con guion ("no pongas publi y
+ * después caciones, ni segui y después dore"): partir una palabra en dos trozos en líneas distintas
+ * siempre se lee como roto, así que no se debe hacer nunca. Arreglo definitivo: una sola línea
+ * siempre (`white-space: nowrap`), sin ningún corte de palabra (`hyphens: none`, `word-break: keep-all`),
+ * y puntos suspensivos (`text-overflow: ellipsis`) si de verdad no cabe entera — nunca parte una
+ * palabra, solo la recorta entera al final con "…", el patrón estándar y reconocible de cualquier
+ * app. De paso, la tercera etiqueta pasó de "seguidos" a "siguiendo" (ya usado como título de esa
+ * misma lista en `views-feed.js`): con "seguidos" y "seguidores" compartiendo el mismo prefijo largo
+ * ("segui-"), en 320px ambas se recortaban al mismo texto visible y eran indistinguibles — con
+ * "siguiendo" ya se diferencian por la segunda letra (seg- / sig-) incluso recortadas del todo.
+ * Verificado en 320/360/390/414px y escritorio (1280px), perfil propio y ajeno, oscuro y claro: una
+ * sola línea siempre, nunca una palabra partida, nunca ambigüedad entre "seguidores" y "siguiendo". */
 .soc-stats.inline { display: flex; gap: 10px; }
 .soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0; }
 .soc-stats.inline .soc b { font-size: 18px; }
-.soc-stats.inline .soc span { font-size: 10.5px; white-space: normal; line-height: 1.25; min-width: 0; width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; max-height: 2.6em; }
+.soc-stats.inline .soc span { font-size: 10.5px; white-space: nowrap; line-height: 1.25; min-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; hyphens: none; word-break: keep-all; overflow-wrap: normal; }
 .ph-user .pid { margin-top: 22px; }
 .ph-user .pid .name { margin: 0; font-family: var(--font-display); font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 .ph-user .pid .handle { margin-top: 5px; font-size: 14px; color: var(--muted); }
