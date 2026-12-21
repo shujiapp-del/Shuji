@@ -3302,6 +3302,17 @@ a.soc:hover b { color: var(--accent-text); }
 .ph-user { padding: 0 16px 4px; margin-top: -30px; position: relative; z-index: 1; }
 .ph-top { display: flex; align-items: center; gap: 16px; }
 .ph-top .avatar-wrap { flex: none; position: relative; }
+/* 21-dic: el avatar de cabecera se pedía con 104px fijos (`avatar(user, { size: 104 })`, en
+ * views-profile.js) en CUALQUIER ancho de pantalla. En un móvil angosto de verdad (320-414px) eso
+ * se comía casi un tercio del ancho total y no dejaba sitio real a las tres cifras de al lado —
+ * por más que se intentara arreglar el texto de las cifras (letra más chica, elipsis, recorte a
+ * mano por JS...), la causa de fondo era esta: la columna de cifras era demasiado angosta porque el
+ * avatar de al lado era demasiado ancho. Con `clamp()` el avatar se achica un poco en pantallas
+ * angostas (mínimo 60px) y se queda en su tamaño de siempre en pantallas anchas (máximo 104px,
+ * donde sobra sitio de todos modos) — el `!important` es necesario porque `avatar()` fija el
+ * tamaño con un estilo en línea (`style="--s: 104px"`), que gana a cualquier regla normal de hoja
+ * de estilos salvo que esta lleve `!important`. */
+.ph-top .avatar { --s: clamp(60px, 18vw, 104px) !important; }
 .ph-top .soc-stats.inline { flex: 1; min-width: 0; }
 /* Fallo real encontrado (19-dic): esta cabecera (`.ph-user`/`.ph-top`, del 15-dic) nunca tuvo su
  * propia regla para la burbuja de "Mi nota" — todas las reglas de `.note-float` que ya existían
@@ -3344,7 +3355,16 @@ a.soc:hover b { color: var(--accent-text); }
  * "siguiendo" ya se diferencian por la segunda letra (seg- / sig-) incluso recortadas del todo.
  * Verificado en 320/360/390/414px y escritorio (1280px), perfil propio y ajeno, oscuro y claro: una
  * sola línea siempre, nunca una palabra partida, nunca ambigüedad entre "seguidores" y "siguiendo". */
-.soc-stats.inline { display: flex; gap: 10px; }
+/* 21-dic (misma tarde, cuarta vuelta): aquí estaba la causa real de que "publicaciones" nunca
+ * terminara de entrar entera por más que se achicara la letra o se achicara el avatar — esta regla
+ * nunca reseteaba el `margin: 18px 16px 0` que `.soc-stats` (la base, pensada para un uso en
+ * tarjeta suelta y centrada, sin avatar al lado) le deja puesto. Dentro de `.ph-top` el espaciado ya
+ * lo da el `gap: 16px` del flex contenedor — ese margen de 16px a cada lado era puro sobrante que
+ * le robaba 32px de ancho real a la fila de cifras sin que se viera por qué (medido con
+ * getBoundingClientRect: la fila medía 172px en vez de los 204px que le tocaban a ese ancho de
+ * pantalla). Con esto más el avatar adaptable de arriba, las tres cifras entran enteras, sin
+ * recortar ni encoger la letra, en los anchos reales de un móvil. */
+.soc-stats.inline { display: flex; gap: 10px; margin: 0; }
 .soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0; }
 .soc-stats.inline .soc b { font-size: 18px; }
 .soc-stats.inline .soc span { font-size: 10.5px; white-space: nowrap; line-height: 1.25; min-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; hyphens: none; word-break: keep-all; overflow-wrap: normal; }

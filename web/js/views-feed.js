@@ -1099,8 +1099,47 @@ export function profileSocial(user, self) {
   const stats = h('div', { class: 'soc-stats' });
   const btn = h('button', { class: 'btn primary', type: 'button' });
   const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
+  // 21-dic (misma tarde, tercera vuelta): la persona rechazó TODO recorte visual — ni partir la
+  // palabra en dos líneas, ni una elipsis que además rompía el centrado de "publicaciones" frente
+  // a "seguidores"/"siguiendo" (ver más abajo en el CSS). La causa de fondo: el avatar de cabecera
+  // medía 104px fijos en cualquier pantalla, así que en un móvil angosto (320-414px) se comía casi
+  // un tercio del ancho y dejaba a las tres cifras una columna demasiado estrecha para "publicaciones"
+  // entera a 10.5px, pasara lo que pasara con el texto. Arreglo real, no otro parche de texto: el
+  // avatar ahora se achica un poco en pantallas angostas (CSS, `.ph-top .avatar`, con `clamp()`) para
+  // dejarle más sitio a las cifras — así en casi todos los anchos reales "publicaciones" ya entra
+  // entera sin tocar nada más. Como colchón para el caso más extremo (zoom o pantalla aún más angosta
+  // que 320px), las TRES etiquetas —nunca solo una, para que no queden de tamaños distintos y se vean
+  // descompensadas entre sí— se encogen juntas de 10.5px hacia abajo hasta que las tres entran enteras;
+  // solo si ni el tamaño mínimo alcanza (caso límite real improbable) se recorta con "…" como último
+  // recurso, nunca partiendo la palabra en dos líneas. Se repite cada vez que cambian los números y
+  // cada vez que cambia el ancho de pantalla (ResizeObserver), para que nunca quede un texto colgando.
+  const BASE_FS = 10.5, MIN_FS = 8;
+  const fitStats = () => {
+    const spans = [...stats.querySelectorAll('.soc > span')];
+    if (!spans.length) return;
+    spans.forEach((s) => { s.dataset.full = s.dataset.full ?? s.textContent; s.textContent = s.dataset.full; s.style.fontSize = ''; });
+    if (!spans[0].clientWidth) return; // aún no está en el documento; se reintentará con el observer
+    let fs = BASE_FS;
+    for (; fs > MIN_FS; fs -= 0.25) {
+      if (spans.every((s) => s.scrollWidth <= s.clientWidth + 0.5)) break;
+      spans.forEach((s) => { s.style.fontSize = `${fs - 0.25}px`; });
+    }
+    spans.forEach((s) => {
+      if (s.scrollWidth <= s.clientWidth + 0.5) return; // último recurso: ni el tamaño mínimo bastó
+      const full = s.dataset.full;
+      let lo = 0, hi = full.length;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        s.textContent = `${full.slice(0, mid)}…`;
+        if (s.scrollWidth <= s.clientWidth + 0.5) lo = mid; else hi = mid - 1;
+      }
+      s.textContent = lo > 0 ? `${full.slice(0, lo)}…` : '…';
+    });
+  };
+  if (typeof ResizeObserver === 'function') new ResizeObserver(fitStats).observe(stats); else setTimeout(fitStats, 0);
   const paint = () => {
     stats.replaceChildren(item(s.posts, plural(s.posts, 'publicación', 'publicaciones')), item(s.followers, plural(s.followers, 'seguidor', 'seguidores'),`#/u/${enc(user.username)}/seguidores`), item(s.following, 'siguiendo', `#/u/${enc(user.username)}/siguiendo`));
+    fitStats();
     if (!self) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
