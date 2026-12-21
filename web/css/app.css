@@ -3317,11 +3317,20 @@ a.soc:hover b { color: var(--accent-text); }
 .note-above .note { box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 10%, transparent); text-align: left; }
 /* El error real que señaló la persona: con el aro de 4px separando las tres cifras, "publicaciones"
  * no cabía en su columna y se partía a la mitad ("publicacione" + "s"). Más aire entre columnas,
- * letra un pelín más chica y SIN forzar el corte a mitad de palabra. */
+ * letra un pelín más chica y SIN forzar el corte a mitad de palabra.
+ * 21-dic: ese arreglo dejó un fallo nuevo, peor que el original — con `overflow: visible` y sin
+ * ningún corte permitido, "publicaciones" (la más larga de las tres) no cabía en su columna de
+ * verdad y el texto se desbordaba POR ENCIMA de la columna vecina, fundiéndose visualmente con
+ * "seguidores" ("publicacionesseguidores", pegadas, sin espacio) — medido con getBoundingClientRect:
+ * la caja de cada columna no se solapa (el `gap` se respeta), pero el texto en sí se pinta fuera de
+ * su caja porque no tiene dónde partirse. Letra más pequeña para que quepa en una sola línea en los
+ * anchos reales de columna, y `overflow-wrap: break-word` como red de seguridad (nunca corta una
+ * palabra que sí cabe entera; solo entra en juego si de verdad no hay otra forma de que quepa, y
+ * entonces pasa a una segunda línea en vez de desbordarse sobre el texto de al lado). */
 .soc-stats.inline { display: flex; gap: 10px; }
 .soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0; }
 .soc-stats.inline .soc b { font-size: 18px; }
-.soc-stats.inline .soc span { font-size: 11.5px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; min-width: 0; width: 100%; overflow-wrap: normal; word-break: normal; hyphens: none; }
+.soc-stats.inline .soc span { font-size: 10.5px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; min-width: 0; width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; }
 .ph-user .pid { margin-top: 22px; }
 .ph-user .pid .name { margin: 0; font-family: var(--font-display); font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 .ph-user .pid .handle { margin-top: 5px; font-size: 14px; color: var(--muted); }
