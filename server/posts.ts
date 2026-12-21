@@ -58,6 +58,7 @@ export interface PostsContext {
   checkSticker: (msg: string, me: Row) => void;
   checkReactionSticker: (code: string, me: Row) => void;
   mediaDir: string;
+  reportReasons: string[];
 }
 
 export function createPostsSchema(db: Database) {
@@ -511,7 +512,10 @@ export function registerPosts(c: PostsContext) {
 
   route("DELETE", "/api/posts/:id", true, ({ params, me }) => {
     const p = postById(Number(params[0]));
-    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    // 21-dic: quien administra puede borrar una publicación ajena al resolver una denuncia (antes
+    // solo la propia autora podía, así que el panel de administración no podía hacer nada con el
+    // contenido en sí, solo marcar la denuncia como vista).
+    if (!p || (p.user_id !== me.id && me.is_admin !== 1)) throw new HttpError(404, "No encontramos esa publicación");
     db.query("DELETE FROM posts WHERE id = ?").run(p.id);
     if (p.file) try { unlinkSync(join(c.mediaDir, p.file)); } catch {}
     return json({ ok: true });
@@ -984,7 +988,7 @@ export function registerPosts(c: PostsContext) {
   };
   route("DELETE", "/api/comments/:id", true, ({ params, me }) => {
     const { r, p } = commentOf(params[0], me);
-    if (r.user_id !== me.id && p.user_id !== me.id) throw new HttpError(403, "No puedes borrar este comentario");
+    if (r.user_id !== me.id && p.user_id !== me.id && me.is_admin !== 1) throw new HttpError(403, "No puedes borrar este comentario");
     db.query("DELETE FROM comments WHERE id = ?").run(r.id);
     return json({ ok: true, total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) });
   });
@@ -997,22 +1001,51 @@ export function registerPosts(c: PostsContext) {
     else db.query("DELETE FROM comment_likes WHERE comment_id = ? AND user_id = ?").run(r.id, me.id);
     return json({ on: b.on, count: num("SELECT COUNT(*) AS n FROM comment_likes WHERE comment_id = ?", r.id) });
   });
-  route("POST", "/api/comments/:id/report", true, ({ params, me }) => {
+  // 21-dic: antes esto no dejaba elegir motivo ni escribir qué pasó — el admin solo veía el
+  // comentario en sí, sin ningún contexto de la persona que denunció. Pedido directo de la persona
+  // ("tienen que haber pruebas y cosas... se tiene que ver a fondo"): mismo motivo+detalle que
+  // denunciar a una persona, y el texto del comentario queda guardado como prueba aunque se borre
+  // después (target_kind/content_id apuntan a él para poder verlo en contexto si sigue existiendo).
+  route("POST", "/api/comments/:id/report", true, async ({ req, params, me }) => {
     if (!reportLimit(String(me.id))) throw new HttpError(429, "Has enviado muchas denuncias seguidas, espera un poco");
     const { r } = commentOf(params[0], me);
     if (r.user_id === me.id) throw new HttpError(400, "Es tu propio comentario");
-    db.query("INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at) VALUES (?, ?, ?, 'acoso', 'Comentario en una publicación', ?)").run(me.id, r.user_id, r.body, Date.now());
+    const b = await c.body(req);
+    if (!c.reportReasons.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
+    db
+      .query(
+        "INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at, target_kind, content_id) VALUES (?, ?, ?, ?, ?, ?, 'comment', ?)",
+      )
+      .run(me.id, r.user_id, r.body, b.reason, c.text(b.detail, 300), Date.now(), r.id);
     return json({ ok: true }, 201);
   });
 
   // ---------- denunciar una publicación: con 3 personas distintas se oculta sola ----------
-  route("POST", "/api/posts/:id/report", true, ({ params, me }) => {
+  // 21-dic: mismo cambio que en comentarios (motivo + detalle reales, no un clic ciego) y, si la
+  // publicación es de foto, se guarda una copia de la imagen como prueba en el momento de denunciar
+  // (no un enlace a la foto real, que podría borrarse o editarse después) — así quien administra ve
+  // de verdad qué se denunció, no solo el pie de foto.
+  route("POST", "/api/posts/:id/report", true, async ({ req, params, me }) => {
     if (!reportLimit(String(me.id))) throw new HttpError(429, "Has enviado muchas denuncias seguidas, espera un poco");
     const p = postById(Number(params[0]));
     if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
     if (p.user_id === me.id) throw new HttpError(400, "Es tu propia publicación");
+    const b = await c.body(req);
+    if (!c.reportReasons.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
     const r = db.query("INSERT OR IGNORE INTO post_reports (post_id, reporter_id, created_at) VALUES (?, ?, ?)").run(p.id, me.id, Date.now());
-    if (r.changes) db.query("INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at) VALUES (?, ?, ?, 'contenido', ?, ?)").run(me.id, p.user_id, p.caption, `Publicación #${p.id}`, Date.now());
+    if (r.changes) {
+      let evidenceMime: string | null = null;
+      let evidenceImage: Uint8Array | null = null;
+      if (p.kind === "image") {
+        const img = db.query("SELECT data FROM post_images WHERE post_id = ? ORDER BY position LIMIT 1").get(p.id) as Row | null;
+        if (img) { evidenceMime = p.mime as string; evidenceImage = img.data as Uint8Array; }
+      }
+      db
+        .query(
+          "INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at, target_kind, content_id, evidence_mime, evidence_image) VALUES (?, ?, ?, ?, ?, ?, 'post', ?, ?, ?)",
+        )
+        .run(me.id, p.user_id, p.caption, b.reason, c.text(b.detail, 300), Date.now(), p.id, evidenceMime, evidenceImage);
+    }
     const n = num("SELECT COUNT(*) AS n FROM post_reports WHERE post_id = ?", p.id);
     if (n >= HIDE_AT) db.query("UPDATE posts SET hidden = 1 WHERE id = ?").run(p.id);
     return json({ ok: true, hidden: n >= HIDE_AT }, 201);

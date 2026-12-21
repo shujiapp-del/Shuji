@@ -2518,6 +2518,10 @@ button.conn:hover { background: var(--surface-2); }
 .admin-report-reason { font-size: 14px; color: var(--muted); margin: 0; }
 .admin-report-msg { font-size: 13.5px; color: var(--muted); font-style: italic; margin: 0; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
 .admin-report .actions.two { margin-top: 4px; }
+/* 21-dic: foto guardada como prueba al denunciar una publicación — tamaño fijo y recortada, como
+ * cualquier miniatura de la app, nunca a tamaño real (podría ser enorme). */
+.admin-report-evidence { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 2px; }
+.admin-report > a.sub { margin-top: 2px; }
 
 /* ---------- nota de voz en el chat 1 a 1 — estilo "normal" como WhatsApp: forma de onda real,
    botón redondo y control de velocidad, en vez de una barra plana ---------- */

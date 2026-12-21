@@ -12,8 +12,13 @@ export const REASONS = [
   ['otro', 'Otro motivo'],
 ];
 
-/** Panel inferior para denunciar a una persona o a uno de sus mensajes. Devuelve una función que lo cierra. */
-export function openReport(root, user, message = null, onDone = () => {}) {
+/** Panel inferior para denunciar a una persona, a uno de sus mensajes, o a una publicación/comentario
+ *  concretos (21-dic: antes reportar una publicación o un comentario era un solo clic sin motivo ni
+ *  detalle — pedido directo de la persona, "tienen que haber pruebas y cosas"; ahora pasa por el
+ *  mismo panel completo que denunciar a alguien). `content`, si se pasa, es { kind: 'post'|'comment',
+ *  id }: cuando está, se manda a `/api/posts/:id/report` o `/api/comments/:id/report` en vez de al
+ *  endpoint genérico de cuenta/mensaje. Devuelve una función que lo cierra. */
+export function openReport(root, user, message = null, onDone = () => {}, content = null) {
   const previous = document.activeElement;
   let reason = null;
   const error = h('p', { class: 'error', role: 'alert' });
@@ -22,7 +27,9 @@ export function openReport(root, user, message = null, onDone = () => {}) {
     send.disabled = true;
     error.textContent = '';
     try {
-      await api('POST', '/api/reports', { username: user.username, reason, detail: detail.value, messageId: message?.id });
+      if (content?.kind === 'post') await api('POST', `/api/posts/${content.id}/report`, { reason, detail: detail.value });
+      else if (content?.kind === 'comment') await api('POST', `/api/comments/${content.id}/report`, { reason, detail: detail.value });
+      else await api('POST', '/api/reports', { username: user.username, reason, detail: detail.value, messageId: message?.id });
       toast('Gracias. Revisaremos tu denuncia.');
       close();
       onDone();

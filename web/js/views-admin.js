@@ -1,6 +1,7 @@
 // Panel de administración: solo lo ve quien administra la app entera (store.me.isAdmin).
 import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
+import { confirmSheet } from './views-groups.js';
 
 const REASON_LABELS = {
   spam: 'Spam o publicidad',
@@ -16,12 +17,34 @@ function reasonText(r) {
   return REASON_LABELS[r.reason] ?? r.reason;
 }
 
-function reportCard(r, onResolved) {
+const TARGET_KIND_LABELS = { account: 'La cuenta', message: 'Un mensaje', post: 'Una publicación', comment: 'Un comentario', group: 'El grupo' };
+
+// 21-dic, ampliación pedida directamente ("tienen que haber pruebas y cosas... se tiene que ver a
+// fondo y resolver a fondo"): cada tarjeta ahora muestra la prueba real (la foto guardada en el
+// momento de denunciar, si la hay), un enlace para ver el contenido tal cual está ahora (si sigue
+// existiendo), cuántas denuncias más tiene encima esa misma cuenta, y deja actuar de verdad desde
+// aquí mismo: borrar el contenido y suspender la cuenta, no solo marcar la denuncia como vista.
+function reportCard(r, onResolved, root) {
   const row = h('div', { class: 'admin-report' });
-  const act = async (action) => {
+  const act = async (action, extra) => {
     try {
-      await api('POST', `/api/admin/reports/${r.kind}/${r.id}/resolve`, { action });
+      await api('POST', `/api/admin/reports/${r.kind}/${r.id}/resolve`, { action, ...extra });
       toast(action === 'resolved' ? 'Marcada como resuelta' : 'Descartada');
+      onResolved();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  };
+  const removeContent = () => confirmSheet(root, {
+    title: r.targetKind === 'group' ? '¿Eliminar el grupo entero?' : `¿Eliminar ${TARGET_KIND_LABELS[r.targetKind]?.toLowerCase() ?? 'el contenido'}?`,
+    text: 'Se borra para siempre, para toda la gente que lo vería. La denuncia se marca como resuelta.',
+    action: 'Eliminar y resolver',
+    onYes: () => act('resolved', { removeContent: true }),
+  });
+  const suspend = async () => {
+    try {
+      await api('POST', `/api/admin/users/${encodeURIComponent(r.target)}/suspend`, { on: !r.targetSuspended, reason: r.reason });
+      toast(r.targetSuspended ? 'Cuenta reactivada' : 'Cuenta suspendida');
       onResolved();
     } catch (err) {
       toast(err.message, true);
@@ -33,14 +56,24 @@ function reportCard(r, onResolved) {
       h('span', { class: 'sub' }, new Date(r.createdAt).toLocaleString('es-ES', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })),
       r.status !== 'open' && h('span', { class: `chip ${r.status === 'resolved' ? 'ok' : 'off'}` }, r.status === 'resolved' ? 'Resuelta' : 'Descartada'),
     ),
-    h('p', { class: 'admin-report-who' }, h('b', null, `@${r.reporter}`), ' denunció a ', h('b', null, r.kind === 'group' ? r.target : `@${r.target}`)),
+    h('p', { class: 'admin-report-who' }, h('b', null, `@${r.reporter}`), ' denunció a ', h('b', null, r.kind === 'group' ? r.target : `@${r.target}`), r.targetKind !== 'account' && r.targetKind !== 'group' && h('span', { class: 'sub' }, ` · ${TARGET_KIND_LABELS[r.targetKind] ?? r.targetKind}`)),
+    (r.targetReportCount > 0 || r.targetSuspended) && h('p', { class: 'hint' },
+      r.targetSuspended && h('b', null, 'Cuenta ya suspendida. '),
+      r.targetReportCount > 0 && `Tiene ${r.targetReportCount} denuncia${r.targetReportCount === 1 ? '' : 's'} más encima.`,
+    ),
     h('p', { class: 'admin-report-reason' }, reasonText(r)),
     r.detail && h('p', { class: 'hint' }, r.detail),
     r.messageBody && h('p', { class: 'admin-report-msg' }, '«', r.messageBody, '»'),
+    r.hasEvidenceImage && h('img', { class: 'admin-report-evidence', src: `/api/admin/reports/${r.id}/evidence-image`, alt: 'Foto denunciada, tal como estaba al denunciarla', loading: 'lazy' }),
+    r.contentLink && h('a', { class: 'sub', href: r.contentLink, target: '_blank', rel: 'noopener' }, r.contentExists ? 'Ver tal como está ahora →' : 'Ya no existe (se borró)'),
     r.status === 'open' && h('div', { class: 'actions two' },
       h('button', { class: 'btn line', type: 'button', onClick: () => act('dismissed') }, icon('close', 16), 'Descartar'),
       h('button', { class: 'btn primary', type: 'button', onClick: () => act('resolved') }, icon('check', 16), 'Resolver'),
     ),
+    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group') && r.contentExists &&
+      h('button', { class: 'btn line danger', type: 'button', onClick: removeContent, style: { 'margin-top': '8px' } }, icon('trash', 16), r.targetKind === 'group' ? 'Eliminar el grupo' : 'Eliminar contenido'),
+    r.kind === 'user' && r.target !== '(cuenta borrada)' &&
+      h('button', { class: `btn line${r.targetSuspended ? '' : ' danger'}`, type: 'button', onClick: suspend, style: { 'margin-top': '8px' } }, icon('shield', 16), r.targetSuspended ? 'Reactivar cuenta' : 'Suspender cuenta'),
   );
   return row;
 }
@@ -236,7 +269,7 @@ export async function adminReportsView(root) {
         list.replaceChildren(h('div', { class: 'empty' }, icon('shield', 40), h('h2', null, tab === 'open' ? 'Sin denuncias pendientes' : 'No hay denuncias'), h('p', null, 'Todo tranquilo por ahora.')));
         return;
       }
-      list.replaceChildren(...reports.map((r) => reportCard(r, loadReports)));
+      list.replaceChildren(...reports.map((r) => reportCard(r, loadReports, root)));
     } catch (err) {
       list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, err.message)));
     }

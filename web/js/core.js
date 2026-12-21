@@ -55,6 +55,10 @@ export async function api(method, path, data) {
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/login') && !path.startsWith('/api/register')) bus.emit('unauthorized');
+    // 21-dic: cuenta suspendida desde el panel de administración — el servidor corta cualquier
+    // acción autenticada con este mismo mensaje exacto; se avisa una vez a toda la app para mostrar
+    // la pantalla de "cuenta suspendida" en vez de un aviso suelto en cada acción que falle.
+    if (res.status === 403 && body.error === 'Tu cuenta ha sido suspendida por incumplir las normas de Shuji.') bus.emit('suspended');
     const fallback = res.status >= 500 ? 'El servidor tuvo un problema. Inténtalo en un momento.' : res.status === 413 ? 'Eso pesa demasiado.' : 'Algo salió mal';
     throw new ApiError(body.error || fallback, res.status);
   }

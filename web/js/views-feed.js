@@ -196,7 +196,9 @@ export async function openComments(root, post, onCount = () => {}) {
     });
     const more = h('button', { class: 'cmt-more', type: 'button', disabled: pending || null, 'aria-label': 'Más opciones del comentario', onClick: () => actionSheet(root, 'Comentario', [
       c.canDelete && { label: 'Eliminar comentario', danger: true, run: async () => { const r = await api('DELETE', `/api/comments/${c.id}`); onCount(r.total ?? null); toast('Comentario eliminado'); await load(); } },
-      !c.mine && { label: 'Denunciar comentario', run: async () => { await api('POST', `/api/comments/${c.id}/report`); toast('Gracias, lo revisaremos'); } },
+      // 21-dic: antes era un clic ciego sin motivo ni detalle — ahora el mismo panel completo que
+      // denunciar a una persona (motivo + qué pasó), con el comentario como prueba.
+      !c.mine && { label: 'Denunciar comentario', run: () => openReport(root, c.user ?? { username: '', name: 'esta cuenta' }, null, () => {}, { kind: 'comment', id: c.id }) },
     ]) }, icon('more', 18));
     return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}` },
       h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
@@ -517,11 +519,10 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       toast('No verás más esta publicación');
       onGone(post);
     } },
-    { ic: 'flag', label: 'Denunciar publicación', run: async () => {
-      const r = await api('POST', `/api/posts/${post.id}/report`);
-      toast(r.hidden ? 'Gracias. La hemos ocultado' : 'Gracias, lo revisaremos');
-      if (r.hidden) onGone(post);
-    } },
+    // 21-dic: igual que en comentarios, ahora pasa por el panel completo (motivo + detalle) en vez
+    // de un solo clic sin contexto; si la publicación es de foto, el servidor guarda una copia de la
+    // imagen como prueba en el momento de denunciar.
+    { ic: 'flag', label: 'Denunciar publicación', run: () => openReport(root, post.user, null, () => onGone(post), { kind: 'post', id: post.id }) },
   ];
   const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', post.mine ? ownerActions() : viewerActions()) }, icon('more', 22));
 

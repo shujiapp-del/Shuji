@@ -294,6 +294,12 @@ export function createGroupsSchema(db: Database) {
   `);
   const grcols = (db.query("PRAGMA table_info(group_reports)").all() as Row[]).map((c) => c.name);
   if (!grcols.includes("status")) db.exec("ALTER TABLE group_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
+  // 21-dic: antes una denuncia de grupo solo llevaba el motivo en una sola palabra, sin nada que
+  // contara qué pasó ni cómo era el grupo en ese momento (si se renombra o se borra después, no
+  // quedaba ningún rastro). Ahora lleva detalle libre, igual que denunciar a una persona, y una foto
+  // fija (nombre + descripción) de cómo era el grupo al denunciarlo.
+  if (!grcols.includes("detail")) db.exec("ALTER TABLE group_reports ADD COLUMN detail TEXT NOT NULL DEFAULT ''");
+  if (!grcols.includes("content_snapshot")) db.exec("ALTER TABLE group_reports ADD COLUMN content_snapshot TEXT NOT NULL DEFAULT ''");
   const gcols = (db.query("PRAGMA table_info(groups)").all() as Row[]).map((c) => c.name);
   if (!gcols.includes("discoverable")) db.exec("ALTER TABLE groups ADD COLUMN discoverable INTEGER NOT NULL DEFAULT 0");
   // 15-dic, a pedido explícito: ya no vienen puestas de fábrica — "las de bienvenida, logros,
@@ -1862,7 +1868,11 @@ export function registerGroups(c: GroupsContext) {
     if (!reportLimit(String(me.id))) throw new HttpError(429, "Has hecho muchas denuncias seguidas, espera un poco");
     const reason = text((await body(req)).reason, 300);
     if (reason.length < 3) throw new HttpError(400, "Cuéntanos qué pasa");
-    db.query("INSERT INTO group_reports (group_id, reporter_id, reason, created_at) VALUES (?, ?, ?, ?)").run(g.id, me.id, reason, Date.now());
+    // 21-dic: se guarda cómo era el grupo en ESTE momento (nombre + descripción) como prueba — si
+    // el grupo cambia de nombre o se borra antes de que alguien lo revise, quien administra sigue
+    // viendo qué fue exactamente lo denunciado, no un grupo ya distinto.
+    const snapshot = JSON.stringify({ name: g.name, description: g.description || "" });
+    db.query("INSERT INTO group_reports (group_id, reporter_id, reason, created_at, detail, content_snapshot) VALUES (?, ?, ?, ?, ?, ?)").run(g.id, me.id, reason, Date.now(), reason, snapshot);
     return json({ ok: true }, 201);
   });
 

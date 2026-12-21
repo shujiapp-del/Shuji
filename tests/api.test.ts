@@ -2983,12 +2983,12 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     const r2 = await register("pst.r2");
     const r3 = await register("pst.r3");
     const p = await publish(a);
-    expect((await a.call("POST", `/api/posts/${p.id}/report`)).status).toBe(400); // la tuya no
-    await r1.call("POST", `/api/posts/${p.id}/report`);
-    await r1.call("POST", `/api/posts/${p.id}/report`); // repetir no cuenta
-    await r2.call("POST", `/api/posts/${p.id}/report`);
+    expect((await a.call("POST", `/api/posts/${p.id}/report`, { reason: "spam" })).status).toBe(400); // la tuya no
+    await r1.call("POST", `/api/posts/${p.id}/report`, { reason: "spam" });
+    await r1.call("POST", `/api/posts/${p.id}/report`, { reason: "spam" }); // repetir no cuenta
+    await r2.call("POST", `/api/posts/${p.id}/report`, { reason: "spam" });
     expect((await r3.call("GET", `/api/posts/${p.id}`)).status).toBe(200);
-    expect((await r3.call("POST", `/api/posts/${p.id}/report`)).body.hidden).toBe(true);
+    expect((await r3.call("POST", `/api/posts/${p.id}/report`, { reason: "spam" })).body.hidden).toBe(true);
     expect((await r3.call("GET", `/api/posts/${p.id}`)).status).toBe(404);
     expect((await a.call("GET", `/api/posts/${p.id}`)).body.post.hidden).toBe(true); // la autora aún la ve
     // compartir: solo si puedes verla
@@ -4281,6 +4281,63 @@ describe("panel de administración de denuncias", () => {
     const sinAcceso = await otro.call("GET", "/api/admin/reports");
     expect(sinAcceso.status).toBe(403);
     expect((await otro.call("POST", `/api/admin/reports/user/${userRep.id}/resolve`, { action: "resolved" })).status).toBe(403);
+  });
+
+  // 21-dic, pedido directo: las denuncias necesitan pruebas de verdad (no solo un texto libre) y
+  // quien administra tiene que poder resolverlas a fondo (ver el contenido, borrarlo, suspender a
+  // quien lo publicó), no solo marcarlas como vistas.
+  test("una publicación con foto denunciada guarda la imagen como prueba; borrar el contenido y suspender la cuenta desde el panel", async () => {
+    const quien = await register("adm.ev1");
+    const esAdmin = (await quien.call("GET", "/api/me")).body.user.isAdmin === true;
+    const autora = await register("adm.ev2");
+    const denunciante = await register("adm.ev3");
+    const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const putImg = await fetch(base + "/api/posts?kind=image&caption=", {
+      method: "PUT",
+      headers: { "Content-Type": "application/octet-stream", cookie: autora.cookie() },
+      body: PNG,
+    });
+    const post = ((await putImg.json()) as any).post;
+    // Sin motivo no se acepta (igual que denunciar a una persona).
+    expect((await denunciante.call("POST", `/api/posts/${post.id}/report`, {})).status).toBe(400);
+    expect((await denunciante.call("POST", `/api/posts/${post.id}/report`, { reason: "contenido", detail: "no debería estar" })).status).toBe(201);
+
+    const com = (await autora.call("POST", `/api/posts/${post.id}/comments`, { body: "un comentario" })).body.comment;
+    const otraPersona = await register("adm.ev4");
+    expect((await otraPersona.call("POST", `/api/comments/${com.id}/report`, {})).status).toBe(400);
+    expect((await otraPersona.call("POST", `/api/comments/${com.id}/report`, { reason: "acoso", detail: "insulta" })).status).toBe(201);
+
+    if (!esAdmin) return; // el resto solo se puede comprobar con la cuenta administradora real de esta base
+    const lista = (await quien.call("GET", "/api/admin/reports?status=all")).body.reports;
+    const postRep = lista.find((r: any) => r.kind === "user" && r.targetKind === "post" && r.contentId === post.id);
+    const comRep = lista.find((r: any) => r.kind === "user" && r.targetKind === "comment" && r.contentId === com.id);
+    expect(postRep).toBeTruthy();
+    expect(postRep.hasEvidenceImage).toBe(true);
+    expect(postRep.contentExists).toBe(true);
+    expect(postRep.contentLink).toBe(`#/post/${post.id}`);
+    expect(postRep.detail).toBe("no debería estar");
+    expect(comRep).toBeTruthy();
+    expect(comRep.hasEvidenceImage).toBe(false);
+    expect(comRep.messageBody).toBe("un comentario");
+
+    const img = await quien.call("GET", `/api/admin/reports/${postRep.id}/evidence-image`);
+    expect(img.status).toBe(200);
+
+    // Resolver borrando el contenido de verdad desde el panel.
+    expect((await quien.call("POST", `/api/admin/reports/user/${postRep.id}/resolve`, { action: "resolved", removeContent: true })).status).toBe(200);
+    expect((await autora.call("GET", `/api/posts/${post.id}`)).status).toBe(404);
+
+    // Suspender la cuenta denunciada: deja de poder hacer nada autenticado, pero /api/me sigue respondiendo.
+    expect((await quien.call("POST", "/api/admin/users/adm.ev2/suspend", { on: true, reason: "contenido repetido" })).status).toBe(200);
+    const meSusp = await autora.call("GET", "/api/me");
+    expect(meSusp.status).toBe(200);
+    expect(meSusp.body.user.suspended).toBe(true);
+    expect((await autora.call("GET", "/api/notifications")).status).toBe(403);
+    // Reactivarla la devuelve a la normalidad.
+    expect((await quien.call("POST", "/api/admin/users/adm.ev2/suspend", { on: false })).status).toBe(200);
+    expect((await autora.call("GET", "/api/notifications")).status).toBe(200);
+    // No se puede suspender a otra cuenta administradora.
+    expect((await quien.call("POST", "/api/admin/users/adm.ev1/suspend", { on: true })).status).toBe(400);
   });
 });
 

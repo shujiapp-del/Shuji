@@ -54,6 +54,20 @@ function errorScreen({ title, text, retry, offline = false }) {
   );
 }
 
+/** Pantalla de cuenta suspendida (21-dic): bloquea toda la app en cuanto quien administra suspende
+ *  la cuenta, tanto si pasa a media sesión (el servidor corta la siguiente acción autenticada) como
+ *  si la persona vuelve a abrir la app ya suspendida. Solo deja cerrar sesión. */
+function suspendedScreen(reason) {
+  return h(
+    'div',
+    { class: 'empty error-screen' },
+    h('div', { class: 'err-art', 'aria-hidden': 'true' }, h('i'), h('i'), h('b', null, '⛔')),
+    h('h2', null, 'Tu cuenta está suspendida'),
+    h('p', null, reason ? `Motivo: ${reason}` : 'Has incumplido las normas de la comunidad de Shuji.'),
+    h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: async () => { await api('POST', '/api/logout').catch(() => {}); store.me = null; location.hash = '#/entrar'; location.reload(); } }, 'Cerrar sesión')),
+  );
+}
+
 let netTimer = null;
 function showNet(online) {
   clearTimeout(netTimer);
@@ -259,6 +273,11 @@ function start() {
     store.me = null;
     location.hash = '#/entrar';
   });
+  bus.on('suspended', () => {
+    if (!store.me) return;
+    disconnect();
+    app.replaceChildren(suspendedScreen(store.me.suspendedReason));
+  });
 
   render();
 }
@@ -292,5 +311,6 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
   }
   if (!store.me && !/^#\/(entrar|registro)/.test(location.hash)) location.hash = '#/entrar';
   start();
+  if (store.me?.suspended) app.replaceChildren(suspendedScreen(store.me.suspendedReason));
   hideSplash();
 })();

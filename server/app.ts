@@ -364,6 +364,13 @@ export function openDb(path: string): Database {
   if (!cols.includes("is_notable")) db.exec("ALTER TABLE users ADD COLUMN is_notable INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("account_type")) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'personal'");
   if (!cols.includes("promoted_until")) db.exec("ALTER TABLE users ADD COLUMN promoted_until INTEGER");
+  // 21-dic, a pedido directo ("el sistema de administración tiene que estar más avanzado"): hasta
+  // ahora quien administraba solo podía marcar una denuncia como resuelta/descartada, sin ninguna
+  // consecuencia real para la cuenta denunciada. Con esto, además de borrar el contenido denunciado,
+  // puede suspender la cuenta (bloquea el inicio de sesión y toda acción autenticada, ver más abajo).
+  if (!cols.includes("suspended")) db.exec("ALTER TABLE users ADD COLUMN suspended INTEGER NOT NULL DEFAULT 0");
+  if (!cols.includes("suspended_reason")) db.exec("ALTER TABLE users ADD COLUMN suspended_reason TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("suspended_at")) db.exec("ALTER TABLE users ADD COLUMN suspended_at INTEGER");
   // Segundo color de la portada: antes cada portada tenía un solo color plano; ahora es un dúo
   // (principal + secundario) para que se vea con más carácter. Bases viejas quedan con el dúo
   // "Violeta" (el morado de marca + su sombra), que es también el nuevo valor por defecto.
@@ -378,6 +385,17 @@ export function openDb(path: string): Database {
   // que se registró (la que construye la aplicación) se convierte en administradora.
   const anyAdmin = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").get() as Row).n > 0;
   if (!anyAdmin) db.exec("UPDATE users SET is_admin = 1 WHERE id = (SELECT MIN(id) FROM users)");
+  // 21-dic: el panel de administración solo tenía el texto libre que escribía quien denunciaba, sin
+  // ninguna prueba real del contenido en sí (ni rastro de qué publicación/comentario era, ni la foto
+  // si la llevaba) — pedido directo de la persona ("tienen que haber pruebas y cosas"). Columnas
+  // nuevas: a qué tipo de contenido apunta la denuncia y su id (para enlazar o borrar desde el panel
+  // si sigue existiendo) y una copia de la imagen tal como estaba en el momento de denunciar (no un
+  // enlace a la foto real, que se puede editar o borrar después).
+  const reportCols = (db.query("PRAGMA table_info(reports)").all() as Row[]).map((c) => c.name);
+  if (!reportCols.includes("target_kind")) db.exec("ALTER TABLE reports ADD COLUMN target_kind TEXT NOT NULL DEFAULT 'account'");
+  if (!reportCols.includes("content_id")) db.exec("ALTER TABLE reports ADD COLUMN content_id INTEGER");
+  if (!reportCols.includes("evidence_mime")) db.exec("ALTER TABLE reports ADD COLUMN evidence_mime TEXT");
+  if (!reportCols.includes("evidence_image")) db.exec("ALTER TABLE reports ADD COLUMN evidence_image BLOB");
   ensureUserIdsNeverReused(db);
   ensureOfficialAccount(db);
   return db;
@@ -737,6 +755,8 @@ export function createApp(opts: AppOptions) {
     premiumUntil: isPremium(u) ? u.premium_until : null,
     privacy: { showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0 },
     isAdmin: u.is_admin === 1,
+    suspended: u.suspended === 1,
+    suspendedReason: (u.suspended_reason as string) || "",
   });
 
   // ---------- niveles, experiencia y rachas ----------
@@ -1501,7 +1521,11 @@ export function createApp(opts: AppOptions) {
       messageId = m.id as number;
       messageBody = m.body as string;
     }
-    db.query("INSERT INTO reports (reporter_id, target_id, message_id, message_body, reason, detail, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(me.id, target.id, messageId, messageBody, b.reason, text(b.detail, 300), Date.now());
+    db
+      .query(
+        "INSERT INTO reports (reporter_id, target_id, message_id, message_body, reason, detail, created_at, target_kind, content_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+      )
+      .run(me.id, target.id, messageId, messageBody, b.reason, text(b.detail, 300), Date.now(), messageId ? "message" : "account", messageId);
     return json({ ok: true }, 201);
   });
 
@@ -1509,11 +1533,20 @@ export function createApp(opts: AppOptions) {
   const mustBeAdmin = (me: Row) => {
     if (me.is_admin !== 1) throw new HttpError(403, "No tienes acceso a la administración");
   };
+  // 21-dic, ampliación pedida directamente ("el sistema de administración tiene que estar más
+  // avanzado... tienen que haber pruebas y cosas... se tiene que ver a fondo y resolver a fondo"):
+  // cada denuncia ahora llega con todo el contexto que hace falta para decidir sin tener que salir
+  // del panel — a qué contenido apunta exactamente, si ese contenido sigue existiendo (y un enlace
+  // para verlo tal cual), si lleva una foto guardada como prueba, cuántas denuncias más (abiertas o
+  // ya resueltas) tiene encima esa misma cuenta, y si ya está suspendida.
+  const num = (sql: string, ...args: any[]) => (db.query(sql).get(...args) as Row).n as number;
+  function targetReportCount(targetId: number, excludeId: number) {
+    return num("SELECT COUNT(*) AS n FROM reports WHERE target_id = ? AND id != ?", targetId, excludeId);
+  }
   route("GET", "/api/admin/reports", true, ({ me, url }) => {
     mustBeAdmin(me);
     const status = url.searchParams.get("status") === "all" ? null : (url.searchParams.get("status") ?? "open");
-    const whereUser = status ? "WHERE status = ?" : "";
-    const userReports = (status ? db.query(`SELECT * FROM reports ${whereUser} ORDER BY created_at DESC LIMIT 200`).all(status) : db.query(`SELECT * FROM reports ORDER BY created_at DESC LIMIT 200`).all()) as Row[];
+    const userReports = (status ? db.query(`SELECT * FROM reports WHERE status = ? ORDER BY created_at DESC LIMIT 200`).all(status) : db.query(`SELECT * FROM reports ORDER BY created_at DESC LIMIT 200`).all()) as Row[];
     const groupReports = (
       status ? db.query(`SELECT * FROM group_reports WHERE status = ? ORDER BY created_at DESC LIMIT 200`).all(status) : db.query(`SELECT * FROM group_reports ORDER BY created_at DESC LIMIT 200`).all()
     ) as Row[];
@@ -1521,35 +1554,71 @@ export function createApp(opts: AppOptions) {
       ...userReports.map((r) => {
         const reporter = userById(r.reporter_id as number);
         const target = userById(r.target_id as number);
+        const targetKind = (r.target_kind as string) || "account";
+        const contentId = r.content_id as number | null;
+        let contentExists = false;
+        let contentLink: string | null = null;
+        if (targetKind === "post" && contentId != null) {
+          contentExists = !!db.query("SELECT 1 FROM posts WHERE id = ?").get(contentId);
+          contentLink = `#/post/${contentId}`;
+        } else if (targetKind === "comment" && contentId != null) {
+          const com = db.query("SELECT post_id FROM comments WHERE id = ?").get(contentId) as Row | null;
+          contentExists = !!com;
+          if (com) contentLink = `#/post/${com.post_id}`;
+        }
         return {
           kind: "user" as const,
           id: r.id as number,
           reporter: reporter ? reporter.username : "(cuenta borrada)",
           target: target ? target.username : "(cuenta borrada)",
+          targetSuspended: target ? target.suspended === 1 : false,
+          targetKind,
+          contentId,
+          contentExists,
+          contentLink,
+          hasEvidenceImage: r.evidence_image != null,
           reason: r.reason as string,
           detail: (r.detail as string) || "",
           messageBody: (r.message_body as string) || null,
           status: r.status as string,
           createdAt: r.created_at as number,
+          targetReportCount: target ? targetReportCount(target.id as number, r.id as number) : 0,
         };
       }),
       ...groupReports.map((r) => {
         const reporter = userById(r.reporter_id as number);
         const group = db.query("SELECT name FROM groups WHERE id = ?").get(r.group_id) as Row | null;
+        let snapshot: { name?: string; description?: string } = {};
+        try { snapshot = r.content_snapshot ? JSON.parse(r.content_snapshot as string) : {}; } catch {}
         return {
           kind: "group" as const,
           id: r.id as number,
           reporter: reporter ? reporter.username : "(cuenta borrada)",
           target: group ? group.name : "(grupo borrado)",
+          targetSuspended: false,
+          targetKind: "group" as const,
+          contentId: r.group_id as number,
+          contentExists: !!group,
+          contentLink: group ? `#/grupo/${r.group_id}` : null,
+          hasEvidenceImage: false,
           reason: r.reason as string,
-          detail: "",
-          messageBody: null,
+          detail: (r.detail as string) || "",
+          messageBody: snapshot.name ? `${snapshot.name}${snapshot.description ? ` — ${snapshot.description}` : ""}` : null,
           status: r.status as string,
           createdAt: r.created_at as number,
+          targetReportCount: num("SELECT COUNT(*) AS n FROM group_reports WHERE group_id = ? AND id != ?", r.group_id, r.id),
         };
       }),
     ].sort((a, b) => b.createdAt - a.createdAt);
     return json({ reports: items });
+  });
+
+  // Evidencia en imagen de una denuncia de publicación (solo si se guardó al denunciar).
+  route("GET", "/api/admin/reports/:id/evidence-image", true, ({ me, params }) => {
+    mustBeAdmin(me);
+    const r = db.query("SELECT evidence_mime, evidence_image FROM reports WHERE id = ?").get(Number(params[0])) as Row | null;
+    if (!r || !r.evidence_image) throw new HttpError(404, "Esa denuncia no tiene foto guardada");
+    return new Response(r.evidence_image as Uint8Array, { headers: { "Content-Type": (r.evidence_mime as string) || "image/jpeg", "Cache-Control": "private, max-age=3600" } });
   });
 
   route("POST", "/api/admin/reports/:kind/:id/resolve", true, async ({ req, me, params }) => {
@@ -1559,15 +1628,39 @@ export function createApp(opts: AppOptions) {
     const b = await body(req);
     const action = b.action === "dismissed" ? "dismissed" : "resolved";
     if (kind === "user") {
-      if (!db.query("SELECT 1 FROM reports WHERE id = ?").get(id)) throw new HttpError(404, "No encontramos esa denuncia");
+      const r = db.query("SELECT * FROM reports WHERE id = ?").get(id) as Row | null;
+      if (!r) throw new HttpError(404, "No encontramos esa denuncia");
+      // Además de marcarla, quien administra puede borrar ya mismo el contenido denunciado (si
+      // sigue existiendo) directamente desde la tarjeta, sin tener que ir a buscarlo a mano.
+      if (b.removeContent === true) {
+        if (r.target_kind === "post" && r.content_id != null) db.query("DELETE FROM posts WHERE id = ?").run(r.content_id);
+        else if (r.target_kind === "comment" && r.content_id != null) db.query("DELETE FROM comments WHERE id = ?").run(r.content_id);
+      }
       db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
     } else if (kind === "group") {
-      if (!db.query("SELECT 1 FROM group_reports WHERE id = ?").get(id)) throw new HttpError(404, "No encontramos esa denuncia");
+      const r = db.query("SELECT * FROM group_reports WHERE id = ?").get(id) as Row | null;
+      if (!r) throw new HttpError(404, "No encontramos esa denuncia");
+      if (b.removeContent === true) db.query("DELETE FROM groups WHERE id = ?").run(r.group_id);
       db.query("UPDATE group_reports SET status = ? WHERE id = ?").run(action, id);
     } else {
       throw new HttpError(400, "Tipo de denuncia no válido");
     }
     return json({ ok: true });
+  });
+
+  // ---------- suspender/reactivar una cuenta, directamente desde una denuncia ----------
+  route("POST", "/api/admin/users/:username/suspend", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const target = userByName(params[0]);
+    if (!target) throw new HttpError(404, "No encontramos a esa persona");
+    if (target.is_admin === 1) throw new HttpError(400, "No puedes suspender a otra cuenta administradora");
+    const b = await body(req);
+    const on = b.on !== false;
+    db.query("UPDATE users SET suspended = ?, suspended_reason = ?, suspended_at = ? WHERE id = ?").run(on ? 1 : 0, on ? text(b.reason, 200) : "", on ? Date.now() : null, target.id);
+    // No hace falta borrar sus sesiones: el filtro central de autenticación (más abajo, donde se
+    // resuelve "me" en cada petición) corta cualquier acción en cuanto suspended = 1, sin esperar a
+    // que la sesión caduque sola.
+    return json({ ok: true, suspended: on });
   });
 
   // ---------- panel de administración: cuentas oficiales ----------
@@ -2059,7 +2152,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
   {
-    const postsApi = registerPosts({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir });
+    const postsApi = registerPosts({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
   }
@@ -2144,6 +2237,11 @@ export function createApp(opts: AppOptions) {
             if (!m || (r.method !== method && !(method === "HEAD" && r.method === "GET"))) continue;
             const me = r.auth ? authUser(req) : null;
             if (r.auth && !me) throw new HttpError(401, "Inicia sesión para continuar");
+            // Cuenta suspendida por quien administra (panel de denuncias, 21-dic): corta toda acción
+            // autenticada al instante, sin esperar a que la sesión caduque — "/api/me" sigue
+            // funcionando (auth: false, resuelve su propio "me" aparte) para que la app pueda mostrar
+            // la pantalla de "cuenta suspendida" en vez de quedarse pegada en una carga infinita.
+            if (r.auth && me && me.suspended === 1) throw new HttpError(403, "Tu cuenta ha sido suspendida por incumplir las normas de Shuji.");
             const started = performance.now();
             const res = await r.fn({ req, url, me: me as Row, params: m.slice(1), server: srv });
             logSlow(method, url.pathname, performance.now() - started, res.status);
