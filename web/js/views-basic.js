@@ -358,16 +358,17 @@ export function searchView(root) {
     );
   }
 
-  // Fila de "Recientes": mismo patrón visual que una sugerencia (avatar + nombre + insignias +
-  // @usuario), pero sin botón de "Seguir" (ya se decidió qué hacer con esta persona la vez
-  // anterior) y con una única "X" para quitarla de la lista si ya no interesa recordarla.
-  function recentRow(u) {
-    const dismissBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Quitar a ${u.name} de recientes`, onClick: (e) => { e.preventDefault(); e.stopPropagation(); removeRecent(u.username); paintSuggestions(); } }, icon('close', 16));
+  // Chip de "Recientes": 21-dic, tarde, pedido explícito de la persona viendo la pantalla real
+  // ("quita lo del nombre, usuario, todo") — se quitó el nombre y el @usuario que llevaba la
+  // primera versión (fila completa igual que una sugerencia) y se dejó solo el avatar, en una
+  // tira horizontal deslizable (como los chips de "recientes" de otras apps), con una "X" pequeña
+  // superpuesta para quitarlo. Tocar el avatar entero sigue llevando al perfil.
+  function recentChip(u) {
+    const dismissBtn = h('button', { class: 'recent-x', type: 'button', 'aria-label': `Quitar a ${u.name} de recientes`, onClick: (e) => { e.preventDefault(); e.stopPropagation(); removeRecent(u.username); paintSuggestions(); } }, icon('close', 11));
     return h(
       'a',
-      { class: 'row sugg', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => pushRecent(u) },
-      avatar(u, { size: 52 }),
-      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`)),
+      { class: 'recent-chip', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => pushRecent(u), 'aria-label': u.name },
+      avatar(u, { size: 56 }),
       dismissBtn,
     );
   }
@@ -381,7 +382,7 @@ export function searchView(root) {
         h('div', { class: 'list-title-row' },
           h('h2', { class: 'list-title' }, 'Recientes'),
           h('button', { class: 'text-btn', type: 'button', onClick: () => { saveRecents([]); paintSuggestions(); } }, 'Borrar todo')),
-        ...recents.map(recentRow),
+        h('div', { class: 'recents-strip' }, ...recents.map(recentChip)),
       );
     }
     if (list.length) {
@@ -474,7 +475,10 @@ export function searchView(root) {
 
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Buscar')),
-    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas'), h('div', { class: 'search-field' }, h('span', { class: 'sf-ic', 'aria-hidden': 'true' }, icon('search', 18)), input)),
+    // 21-dic, tarde: se quita la lupa de dentro del campo (pedido de la persona: "ya está lo de
+    // buscar afuera" — la pestaña "Buscar" de abajo ya lleva su propio icono de lupa, así que
+    // repetirla dentro del campo era redundante).
+    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas'), h('div', { class: 'search-field' }, input)),
     trending,
     results,
   );

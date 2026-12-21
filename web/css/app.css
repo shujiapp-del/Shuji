@@ -2705,8 +2705,9 @@ a.soc:hover span { color: var(--text); }
 /* ---- Buscar: campo con lupa, títulos de sección como en Inicio, seguir en neutro (como X) ---- */
 .search-wrap { padding-bottom: 6px; }
 .search-field { position: relative; }
-.search-field .sf-ic { position: absolute; left: 15px; top: 50%; transform: translateY(-50%); display: flex; color: var(--muted); pointer-events: none; }
-.search-field .input { min-height: 46px; padding-left: 44px; border-radius: 23px; border-color: transparent; background: var(--surface-2); }
+/* 21-dic: la lupa que iba dentro del campo (`.sf-ic`) se quitó — la pestaña "Buscar" de la barra
+ * de abajo ya lleva su propio icono de lupa, así que repetirla aquí dentro era redundante. */
+.search-field .input { min-height: 46px; padding-left: 18px; border-radius: 23px; border-color: transparent; background: var(--surface-2); }
 .search-field .input:focus { background: var(--bg); border-color: var(--accent-line); }
 .list-title { padding: 18px 16px 6px; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.008em; }
 /* 21-dic: cabecera de la sección "Recientes" — mismo título de siempre, más un "Borrar todo" a la
@@ -2719,6 +2720,15 @@ a.soc:hover span { color: var(--text); }
 .list-title-row .list-title { padding: 0; }
 .list-title-row .text-btn { border: 0; background: none; padding: 0; margin: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .list-title-row .text-btn:hover { color: var(--text); }
+/* 21-dic, tarde: tira de "Recientes" en chips (solo avatar, sin nombre ni @usuario — pedido
+ * explícito de la persona: "quita lo del nombre, usuario, todo"), deslizable en horizontal como
+ * las de otras apps de mensajería/redes. Cada chip es un enlace al perfil con una "X" pequeña
+ * superpuesta en la esquina para quitarlo uno por uno. */
+.recents-strip { display: flex; gap: 14px; padding: 4px 16px 14px; overflow-x: auto; scrollbar-width: none; }
+.recents-strip::-webkit-scrollbar { display: none; }
+.recent-chip { position: relative; flex: none; display: block; border-radius: 50%; }
+.recent-x { position: absolute; top: -2px; right: -2px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--bg); background: var(--surface-2); color: var(--muted); }
+.recent-x:hover { color: var(--text); }
 .btn.follow { background: var(--text); color: var(--bg); box-shadow: none; }
 .btn.follow:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .row.sugg .btn.follow { min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 700; }
