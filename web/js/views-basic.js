@@ -411,7 +411,10 @@ export function searchView(root) {
     class: 'input',
     id: 'q',
     type: 'search',
-    placeholder: 'Nombre, @usuario o #etiqueta',
+    // 21-dic, tarde: placeholder recortado a un simple "Buscar" — la persona lo pidió varias veces
+    // ("quita lo del nombre, usuario... ya aparece como buscar"): el título de la propia pantalla
+    // ya dice "Buscar", así que deletrear aquí dentro "Nombre, @usuario o #etiqueta" era redundante.
+    placeholder: 'Buscar',
     autocomplete: 'off',
     autocapitalize: 'none',
     onInput: () => {
