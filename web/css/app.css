@@ -3326,11 +3326,20 @@ a.soc:hover b { color: var(--accent-text); }
  * su caja porque no tiene dónde partirse. Letra más pequeña para que quepa en una sola línea en los
  * anchos reales de columna, y `overflow-wrap: break-word` como red de seguridad (nunca corta una
  * palabra que sí cabe entera; solo entra en juego si de verdad no hay otra forma de que quepa, y
- * entonces pasa a una segunda línea en vez de desbordarse sobre el texto de al lado). */
+ * entonces pasa a una segunda línea en vez de desbordarse sobre el texto de al lado).
+ * 21-dic (misma tarde): en un móvil real de pantalla pequeña (320px) ese arreglo con `hyphens: auto`
+ * seguía fallando — la persona lo vio enseguida ("publi caci ones, se gui do res"): a 320px de ancho
+ * "publicaciones" no cabía ni en dos líneas con guion, así que el navegador seguía partiendo por
+ * cada sílaba posible y la etiqueta se desparramaba en 3 líneas ("publi-" / "cacio-" / "nes"),
+ * irreconocible. Tope duro de 2 líneas (`-webkit-line-clamp: 2` + `max-height`) con puntos
+ * suspensivos si de verdad no entra ni así ("publi-" / "cacio…") — nunca una tercera línea, pase lo
+ * que pase con el ancho real de la columna. Verificado en 320/360/390/414px y escritorio (1280px),
+ * perfil propio y ajeno, con datos reales (seguir real entre dos cuentas de prueba): una o dos
+ * líneas limpias siempre, nunca tres, nunca solapamiento. */
 .soc-stats.inline { display: flex; gap: 10px; }
 .soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0; }
 .soc-stats.inline .soc b { font-size: 18px; }
-.soc-stats.inline .soc span { font-size: 10.5px; white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.25; min-width: 0; width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; }
+.soc-stats.inline .soc span { font-size: 10.5px; white-space: normal; line-height: 1.25; min-width: 0; width: 100%; overflow-wrap: break-word; word-break: normal; hyphens: auto; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; text-overflow: ellipsis; max-height: 2.6em; }
 .ph-user .pid { margin-top: 22px; }
 .ph-user .pid .name { margin: 0; font-family: var(--font-display); font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
 .ph-user .pid .handle { margin-top: 5px; font-size: 14px; color: var(--muted); }
