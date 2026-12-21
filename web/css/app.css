@@ -2909,6 +2909,11 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .voice-bar .voice-join-btn { min-height: 38px; padding: 0 18px; font-size: 14px; }
 .voice-bar .voice-controls { gap: 6px; }
 .voice-bar .voice-controls .icon-btn { width: 38px; height: 38px; }
+/* 21-dic: estas dos filas de botones ya no van pegadas al nombre del canal (ver nota en
+   views-groups.js, paintVoicePanel) — ahora es su propia fila, con el mismo margen que deja el
+   icono de arriba (38px + 11px de separación) para que quede alineada bajo el nombre, no pegada
+   al borde izquierdo. */
+.voice-bar > .voice-join-row, .voice-bar > .voice-controls { margin-left: 49px; }
 .voice-bar-members { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
 .voice-bar-members::-webkit-scrollbar { display: none; }
 .voice-bar .voice-chip { flex: none; max-width: 170px; background: var(--surface-2); }

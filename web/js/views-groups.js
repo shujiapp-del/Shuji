@@ -937,19 +937,23 @@ export async function groupChatView(root, id) {
     // o cuánta gente hay), y a la derecha Unirse o los controles. Debajo, quién está dentro.
     const status = connected ? 'Estás en la llamada' : roster.length ? `${roster.length} en la llamada` : 'Nadie en la llamada todavía';
     voicePanel.classList.toggle('connected', connected);
+    // Antes los botones (Unirse/Con cámara, o los 4 controles ya conectada) iban en la misma fila
+    // que el icono y el nombre del canal, empujándolo hasta truncarlo aunque hubiera texto corto
+    // de sobra para mostrarse entero (ej. "voz-general" → "voz-gen…") — encontrado en auditoría del
+    // 21-dic. Ahora van en su propia fila debajo, así el nombre nunca compite por espacio con ellos.
     voicePanel.replaceChildren(
       h('div', { class: 'voice-bar-row' },
         h('span', { class: 'voice-bar-ic', 'aria-hidden': 'true' }, icon(ch.studyMode ? 'clock' : 'volume', 18)),
-        h('div', { class: 'voice-bar-info' }, h('b', null, ch.name), h('span', { class: `vb-status${connected ? ' on' : ''}`, role: 'status' }, status)),
-        connected
-          ? h('div', { class: 'voice-controls' },
-              h('button', { class: `icon-btn${micMuted ? ' off' : ''}`, type: 'button', 'aria-label': micMuted ? 'Activar micrófono' : 'Silenciar micrófono', 'aria-pressed': String(micMuted), onClick: toggleMic }, icon(micMuted ? 'micoff' : 'mic', 18)),
-              h('button', { class: `icon-btn${!hasVideo ? ' off' : camOff ? ' off' : ''}`, type: 'button', 'aria-label': !hasVideo ? 'Te uniste sin cámara: sal y vuelve a entrar con cámara para activarla' : camOff ? 'Activar cámara' : 'Apagar cámara', 'aria-pressed': String(hasVideo && !camOff), onClick: toggleCam }, icon('video', 18)),
-              h('button', { class: `icon-btn${deafened ? ' off' : ''}`, type: 'button', 'aria-label': deafened ? 'Activar sonido' : 'Silenciar sonido', 'aria-pressed': String(deafened), onClick: toggleDeafen }, icon(deafened ? 'mute' : 'volume', 18)),
-              h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Salir de la llamada', onClick: voiceLeave }, icon('phoneoff', 18)))
-          : h('div', { class: 'voice-join-row' },
-              h('button', { class: 'btn primary voice-join-btn', type: 'button', onClick: () => voiceJoin(ch.id, false) }, 'Unirse'),
-              h('button', { class: 'btn soft voice-join-btn', type: 'button', onClick: () => voiceJoin(ch.id, true) }, icon('video', 16), 'Con cámara'))),
+        h('div', { class: 'voice-bar-info' }, h('b', null, ch.name), h('span', { class: `vb-status${connected ? ' on' : ''}`, role: 'status' }, status))),
+      connected
+        ? h('div', { class: 'voice-controls' },
+            h('button', { class: `icon-btn${micMuted ? ' off' : ''}`, type: 'button', 'aria-label': micMuted ? 'Activar micrófono' : 'Silenciar micrófono', 'aria-pressed': String(micMuted), onClick: toggleMic }, icon(micMuted ? 'micoff' : 'mic', 18)),
+            h('button', { class: `icon-btn${!hasVideo ? ' off' : camOff ? ' off' : ''}`, type: 'button', 'aria-label': !hasVideo ? 'Te uniste sin cámara: sal y vuelve a entrar con cámara para activarla' : camOff ? 'Activar cámara' : 'Apagar cámara', 'aria-pressed': String(hasVideo && !camOff), onClick: toggleCam }, icon('video', 18)),
+            h('button', { class: `icon-btn${deafened ? ' off' : ''}`, type: 'button', 'aria-label': deafened ? 'Activar sonido' : 'Silenciar sonido', 'aria-pressed': String(deafened), onClick: toggleDeafen }, icon(deafened ? 'mute' : 'volume', 18)),
+            h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Salir de la llamada', onClick: voiceLeave }, icon('phoneoff', 18)))
+        : h('div', { class: 'voice-join-row' },
+            h('button', { class: 'btn primary voice-join-btn', type: 'button', onClick: () => voiceJoin(ch.id, false) }, 'Unirse'),
+            h('button', { class: 'btn soft voice-join-btn', type: 'button', onClick: () => voiceJoin(ch.id, true) }, icon('video', 16), 'Con cámara')),
       connected ? paintVoiceVideoGrid(roster) : null,
       roster.length > 0 && h('div', { class: 'voice-bar-members' }, ...roster.map((v) => {
         const av = avatar({ username: v.username, name: v.name, photo: v.photo }, { size: 24 });
