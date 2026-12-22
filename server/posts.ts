@@ -163,6 +163,13 @@ export function createPostsSchema(db: Database) {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY (post_id, user_id)
     );
+    -- @menciones dentro de un COMENTARIO (distinto de post_mentions, que es solo del pie de foto),
+    -- 22-dic: mismo mecanismo (parseMentions + aviso + enlace en el cliente), aplicado a comentarios.
+    CREATE TABLE IF NOT EXISTS comment_mentions (
+      comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (comment_id, user_id)
+    );
     -- #etiquetas en el pie de foto, ya sin tildes y en minúscula, para poder buscar por etiqueta
     CREATE TABLE IF NOT EXISTS post_hashtags (
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
@@ -967,13 +974,35 @@ export function registerPosts(c: PostsContext) {
   });
 
   // ---------- comentarios ----------
+  /** @menciones dentro de un comentario (igual que en el pie de foto, ver `saveMentionsAndTags`):
+   *  se guardan en `comment_mentions` al crear el comentario (nunca se editan, los comentarios no
+   *  se pueden editar) y avisan a cada persona mencionada, salvo a quien ya recibe aviso por ser
+   *  autor/a de la publicación o del comentario padre (ver llamada en la ruta de abajo). */
+  function saveCommentMentions(commentId: number, postId: number, me: Row, body: string, exclude: Set<number>) {
+    let n = 0;
+    for (const name of parseMentions(body)) {
+      if (n >= MAX_MENTIONS) break;
+      const u = c.userByName(name);
+      if (!u || u.id === me.id || c.blockedEither(me.id, u.id)) continue;
+      db.query("INSERT OR IGNORE INTO comment_mentions (comment_id, user_id) VALUES (?, ?)").run(commentId, u.id);
+      n++;
+      if (exclude.has(u.id)) continue; // ya avisada por otro motivo (autora de la publicación o del comentario padre)
+      c.push(u.id, { t: "commentmention", post: postId, from: { username: me.username, name: me.name } });
+      c.notify(u.id, "mention", me.id, { postId, commentId });
+    }
+  }
   const commentView = (r: Row, me: Row, post: Row) => {
     const u = c.userById(r.user_id);
+    const mentions = (db.query("SELECT user_id FROM comment_mentions WHERE comment_id = ?").all(r.id) as Row[])
+      .map((m) => c.userById(m.user_id))
+      .filter((mu): mu is Row => !!mu && !c.blockedEither(mu.id, me.id))
+      .map((mu) => mu.username as string);
     return {
       id: r.id,
       parentId: r.parent_id,
       user: u ? c.publicUser(u, me) : null,
       body: r.body,
+      mentions,
       at: r.created_at,
       likes: num("SELECT COUNT(*) AS n FROM comment_likes WHERE comment_id = ?", r.id),
       liked: !!db.query("SELECT 1 FROM comment_likes WHERE comment_id = ? AND user_id = ?").get(r.id, me.id),
@@ -1037,6 +1066,7 @@ export function registerPosts(c: PostsContext) {
     const from = { username: me.username, name: me.name };
     if (p.user_id !== me.id) { c.push(p.user_id, { t: "postcomment", post: p.id, from }); c.notify(p.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
     if (parent && parent.user_id !== me.id && parent.user_id !== p.user_id) { c.push(parent.user_id, { t: "postcomment", post: p.id, from, reply: true }); c.notify(parent.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
+    saveCommentMentions(row.id, p.id, me, t, new Set([p.user_id, ...(parent ? [parent.user_id] : [])]));
     return json({ comment: commentView(row, me, p), total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) }, 201);
   });
   const commentOf = (id: string, me: Row) => {

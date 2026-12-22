@@ -3194,6 +3194,43 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect((await a.call("GET", "/api/hashtags/musica")).body.posts.map((x: any) => x.id)).not.toContain(p.id);
   });
 
+  // 22-dic: lo que faltaba de verdad de "menciones en publicaciones" (el pie de foto ya las tenía
+  // desde antes) era @mencionar a alguien DENTRO de un comentario, no solo en el pie de foto.
+  test("menciones dentro de un comentario (distinto de mencionar en el pie de foto)", async () => {
+    const a = await register("cmt.mn1"); // autora de la publicación
+    const b = await register("cmt.mn2"); // comenta y menciona
+    const d = await register("cmt.mn3"); // mencionada en el comentario
+    const x = await register("cmt.mn4"); // bloqueada por b: no debe figurar como mencionada
+    await b.call("POST", "/api/users/cmt.mn4/block");
+    const p = await publish(a, "kind=image&caption=hola");
+    const created = await b.call("POST", `/api/posts/${p.id}/comments`, { body: "qué bonito @cmt.mn3 y @cmt.mn4 mira esto" });
+    expect(created.status).toBe(201);
+    // a (autora) queda fuera de "mentions" porque ya recibe su propio aviso de "comment", no de "mention"
+    expect(created.body.comment.mentions).toEqual(["cmt.mn3"]); // x queda fuera por el bloqueo de b
+    // la mencionada ve el aviso en Actividad como "mention", con el texto del comentario (igual que
+    // ya se mostraba el texto para un aviso de tipo "comment")
+    const list = (await d.call("GET", "/api/notifications")).body.items;
+    expect(list).toHaveLength(1);
+    expect(list[0]).toMatchObject({ type: "mention", actor: { username: "cmt.mn2" }, post: { id: p.id }, commentBody: "qué bonito @cmt.mn3 y @cmt.mn4 mira esto" });
+    // la autora de la publicación NO recibe un segundo aviso de "mention" (ya tiene el de "comment")
+    const aList = (await a.call("GET", "/api/notifications")).body.items;
+    expect(aList.map((n: any) => n.type)).toEqual(["comment"]);
+    // quien no fue mencionada ni es la autora no ve nada
+    expect((await b.call("GET", "/api/notifications")).body.items).toHaveLength(0);
+    // la lista de comentarios de la publicación también trae las menciones, para pintarlas como enlace
+    const got = await a.call("GET", `/api/posts/${p.id}/comments`);
+    expect(got.body.comments.find((cm: any) => cm.id === created.body.comment.id).mentions).toEqual(["cmt.mn3"]);
+    // mencionar en una respuesta a un comentario también avisa, y no duplica el aviso a quien ya
+    // recibe el de "comment" por ser la autora del comentario padre
+    const reply = await a.call("POST", `/api/posts/${p.id}/comments`, { body: "sí @cmt.mn3 es precioso", parentId: created.body.comment.id });
+    expect(reply.status).toBe(201);
+    const dList = (await d.call("GET", "/api/notifications")).body.items;
+    expect(dList).toHaveLength(2); // el de antes + este nuevo
+    expect(dList[0]).toMatchObject({ type: "mention", actor: { username: "cmt.mn1" } });
+    const bList = (await b.call("GET", "/api/notifications")).body.items;
+    expect(bList.map((n: any) => n.type)).toEqual(["comment"]); // b es autora del comentario padre: solo "comment", no "mention" duplicado
+  });
+
   test('"No me interesa": una publicación marcada deja de salir en Para ti y en Siguiendo', async () => {
     const a = await register("pst.ni1"); // autora
     const b = await register("pst.ni2"); // marca "no me interesa"

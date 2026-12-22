@@ -204,7 +204,7 @@ export async function openComments(root, post, onCount = () => {}) {
       h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
       h('div', { class: 'cbody' },
         h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, pending ? 'Enviando…' : ago(c.at))),
-        h('div', { class: `ctext${isSticker(c.body) ? ' stk' : ''}` }, bodyEl(c.body)),
+        h('div', { class: `ctext${isSticker(c.body) ? ' stk' : ''}` }, isSticker(c.body) ? bodyEl(c.body) : richText(c.body, c.mentions)),
         !pending && h('div', { class: 'cacts' }, h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder'))),
       h('div', { class: 'cside' }, like, more));
   }

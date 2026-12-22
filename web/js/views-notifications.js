@@ -37,6 +37,7 @@ function lineFor(n) {
   if (n.type === 'storymention') return 'te mencionó en su historia';
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
+  if (n.type === 'mention' && n.post && n.commentBody) return `te mencionó en un comentario: «${n.commentBody}»`;
   if (n.post) return 'te mencionó en una publicación';
   return n.noteText ? `te mencionó en su nota: «${n.noteText}»` : 'te mencionó';
 }

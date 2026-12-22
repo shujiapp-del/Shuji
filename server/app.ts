@@ -985,7 +985,9 @@ export function createApp(opts: AppOptions) {
           if (s && (s.expires_at as number) > Date.now()) story = { id: s.id as number, kind: s.kind as string, media: s.kind === "text" ? null : `/api/stories/${s.id}/${s.kind === "video" ? "video" : "image"}` };
         }
         let commentBody: string | null = null;
-        if (type === "comment" && n.comment_id != null) {
+        // 22-dic: una mención ahora también puede venir de dentro de un comentario (no solo del pie
+        // de foto) — si la trae, se muestra el texto igual que ya se hacía para "comment".
+        if ((type === "comment" || type === "mention") && n.comment_id != null) {
           const cm = db.query("SELECT body FROM comments WHERE id = ?").get(n.comment_id) as Row | null;
           commentBody = cm ? (cm.body as string) : null;
         }
