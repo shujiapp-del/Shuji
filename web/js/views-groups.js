@@ -1399,7 +1399,7 @@ export async function groupChatView(root, id) {
     bgSlot,
     h('header', { class: 'chat-head' },
       h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')),
-      h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Canales del grupo', onClick: toggleSide }, icon('list', 20)),
+      h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Mostrar panel de canales', onClick: toggleSide }, icon('list', 20)),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
       pinBtn,
       h('a', { class: 'icon-btn', href: `#/grupo/${id}/info`, 'aria-label': 'Información del grupo' }, icon('info'))),
