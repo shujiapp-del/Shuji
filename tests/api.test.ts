@@ -3278,6 +3278,32 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(bList.map((n: any) => n.type)).toEqual(["comment"]); // b es autora del comentario padre: solo "comment", no "mention" duplicado
   });
 
+  // 22-dic: lo que faltaba de verdad de "hashtags en publicaciones" (el pie de foto ya los tenía
+  // desde antes) era #etiquetar DENTRO de un comentario, no solo en el pie de foto — el cliente ya
+  // pintaba la etiqueta como enlace, pero el servidor no la contaba para nada (ni tendencias ni la
+  // propia página de la etiqueta).
+  test("hashtags dentro de un comentario (distinto de etiquetar en el pie de foto)", async () => {
+    const a = await register("cmt.ht1"); // autora de la publicación, sin ninguna etiqueta en el pie
+    const b = await register("cmt.ht2"); // comenta con una etiqueta
+    const p = await publish(a, "kind=image&caption=sin etiquetas aqui");
+    expect(p.hashtags).toEqual([]);
+    // no aparece todavía en la página de la etiqueta
+    expect((await a.call("GET", "/api/hashtags/viaje")).body.posts.map((x: any) => x.id)).not.toContain(p.id);
+    const created = await b.call("POST", `/api/posts/${p.id}/comments`, { body: "qué envidia, #Viaje increíble #viaje otra vez" });
+    expect(created.status).toBe(201);
+    // ahora sí aparece en la página de la etiqueta (normalizada, sin repetirse), aunque el pie de foto siga sin nada
+    const byTag = await a.call("GET", "/api/hashtags/viaje");
+    expect(byTag.body.posts.map((x: any) => x.id)).toContain(p.id);
+    expect((await a.call("GET", `/api/posts/${p.id}`)).body.post.hashtags).toEqual([]); // el pie de foto no cambia
+    // y cuenta en tendencias
+    const trending = await a.call("GET", "/api/hashtags/trending");
+    expect(trending.body.trending.find((t: any) => t.tag === "viaje")?.count).toBeGreaterThanOrEqual(1);
+    // quien no puede ver la publicación (bloqueada) tampoco la ve por esta vía
+    const x = await register("cmt.ht3");
+    await a.call("POST", "/api/users/cmt.ht3/block");
+    expect((await x.call("GET", "/api/hashtags/viaje")).body.posts.map((p2: any) => p2.id)).not.toContain(p.id);
+  });
+
   test('"No me interesa": una publicación marcada deja de salir en Para ti y en Siguiendo', async () => {
     const a = await register("pst.ni1"); // autora
     const b = await register("pst.ni2"); // marca "no me interesa"

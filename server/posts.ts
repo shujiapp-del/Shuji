@@ -177,6 +177,18 @@ export function createPostsSchema(db: Database) {
       PRIMARY KEY (post_id, tag)
     );
     CREATE INDEX IF NOT EXISTS idx_post_hashtags_tag ON post_hashtags (tag, post_id);
+    -- #etiquetas dentro de un COMENTARIO (22-dic, mismo hueco que comment_mentions): el cliente ya
+    -- pintaba cualquier #etiqueta de un comentario como enlace (richText, sin depender de esta
+    -- tabla), pero no contaba para nada en el servidor — ni en tendencias ni en la página de la
+    -- propia etiqueta. Guardada aparte de post_hashtags para no confundir "la publicación trata de
+    -- esto" con "alguien mencionó esto comentando".
+    CREATE TABLE IF NOT EXISTS comment_hashtags (
+      comment_id INTEGER NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+      post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+      tag TEXT NOT NULL,
+      PRIMARY KEY (comment_id, tag)
+    );
+    CREATE INDEX IF NOT EXISTS idx_comment_hashtags_tag ON comment_hashtags (tag, post_id);
     -- Personas etiquetadas en la publicación (distinto de @mencionar en el pie: esto es una lista
     -- aparte de colaboradores/personas que salen en la foto, como "Etiquetar personas" en Instagram).
     CREATE TABLE IF NOT EXISTS post_tags (
@@ -822,7 +834,15 @@ export function registerPosts(c: PostsContext) {
    *  que "trending" no se trague como si fuera una etiqueta. */
   route("GET", "/api/hashtags/trending", true, ({ me }) => {
     const since = Date.now() - 7 * DAY;
-    const rows = (db.query("SELECT h.tag AS tag, p.* FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE p.created_at > ? ORDER BY p.id DESC LIMIT 3000").all(since) as (Row & { tag: string })[]).filter((p) => canSee(p, me));
+    // 22-dic: suma también las #etiquetas usadas dentro de un COMENTARIO (comment_hashtags), no solo
+    // en el pie de foto — antes solo contaban estas últimas, aunque el cliente ya pintaba las de
+    // comentario como enlaces desde hacía tiempo.
+    const rows = (db.query(
+      `SELECT h.tag AS tag, p.* FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE p.created_at > ?
+       UNION ALL
+       SELECT h.tag AS tag, p.* FROM comment_hashtags h JOIN posts p ON p.id = h.post_id WHERE p.created_at > ?
+       ORDER BY id DESC LIMIT 3000`
+    ).all(since, since) as (Row & { tag: string })[]).filter((p) => canSee(p, me));
     const counts = new Map<string, number>();
     for (const r of rows) counts.set(r.tag, (counts.get(r.tag) ?? 0) + 1);
     const trending = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([tag, count]) => ({ tag, count }));
@@ -830,11 +850,20 @@ export function registerPosts(c: PostsContext) {
   });
 
   /** Publicaciones con una #etiqueta (estilo X/Instagram): la etiqueta se normaliza igual que al
-   *  guardarla (minúscula, sin tildes), así que "#Música" y "#musica" encuentran lo mismo. */
+   *  guardarla (minúscula, sin tildes), así que "#Música" y "#musica" encuentran lo mismo. Incluye
+   *  tanto las etiquetas del pie de foto como las usadas dentro de cualquiera de sus comentarios
+   *  (22-dic) — una publicación sin la etiqueta en su pie también puede "pertenecer" a ella si
+   *  alguien la comentó con esa etiqueta, igual que ya pasa de forma visible en el cliente. */
   route("GET", "/api/hashtags/:tag", true, ({ params, url, me }) => {
     const tag = stripAccents(decodeURIComponent(params[0])).toLowerCase();
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
-    const all = (db.query("SELECT p.* FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE h.tag = ? ORDER BY p.id DESC LIMIT 500").all(tag) as Row[]).filter((p) => canSee(p, me));
+    const rows = db.query(
+      `SELECT p.* FROM post_hashtags h JOIN posts p ON p.id = h.post_id WHERE h.tag = ?
+       UNION
+       SELECT p.* FROM comment_hashtags h JOIN posts p ON p.id = h.post_id WHERE h.tag = ?
+       ORDER BY id DESC LIMIT 500`
+    ).all(tag, tag) as Row[];
+    const all = rows.filter((p) => canSee(p, me));
     return json({ tag, posts: all.slice(offset, offset + PAGE).map((p) => view(p, me)), next: offset + PAGE < all.length ? offset + PAGE : null });
   });
 
@@ -991,6 +1020,12 @@ export function registerPosts(c: PostsContext) {
       c.notify(u.id, "mention", me.id, { postId, commentId });
     }
   }
+  /** #etiquetas dentro de un comentario, igual que `saveMentionsAndTags` lo hace para el pie de
+   *  foto — sin aviso (una etiqueta no notifica a nadie, solo sirve para descubrir), solo guardado
+   *  para que la publicación aparezca en tendencias y en la página de esa etiqueta. */
+  function saveCommentHashtags(commentId: number, postId: number, body: string) {
+    for (const tag of parseHashtags(body)) db.query("INSERT OR IGNORE INTO comment_hashtags (comment_id, post_id, tag) VALUES (?, ?, ?)").run(commentId, postId, tag);
+  }
   const commentView = (r: Row, me: Row, post: Row) => {
     const u = c.userById(r.user_id);
     const mentions = (db.query("SELECT user_id FROM comment_mentions WHERE comment_id = ?").all(r.id) as Row[])
@@ -1067,6 +1102,7 @@ export function registerPosts(c: PostsContext) {
     if (p.user_id !== me.id) { c.push(p.user_id, { t: "postcomment", post: p.id, from }); c.notify(p.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
     if (parent && parent.user_id !== me.id && parent.user_id !== p.user_id) { c.push(parent.user_id, { t: "postcomment", post: p.id, from, reply: true }); c.notify(parent.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
     saveCommentMentions(row.id, p.id, me, t, new Set([p.user_id, ...(parent ? [parent.user_id] : [])]));
+    saveCommentHashtags(row.id, p.id, t);
     return json({ comment: commentView(row, me, p), total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) }, 201);
   });
   const commentOf = (id: string, me: Row) => {
