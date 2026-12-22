@@ -1871,6 +1871,12 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .egrid .emo:active { background: var(--surface-2); }
 .egrid.imgs { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .sheet .pack { margin: 12px 2px 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
+.sched-list { display: grid; gap: 4px; }
+.sched-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
+.sched-row:last-child { border-bottom: 0; }
+.sched-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.sched-t p { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sched-t span { font-size: 12.5px; color: var(--muted); }
 .song-form { display: flex; gap: 12px; align-items: center; }
 .song-form .stack { flex: 1; display: grid; gap: 8px; }
 .scover-btn { width: 84px; height: 84px; flex: none; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, #7B5CFF, #FF6FA5); color: #fff; font-size: 34px; }

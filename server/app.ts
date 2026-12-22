@@ -292,6 +292,21 @@ export function openDb(path: string): Database {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (message_id, user_id)
     );
+    -- Mensajes programados (22-dic): se guardan aparte de "messages" hasta que les toca enviarse de
+    -- verdad — solo quien los programó los ve mientras están pendientes (la otra persona no se entera
+    -- de nada hasta que de verdad llega la hora). Un barrido periódico (ver scheduledMessagesSweep) los
+    -- convierte en un mensaje real llamando a sendDirectMessage, exactamente igual que si se mandaran a mano.
+    CREATE TABLE IF NOT EXISTS scheduled_messages (
+      id INTEGER PRIMARY KEY,
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      sender INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      body TEXT NOT NULL,
+      reply_to INTEGER,
+      send_at INTEGER NOT NULL,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_scheduled_messages_due ON scheduled_messages (send_at);
     CREATE TABLE IF NOT EXISTS voice_notes (
       id INTEGER PRIMARY KEY,
       token TEXT NOT NULL UNIQUE,
@@ -887,6 +902,32 @@ export function createApp(opts: AppOptions) {
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
     return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number) };
+  }
+
+  /** Lo que ve quien programó un mensaje (solo ella) mientras sigue pendiente de enviarse. */
+  function scheduledMessageView(s: Row) {
+    return { id: s.id, body: s.body, sendAt: s.send_at, replyTo: s.reply_to };
+  }
+
+  /** Barrido periódico (como el de historias/publicaciones caducadas): convierte en un mensaje real,
+   *  vía sendDirectMessage, cualquier mensaje programado cuya hora ya pasó. Si la otra persona ya
+   *  bloqueó a quien lo programó (o al revés) entre medias, se descarta sin enviar, sin romper el
+   *  barrido — un bloqueo posterior no debe colar igualmente un mensaje ya "congelado". */
+  function scheduledMessagesSweep() {
+    const due = db.query("SELECT * FROM scheduled_messages WHERE send_at <= ?").all(Date.now()) as Row[];
+    for (const s of due) {
+      db.query("DELETE FROM scheduled_messages WHERE id = ?").run(s.id);
+      const sender = userById(s.sender as number);
+      const other = userById((s.a === s.sender ? s.b : s.a) as number);
+      if (!sender || !other) continue;
+      if (hasBlocked(sender.id, other.id) || hasBlocked(other.id, sender.id)) continue;
+      try {
+        sendDirectMessage(sender, other, s.body as string, s.reply_to as number | null);
+      } catch {
+        // el mensaje citado puede haberse borrado entre medias: se manda igual, sin la cita
+        sendDirectMessage(sender, other, s.body as string, null);
+      }
+    }
   }
 
   /** Al conectar: todo lo que le mandaron mientras no tenía ninguna conexión abierta ya "llegó" de
@@ -1935,6 +1976,50 @@ export function createApp(opts: AppOptions) {
     return json({ id: m.id, reactions: reactionsOf(m.id as number, me.id as number) });
   });
 
+  /** Programar un mensaje para más tarde: se guarda aparte de "messages" y nadie más que quien lo
+   *  programa lo ve hasta que de verdad llega la hora — el barrido (ver scheduledMessagesSweep, al
+   *  final de esta función) lo convierte en un mensaje real llamando a sendDirectMessage. */
+  route("POST", "/api/chats/:username/schedule", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (other.id === me.id) throw new HttpError(400, "No puedes escribirte a ti mismo");
+    if (hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo programar el mensaje");
+    const b = await body(req);
+    const msg = text(b.body, 2000);
+    if (!msg) throw new HttpError(400, "El mensaje está vacío");
+    checkSticker(msg, me);
+    const sendAt = Number(b.sendAt);
+    if (!Number.isFinite(sendAt) || sendAt <= Date.now()) throw new HttpError(400, "Elige una fecha y hora futuras");
+    if (sendAt > Date.now() + 1000 * 60 * 60 * 24 * 90) throw new HttpError(400, "No se puede programar con más de 90 días de antelación");
+    const replyTo = replyIdOf(b.replyTo);
+    const [a, bb] = pair(me.id, other.id);
+    if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    const info = db
+      .query("INSERT INTO scheduled_messages (a, b, sender, body, reply_to, send_at, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
+      .run(a, bb, me.id, msg, replyTo, sendAt, Date.now());
+    const row = db.query("SELECT * FROM scheduled_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return json({ scheduled: scheduledMessageView(row) }, 201);
+  });
+
+  /** Lista de lo que YO tengo programado en este chat (nunca lo de la otra persona, que no se entera). */
+  route("GET", "/api/chats/:username/schedule", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const rows = db.query("SELECT * FROM scheduled_messages WHERE a = ? AND b = ? AND sender = ? ORDER BY send_at ASC").all(a, bb, me.id) as Row[];
+    return json({ scheduled: rows.map(scheduledMessageView) });
+  });
+
+  /** Cancelar un mensaje programado propio, antes de que le toque enviarse. */
+  route("DELETE", "/api/chats/:username/schedule/:id", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const info = db.query("DELETE FROM scheduled_messages WHERE id = ? AND sender = ?").run(Number(params[1]) || 0, me.id);
+    if (info.changes === 0) throw new HttpError(404, "Ese mensaje ya se envió o no existe");
+    return json({ ok: true });
+  });
+
   /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta
    *  comprobar "quién puede responder" de esa historia en concreto, no solo bloqueos. El texto llega
    *  en bruto (sin el prefijo "↩ Tu historia:"), que añade el propio servidor al guardar el mensaje. */
@@ -2186,6 +2271,13 @@ export function createApp(opts: AppOptions) {
     return new Response(file, { headers: { "Cache-Control": "no-cache", ...SECURITY_HEADERS } });
   }
 
+  // Mensajes programados: barrido cada 15s (mucho más frecuente que el de archivos/historias
+  // caducadas porque aquí "a tiempo" importa de verdad — a alguien le puede molestar que su mensaje
+  // programado para las 18:00 en punto llegue con minutos de retraso).
+  scheduledMessagesSweep();
+  const scheduledTimer = setInterval(scheduledMessagesSweep, 15_000);
+  (scheduledTimer as any).unref?.();
+
   // ---------- servidor ----------
   // Fase 0 de la auditoría de escalabilidad (14-dic): medir antes de tocar nada del núcleo. Quita
   // los identificadores de la ruta para que /api/posts/123 y /api/posts/456 se agrupen juntos
@@ -2305,7 +2397,11 @@ export function createApp(opts: AppOptions) {
     db,
     mediaDir,
     port: server.port,
+    // Expuesto solo para que las pruebas puedan disparar el barrido de mensajes programados al
+    // instante, en vez de esperar de verdad los 15s reales del intervalo (ver scheduledMessagesSweep).
+    sweepScheduledMessages: scheduledMessagesSweep,
     stop() {
+      clearInterval(scheduledTimer);
       server.stop(true);
       db.close();
     },

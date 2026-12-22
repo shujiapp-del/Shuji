@@ -202,6 +202,53 @@ describe("chat", () => {
     wsB.close();
   });
 
+  test("mensajes programados: solo los ve quien los programó, se cancelan, y se envían al barrerlos", async () => {
+    const a = await register("sched.a");
+    const b = await register("sched.b");
+
+    // fecha pasada o sin cuerpo: rechazado
+    expect((await a.call("POST", "/api/chats/sched.b/schedule", { body: "", sendAt: Date.now() + 60_000 })).status).toBe(400);
+    expect((await a.call("POST", "/api/chats/sched.b/schedule", { body: "hola", sendAt: Date.now() - 1000 })).status).toBe(400);
+    expect((await a.call("POST", "/api/chats/sched.b/schedule", { body: "hola", sendAt: Date.now() + 1000 * 60 * 60 * 24 * 200 })).status).toBe(400);
+
+    const sendAt = Date.now() + 50;
+    const created = await a.call("POST", "/api/chats/sched.b/schedule", { body: "esto llega luego", sendAt });
+    expect(created.status).toBe(201);
+    expect(created.body.scheduled).toMatchObject({ body: "esto llega luego", sendAt });
+
+    // b no se entera de nada todavía: no hay ningún mensaje real, y no puede ver la lista de a
+    expect((await b.call("GET", "/api/chats")).body.chats).toHaveLength(0);
+    expect((await b.call("GET", "/api/chats/sched.a/schedule")).body.scheduled).toHaveLength(0);
+    expect((await a.call("GET", "/api/chats/sched.b/schedule")).body.scheduled).toHaveLength(1);
+
+    // se puede cancelar uno propio
+    const second = await a.call("POST", "/api/chats/sched.b/schedule", { body: "este se cancela", sendAt: Date.now() + 60_000 });
+    expect((await a.call("DELETE", `/api/chats/sched.b/schedule/${second.body.scheduled.id}`)).status).toBe(200);
+    expect((await a.call("GET", "/api/chats/sched.b/schedule")).body.scheduled).toHaveLength(1);
+    // b no puede cancelar algo que no es suyo
+    expect((await b.call("DELETE", `/api/chats/sched.a/schedule/${created.body.scheduled.id}`)).status).toBe(404);
+
+    // al barrer, antes de que llegue la hora no pasa nada; tras llegar, se manda de verdad como mensaje normal
+    await Bun.sleep(10);
+    app.sweepScheduledMessages();
+    expect((await a.call("GET", "/api/chats/sched.b/schedule")).body.scheduled).toHaveLength(1);
+    await Bun.sleep(60);
+    app.sweepScheduledMessages();
+    expect((await a.call("GET", "/api/chats/sched.b/schedule")).body.scheduled).toHaveLength(0);
+    const msgsB = await b.call("GET", "/api/chats/sched.a/messages");
+    expect(msgsB.body.messages.map((m: any) => m.body)).toEqual(["esto llega luego"]);
+    expect((await b.call("GET", "/api/chats")).body.chats).toHaveLength(1);
+
+    // un bloqueo entre medias descarta el envío sin romper el barrido de los demás
+    const sendAt2 = Date.now() + 50;
+    await a.call("POST", "/api/chats/sched.b/schedule", { body: "no debería llegar", sendAt: sendAt2 });
+    await b.call("POST", "/api/users/sched.a/block");
+    await Bun.sleep(60);
+    app.sweepScheduledMessages();
+    const afterBlock = await a.call("GET", "/api/chats/sched.b/messages");
+    expect(afterBlock.body.messages.map((m: any) => m.body)).not.toContain("no debería llegar");
+  });
+
   test("al responder, los mensajes anteriores quedan leídos", async () => {
     const a = await register("resp.a");
     const b = await register("resp.b");

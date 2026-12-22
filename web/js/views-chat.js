@@ -230,6 +230,7 @@ export async function chatView(root, username) {
         !blocked && item('Videollamada', 'video', () => callOther(true)),
         item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
         item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
+        !blocked && item('Mensajes programados', 'clock', openScheduledList),
         item('Denunciar', 'flag', () => openReport(root, other)),
         item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock),
       ),
@@ -289,6 +290,102 @@ export async function chatView(root, username) {
       h('div', { class: 'rb-t' }, h('b', null, replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${other.name}`), h('span', null, previewOf(replyingTo.body))),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar respuesta', onClick: () => { replyingTo = null; paintReplyBar(); input.focus(); } }, icon('close', 18)),
     );
+  }
+
+  // ---------- mensajes programados: mantener pulsado "enviar" abre la hoja (como en apps grandes) ----------
+  function openScheduleSheet() {
+    const body = input.value.trim();
+    if (!body) { toast('Escribe algo primero', true); return; }
+    const replyTo = takeReply();
+    const d = new Date(Date.now() + 3_600_000);
+    d.setSeconds(0, 0);
+    const pad = (n) => String(n).padStart(2, '0');
+    const dt = h('input', { class: 'input', type: 'datetime-local', 'aria-label': 'Fecha y hora', value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` });
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => e.key === 'Escape' && close();
+    const confirm = async () => {
+      const sendAt = new Date(dt.value).getTime();
+      if (!Number.isFinite(sendAt) || sendAt <= Date.now()) { toast('Elige una fecha y hora futuras', true); return; }
+      try {
+        await api('POST', `/api/chats/${encodeURIComponent(other.username)}/schedule`, { body, replyTo: replyTo?.id ?? null, sendAt });
+        input.value = '';
+        autoGrow();
+        toast('Mensaje programado');
+        close();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    const wrap = h(
+      'div',
+      { class: 'sheet-wrap' },
+      h('div', { class: 'sheet-back', onClick: close }),
+      h(
+        'div',
+        { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Programar mensaje' },
+        h('div', { class: 'sheet-head' }, h('h2', null, 'Programar mensaje')),
+        h(
+          'div',
+          { class: 'stack', style: { padding: '0 16px 16px' } },
+          h('p', { class: 'hint' }, 'Se enviará solo, a esa hora — nadie se entera hasta entonces.'),
+          dt,
+          h('button', { class: 'btn primary block', type: 'button', onClick: confirm }, 'Programar'),
+        ),
+      ),
+    );
+    root.append(wrap);
+    document.addEventListener('keydown', onKey);
+  }
+
+  async function openScheduledList() {
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => e.key === 'Escape' && close();
+    const listEl = h('div', { class: 'stack', style: { padding: '0 16px 16px' } }, h('p', { class: 'hint' }, 'Cargando…'));
+    const wrap = h(
+      'div',
+      { class: 'sheet-wrap' },
+      h('div', { class: 'sheet-back', onClick: close }),
+      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mensajes programados' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Mensajes programados')), listEl),
+    );
+    root.append(wrap);
+    document.addEventListener('keydown', onKey);
+    const paintList = (items) => {
+      listEl.replaceChildren(
+        items.length
+          ? h(
+              'div',
+              { class: 'sched-list' },
+              ...items.map((s) =>
+                h(
+                  'div',
+                  { class: 'sched-row' },
+                  h('div', { class: 'sched-t' }, h('p', null, previewOf(s.body)), h('span', null, new Date(s.sendAt).toLocaleString())),
+                  h('button', {
+                    class: 'icon-btn',
+                    type: 'button',
+                    'aria-label': 'Cancelar mensaje programado',
+                    onClick: async () => {
+                      try {
+                        await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/schedule/${s.id}`);
+                        paintList(items.filter((it) => it.id !== s.id));
+                        toast('Cancelado');
+                      } catch (err) {
+                        toast(err.message, true);
+                      }
+                    },
+                  }, icon('trash', 18)),
+                ),
+              ),
+            )
+          : h('p', { class: 'hint' }, 'No tienes ningún mensaje programado en este chat.'),
+      );
+    };
+    try {
+      const { scheduled } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/schedule`);
+      paintList(scheduled);
+    } catch (err) {
+      listEl.replaceChildren(h('p', { class: 'hint' }, err.message));
+    }
   }
 
   function jumpTo(id) {
@@ -665,7 +762,22 @@ export async function chatView(root, username) {
       paintReplyBar();
     }
   });
-  sendBtn.addEventListener('click', send);
+  // Mantener pulsado "enviar" (como el botón de enviar de apps grandes) abre "Programar mensaje"
+  // en vez de mandarlo al momento; soltar antes de los 450ms envía normal, como siempre.
+  let sendHoldTimer = null;
+  let sendHeld = false;
+  sendBtn.addEventListener('pointerdown', () => {
+    if (sendBtn.disabled) return;
+    sendHeld = false;
+    sendHoldTimer = setTimeout(() => { sendHeld = true; openScheduleSheet(); }, 450);
+  });
+  const cancelSendHold = () => { clearTimeout(sendHoldTimer); };
+  sendBtn.addEventListener('pointerup', cancelSendHold);
+  sendBtn.addEventListener('pointerleave', cancelSendHold);
+  sendBtn.addEventListener('click', (e) => {
+    if (sendHeld) { e.preventDefault(); sendHeld = false; return; }
+    send();
+  });
 
   // ---------- tiempo real ----------
   const offs = [
