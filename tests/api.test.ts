@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createApp } from "../server/app";
@@ -2783,6 +2783,40 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     // borrar quita el archivo
     expect((await a.call("DELETE", `/api/posts/${vid.id}`)).status).toBe(200);
     expect((await fetch(base + vid.media, { headers: { cookie: a.cookie() } })).status).toBe(404);
+  });
+
+  // Compresión real de vídeo (21-dic): con un vídeo DE VERDAD decodificable (no solo la cabecera, como el
+  // resto de pruebas de este archivo), ffmpeg debe reducir su peso de verdad y servirlo siempre como MP4,
+  // sea cual sea el contenedor de entrada. Si ffmpeg no está instalado en el entorno donde corre la prueba,
+  // se salta en vez de fallar — la propia compresión ya está pensada para no bloquear nunca una publicación.
+  test("se publica un vídeo de verdad: ffmpeg lo comprime y lo sirve siempre como MP4", async () => {
+    if (Bun.spawnSync(["ffmpeg", "-version"]).exitCode !== 0) return; // ffmpeg no disponible aquí: nada que probar
+    const dir = mkdtempSync(join(tmpdir(), "shuji-vidtest-"));
+    try {
+      const movPath = join(dir, "clip.mov");
+      // bitrate alto a propósito (como saldría de la cámara de un móvil sin comprimir) para que haya
+      // margen real de reducción, y en un contenedor MOV para probar también la conversión de formato.
+      const enc = Bun.spawnSync([
+        "ffmpeg", "-y", "-f", "lavfi", "-i", "testsrc=duration=2:size=1280x720:rate=24",
+        "-c:v", "libx264", "-preset", "veryfast", "-crf", "8", "-pix_fmt", "yuv420p", movPath,
+      ]);
+      if (enc.exitCode !== 0) return; // sin codec disponible en este entorno: no se puede fabricar el vídeo de prueba
+      const movBytes = readFileSync(movPath);
+      expect(movBytes.byteLength).toBeGreaterThan(50_000); // de verdad pesa (si no, la prueba no comprobaría nada)
+      const a = await register("pst.vidreal");
+      const r = await put(a, movBytes, "kind=video&caption=real", "video/quicktime");
+      expect(r.status).toBe(201);
+      const vid = ((await r.json()) as any).post;
+      expect(vid.kind).toBe("video");
+      const media = await fetch(base + vid.media, { headers: { cookie: a.cookie() } });
+      expect(media.status).toBe(200);
+      expect(media.headers.get("content-type")).toBe("video/mp4"); // convertido, aunque se subió como .mov
+      const servedBytes = new Uint8Array(await media.arrayBuffer());
+      expect(servedBytes.byteLength).toBeLessThan(movBytes.byteLength); // de verdad pesa menos
+      expect(servedBytes.byteLength).toBeLessThan(movBytes.byteLength * 0.6); // una reducción real, no un redondeo
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test("audiencias: todos, seguidores y mejores amigos; bloqueos", async () => {

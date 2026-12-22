@@ -1,7 +1,8 @@
 // Publicaciones estilo TikTok/Instagram: foto o vídeo corto, "Para ti" y "Siguiendo", seguir, likes,
 // comentarios con respuestas, guardar, denunciar y compartir. Respeta bloqueos y la privacidad del perfil.
 import type { Database } from "bun:sqlite";
-import { existsSync, mkdirSync, readdirSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseMentions } from "./stories";
 
@@ -220,6 +221,61 @@ export function videoKind(b: Uint8Array): { mime: string; ext: string } | null {
 /** Sirve un vídeo guardado en disco admitiendo peticiones por rangos (Range: bytes=…), que es lo que
  *  usan los navegadores para empezar a reproducir antes de bajarlo entero y para saltar a otro punto.
  *  Compartido por las publicaciones, las historias y los fondos de chat. */
+/** Compresión real de vídeo (pendiente anotada desde hace tiempo en el proyecto: hoy un vídeo subido se
+ *  guardaba tal cual llegaba, sin reducir nada de su peso). Se usa en publicaciones, historias en vídeo y
+ *  fondos de chat en vídeo — los tres sitios donde se guarda un vídeo de la persona en disco.
+ *
+ *  Vuelve a codificar con ffmpeg (ya instalado en el servidor) a H.264/AAC dentro de MP4, reduciendo también
+ *  la resolución si el lado más largo pasa de 1280px — de sobra para ver bien un vídeo corto en un móvil o en
+ *  una publicación, y bastante menos peso que el vídeo original sin tocar (que puede venir sin comprimir del
+ *  todo desde la cámara del móvil). Siempre convierte a MP4, pase lo que pase el formato de entrada (MOV,
+ *  WebM...), porque es el que se reproduce sin problema en cualquier navegador o sistema.
+ *
+ *  Si ffmpeg no está instalado, tarda demasiado, o el archivo de entrada no es un vídeo de verdad que se
+ *  pueda decodificar (puede pasar con datos corruptos, o con los datos de prueba de las pruebas automáticas,
+ *  que solo llevan la cabecera y no un vídeo real), se devuelve null y quien llama se queda con el archivo
+ *  original tal cual — nunca se bloquea ni se rompe una publicación por un fallo de compresión. */
+export async function compressVideo(bytes: Uint8Array, ext: string): Promise<{ bytes: Uint8Array; mime: string; ext: string } | null> {
+  let dir: string;
+  try { dir = mkdtempSync(join(tmpdir(), "shuji-vid-")); } catch { return null; }
+  try {
+    const inPath = join(dir, `in.${ext || "bin"}`);
+    const outPath = join(dir, "out.mp4");
+    writeFileSync(inPath, bytes);
+    let proc: ReturnType<typeof Bun.spawn>;
+    try {
+      proc = Bun.spawn(
+        [
+          "ffmpeg", "-y", "-i", inPath,
+          "-vf", "scale='min(1280,iw)':-2:flags=lanczos",
+          "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
+          "-c:a", "aac", "-b:a", "96k", "-ac", "2",
+          "-movflags", "+faststart",
+          outPath,
+        ],
+        { stdout: "ignore", stderr: "ignore" },
+      );
+    } catch { return null; } // ffmpeg no está instalado en este entorno
+    const timedOut = Symbol("timeout");
+    let timer: ReturnType<typeof setTimeout>;
+    const timeout = new Promise<typeof timedOut>((resolve) => { timer = setTimeout(() => resolve(timedOut), 25_000); });
+    const result = await Promise.race([proc.exited, timeout]);
+    clearTimeout(timer!);
+    if (result === timedOut) { try { proc.kill(); } catch {} return null; }
+    if (proc.exitCode !== 0) return null;
+    if (!existsSync(outPath)) return null;
+    const out = readFileSync(outPath);
+    // si "comprimir" no redujo nada de verdad (p. ej. un vídeo ya muy comprimido), mejor quedarse con el
+    // original que con una recodificación que no ayuda y solo pierde un poco de calidad porque sí.
+    if (!out.length || out.length >= bytes.length) return null;
+    return { bytes: new Uint8Array(out), mime: "video/mp4", ext: "mp4" };
+  } catch {
+    return null;
+  } finally {
+    try { rmSync(dir, { recursive: true, force: true }); } catch {}
+  }
+}
+
 export function videoFileResponse(req: Request, path: string, headers: Record<string, string>): Response {
   const size = statSync(path).size;
   const f = Bun.file(path);
@@ -447,6 +503,7 @@ export function registerPosts(c: PostsContext) {
     const commentsOn = url.searchParams.get("comments") === "off" ? 0 : 1;
     const hideLikes = url.searchParams.get("hidereacts") === "1" ? 1 : 0;
     let mime: string; let w = 0; let h = 0; let ext = "";
+    let fileBytes = bytes;
     if (kind === "image") {
       const info = c.imageInfo(bytes);
       if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
@@ -458,12 +515,14 @@ export function registerPosts(c: PostsContext) {
       mime = vk.mime; ext = vk.ext;
       w = Math.max(0, Math.min(4096, Math.floor(Number(url.searchParams.get("w") ?? 0)) || 0));
       h = Math.max(0, Math.min(4096, Math.floor(Number(url.searchParams.get("h") ?? 0)) || 0));
+      const compressed = await compressVideo(bytes, ext);
+      if (compressed) { fileBytes = compressed.bytes; mime = compressed.mime; ext = compressed.ext; }
     }
     const r = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, location0, Date.now());
     const id = Number(r.lastInsertRowid);
     try {
       if (kind === "image") db.query("INSERT INTO post_images (post_id, position, data) VALUES (?, 0, ?)").run(id, bytes);
-      else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), bytes); db.query("UPDATE posts SET file = ? WHERE id = ?").run(file, id); }
+      else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), fileBytes); db.query("UPDATE posts SET file = ? WHERE id = ?").run(file, id); }
     } catch (e) { db.query("DELETE FROM posts WHERE id = ?").run(id); throw e; }
     const made = postById(id)!;
     saveMentionsAndTags(made, me, caption);

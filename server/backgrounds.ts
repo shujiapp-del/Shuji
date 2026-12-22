@@ -6,7 +6,7 @@ import type { Database } from "bun:sqlite";
 import { existsSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { byId, CHAT_BG_PRESETS } from "./catalog";
-import { videoFileResponse, videoKind } from "./posts";
+import { compressVideo, videoFileResponse, videoKind } from "./posts";
 
 type Row = Record<string, any>;
 
@@ -127,6 +127,8 @@ export function registerBackgrounds(c: BgContext) {
     }
     const vk = videoKind(bytes);
     if (!vk) throw new HttpError(400, "Eso no es un vídeo válido (MP4, MOV o WebM)");
+    const compressed = await compressVideo(bytes, vk.ext);
+    if (compressed) return { isVideo: true, mime: compressed.mime, ext: compressed.ext, bytes: compressed.bytes };
     return { isVideo: true, mime: vk.mime, ext: vk.ext, bytes };
   }
 

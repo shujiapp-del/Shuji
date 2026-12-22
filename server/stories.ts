@@ -3,7 +3,7 @@
 import type { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_MAX_BYTES, videoFileResponse, videoKind } from "./posts";
+import { VIDEO_MAX_BYTES, compressVideo, videoFileResponse, videoKind } from "./posts";
 import { lookupSong, parseSongUrl } from "./songlinks";
 
 type Row = Record<string, any>;
@@ -480,6 +480,9 @@ export function registerStories(c: StoriesContext) {
     const bytes = new Uint8Array(await vf.arrayBuffer());
     const vk = videoKind(bytes);
     if (!vk) throw new HttpError(415, "Eso no es un vídeo válido (MP4, MOV o WebM)");
+    let videoBytes = bytes; let videoMime = vk.mime; let videoExt = vk.ext;
+    const compressed = await compressVideo(bytes, vk.ext);
+    if (compressed) { videoBytes = compressed.bytes; videoMime = compressed.mime; videoExt = compressed.ext; }
     let overlay: { mime: string; bytes: Uint8Array } | null = null;
     const of = form.get("overlay");
     if (of instanceof Blob && of.size > 0) {
@@ -493,14 +496,14 @@ export function registerStories(c: StoriesContext) {
     const x = mediaParams(url);
     const now = Date.now();
     const id = db.transaction(() => {
-      const r = db.query("INSERT INTO stories (user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, vk.mime);
+      const r = db.query("INSERT INTO stories (user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, videoMime);
       const nid = Number(r.lastInsertRowid);
       if (overlay) db.query("INSERT INTO story_images (story_id, mime, data) VALUES (?, ?, ?)").run(nid, overlay.mime, overlay.bytes);
       return nid;
     })();
     try {
-      const file = `story-${id}.${vk.ext}`;
-      writeFileSync(join(c.mediaDir, file), bytes);
+      const file = `story-${id}.${videoExt}`;
+      writeFileSync(join(c.mediaDir, file), videoBytes);
       db.query("UPDATE stories SET video_file = ? WHERE id = ?").run(file, id);
     } catch (e) { db.query("DELETE FROM stories WHERE id = ?").run(id); throw e; }
     const made = storyById(id)!;
