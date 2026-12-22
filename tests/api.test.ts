@@ -166,6 +166,42 @@ describe("chat", () => {
     expect(seen.body.messages.every((m: any) => m.seen)).toBe(true);
   });
 
+  test("recibo 'entregado': llega al otro aparato sin que lo abra, distinto de 'visto'", async () => {
+    const a = await register("deliv.a");
+    const b = await register("deliv.b");
+
+    // b todavía no tiene ninguna conexión abierta: el mensaje se queda "enviado", no "entregado"
+    await a.call("POST", "/api/chats/deliv.b/messages", { body: "¿sigues ahí?" });
+    const before = await a.call("GET", "/api/chats/deliv.b/messages");
+    expect(before.body.messages.at(-1)).toMatchObject({ delivered: false, seen: false });
+
+    // b conecta (sin abrir el chat ni leer nada): eso ya basta para marcarlo "entregado" de verdad
+    const eventsA: any[] = [];
+    const wsA = new WebSocket(`ws://localhost:${app.port}/ws`, { headers: { cookie: a.cookie() } } as any);
+    wsA.onmessage = (e) => eventsA.push(JSON.parse(String(e.data)));
+    await new Promise((r) => (wsA.onopen = r as any));
+    const wsB = new WebSocket(`ws://localhost:${app.port}/ws`, { headers: { cookie: b.cookie() } } as any);
+    await new Promise((r) => (wsB.onopen = r as any));
+    await Bun.sleep(150);
+
+    expect(eventsA.find((e) => e.t === "delivered")).toMatchObject({ by: "deliv.b" });
+    const afterConnect = await a.call("GET", "/api/chats/deliv.b/messages");
+    expect(afterConnect.body.messages.at(-1)).toMatchObject({ delivered: true, seen: false });
+
+    // un mensaje nuevo, mandado con b ya conectada, se entrega al instante (no hace falta esperar a que conecte)
+    await a.call("POST", "/api/chats/deliv.b/messages", { body: "ya veo que sí" });
+    const instant = await a.call("GET", "/api/chats/deliv.b/messages");
+    expect(instant.body.messages.at(-1)).toMatchObject({ delivered: true, seen: false });
+
+    // solo al abrir el chat (leerlo) pasa de "entregado" a "visto"
+    await b.call("POST", "/api/chats/deliv.a/read");
+    const afterRead = await a.call("GET", "/api/chats/deliv.b/messages");
+    expect(afterRead.body.messages.every((m: any) => m.delivered && m.seen)).toBe(true);
+
+    wsA.close();
+    wsB.close();
+  });
+
   test("al responder, los mensajes anteriores quedan leídos", async () => {
     const a = await register("resp.a");
     const b = await register("resp.b");
