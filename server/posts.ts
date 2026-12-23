@@ -571,6 +571,29 @@ export function registerPosts(c: PostsContext) {
     return json({ post: view(p, me) });
   });
 
+  /** "Recuerdos" (23-dic, objetivo 2: algo que haga abrir la app SOLA, sin depender de que otra
+   *  persona esté activa — ver plan-y-pendientes.md). Nada inventado de cero ni trivia sin
+   *  conexión real: son publicaciones propias reales, de un día como hoy en un año anterior —
+   *  el mismo patrón que ya usan Instagram/Facebook ("recuerdos de hace X años"), con valor real
+   *  (volver a ver algo propio), no entretenimiento de relleno. Solo las propias, nunca ocultas. */
+  route("GET", "/api/memories", true, ({ me }) => {
+    const rows = db
+      .query(
+        `SELECT * FROM posts
+         WHERE user_id = ? AND hidden = 0
+           AND strftime('%m-%d', created_at / 1000, 'unixepoch') = strftime('%m-%d', 'now')
+           AND strftime('%Y', created_at / 1000, 'unixepoch') != strftime('%Y', 'now')
+         ORDER BY created_at DESC`,
+      )
+      .all(me.id) as Row[];
+    const now = new Date();
+    const memories = rows.map((p) => {
+      const years = now.getFullYear() - new Date(p.created_at as number).getFullYear();
+      return { ...view(p, me), yearsAgo: years };
+    });
+    return json({ memories });
+  });
+
   /** Estadísticas básicas de alcance (solo quien la publicó): nada inventado, solo lo que ya se
    *  cuenta de verdad en la base de datos — vistas de personas distintas, reacciones, comentarios,
    *  veces compartida (repost) y veces guardada. */

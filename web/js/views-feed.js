@@ -713,13 +713,37 @@ export function feedView(root) {
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   const bell = bellBadge();
+  const memSlot = h('div');
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
       h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')),
       h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' }, icon('bell'), bell.el),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     h('div', { class: 'feed-tabbar' }, tabsEl),
+    memSlot,
     pull, feed, sentinel);
+
+  // "Recuerdos" (23-dic, objetivo 2: algo que haga volver a abrir la app sin depender de nadie más
+  // activo) — publicaciones propias de un día como hoy en un año anterior. Discreto: una sola tira
+  // deslizable arriba del todo, nunca un aviso a pantalla completa, y se puede cerrar por hoy.
+  (async () => {
+    try {
+      let dismissed = false;
+      try { dismissed = sessionStorage.getItem('memoriesDismissed') === new Date().toDateString(); } catch {}
+      if (dismissed) return;
+      const { memories } = await api('GET', '/api/memories');
+      if (!memories.length) return;
+      const close = () => { memSlot.replaceChildren(); try { sessionStorage.setItem('memoriesDismissed', new Date().toDateString()); } catch {} };
+      memSlot.replaceChildren(
+        h('div', { class: 'memories' },
+          h('div', { class: 'memories-head' }, h('b', null, 'Recuerdos'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar recuerdos de hoy', onClick: close }, icon('close', 16))),
+          h('div', { class: 'memories-row' }, ...memories.map((m) => h('a', { class: 'mem-card', href: `#/post/${m.id}` },
+            m.media ? h('img', { src: m.media, alt: '' }) : h('div', { class: 'mem-text' }, m.caption.slice(0, 80)),
+            h('span', { class: 'mem-tag' }, `Hace ${m.yearsAgo} ${m.yearsAgo === 1 ? 'año' : 'años'}`)))),
+        ),
+      );
+    } catch {}
+  })();
 
   // tocar la pestaña ya activa sube al principio; tocar la otra la recuerda y recarga
   function selectTab(id) {

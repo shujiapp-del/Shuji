@@ -3505,6 +3505,49 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
   });
 });
 
+describe('"Recuerdos" en Inicio: publicaciones propias de un día como hoy en un año anterior (23-dic, objetivo 2)', () => {
+  const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+  const put = (c: ReturnType<typeof client>, q: string) => fetch(base + "/api/posts?" + q, { method: "PUT", headers: { "Content-Type": "application/octet-stream", cookie: c.cookie() }, body: PNG });
+
+  test("solo salen publicaciones propias de hoy en un año pasado, no de hoy mismo ni de otra persona", async () => {
+    const a = await register("mem.a");
+    const b = await register("mem.b");
+    const stranger = await register("mem.z"); // sin ninguna publicación
+    const mine = (await (await put(a, "kind=image&caption=hoy")).json()).post;
+    const other = (await (await put(b, "kind=image&caption=ajena")).json()).post; // de otra persona, nunca debe salirle a "a"
+
+    // la propia, retrasada un año exacto; la de "b", retrasada dos años, pero es SUYA, no de "a"
+    const oneYearAgo = new Date();
+    oneYearAgo.setFullYear(oneYearAgo.getFullYear() - 1);
+    const twoYearsAgo = new Date();
+    twoYearsAgo.setFullYear(twoYearsAgo.getFullYear() - 2);
+    app.db.query("UPDATE posts SET created_at = ? WHERE id = ?").run(oneYearAgo.getTime(), mine.id);
+    app.db.query("UPDATE posts SET created_at = ? WHERE id = ?").run(twoYearsAgo.getTime(), other.id);
+
+    const r = await a.call("GET", "/api/memories");
+    expect(r.status).toBe(200);
+    expect(r.body.memories).toHaveLength(1); // nunca la de "b", aunque también sea de "hoy" en otro año
+    expect(r.body.memories[0]).toMatchObject({ id: mine.id, yearsAgo: 1, caption: "hoy" });
+
+    // "b" sí ve la suya propia (dos años atrás), con el conteo de años correcto
+    const rb = await b.call("GET", "/api/memories");
+    expect(rb.body.memories).toHaveLength(1);
+    expect(rb.body.memories[0]).toMatchObject({ id: other.id, yearsAgo: 2 });
+
+    // quien no tiene ninguna publicación de un día como hoy en un año pasado no ve nada
+    expect((await stranger.call("GET", "/api/memories")).body.memories).toEqual([]);
+  });
+
+  test("una publicación oculta (denuncia) no sale como recuerdo", async () => {
+    const a = await register("mem.c");
+    const p = (await (await put(a, "kind=image&caption=oculta")).json()).post;
+    const yearAgo = new Date();
+    yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+    app.db.query("UPDATE posts SET created_at = ?, hidden = 1 WHERE id = ?").run(yearAgo.getTime(), p.id);
+    expect((await a.call("GET", "/api/memories")).body.memories).toEqual([]);
+  });
+});
+
 describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archivar y estadísticas", () => {
   const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
   const put = (c: ReturnType<typeof client>, q: string) => fetch(base + "/api/posts?" + q, { method: "PUT", headers: { "Content-Type": "application/octet-stream", cookie: c.cookie() }, body: PNG });
