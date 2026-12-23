@@ -4235,6 +4235,44 @@ describe("encuestas dentro de un canal de grupo (23-dic, estilo WhatsApp)", () =
   });
 });
 
+describe('indicador de "escribiendo…" en un canal de grupo (23-dic, "faltan cosas")', () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("llega a los demás miembros del grupo, pero no a quien no es miembro ni al propio canal equivocado", async () => {
+    const a = await register("typ.a");
+    const b = await register("typ.b");
+    const stranger = await register("typ.c");
+    const g = await mk(a, "Grupo typing");
+    await join(b, g.code);
+    const general = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0];
+    const events: any[] = [];
+    const wsB = new WebSocket(`ws://localhost:${app.port}/ws`, { headers: { cookie: b.cookie() } } as any);
+    wsB.onmessage = (e) => events.push(JSON.parse(String(e.data)));
+    await new Promise((r) => (wsB.onopen = r as any));
+    const wsStranger = new WebSocket(`ws://localhost:${app.port}/ws`, { headers: { cookie: stranger.cookie() } } as any);
+    const strangerEvents: any[] = [];
+    wsStranger.onmessage = (e) => strangerEvents.push(JSON.parse(String(e.data)));
+    await new Promise((r) => (wsStranger.onopen = r as any));
+    const wsA = new WebSocket(`ws://localhost:${app.port}/ws`, { headers: { cookie: a.cookie() } } as any);
+    await new Promise((r) => (wsA.onopen = r as any));
+    wsA.send(JSON.stringify({ t: "typing", group: g.id, channel: general.id }));
+    await Bun.sleep(120);
+    const ev = events.find((e) => e.t === "group" && e.event === "typing");
+    expect(ev).toBeTruthy();
+    expect(ev.channel).toBe(general.id);
+    expect(ev.username).toBe("typ.a");
+    expect(ev.name).toBe("typ.a");
+    // quien no es miembro del grupo no recibe nada
+    expect(strangerEvents.some((e) => e.t === "group" && e.event === "typing")).toBe(false);
+    // quien manda el aviso no se lo manda a sí mismo
+    expect(events.filter((e) => e.t === "group" && e.event === "typing" && e.username === "typ.a").length).toBe(1);
+    wsA.close();
+    wsB.close();
+    wsStranger.close();
+  });
+});
+
 describe("canales de voz (como en Discord)", () => {
   const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
   const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;

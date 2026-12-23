@@ -2126,5 +2126,13 @@ export function registerGroups(c: GroupsContext) {
     return json({ ok: true });
   });
 
-  return { leaveAllVoiceEverywhere, isMember };
+  /** 23-dic: indicador de "escribiendo…" para canales de grupo — el chat 1 a 1 ya lo tenía, los
+   *  grupos nunca lo tuvieron. Reutiliza el mismo `broadcast` de siempre; no hace falta guardar nada,
+   *  es un aviso del instante, igual que en el chat 1 a 1. */
+  function broadcastTyping(gid: number, channelId: number, me: Row) {
+    if (!isMember(gid, me.id)) return;
+    broadcast(gid, { t: "group", event: "typing", group: gid, channel: channelId, username: me.username, name: me.name }, me.id, me.id);
+  }
+
+  return { leaveAllVoiceEverywhere, isMember, broadcastTyping };
 }

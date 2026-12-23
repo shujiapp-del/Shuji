@@ -1,5 +1,5 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
-import { api, bus, getDecor, refreshGroups, store, upload } from './core.js';
+import { api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
 import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
@@ -781,8 +781,29 @@ export async function groupChatView(root, id) {
     pinBtn.classList.toggle('has-pins', n > 0);
     pinCountEl.textContent = n > 0 ? String(n) : '';
   };
+  // 23-dic: indicador de "escribiendo…" para canales de grupo — el chat 1 a 1 ya lo tenía, los grupos
+  // nunca lo tuvieron ("faltan cosas"). Por canal (no por todo el grupo), con varias personas a la vez.
+  const typingByChannel = new Map(); // id de canal -> Map(username -> {name, timer})
+  function setTyping(channelId, username, name) {
+    let m = typingByChannel.get(channelId);
+    if (!m) { m = new Map(); typingByChannel.set(channelId, m); }
+    clearTimeout(m.get(username)?.timer);
+    const timer = setTimeout(() => { m.delete(username); if (channelId === currentChannel) paintHeadSub(); }, 3500);
+    m.set(username, { name, timer });
+    if (channelId === currentChannel) paintHeadSub();
+  }
+  function typingText() {
+    const names = [...(typingByChannel.get(currentChannel)?.values() ?? [])].map((x) => x.name);
+    if (names.length === 0) return null;
+    if (names.length === 1) return `${names[0]} está escribiendo…`;
+    if (names.length === 2) return `${names[0]} y ${names[1]} están escribiendo…`;
+    return 'Varias personas están escribiendo…';
+  }
   // la cabecera dice en qué canal estás (antes solo lo decía el texto gris del cuadro de escribir)
   const paintHeadSub = () => {
+    const typing = typingText();
+    if (typing) { headSub.textContent = typing; headSub.classList.add('typing-now'); return; }
+    headSub.classList.remove('typing-now');
     const ch = channels.find((c) => c.id === currentChannel);
     const where = !ch ? '' : ch.kind === 'voice' ? `Voz · ${ch.name}` : ch.kind === 'forum' ? `Foro · ${ch.name}` : `#${ch.name}`;
     headSub.textContent = `${where ? `${where} · ` : ''}${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`;
@@ -1909,7 +1930,16 @@ export async function groupChatView(root, id) {
     input.setSelectionRange(caret, caret);
   }
 
-  input.addEventListener('input', () => { autoGrow(); renderMention(); });
+  let lastTypingSent = 0;
+  input.addEventListener('input', () => {
+    autoGrow();
+    renderMention();
+    const now = Date.now();
+    if (input.value && now - lastTypingSent > 2000) {
+      lastTypingSent = now;
+      sendEvent({ t: 'typing', group: Number(id), channel: currentChannel });
+    }
+  });
   input.addEventListener('blur', closeMention);
   input.addEventListener('keydown', (e) => {
     if (mentionMatches.length) {
@@ -1937,6 +1967,7 @@ export async function groupChatView(root, id) {
     bus.on('group', (ev) => {
       if (ev.group !== Number(id)) return;
       if (ev.event === 'kicked' || ev.event === 'deleted') return void (location.hash = '#/grupos');
+      if (ev.event === 'typing') { setTyping(ev.channel, ev.username, ev.name); return; }
       if (ev.event === 'msgdel') {
         const i = messages.findIndex((x) => x.id === ev.id);
         if (i >= 0) { messages.splice(i, 1); seenLen = messages.length; paint(); }

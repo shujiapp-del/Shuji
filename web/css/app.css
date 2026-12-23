@@ -2902,6 +2902,8 @@ a.soc:hover span { color: var(--text); }
 .gm-text { padding: 8px 13px; border-radius: 4px 18px 18px 18px; }
 .gm-list { padding-top: 4px; }
 .chat-head .t .gsub { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 23-dic: indicador de "escribiendo…" en grupos, mismo tratamiento que ya usa el chat 1 a 1 (.st.on/.typing-now) */
+.chat-head .t .gsub.typing-now { color: var(--accent-text, var(--accent)); font-weight: 600; }
 .chat-head .t > b { font-weight: 700; letter-spacing: -0.01em; }
 /* barra de canales: título con la tipografía de pantalla y fila activa más clara */
 .chanside-head b { font-family: var(--font-display); font-size: 15px; font-weight: 700; letter-spacing: -0.006em; }

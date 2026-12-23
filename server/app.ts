@@ -2488,6 +2488,11 @@ export function createApp(opts: AppOptions) {
           const other = userByName(data.to);
           if (me && other) push(other.id, { t: "typing", from: me.username });
         }
+        // 23-dic: mismo evento, pero para un canal de grupo en vez de un chat 1 a 1
+        if (data.t === "typing" && typeof data.group === "number" && typeof data.channel === "number") {
+          const me = userById(ws.data.userId);
+          if (me) groupsApi.broadcastTyping(data.group, data.channel, me);
+        }
       },
       close(ws) {
         const id = ws.data.userId;
