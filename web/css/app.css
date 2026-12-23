@@ -103,6 +103,14 @@
   --card-hi: rgba(255, 255, 255, .03);
   --feed-bg: var(--bg);
   color-scheme: dark;
+  /* 23-dic: estas variables solo redefinen colores — nadie pintaba el fondo real de la
+     pantalla con ellas. La cabecera y el compositor se veían bien porque cada uno pone su
+     propio `background: var(--bg)`, pero la zona de mensajes (`.messages`) no pinta nada
+     propio y dejaba ver el fondo de `body`, que sigue el tema CLARO/OSCURO global (blanco
+     con tema claro) — ahí el texto de los mensajes de sistema ("X creó el grupo"), pensado
+     para un fondo oscuro, quedaba casi invisible. En tema oscuro pasaba desapercibido
+     porque el blanco de `body` por casualidad no se daba (coincidía con lo oscuro). */
+  background: var(--bg);
 }
 
 @font-face { font-family: 'Poppins'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Regular.woff') format('woff'); }
