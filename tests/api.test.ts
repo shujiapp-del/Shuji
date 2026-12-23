@@ -3546,6 +3546,24 @@ describe('"Recuerdos" en Inicio: publicaciones propias de un día como hoy en un
     app.db.query("UPDATE posts SET created_at = ?, hidden = 1 WHERE id = ?").run(yearAgo.getTime(), p.id);
     expect((await a.call("GET", "/api/memories")).body.memories).toEqual([]);
   });
+
+  test("resguardo de 'hace 1 semana' cuando no hay ningún recuerdo real de un año atrás todavía", async () => {
+    const a = await register("mem.d");
+    const p = (await (await put(a, "kind=image&caption=semana")).json()).post;
+    app.db.query("UPDATE posts SET created_at = ? WHERE id = ?").run(Date.now() - 7 * 86400000, p.id);
+    const r = await a.call("GET", "/api/memories");
+    expect(r.body.memories).toHaveLength(1);
+    expect(r.body.memories[0]).toMatchObject({ id: p.id, weekly: true });
+
+    // en cuanto exista un recuerdo real de un año atrás, el resguardo semanal deja de mostrarse
+    const old = (await (await put(a, "kind=image&caption=viejo")).json()).post;
+    const yearAgo = new Date();
+    yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+    app.db.query("UPDATE posts SET created_at = ? WHERE id = ?").run(yearAgo.getTime(), old.id);
+    const r2 = await a.call("GET", "/api/memories");
+    expect(r2.body.memories).toHaveLength(1);
+    expect(r2.body.memories[0]).toMatchObject({ id: old.id, weekly: false, yearsAgo: 1 });
+  });
 });
 
 describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archivar y estadísticas", () => {

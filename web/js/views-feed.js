@@ -739,7 +739,7 @@ export function feedView(root) {
           h('div', { class: 'memories-head' }, h('b', null, 'Recuerdos'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar recuerdos de hoy', onClick: close }, icon('close', 16))),
           h('div', { class: 'memories-row' }, ...memories.map((m) => h('a', { class: 'mem-card', href: `#/post/${m.id}` },
             m.media ? h('img', { src: m.media, alt: '' }) : h('div', { class: 'mem-text' }, m.caption.slice(0, 80)),
-            h('span', { class: 'mem-tag' }, `Hace ${m.yearsAgo} ${m.yearsAgo === 1 ? 'año' : 'años'}`)))),
+            h('span', { class: 'mem-tag' }, m.weekly ? 'Hace 1 semana' : `Hace ${m.yearsAgo} ${m.yearsAgo === 1 ? 'año' : 'años'}`)))),
         ),
       );
     } catch {}

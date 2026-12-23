@@ -589,8 +589,20 @@ export function registerPosts(c: PostsContext) {
     const now = new Date();
     const memories = rows.map((p) => {
       const years = now.getFullYear() - new Date(p.created_at as number).getFullYear();
-      return { ...view(p, me), yearsAgo: years };
+      return { ...view(p, me), yearsAgo: years, weekly: false };
     });
+    // Con una app recién empezada, casi nadie tiene todavía una publicación de hace un año o más —
+    // la tira se quedaría vacía durante meses, justo cuando más falta hace algo que haga volver.
+    // Resguardo mientras tanto: si no hay ningún recuerdo "de verdad" (de un año anterior), se
+    // muestra lo de hace exactamente 7 días (si existe) con su propia etiqueta — nunca se mezclan
+    // los dos tipos a la vez, para no diluir el recuerdo de un año cuando sí exista.
+    if (memories.length === 0) {
+      const weekAgo = now.getTime() - 7 * 86400000;
+      const weekRow = db
+        .query("SELECT * FROM posts WHERE user_id = ? AND hidden = 0 AND created_at BETWEEN ? AND ? ORDER BY created_at DESC LIMIT 4")
+        .all(me.id, weekAgo - 43200000, weekAgo + 43200000) as Row[]; // ventana de ±12h alrededor de "hace 7 días"
+      for (const p of weekRow) memories.push({ ...view(p, me), yearsAgo: 0, weekly: true });
+    }
     return json({ memories });
   });
 
