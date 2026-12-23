@@ -3599,6 +3599,16 @@ a.soc:hover b { color: var(--accent-text); }
 .reply-bar .rb-t b { font-size: 13px; font-weight: 700; }
 .reply-bar .rb-t span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .reply-bar:not([hidden]) + .composer { border-top: none; }
+/* 23-dic, pedido directo: "que la gente pueda ver que escribieron" sin abrir la lista de fijados —
+ * barra siempre visible bajo la cabecera con el más reciente fijado, como en Telegram/WhatsApp. */
+.pin-banner { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 16px; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
+.pin-banner[hidden] { display: none; }
+.pin-banner-body { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 0; text-align: left; cursor: pointer; color: inherit; }
+.pin-banner-body > svg { flex: none; color: var(--accent-text); }
+.pin-banner-body .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.pin-banner-body .t b { font-size: 12.5px; font-weight: 700; color: var(--accent-text); }
+.pin-banner-body .t span { font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pin-banner-body .n { flex: none; font-size: 12px; font-weight: 700; color: var(--muted); }
 
 @media (prefers-reduced-motion: reduce) {
   .mreacts.pop, .mmenu, .mmenu-back, .reply-bar, .msg.flash, .gm.flash { animation: none; }

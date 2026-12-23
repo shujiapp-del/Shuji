@@ -788,6 +788,47 @@ export async function groupChatView(root, id) {
     pinBtn.classList.toggle('has-pins', n > 0);
     pinCountEl.textContent = n > 0 ? String(n) : '';
   };
+  // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje" en el chat 1 a 1 y en el
+  // grupo: "que la gente pueda ver que escribieron" sin abrir la lista) — el más reciente fijado del
+  // canal actual, siempre visible debajo de la cabecera. Por canal, como el propio fijado de grupo.
+  let pins = [];
+  const pinBanner = h('div', { class: 'pin-banner', hidden: true });
+  const pinPreviewEl = (m) => stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions);
+  function paintPinBanner() {
+    const top = pins[0];
+    pinBanner.hidden = !top;
+    if (!top) { pinBanner.replaceChildren(); return; }
+    pinBanner.replaceChildren(
+      h('button', { class: 'pin-banner-body', type: 'button', onClick: () => jumpTo(top.id) },
+        icon('pin', 16),
+        h('div', { class: 't' }, h('b', null, top.sender.name), h('span', null, pinPreviewEl(top))),
+        pins.length > 1 && h('span', { class: 'n' }, `+${pins.length - 1}`),
+      ),
+      myPerms.has('messages') && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar de fijados', onClick: async () => {
+        try {
+          await api('DELETE', `/api/groups/${id}/messages/${top.id}/pin`);
+          const own = messages.find((x) => x.id === top.id);
+          if (own) { own.pinned = false; paint(); }
+          pins = pins.filter((p) => p.id !== top.id);
+          const ch = channels.find((c) => c.id === currentChannel);
+          if (ch) ch.pinCount = pins.length;
+          paintPinBanner();
+          paintPinBtn();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      } }, icon('close', 16)),
+    );
+  }
+  async function loadPins() {
+    try {
+      const d = await api('GET', `/api/groups/${id}/channels/${currentChannel}/pins`);
+      pins = d.pins;
+    } catch {
+      pins = [];
+    }
+    paintPinBanner();
+  }
   // 23-dic: indicador de "escribiendo…" para canales de grupo — el chat 1 a 1 ya lo tenía, los grupos
   // nunca lo tuvieron ("faltan cosas"). Por canal (no por todo el grupo), con varias personas a la vez.
   const typingByChannel = new Map(); // id de canal -> Map(username -> {name, timer})
@@ -936,6 +977,8 @@ export async function groupChatView(root, id) {
   async function switchChannel(cid) {
     if (cid === currentChannel) return;
     currentChannel = cid;
+    pins = [];
+    paintPinBanner();
     unreadChans.delete(cid);
     paintChans();
     const ch = channels.find((c) => c.id === cid);
@@ -958,6 +1001,7 @@ export async function groupChatView(root, id) {
       seenLen = null;
       firstPaint = true;
       paint('bottom');
+      loadPins();
     } catch (err) {
       toast(err.message, true);
     }
@@ -1383,17 +1427,16 @@ export async function groupChatView(root, id) {
           await api('DELETE', `/api/groups/${id}/messages/${m.id}/pin`);
           const own = messages.find((x) => x.id === m.id);
           if (own) { own.pinned = false; paint(); }
-          load();
+          const ch = channels.find((c) => c.id === currentChannel);
+          if (ch) ch.pinCount = Math.max(0, (ch.pinCount ?? 1) - 1);
+          paintPinBtn();
+          await load();
         } catch (err) { toast(err.message, true); }
       } }, icon('close', 16)));
     async function load() {
       listEl.replaceChildren(h('p', { class: 'hint' }, 'Cargando…'));
-      try {
-        const { pins } = await api('GET', `/api/groups/${id}/channels/${currentChannel}/pins`);
-        listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este canal.')]));
-      } catch (err) {
-        listEl.replaceChildren(h('p', { class: 'error' }, err.message));
-      }
+      await loadPins();
+      listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este canal.')]));
     }
     load();
   }
@@ -1472,7 +1515,7 @@ export async function groupChatView(root, id) {
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
-      h('div', { class: 'gm-main' }, voicePanel, list, replyBar, composer),
+      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, replyBar, composer),
     ),
   );
 
@@ -1660,6 +1703,7 @@ export async function groupChatView(root, id) {
             await api(m.pinned ? 'DELETE' : 'POST', `/api/groups/${id}/messages/${m.id}/pin`);
             m.pinned = !m.pinned;
             paint();
+            loadPins();
             toast(m.pinned ? 'Mensaje fijado' : 'Mensaje desfijado');
           } catch (err) {
             toast(err.message, true);
@@ -2140,6 +2184,7 @@ export async function groupChatView(root, id) {
         const m = messages.find((x) => x.id === ev.messageId);
         if (m) { m.pinned = ev.event === 'pin'; paint(); }
         reloadGroup(); // refresca el número de fijados por canal
+        if (ev.channel === currentChannel) loadPins();
         return;
       }
       if (ev.event === 'threadcreate') {
@@ -2215,6 +2260,7 @@ export async function groupChatView(root, id) {
   paint();
   markRead();
   loadBg();
+  loadPins();
   if (matchMedia('(pointer: fine)').matches) input.focus();
   return () => {
     document.removeEventListener('visibilitychange', onVisible);

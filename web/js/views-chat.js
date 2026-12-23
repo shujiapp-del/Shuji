@@ -201,6 +201,44 @@ export async function chatView(root, username) {
   getDecor().then((d) => { stickers = d.stickers; paint(); }).catch(() => {});
   const composerEl = h('div', { class: 'composer dm' });
   const replyBar = h('div', { class: 'reply-bar', hidden: true });
+  // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje": "que la gente pueda ver
+  // que escribieron" sin tener que abrir la lista) — el más reciente fijado, siempre visible debajo
+  // de la cabecera, como en Telegram/WhatsApp. Tocarla va al mensaje; un aparte quita el fijado.
+  let pins = [];
+  const pinBanner = h('div', { class: 'pin-banner', hidden: true });
+  function paintPinBanner() {
+    const top = pins[0];
+    pinBanner.hidden = !top;
+    if (!top) { pinBanner.replaceChildren(); return; }
+    pinBanner.replaceChildren(
+      h('button', { class: 'pin-banner-body', type: 'button', onClick: () => jumpTo(top.id) },
+        icon('pin', 16),
+        h('div', { class: 't' }, h('b', null, top.mine ? 'Tú' : other.name), h('span', null, previewOf(top.body))),
+        pins.length > 1 && h('span', { class: 'n' }, `+${pins.length - 1}`),
+      ),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar de fijados', onClick: async () => {
+        try {
+          await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${top.id}/pin`);
+          const own = messages.find((x) => x.id === top.id);
+          if (own) own.pinned = false;
+          pins = pins.filter((p) => p.id !== top.id);
+          paintPinBanner();
+          paint();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      } }, icon('close', 16)),
+    );
+  }
+  async function loadPins() {
+    try {
+      const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/pins`);
+      pins = d.pins;
+    } catch {
+      pins = [];
+    }
+    paintPinBanner();
+  }
   const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
   wireHoldToRecord(micBtn);
   function paintComposer() {
@@ -217,6 +255,7 @@ export async function chatView(root, username) {
   root.append(
     bgSlot,
     h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, pinBtn, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
+    pinBanner,
     list,
     replyBar,
     composerEl,
@@ -418,6 +457,7 @@ export async function chatView(root, username) {
           await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
           const own = messages.find((x) => x.id === m.id);
           if (own) { own.pinned = false; paint(); }
+          await loadPins();
         } catch (err) {
           toast(err.message, true);
         }
@@ -433,12 +473,8 @@ export async function chatView(root, username) {
     );
     root.append(wrap);
     document.addEventListener('keydown', onKey);
-    try {
-      const { pins } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/pins`);
-      listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este chat.')]));
-    } catch (err) {
-      listEl.replaceChildren(h('p', { class: 'hint' }, err.message));
-    }
+    await loadPins();
+    listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este chat.')]));
   }
 
   function jumpTo(id) {
@@ -513,6 +549,7 @@ export async function chatView(root, username) {
         await api(m.pinned ? 'DELETE' : 'POST', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
         m.pinned = !m.pinned;
         paint();
+        loadPins();
         toast(m.pinned ? 'Mensaje fijado' : 'Mensaje desfijado');
       } catch (err) {
         toast(err.message, true);
@@ -1015,6 +1052,7 @@ export async function chatView(root, username) {
       if (ev.by !== other.username) return;
       const m = messages.find((x) => x.id === ev.id);
       if (m) { m.pinned = ev.pinned; paint(); }
+      loadPins();
     }),
     bus.on('reconnected', async () => {
       const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages`).catch(() => null);
@@ -1035,6 +1073,7 @@ export async function chatView(root, username) {
   paintLink();
   loadPet();
   loadBg();
+  loadPins();
   paint();
   markRead();
   if (matchMedia('(pointer: fine)').matches) input.focus();
