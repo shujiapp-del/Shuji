@@ -444,7 +444,10 @@ export async function groupsView(root) {
       return;
     }
     for (const g of store.groups) {
-      const last = g.last ? `${g.last.mine ? 'Tú' : g.last.who}: ${g.last.body}` : 'Aún no hay mensajes';
+      // 23-dic: mismo hueco que ya se cerró en la lista de chats 1 a 1 — el último mensaje de un
+      // grupo nunca pasaba por previewBody(), así que un sticker/encuesta/reto/historia/nota de
+      // voz se veía aquí como su texto crudo («:poll:3:») en vez de un resumen legible.
+      const last = g.last ? `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}` : 'Aún no hay mensajes';
       list.append(
         h(
           'a',

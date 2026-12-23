@@ -131,8 +131,11 @@ function toneFor(name) {
   return TONES[n % TONES.length];
 }
 
-/** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker». */
-export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : body);
+/** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker».
+ *  23-dic: se añaden historia compartida y nota de voz — faltaban, igual que le pasó antes al
+ *  reto de 3 en raya, mostraban su texto crudo («:story:4:», «:voice:abc123...:15:») en la lista
+ *  de chats aunque dentro del propio chat ya se pintaran como tarjeta. */
+export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : /^:story:\d{1,9}:$/.test(body ?? '') ? '✨ Historia' : /^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(body ?? '') ? '🎤 Nota de voz' : body);
 
 const SILHOUETTE = '<svg class="ghost" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17"/><path d="M16 100c0-22 15-35 34-35s34 13 34 35z"/></svg>';
 
