@@ -6,9 +6,12 @@
 // hueco de 1-2 minutos, con racha por JUGAR (fallar no la rompe). Feedback directo de la persona
 // que forzó la reescritura del banco de preguntas: *"tienen que ser retos divertidos no unos
 // aburridos raros... sino para que serviria"* — si no engancha, no sirve de nada que exista.
-import { api, bus } from './core.js';
-import { h, icon, toast } from './dom.js';
-import { openSheet } from './views-groups.js';
+import { api, bus, store } from './core.js';
+import { avatar, groupIcon, h, icon, toast } from './dom.js';
+import { openSheet, sendToGroupChannel } from './views-groups.js';
+
+const enc = encodeURIComponent;
+const plural = (n, s, p) => (n === 1 ? s : p);
 
 /** Icono con racha en la cabecera de Inicio: un punto si el reto de hoy sigue sin jugarse. */
 export function dailyBadge(root) {
@@ -102,6 +105,7 @@ export function openDailyChallenge(root, onDone) {
             h('span', null, `${i + 1}. ${r.options[r.correctIndex]}`),
           )))]
           : [h('p', { class: 'daily-again' }, 'Ya jugaste el reto de hoy — vuelve mañana para seguir la racha.')]),
+        h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openShareResult(root, d); } }, icon('share', 18), 'Compartir resultado'),
         h('button', { class: 'btn primary block', type: 'button', onClick: close }, 'Listo')),
     );
   }
@@ -111,4 +115,40 @@ export function openDailyChallenge(root, onDone) {
     if (d.played) return paintResult(d.result);
     paintIntro(d.streak);
   }).catch((err) => { toast(err.message, true); close(); });
+}
+
+/** Compartir el resultado a un chat o grupo, como un mensaje de texto normal — mismo espíritu que
+ *  el emoji-grid de Wordle: una tira de ✅/❌ (cuando hay repaso) o solo el marcador, más la racha.
+ *  Es texto plano porque lo interesante aquí es presumir el resultado del día, no abrir el reto de
+ *  la otra persona desde dentro del mensaje (eso ya lo hace el punto de la cabecera, para todos). */
+function openShareResult(root, d) {
+  const grid = d.review ? d.review.map((r) => (r.correct ? '✅' : '❌')).join('') : null;
+  const text = [
+    `🔥 Reto del día: ${d.correct}/${d.total}${grid ? `\n${grid}` : ''}`,
+    `Racha: ${d.streak} ${plural(d.streak, 'día', 'días')}`,
+  ].join('\n');
+  const sendChip = (send) => {
+    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        if (await send()) btn.textContent = 'Enviado'; else btn.disabled = false;
+      } catch (e) { toast(e.message, true); btn.disabled = false; }
+    });
+    return btn;
+  };
+  const row = (lead, name, sub, trailing) => h('div', { class: 'row', style: { cursor: 'default' } },
+    lead, h('div', { class: 'body' }, h('div', { class: 'name' }, name), h('div', { class: 'sub' }, sub)), trailing);
+  const chatRows = store.chats.slice(0, 30).map((c) => row(
+    avatar(c.user, { size: 44 }), c.user.name, `@${c.user.username}`,
+    sendChip(async () => {
+      await api('POST', `/api/chats/${enc(c.user.username)}/messages`, { body: text });
+      return true;
+    })));
+  const groupRows = store.groups.slice(0, 30).map((g) => row(
+    groupIcon(g, 44), g.name, `${g.members} ${plural(g.members, 'miembro', 'miembros')}`,
+    sendChip(() => sendToGroupChannel(root, g, text))));
+  const allRows = [...chatRows, ...groupRows];
+  openSheet(root, 'Compartir resultado', h('div', { class: 'stack' },
+    allRows.length ? h('div', { class: 'list share-list' }, ...allRows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos para compartirlo.')));
 }
