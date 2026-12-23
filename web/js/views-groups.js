@@ -3,7 +3,7 @@ import { api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './c
 import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
-import { SHARE_RE, sharedPostEl } from './views-feed.js';
+import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
@@ -1709,10 +1709,23 @@ export async function groupChatView(root, id) {
             toast(err.message, true);
           }
         };
+        // Reenviar un mensaje (23-dic, "conectar lo que existe"): mismo alcance que "Copiar" — solo
+        // texto de verdad — y la misma hoja "Enviar a…" ya probada para compartir una publicación.
+        const openForward = () => {
+          const chatRows = store.chats.map((c) => personRow(
+            avatar(c.user, { size: 44 }), c.user.name, `@${c.user.username}`,
+            sendChip(async () => { await api('POST', `/api/chats/${encodeURIComponent(c.user.username)}/messages`, { body: m.body }); return true; })));
+          const groupRows = store.groups.map((g) => personRow(
+            groupIcon(g, 44), g.name, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`,
+            sendChip(() => sendToGroupChannel(root, g, m.body))));
+          const rows = [...chatRows, ...groupRows];
+          openSheet(root, 'Reenviar a…', h('div', { class: 'stack' }, rows.length ? h('div', { class: 'list share-list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos.')));
+        };
         const openActions = () => {
           const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openGroupReactPicker(m); } }, icon('smile', 18), 'Reaccionar')];
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
           if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
+          if (isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 18), 'Reenviar'));
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
           if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo

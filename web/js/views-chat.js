@@ -2,14 +2,17 @@
 import { api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
 import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
-import { SHARE_RE, sharedPostEl } from './views-feed.js';
+import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
+// Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
+// (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
+import { openSheet, sendToGroupChannel } from './views-groups.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
-import { avatar, businessMark, dayLabel, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast } from './dom.js';
+import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast } from './dom.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -324,6 +327,21 @@ export async function chatView(root, username) {
   const isPlainText = (m) => !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !TTT_RE.test(m.body);
   const canAct = (m) => typeof m.id === 'number' && !m.pending && !m.failed;
 
+  // Reenviar un mensaje (23-dic, "conectar lo que existe"): mismo alcance ya fijado para "Copiar"
+  // (solo texto de verdad — nunca el token crudo de un sticker/encuesta/nota de voz/reto/publicación
+  // u historia compartida, cuyo acceso depende de quién era el destinatario original) — reutiliza la
+  // misma hoja "Enviar a…" y el mismo patrón fila+botón ya probados para compartir una publicación.
+  function openForward(m) {
+    const chatRows = store.chats.map((c) => personRow(
+      avatar(c.user, { size: 44 }), c.user.name, `@${c.user.username}`,
+      sendChip(async () => { await api('POST', `/api/chats/${encodeURIComponent(c.user.username)}/messages`, { body: m.body }); return true; })));
+    const groupRows = store.groups.map((g) => personRow(
+      groupIcon(g, 44), g.name, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`,
+      sendChip(() => sendToGroupChannel(root, g, m.body))));
+    const rows = [...chatRows, ...groupRows];
+    openSheet(root, 'Reenviar a…', h('div', { class: 'stack' }, rows.length ? h('div', { class: 'list share-list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos.')));
+  }
+
   function startReply(m) {
     if (blocked || !canAct(m)) return;
     replyingTo = m;
@@ -570,6 +588,7 @@ export async function chatView(root, username) {
         !blocked && item('Responder', 'reply', () => startReply(m)),
         !blocked && item(m.pinned ? 'Quitar de fijados' : 'Fijar mensaje', m.pinned ? 'close' : 'pin', togglePin),
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
+        isPlainText(m) && item('Reenviar', 'share', () => openForward(m)),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
       ),
     );

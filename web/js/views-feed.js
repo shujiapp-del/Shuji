@@ -40,7 +40,9 @@ function emptyArt() {
 }
 
 /** Fila de lista con avatar/icono, nombre, línea secundaria y un elemento a la derecha (no navegable). */
-function personRow(lead, name, sub, trailing) {
+// Exportados (23-dic) para reusar la misma fila "persona/grupo + botón Enviar" al reenviar un
+// mensaje de chat a otro chat/grupo — antes solo vivían aquí, pensados para compartir publicaciones.
+export function personRow(lead, name, sub, trailing) {
   return h('div', { class: 'row', style: { cursor: 'default' } }, lead, h('div', { class: 'body' }, h('div', { class: 'name' }, name), h('div', { class: 'sub' }, sub)), trailing);
 }
 
@@ -98,7 +100,7 @@ function actionSheet(root, title, actions) {
 
 // ---------- compartir ----------
 /** Botón «Enviar» de la hoja de compartir: `send` devuelve true si se envió (false = se canceló). */
-function sendChip(send) {
+export function sendChip(send) {
   const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
   btn.addEventListener('click', async () => {
     btn.disabled = true;
