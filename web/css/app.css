@@ -109,8 +109,14 @@
      propio y dejaba ver el fondo de `body`, que sigue el tema CLARO/OSCURO global (blanco
      con tema claro) — ahí el texto de los mensajes de sistema ("X creó el grupo"), pensado
      para un fondo oscuro, quedaba casi invisible. En tema oscuro pasaba desapercibido
-     porque el blanco de `body` por casualidad no se daba (coincidía con lo oscuro). */
+     porque el blanco de `body` por casualidad no se daba (coincidía con lo oscuro).
+     Por la misma razón hace falta fijar `color` aquí también: el `color` que hereda un
+     texto sin su propio `color` (como `.profile-head .name`, compartido con el perfil
+     normal) es el YA CALCULADO en `body` con el tema global — no se "recalcula" solo
+     porque `--text` cambie más abajo en el árbol — así que con tema claro el título de
+     un grupo salía casi negro sobre su propio fondo oscuro. */
   background: var(--bg);
+  color: var(--text);
 }
 
 @font-face { font-family: 'Poppins'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Regular.woff') format('woff'); }
@@ -2420,7 +2426,12 @@ button.conn:hover { background: var(--surface-2); }
   .chanside.open { transform: translateX(0); }
   .chanside-close { display: flex; }
   .chantoggle { display: flex; }
-  .gm-backdrop { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .22s ease; }
+  /* 23-dic: `.gm-backdrop{display:none}` de la regla base (fuera de esta media query) nunca se
+     deshacía aquí — solo se tocaban opacity/position — así que el fondo oscuro que debía atenuar
+     los mensajes al abrir el panel de canales en móvil jamás llegaba a pintarse, por mucho que
+     `.show` cambiara su opacidad de 0 a 1 (0 de algo invisible sigue siendo invisible). El panel
+     se abría "flotando" sobre los mensajes sin ningún oscurecido detrás. */
+  .gm-backdrop { display: block; position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, .5); opacity: 0; pointer-events: none; transition: opacity .22s ease; }
   .gm-backdrop.show { opacity: 1; pointer-events: auto; }
 }
 @media (min-width: 720px) { .chanside { width: 204px; flex: none; } }
@@ -2831,6 +2842,15 @@ a.soc:hover span { color: var(--text); }
 :root[data-theme="light"] .gm-tag.owner { color: color-mix(in srgb, #FFD166 48%, #000); background: color-mix(in srgb, #FFD166 26%, transparent); border-color: color-mix(in srgb, #FFD166 70%, transparent); }
 :root[data-theme="light"] .gm-tag.admin { color: color-mix(in srgb, #FF7A5C 62%, #000); }
 :root[data-theme="light"] .gm-tag.custom { color: color-mix(in srgb, var(--c) 58%, #000); }
+/* 23-dic: el mismo fallo que ya se había corregido para .grole/.gaward (ver nota de abajo, 19-dic)
+   se repetía aquí sin corregir: estas tres reglas oscurecen el color para que se lea sobre un
+   fondo BLANCO, pero el chat de un grupo (`.group-view`) es siempre oscuro — así que la etiqueta
+   de rol ("Creador"/"Admin") quedaba casi invisible dentro del propio grupo en cuanto se ponía el
+   tema claro. Se deshace el oscurecido solo ahí, igual que ya se hacía con .grole/.gaward. */
+:root[data-theme="light"] .group-view .rc, :root[data-theme="light"] .group-view .gm .gm-head b.rc { color: var(--rc); }
+:root[data-theme="light"] .group-view .gm-tag.owner { color: #FFD166; }
+:root[data-theme="light"] .group-view .gm-tag.admin { color: #FF7A5C; }
+:root[data-theme="light"] .group-view .gm-tag.custom { color: var(--c); }
 .gm-head { column-gap: 6px; }
 .gm-head b { letter-spacing: -0.01em; }
 .gm-head .lvl.mini { height: auto; margin-left: 0; padding: 0; background: none; color: var(--muted); font-size: 11.5px; font-weight: 600; }
