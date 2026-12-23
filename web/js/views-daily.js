@@ -36,11 +36,11 @@ export function openDailyChallenge(root, onDone) {
   function paintIntro(streak) {
     body.replaceChildren(
       h('div', { class: 'daily-intro' },
-        h('div', { class: 'daily-flame' }, icon('flame', 40)),
+        h('div', { class: 'daily-badge' }, icon('flame', 34)),
         streak > 0
           ? h('p', { class: 'daily-streak' }, `Llevas ${streak} ${streak === 1 ? 'día' : 'días'} seguidos`)
           : h('p', { class: 'daily-streak' }, 'Empieza tu racha hoy'),
-        h('p', null, '5 datos curiosos y un poco locos, los mismos para todo el mundo hoy. Nada de examen: jugar cuenta, aciertes o no.'),
+        h('p', { class: 'daily-sub' }, '5 datos curiosos y un poco locos, los mismos para todo el mundo hoy. Nada de examen: jugar cuenta, aciertes o no.'),
         h('button', { class: 'btn primary block', type: 'button', onClick: start }, 'Vamos')),
     );
   }
@@ -51,14 +51,17 @@ export function openDailyChallenge(root, onDone) {
     paintQuestion();
   }
 
+  const LETTERS = ['A', 'B', 'C', 'D'];
+
   function paintQuestion() {
     const q = questions[step];
     body.replaceChildren(
       h('div', { class: 'daily-q' },
+        h('div', { class: 'daily-progress' }, ...questions.map((_, i) => h('span', { class: i < step ? 'done' : i === step ? 'current' : '' }))),
         h('p', { class: 'daily-count' }, `Pregunta ${step + 1} de ${questions.length}`),
         h('h3', null, q.q),
         h('div', { class: 'daily-opts', role: 'group', 'aria-label': q.q },
-          ...q.options.map((opt, i) => h('button', { class: 'daily-opt', type: 'button', onClick: () => choose(i) }, opt))),
+          ...q.options.map((opt, i) => h('button', { class: 'daily-opt', type: 'button', onClick: () => choose(i) }, h('span', { class: 'daily-opt-let' }, LETTERS[i]), h('span', { class: 'daily-opt-txt' }, opt)))),
       ),
     );
   }
@@ -95,15 +98,23 @@ export function openDailyChallenge(root, onDone) {
   function paintResult(d) {
     body.replaceChildren(
       h('div', { class: 'daily-result' },
-        h('div', { class: 'daily-flame' }, icon('flame', 40)),
+        h('div', { class: 'daily-badge' }, icon('flame', 34)),
         h('p', { class: 'daily-score' }, scoreLine(d.correct, d.total)),
         h('p', { class: 'daily-streak' }, `Racha: ${d.streak} ${d.streak === 1 ? 'día' : 'días'}`),
         ...(d.review
-          ? [h('div', { class: 'daily-review' }, ...d.review.map((r, i) => h(
-            'div', { class: `daily-rev${r.correct ? ' ok' : ' bad'}` },
-            icon(r.correct ? 'check' : 'close', 16),
-            h('span', null, `${i + 1}. ${r.options[r.correctIndex]}`),
-          )))]
+          ? [h('div', { class: 'daily-divider' }),
+            h('div', { class: 'daily-review' }, ...d.review.map((r, i) => h(
+              'div', { class: `daily-rev${r.correct ? ' ok' : ' bad'}` },
+              h('div', { class: 'daily-rev-ic' }, icon(r.correct ? 'check' : 'close', 14)),
+              h('div', { class: 'daily-rev-body' },
+                h('p', { class: 'daily-rev-q' }, `${i + 1}. ${r.q}`),
+                r.correct
+                  ? h('p', { class: 'daily-rev-a ok' }, r.options[r.correctIndex])
+                  : h('p', { class: 'daily-rev-a' },
+                    r.chosenIndex >= 0 ? h('span', { class: 'bad' }, `Tu respuesta: ${r.options[r.chosenIndex]}`) : h('span', { class: 'bad' }, 'No respondiste'),
+                    h('br'),
+                    h('span', { class: 'ok' }, `Correcta: ${r.options[r.correctIndex]}`))),
+            )))]
           : [h('p', { class: 'daily-again' }, 'Ya jugaste el reto de hoy — vuelve mañana para seguir la racha.')]),
         h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openShareResult(root, d); } }, icon('share', 18), 'Compartir resultado'),
         h('button', { class: 'btn primary block', type: 'button', onClick: close }, 'Listo')),
