@@ -372,6 +372,9 @@ export function createGroupsSchema(db: Database) {
   const chcols = (db.query("PRAGMA table_info(group_channels)").all() as Row[]).map((c) => c.name);
   if (chcols.length && !chcols.includes("category_id")) db.exec("ALTER TABLE group_channels ADD COLUMN category_id INTEGER REFERENCES group_categories(id) ON DELETE SET NULL");
   if (gmcols.length && !gmcols.includes("thread_id")) db.exec("ALTER TABLE group_messages ADD COLUMN thread_id INTEGER REFERENCES group_threads(id) ON DELETE CASCADE");
+  // 23-dic: "responder a un mensaje" (citarlo), como en el chat 1 a 1 — nunca había llegado a los
+  // grupos (solo existía el hilo, un mecanismo más pesado para una sub-conversación sostenida).
+  if (gmcols.length && !gmcols.includes("reply_to")) db.exec("ALTER TABLE group_messages ADD COLUMN reply_to INTEGER");
   if (chcols.length && !chcols.includes("kind")) db.exec("ALTER TABLE group_channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
   // Salas de "estudiar juntos": un canal de voz con el modo de estudio encendido lleva un temporizador
   // compartido (enfoque/descanso) que cualquiera conectada puede ver y controlar.
@@ -742,6 +745,14 @@ export function registerGroups(c: GroupsContext) {
     const u = userById(m.sender)!;
     const rc = roleColors.get(u.id);
     const mentions = m.kind === "text" ? extractMentions(m.group_id, m.body) : [];
+    // "Responder a un mensaje" (23-dic): a diferencia del chat 1 a 1 (solo dos personas, "mine" ya
+    // dice quién es), en un grupo hace falta además el NOMBRE de quien escribió el citado.
+    let replyTo: { id: number; mine: boolean; senderName: string; body: string } | { id: number; gone: true } | null = null;
+    if (m.reply_to != null) {
+      const p = db.query("SELECT id, sender, body FROM group_messages WHERE id = ? AND group_id = ?").get(m.reply_to, m.group_id) as Row | null;
+      const pu = p ? userById(p.sender as number) : null;
+      replyTo = p && pu ? { id: p.id as number, mine: p.sender === me.id, senderName: p.sender === me.id ? "Tú" : pu.name, body: p.body as string } : { id: m.reply_to as number, gone: true };
+    }
     return {
       id: m.id,
       kind: m.kind,
@@ -753,6 +764,7 @@ export function registerGroups(c: GroupsContext) {
       mentions: mentions.map((x) => x.username),
       mentionsMe: mentions.some((x) => x.id === me.id),
       thread: m.thread_id ? null : threadInfoOf(m.id),
+      replyTo,
       reactions: groupReactionsOf(m.id as number, me.id),
       sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
     };
@@ -1232,8 +1244,16 @@ export function registerGroups(c: GroupsContext) {
    *  vivo (la ruta de abajo) como por el barrido de mensajes programados en grupo (ver
    *  sendScheduledGroupMessage y scheduledMessagesSweep en server/app.ts) — para no duplicar nada
    *  entre los dos caminos, el mismo motivo por el que ya se reutilizó "a/b a 0" en las notas de voz. */
-  function postChannelMessage(g: Row, me: Row, cid: number, msg: string) {
-    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msg, cid, Date.now());
+  /** «replyTo» llega del cliente: un id de mensaje o nada (mismo helper que el chat 1 a 1). */
+  const replyIdOf = (v: unknown): number | null => {
+    if (v == null || v === "") return null;
+    const n = Number(v);
+    if (!Number.isInteger(n) || n <= 0) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    return n;
+  };
+
+  function postChannelMessage(g: Row, me: Row, cid: number, msg: string, replyTo: number | null = null) {
+    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, reply_to, created_at) VALUES (?, ?, 'text', ?, ?, ?, ?)").run(g.id, me.id, msg, cid, replyTo, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
@@ -1266,7 +1286,9 @@ export function registerGroups(c: GroupsContext) {
     if (!ch0) throw new HttpError(404, "Ese canal no existe");
     if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
     c.checkSticker(msg, me);
-    const row = postChannelMessage(g, me, cid, msg);
+    const replyTo = replyIdOf(b.replyTo);
+    if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, cid)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    const row = postChannelMessage(g, me, cid, msg, replyTo);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 

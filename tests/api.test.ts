@@ -4272,6 +4272,43 @@ describe("mensajes programados en un canal de grupo (23-dic: mismo mecanismo ya 
   });
 });
 
+describe("responder a un mensaje en un canal de grupo (23-dic: faltaba, solo existía el hilo)", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("se cita el mensaje con quién lo escribió; un id ajeno a ese canal se rechaza; si se borra luego, queda 'gone'", async () => {
+    const a = await register("greply.a");
+    const b = await register("greply.b");
+    const g = await mk(a, "Charla");
+    await join(b, g.code);
+    const cid = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0].id;
+    const first = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "hola a todos", channel: cid })).body.message;
+
+    // b responde al mensaje de a
+    const r = await b.call("POST", `/api/groups/${g.id}/messages`, { body: "hola!", channel: cid, replyTo: first.id });
+    expect(r.status).toBe(201);
+    expect(r.body.message.replyTo).toMatchObject({ id: first.id, mine: false, senderName: "greply.a", body: "hola a todos" });
+    // visto por a (dueño del mensaje citado): mine=true y el nombre es "Tú"
+    const viewA = (await a.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`)).body.messages.at(-1);
+    expect(viewA.replyTo).toMatchObject({ id: first.id, mine: true, senderName: "Tú", body: "hola a todos" });
+    // visto por un tercero: mine=false y el nombre real de a
+    const c2 = await register("greply.c");
+    await join(c2, g.code);
+    const viewC = (await c2.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`)).body.messages.find((m: any) => m.id === r.body.message.id);
+    expect(viewC.replyTo).toMatchObject({ id: first.id, mine: false, body: "hola a todos" });
+
+    // un id de otro canal (o inexistente) se rechaza con 400
+    const ch2 = (await a.call("POST", `/api/groups/${g.id}/channels`, { name: "otro" })).body.channels[1];
+    expect((await a.call("POST", `/api/groups/${g.id}/messages`, { body: "x", channel: ch2.id, replyTo: first.id })).status).toBe(400);
+    expect((await a.call("POST", `/api/groups/${g.id}/messages`, { body: "x", channel: cid, replyTo: 999999 })).status).toBe(400);
+
+    // si el mensaje citado se borra después, queda marcado como "gone" para quien ya lo había citado
+    await a.call("DELETE", `/api/groups/${g.id}/messages/${first.id}`);
+    const viewAfterDelete = (await b.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`)).body.messages.find((m: any) => m.id === r.body.message.id);
+    expect(viewAfterDelete.replyTo).toMatchObject({ id: first.id, gone: true });
+  });
+});
+
 describe("reaccionar a un mensaje de grupo (23-dic: quick taps + cualquier sticker, no solo 6 fijos)", () => {
   const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
   const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
