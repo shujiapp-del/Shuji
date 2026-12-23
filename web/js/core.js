@@ -268,6 +268,13 @@ function handle(ev) {
     bus.emit('call', ev);
   } else if (ev.t === 'callsignal') {
     bus.emit('callsignal', ev);
+  } else if (ev.t === 'game') {
+    // 23-dic: encontrado al construir "fijar mensaje" — este evento ya se mandaba desde el servidor
+    // (una jugada de 3 en raya) pero nunca tenía su propio caso aquí, así que la jugada de la otra
+    // persona nunca llegaba en vivo a la pantalla (solo se veía al recargar o reabrir el chat).
+    bus.emit('game', ev);
+  } else if (ev.t === 'msgpin') {
+    bus.emit('msgpin', ev);
   }
 }
 

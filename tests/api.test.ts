@@ -496,6 +496,44 @@ describe("chat: responder y reaccionar a mensajes", () => {
   });
 });
 
+// 23-dic: el grupo ya podía fijar un mensaje de un canal (group_pins) desde hace tiempo; el chat 1 a 1
+// nunca tuvo esto — ver plan-y-pendientes.md / aprendizajes-y-errores.md.
+describe("fijar un mensaje en el chat 1 a 1 (23-dic: el grupo ya podía, el 1 a 1 no)", () => {
+  test("cualquiera de las dos personas puede fijar y quitar; se ve en la lista y en el mensaje", async () => {
+    const a = await register("dmpin.a");
+    const b = await register("dmpin.b");
+    const c = await register("dmpin.c");
+    const m1 = (await a.call("POST", "/api/chats/dmpin.b/messages", { body: "primero" })).body.message;
+    const m2 = (await b.call("POST", "/api/chats/dmpin.a/messages", { body: "segundo" })).body.message;
+    expect(m1.pinned).toBe(false);
+    // quien recibe (no solo quien escribió) también puede fijar
+    expect((await b.call("POST", `/api/chats/dmpin.a/messages/${m1.id}/pin`)).status).toBe(200);
+    expect((await a.call("POST", `/api/chats/dmpin.b/messages/${m2.id}/pin`)).status).toBe(200);
+    // fijar dos veces no duplica ni falla
+    expect((await a.call("POST", `/api/chats/dmpin.b/messages/${m1.id}/pin`)).body).toMatchObject({ ok: true, pinned: true });
+    const list = await a.call("GET", "/api/chats/dmpin.b/pins");
+    expect(list.body.pins.map((p: any) => p.id).sort()).toEqual([m1.id, m2.id].sort());
+    const msgs = (await a.call("GET", "/api/chats/dmpin.b/messages")).body.messages;
+    expect(msgs.find((x: any) => x.id === m1.id).pinned).toBe(true);
+    // una tercera persona no puede fijar un mensaje que no es de su conversación
+    expect((await c.call("POST", `/api/chats/dmpin.a/messages/${m1.id}/pin`)).status).toBe(404);
+    // quitar
+    expect((await b.call("DELETE", `/api/chats/dmpin.a/messages/${m1.id}/pin`)).body).toMatchObject({ ok: true, pinned: false });
+    const list2 = await a.call("GET", "/api/chats/dmpin.b/pins");
+    expect(list2.body.pins.map((p: any) => p.id)).toEqual([m2.id]);
+  });
+
+  test("respeta el límite máximo de fijados por conversación", async () => {
+    const a = await register("pinmax.a");
+    const b = await register("pinmax.b");
+    const ids: number[] = [];
+    for (let i = 0; i < 10; i++) ids.push((await a.call("POST", "/api/chats/pinmax.b/messages", { body: `m${i}` })).body.message.id);
+    for (const id of ids) expect((await a.call("POST", `/api/chats/pinmax.b/messages/${id}/pin`)).status).toBe(200);
+    const extra = (await a.call("POST", "/api/chats/pinmax.b/messages", { body: "de más" })).body.message;
+    expect((await a.call("POST", `/api/chats/pinmax.b/messages/${extra.id}/pin`)).status).toBe(400);
+  });
+});
+
 // 23-dic: primer paso hacia el objetivo "jugar DE VERDAD dentro del chat con un amigo" (ver
 // plan-y-pendientes.md, "Objetivos") — un 3 en raya en vivo, sin salir de la app, que apunta a un
 // mensaje normal (":ttt:id:") igual que compartir una historia.

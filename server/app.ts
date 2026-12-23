@@ -284,6 +284,18 @@ export function openDb(path: string): Database {
     );
     CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages (a, b, id);
     CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (sender, read_at);
+    -- Fijar un mensaje del chat 1 a 1 (23-dic): el grupo ya podía fijar un mensaje de un canal
+    -- (ver group_pins en server/groups.ts) desde hace tiempo, pero el chat 1 a 1 nunca tuvo esto.
+    -- Cualquiera de las dos personas de la conversación puede fijar o quitar (no hay roles en un chat
+    -- 1 a 1, a diferencia de un grupo).
+    CREATE TABLE IF NOT EXISTS message_pins (
+      message_id INTEGER PRIMARY KEY REFERENCES messages(id) ON DELETE CASCADE,
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      pinned_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_message_pins ON message_pins (a, b, created_at);
     -- Reacciones a mensajes del chat 1 a 1 (como WhatsApp): una por persona y mensaje; tocar otra la cambia.
     CREATE TABLE IF NOT EXISTS message_reactions (
       message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
@@ -926,7 +938,13 @@ export function createApp(opts: AppOptions) {
     return out;
   }
 
-  function messageView(m: Row, viewer: Row, other: Row) {
+  const MSG_MAX_PINS = 10;
+  /** Ids de mensajes fijados de esta conversación — mismo patrón que pinnedIdsOf en server/groups.ts. */
+  function pinnedIdsOf(a: number, b: number): Set<number> {
+    return new Set((db.query("SELECT message_id FROM message_pins WHERE a = ? AND b = ?").all(a, b) as Row[]).map((r) => r.message_id as number));
+  }
+
+  function messageView(m: Row, viewer: Row, other: Row, pinnedIds: Set<number> = new Set()) {
     const mine = m.sender === viewer.id;
     let replyTo: { id: number; mine: boolean; body: string } | { id: number; gone: true } | null = null;
     if (m.reply_to != null) {
@@ -935,7 +953,7 @@ export function createApp(opts: AppOptions) {
     }
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
-    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number) };
+    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number) };
   }
 
   /** Lo que ve quien programó un mensaje (solo ella) mientras sigue pendiente de enviarse. */
@@ -1946,7 +1964,8 @@ export function createApp(opts: AppOptions) {
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
     const rows = db.query("SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? ORDER BY id DESC LIMIT ?").all(a, b, before, limit) as Row[];
     rows.reverse();
-    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id) });
+    const pinned = pinnedIdsOf(a, b);
+    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id) });
   });
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
@@ -2023,6 +2042,42 @@ export function createApp(opts: AppOptions) {
     // como WhatsApp: si reaccionan a TU mensaje y no tienes la app abierta, te llega un aviso
     if (added && m.sender === other.id && !online(other.id)) sendPush(other.id, { title: me.name, body: `Reaccionó ${emoji} a tu mensaje`, url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
     return json({ id: m.id, reactions: reactionsOf(m.id as number, me.id as number) });
+  });
+
+  /** Fijar/quitar/listar mensajes fijados del chat 1 a 1 — mismo mecanismo ya probado en los grupos
+   *  (group_pins), con la única diferencia de que aquí no hay roles: las dos personas pueden fijar y
+   *  quitar cualquier mensaje de su propia conversación. */
+  route("POST", "/api/chats/:username/messages/:id/pin", true, ({ params, me }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    if (db.query("SELECT 1 FROM message_pins WHERE message_id = ?").get(m.id)) return json({ ok: true, pinned: true });
+    if (pinnedIdsOf(a, bb).size >= MSG_MAX_PINS) throw new HttpError(400, `Una conversación admite hasta ${MSG_MAX_PINS} mensajes fijados`);
+    db.query("INSERT INTO message_pins (message_id, a, b, pinned_by, created_at) VALUES (?, ?, ?, ?, ?)").run(m.id, a, bb, me.id, Date.now());
+    push(other.id, { t: "msgpin", by: me.username, id: m.id, pinned: true });
+    return json({ ok: true, pinned: true });
+  });
+
+  route("DELETE", "/api/chats/:username/messages/:id/pin", true, ({ params, me }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    db.query("DELETE FROM message_pins WHERE message_id = ?").run(m.id);
+    push(other.id, { t: "msgpin", by: me.username, id: m.id, pinned: false });
+    return json({ ok: true, pinned: false });
+  });
+
+  route("GET", "/api/chats/:username/pins", true, ({ params, me }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const rows = db.query("SELECT m.* FROM message_pins p JOIN messages m ON m.id = p.message_id WHERE p.a = ? AND p.b = ? ORDER BY p.created_at DESC").all(a, bb) as Row[];
+    const pinned = pinnedIdsOf(a, bb);
+    return json({ pins: rows.map((m) => messageView(m, me, other, pinned)) });
   });
 
   /** Programar un mensaje para más tarde: se guarda aparte de "messages" y nadie más que quien lo

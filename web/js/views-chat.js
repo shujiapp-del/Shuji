@@ -152,6 +152,15 @@ export async function chatView(root, username) {
 
   const linkEl = h('div', { class: 'link' });
   const barEl = h('div', { class: 'barwrap' });
+  // Mensajes fijados (23-dic): mismo mecanismo ya probado en los grupos (ver views-groups.js), aquí sin
+  // roles — cualquiera de las dos personas puede fijar o quitar.
+  const pinCountEl = h('span', { class: 'pin-count' });
+  const pinBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mensajes fijados', onClick: () => openPins() }, icon('pin', 19), pinCountEl);
+  const paintPinBtn = () => {
+    const n = messages.filter((m) => m.pinned).length;
+    pinBtn.classList.toggle('has-pins', n > 0);
+    pinCountEl.textContent = n > 0 ? String(n) : '';
+  };
   const paintLink = () => {
     if (!link) return;
     linkEl.replaceChildren(pet && h('button', { class: 'pet-btn', type: 'button', 'aria-label': `Mascota ${pet.name}`, onClick: () => { closePanel?.(); closePanel = openPetPanel(root, other.username, pet, (next) => { pet = next; paintLink(); }, (action) => playAction(linkEl.querySelector('.pet'), action)); } }, petSvg(pet, link.tier, 34)));
@@ -207,7 +216,7 @@ export async function chatView(root, username) {
   root.classList.add('fixed');
   root.append(
     bgSlot,
-    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
+    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, pinBtn, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
     list,
     replyBar,
     composerEl,
@@ -394,6 +403,44 @@ export async function chatView(root, username) {
     }
   }
 
+  async function openPins() {
+    const listEl = h('div', { class: 'pin-list' });
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => e.key === 'Escape' && close();
+    const row = (m) => h('div', { class: 'pin-row' },
+      avatar(m.mine ? store.me : other, { size: 32 }),
+      h('button', { class: 'body', type: 'button', style: { background: 'none', border: '0', 'text-align': 'left', padding: '0', cursor: 'pointer' }, onClick: () => { close(); jumpTo(m.id); } },
+        h('div', { class: 'head' }, h('b', null, m.mine ? 'Tú' : other.name), h('time', null, hour(m.at))),
+        h('div', { class: 'text' }, previewOf(m.body)),
+      ),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar de fijados', onClick: async () => {
+        try {
+          await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
+          const own = messages.find((x) => x.id === m.id);
+          if (own) { own.pinned = false; paint(); }
+        } catch (err) {
+          toast(err.message, true);
+        }
+        close();
+        openPins();
+      } }, icon('close', 16)),
+    );
+    const wrap = h(
+      'div',
+      { class: 'sheet-wrap' },
+      h('div', { class: 'sheet-back', onClick: close }),
+      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mensajes fijados' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Mensajes fijados')), listEl),
+    );
+    root.append(wrap);
+    document.addEventListener('keydown', onKey);
+    try {
+      const { pins } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/pins`);
+      listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este chat.')]));
+    } catch (err) {
+      listEl.replaceChildren(h('p', { class: 'hint' }, err.message));
+    }
+  }
+
   function jumpTo(id) {
     const el = list.querySelector(`.msg[data-id="${id}"]`);
     if (!el) { toast(more ? 'Es un mensaje más antiguo: carga los anteriores para verlo' : 'Ese mensaje ya no está disponible', true); return; }
@@ -461,6 +508,16 @@ export async function chatView(root, username) {
     const onKey = (e) => e.key === 'Escape' && close();
     const myEmoji = (m.reactions ?? []).find((r) => r.mine)?.emoji;
     const item = (label, ic, fn, cls) => h('button', { class: cls ?? null, type: 'button', onClick: () => { close(); fn(); } }, h('span', null, label), icon(ic, 19));
+    const togglePin = async () => {
+      try {
+        await api(m.pinned ? 'DELETE' : 'POST', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
+        m.pinned = !m.pinned;
+        paint();
+        toast(m.pinned ? 'Mensaje fijado' : 'Mensaje desfijado');
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
     const panel = h(
       'div',
       { class: `mmenu ${m.mine ? 'mine' : 'them'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones del mensaje' },
@@ -474,6 +531,7 @@ export async function chatView(root, username) {
         'div',
         { class: 'mmenu-list' },
         !blocked && item('Responder', 'reply', () => startReply(m)),
+        !blocked && item(m.pinned ? 'Quitar de fijados' : 'Fijar mensaje', m.pinned ? 'close' : 'pin', togglePin),
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
       ),
@@ -626,6 +684,7 @@ export async function chatView(root, username) {
         h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : previewOf(m.replyTo.body)),
       ),
       voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
+      m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 12)),
       h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
       total > 0 && h(
         'button',
@@ -650,6 +709,7 @@ export async function chatView(root, username) {
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
   function paint(mode) {
+    paintPinBtn();
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 120;
     const prevHeight = list.scrollHeight;
     list.replaceChildren();
@@ -950,6 +1010,11 @@ export async function chatView(root, username) {
     }),
     bus.on('game', (ev) => {
       if (gameStates.has(ev.id)) loadGame(ev.id); // solo si ya se pintó aquí (evita llamadas de sobra)
+    }),
+    bus.on('msgpin', (ev) => {
+      if (ev.by !== other.username) return;
+      const m = messages.find((x) => x.id === ev.id);
+      if (m) { m.pinned = ev.pinned; paint(); }
     }),
     bus.on('reconnected', async () => {
       const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages`).catch(() => null);
