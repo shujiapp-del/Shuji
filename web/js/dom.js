@@ -35,6 +35,7 @@ export function add(el, children) {
 // Iconos: trazos sencillos. Son constantes del código, nunca datos de personas.
 const ICONS = {
   chat: '<path d="M21 12a8 8 0 0 1-11.6 7.1L3 21l1.9-5.4A8 8 0 1 1 21 12Z"/>',
+  flame: '<path d="M12 3c1 3-3 4-3 7.5a3 3 0 0 0 6 0c0-1-.3-1.8-.8-2.6 1.6 1 2.8 3 2.8 5.1a5 5 0 0 1-10 0C7 9.5 11 8 12 3Z"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5"/>',
   back: '<path d="m15 5-7 7 7 7"/>',

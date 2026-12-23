@@ -98,6 +98,76 @@ const AVATAR_MAX_BYTES = 512 * 1024;
 const AVATAR_MAX_PX = 1024;
 const JSON_MAX_BYTES = 64 * 1024;
 
+// ---------- "reto del día" (23-dic): banco de preguntas + reparto determinista por día ----------
+/** Cada día (fecha UTC) toda la gente recibe las mismas 5 preguntas, elegidas de este banco con una
+ *  semilla derivada de la fecha — mismo reto para todo el mundo, sin guardar nada por adelantado.
+ *  Banco general, sin temas delicados ni personas reales. Crece con el tiempo sin tocar nada más. */
+const DAILY_BANK: { q: string; options: [string, string, string, string]; correct: 0 | 1 | 2 | 3 }[] = [
+  { q: "¿Cuál es el planeta más grande del sistema solar?", options: ["Marte", "Júpiter", "Saturno", "Neptuno"], correct: 1 },
+  { q: "¿En qué continente está Egipto?", options: ["Asia", "Europa", "África", "Oceanía"], correct: 2 },
+  { q: "¿Cuántos lados tiene un hexágono?", options: ["5", "6", "7", "8"], correct: 1 },
+  { q: "¿Qué gas respiramos en mayor cantidad del aire?", options: ["Oxígeno", "Hidrógeno", "Nitrógeno", "Dióxido de carbono"], correct: 2 },
+  { q: "¿Cuál es el océano más grande del mundo?", options: ["Atlántico", "Índico", "Ártico", "Pacífico"], correct: 3 },
+  { q: "¿Qué animal es el más rápido en tierra?", options: ["León", "Guepardo", "Caballo", "Avestruz"], correct: 1 },
+  { q: "¿Cuántas cuerdas tiene una guitarra clásica?", options: ["4", "5", "6", "7"], correct: 2 },
+  { q: "¿Cuál es la capital de Japón?", options: ["Seúl", "Pekín", "Tokio", "Bangkok"], correct: 2 },
+  { q: "¿Qué órgano bombea la sangre por el cuerpo?", options: ["Pulmón", "Corazón", "Hígado", "Riñón"], correct: 1 },
+  { q: "¿Cuántos colores tiene el arcoíris?", options: ["5", "6", "7", "8"], correct: 2 },
+  { q: "¿Cuál es el metal líquido a temperatura ambiente?", options: ["Hierro", "Plomo", "Mercurio", "Aluminio"], correct: 2 },
+  { q: "¿Qué instrumento mide la temperatura?", options: ["Barómetro", "Termómetro", "Altímetro", "Cronómetro"], correct: 1 },
+  { q: "¿Cuál es el río más largo del mundo?", options: ["Nilo", "Amazonas", "Misisipi", "Yangtsé"], correct: 1 },
+  { q: "¿Cuántos huesos tiene aproximadamente el cuerpo humano adulto?", options: ["106", "156", "206", "256"], correct: 2 },
+  { q: "¿Qué forma tiene la Tierra?", options: ["Un círculo perfecto", "Un cubo", "Un esferoide achatado en los polos", "Un cono"], correct: 2 },
+  { q: "¿Cuál es el idioma más hablado del mundo como lengua materna?", options: ["Inglés", "Español", "Mandarín", "Hindi"], correct: 2 },
+  { q: "¿Qué insecto produce miel?", options: ["Hormiga", "Abeja", "Mariposa", "Avispa"], correct: 1 },
+  { q: "¿Cuántos minutos tiene una hora y media?", options: ["60", "75", "90", "100"], correct: 2 },
+  { q: "¿Qué país tiene forma de bota en el mapa?", options: ["España", "Grecia", "Italia", "Portugal"], correct: 2 },
+  { q: "¿Cuál es el hueso más largo del cuerpo humano?", options: ["Húmero", "Fémur", "Tibia", "Radio"], correct: 1 },
+  { q: "¿Qué estación sigue al invierno?", options: ["Verano", "Otoño", "Primavera", "Ninguna"], correct: 2 },
+  { q: "¿Cuántas patas tiene una araña?", options: ["6", "8", "10", "12"], correct: 1 },
+  { q: "¿Qué moneda se usa en Japón?", options: ["Won", "Yuan", "Yen", "Baht"], correct: 2 },
+  { q: "¿Cuál es el desierto más grande del mundo?", options: ["Sahara", "Gobi", "Antártida", "Atacama"], correct: 2 },
+  { q: "¿Qué parte de la planta absorbe el agua del suelo?", options: ["Hoja", "Tallo", "Flor", "Raíz"], correct: 3 },
+  { q: "¿Cuántos jugadores tiene un equipo de fútbol en la cancha (sin cambios)?", options: ["9", "10", "11", "12"], correct: 2 },
+  { q: "¿Qué número no tiene raíz cuadrada entera: 16 o 20?", options: ["16", "20", "Ambos sí la tienen", "Ninguno la tiene"], correct: 1 },
+  { q: "¿Cuál es el país con más población del mundo?", options: ["Estados Unidos", "India", "China", "Indonesia"], correct: 1 },
+  { q: "¿Qué sentido usamos para detectar sabores?", options: ["Olfato", "Tacto", "Gusto", "Oído"], correct: 2 },
+  { q: "¿Cuántos días tiene un año bisiesto?", options: ["364", "365", "366", "367"], correct: 2 },
+  { q: "¿Qué pieza de ajedrez solo se mueve en diagonal?", options: ["Torre", "Caballo", "Alfil", "Peón"], correct: 2 },
+  { q: "¿Cuál es la capital de Francia?", options: ["Lyon", "Marsella", "París", "Niza"], correct: 2 },
+];
+/** PRNG determinista (mulberry32) para que la misma fecha dé siempre la misma selección. */
+function seededRand(seed: number): () => number {
+  return () => {
+    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
+    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+function hashDay(day: string): number {
+  let h = 0;
+  for (let i = 0; i < day.length; i++) h = (Math.imul(h, 31) + day.charCodeAt(i)) | 0;
+  return h;
+}
+const todayUTC = () => new Date().toISOString().slice(0, 10);
+function addDaysUTC(day: string, delta: number): string {
+  const d = new Date(`${day}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + delta);
+  return d.toISOString().slice(0, 10);
+}
+/** Elige 5 preguntas del banco para un día dado, siempre las mismas para esa fecha (mismo reto
+ *  para todo el mundo). Barajado de Fisher-Yates con semilla propia, sin mutar el banco original. */
+function dailyPick(day: string): { q: string; options: [string, string, string, string]; correct: 0 | 1 | 2 | 3 }[] {
+  const rand = seededRand(hashDay(day));
+  const pool = [...DAILY_BANK];
+  for (let i = pool.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    [pool[i], pool[j]] = [pool[j], pool[i]];
+  }
+  return pool.slice(0, 5);
+}
+
 /** Reconoce PNG, JPEG y WebP por sus primeros bytes (no por lo que diga el nombre o la cabecera) y lee sus dimensiones. */
 export function imageInfo(b: Uint8Array): { mime: string; w: number; h: number } | null {
   const u16 = (i: number) => (b[i] << 8) | b[i + 1];
@@ -346,6 +416,22 @@ export function openDb(path: string): Database {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_chat_games_pair ON chat_games (a, b);
+    -- 23-dic: "reto del día" — objetivo 2 de los Objetivos fijados con la persona (ver
+    -- plan-y-pendientes.md): la pieza que faltaba porque hoy nada en la app hace que alguien la
+    -- abra SOLA, sin depender de que otra persona esté activa. Mismo reto (5 preguntas) para todo
+    -- el mundo cada día (ver dailyPick() más abajo); una sola vez por persona por día; guarda la
+    -- racha de días jugados seguidos (jugar cuenta, sin importar el puntaje — nada de presión).
+    CREATE TABLE IF NOT EXISTS daily_results (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      day TEXT NOT NULL,
+      correct INTEGER NOT NULL,
+      total INTEGER NOT NULL,
+      streak INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      UNIQUE(user_id, day)
+    );
+    CREATE INDEX IF NOT EXISTS idx_daily_results_user ON daily_results (user_id, day);
     -- Actividad que de verdad importa (dic-2026): quién te siguió, quién comentó tu publicación y
     -- quién te mencionó — no reacciones, que son más ruido que señal (ver aprendizajes-y-errores).
     -- Esto es lo que queda guardado para verse después en "Actividad"; el aviso al momento (toast en
@@ -2111,6 +2197,50 @@ export function createApp(opts: AppOptions) {
     push(other.id, { t: "game", id: g.id });
     push(me.id, { t: "game", id: g.id });
     return json({ game: tttView(fresh, me) });
+  });
+
+  // ---------- "reto del día" (23-dic) ----------
+  /** Estado del reto de hoy para quien pregunta: si ya lo jugó, el resultado de hoy; si no, las 5
+   *  preguntas de hoy sin la respuesta correcta. Siempre manda la racha actual (días jugados
+   *  seguidos, contando hoy si ya jugó) para que un botón en la cabecera pueda mostrarla sin
+   *  obligar a abrir el reto completo. */
+  route("GET", "/api/daily", true, ({ me }) => {
+    const day = todayUTC();
+    const played = db.query("SELECT * FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, day) as Row | null;
+    // racha vigente ANTES de jugar hoy: solo cuenta si ayer se jugó; si no, hoy empezaría una racha nueva
+    const yesterday = db.query("SELECT streak FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, addDaysUTC(day, -1)) as Row | null;
+    const streak = played ? (played.streak as number) : (yesterday ? (yesterday.streak as number) : 0);
+    if (played) {
+      return json({
+        day,
+        played: true,
+        result: { correct: played.correct, total: played.total, streak: played.streak },
+        questions: dailyPick(day).map((it) => ({ q: it.q, options: it.options, correct: it.correct })),
+      });
+    }
+    return json({ day, played: false, streak, questions: dailyPick(day).map((it) => ({ q: it.q, options: it.options })) });
+  });
+  /** Responde las 5 preguntas de hoy de una vez (una sola oportunidad al día). La racha cuenta
+   *  por JUGAR, no por acertar — es un hábito corto, no un examen; fallar no la rompe. */
+  route("POST", "/api/daily/answer", true, async ({ req, me }) => {
+    const day = todayUTC();
+    if (db.query("SELECT 1 FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, day)) {
+      throw new HttpError(400, "Ya jugaste el reto de hoy");
+    }
+    const b = await body(req);
+    const answers = Array.isArray(b.answers) ? b.answers : [];
+    const picks = dailyPick(day);
+    if (answers.length !== picks.length) throw new HttpError(400, "Faltan respuestas");
+    const review = picks.map((it, i) => {
+      const chosen = Number.isInteger(answers[i]) ? (answers[i] as number) : -1;
+      return { q: it.q, options: it.options, correctIndex: it.correct, chosenIndex: chosen, correct: chosen === it.correct };
+    });
+    const correct = review.filter((r) => r.correct).length;
+    const yesterday = db.query("SELECT streak FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, addDaysUTC(day, -1)) as Row | null;
+    const streak = (yesterday ? (yesterday.streak as number) : 0) + 1;
+    db.query("INSERT INTO daily_results (user_id, day, correct, total, streak, created_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(me.id, day, correct, picks.length, streak, Date.now());
+    return json({ day, correct, total: picks.length, streak, review }, 201);
   });
 
   /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta
