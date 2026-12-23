@@ -4309,6 +4309,29 @@ describe("responder a un mensaje en un canal de grupo (23-dic: faltaba, solo exi
   });
 });
 
+describe("denunciar un mensaje suelto de un canal de grupo (23-dic: antes solo se podía denunciar el fondo o el grupo entero)", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("quien no es miembro no puede, no puede denunciarse a sí mismo, motivo obligatorio, y con todo bien 201", async () => {
+    const a = await register("greport.a");
+    const b = await register("greport.b");
+    const g = await mk(a, "Moderación");
+    await join(b, g.code);
+    const cid = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0].id;
+    const msg = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "esto es spam, cómprame esto", channel: cid })).body.message;
+
+    const stranger = await register("greport.z");
+    expect((await stranger.call("POST", `/api/groups/${g.id}/messages/${msg.id}/report`, { reason: "spam" })).status).toBe(404);
+    expect((await a.call("POST", `/api/groups/${g.id}/messages/${msg.id}/report`, { reason: "spam" })).status).toBe(400); // no a sí mismo
+    expect((await b.call("POST", `/api/groups/${g.id}/messages/${msg.id}/report`, { reason: "motivo-inventado" })).status).toBe(400);
+    expect((await b.call("POST", `/api/groups/${g.id}/messages/999999/report`, { reason: "spam" })).status).toBe(404);
+
+    const ok = await b.call("POST", `/api/groups/${g.id}/messages/${msg.id}/report`, { reason: "spam", detail: "intenta vender cosas" });
+    expect(ok.status).toBe(201);
+  });
+});
+
 describe("reaccionar a un mensaje de grupo (23-dic: quick taps + cualquier sticker, no solo 6 fijos)", () => {
   const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
   const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;

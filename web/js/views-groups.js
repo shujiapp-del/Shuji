@@ -1667,6 +1667,9 @@ export async function groupChatView(root, id) {
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
           if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
+          // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
+          // entero, pero nunca un mensaje concreto de alguien (el chat 1 a 1 sí podía).
+          if (!m.mine) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 18), 'Denunciar mensaje'));
           if (canDelete) buttons.push(h('button', { class: 'btn danger-solid block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => { close(); askDelete(); } }, 'Borrar mensaje'));
           const close = openSheet(root, 'Mensaje', h('div', { class: 'stack' }, ...buttons));
         };

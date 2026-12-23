@@ -2185,6 +2185,23 @@ export function registerGroups(c: GroupsContext) {
     mustBeMember(String(gid), me);
     return c.bg.mediaResponse(req, "group", skey);
   });
+  /** Denunciar un mensaje de un canal (23-dic): el chat 1 a 1 ya podía denunciar un mensaje concreto
+   *  (no solo a la persona en general); en los grupos solo se podía denunciar el fondo o el grupo
+   *  entero — nunca un mensaje suelto de alguien dentro de él. Mismo "reports" de siempre. */
+  route("POST", "/api/groups/:id/messages/:mid/report", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]) || 0, g.id) as Row | null;
+    if (!m || m.kind !== "text") throw new HttpError(404, "Ese mensaje ya no está disponible");
+    if (m.sender === me.id) throw new HttpError(400, "No puedes denunciarte a ti mismo");
+    if (!reportLimit(String(me.id))) throw new HttpError(429, "Has hecho muchas denuncias seguidas, espera un poco");
+    const b = await body(req);
+    if (!c.reportReasons.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
+    db
+      .query("INSERT INTO reports (reporter_id, target_id, message_id, message_body, reason, detail, created_at, target_kind, content_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'message', ?)")
+      .run(me.id, m.sender, m.id, `[Grupo "${g.name}"] ${m.body}`, b.reason, text(b.detail, 300), Date.now(), m.id);
+    return json({ ok: true }, 201);
+  });
+
   route("POST", "/api/groups/:id/background/report", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const setBy = c.bg.who("group", bgKey(g.id));
