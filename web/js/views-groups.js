@@ -1,7 +1,8 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
 import { api, bus, getDecor, refreshGroups, store, upload } from './core.js';
 import { stickerButton, stickerEl, stickerOf } from './decor.js';
-import { customStickerEl, stickerBody } from './mystickers.js';
+import { createHoldRecorder, customStickerEl, stickerBody } from './mystickers.js';
+import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { sharedPostEl } from './views-feed.js';
 import { sharedStoryEl } from './views-stories.js';
 import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
@@ -807,8 +808,10 @@ export async function groupChatView(root, id) {
   const list = h('div', { class: 'messages gm-list', role: 'log', 'aria-label': `Mensajes de ${group.name}` });
   const input = h('textarea', { id: 'gmsg', rows: '1', maxlength: '2000', placeholder: `Escribe en ${group.name}`, 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
-  const composer = h('div', { class: 'composer' });
-  composer.append(stickerButton(composer, (st) => send(stickerBody(st))), input, sendBtn);
+  const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
+  const composer = h('div', { class: 'composer voice-composer' });
+  composer.append(stickerButton(composer, (st) => send(stickerBody(st))), input, micBtn, sendBtn);
+  wireHoldToRecord(micBtn);
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
   // ---------- barra lateral de canales, agrupados en categorías (como en Discord) ----------
@@ -1455,7 +1458,7 @@ export async function groupChatView(root, id) {
         'div',
         { class: `gm${cont ? ' cont' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}` },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
-        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))), h('div', { class: 'gm-text' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))),
+        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))), h('div', { class: 'gm-text' }, (m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))),
       );
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
       const canDelete = m.mine || myPerms.has('messages');
@@ -1653,10 +1656,84 @@ export async function groupChatView(root, id) {
     paint();
     refreshGroups().catch(() => {});
   }
+
+  // ---------- notas de voz en el canal (23-dic): mismo gesto que en el chat 1 a 1 — mantener
+  // pulsado el micrófono graba, deslizar hacia la izquierda arma la cancelación ----------
+  function sendVoiceBlob(blob, ms) {
+    const url = URL.createObjectURL(blob);
+    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', voicePreview: { url, ms }, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
+    messages.push(temp);
+    paint('bottom');
+    deliverVoice(temp, blob, ms);
+  }
+  async function deliverVoice(temp, blob, ms) {
+    try {
+      const res = await upload('PUT', `/api/groups/${id}/channels/${currentChannel}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms) });
+      URL.revokeObjectURL(temp.voicePreview.url);
+      const i = messages.indexOf(temp);
+      if (messages.some((m) => m.id === res.message.id)) messages.splice(i, 1);
+      else messages[i] = res.message;
+      group = res.group;
+      paintHead();
+    } catch (err) {
+      messages.splice(messages.indexOf(temp), 1);
+      toast(err.message, true);
+    }
+    paint();
+    refreshGroups().catch(() => {});
+  }
+  const VOICE_MAX_MS = 120_000;
+  const CANCEL_PX = 80;
+  function wireHoldToRecord(btn) {
+    let active = null;
+    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
+    function begin(e) {
+      if (active || (e.button != null && e.button !== 0)) return;
+      e.preventDefault();
+      btn.setPointerCapture?.(e.pointerId);
+      const dot = h('span', { class: 'rec-dot', 'aria-hidden': 'true' });
+      const label = h('span', { class: 'rec-hold-time' }, '0:00');
+      const hint = h('span', { class: 'rec-hold-hint' }, '◂ Desliza para cancelar');
+      const infoRow = h('div', { class: 'rec-hold-info' }, dot, label, hint);
+      composer.classList.add('recording');
+      composer.insertBefore(infoRow, btn);
+      btn.classList.add('recording');
+      const recorder = createHoldRecorder(VOICE_MAX_MS, (elapsed) => { label.textContent = fmt(elapsed); });
+      active = { recorder, infoRow, hint, startX: e.clientX, armed: false, pointerId: e.pointerId };
+      recorder.start();
+    }
+    function move(e) {
+      if (!active || e.pointerId !== active.pointerId) return;
+      const dx = Math.min(0, e.clientX - active.startX);
+      active.infoRow.style.transform = `translateX(${dx}px)`;
+      const armed = dx < -CANCEL_PX;
+      if (armed !== active.armed) {
+        active.armed = armed;
+        active.infoRow.classList.toggle('cancel-armed', armed);
+        active.hint.textContent = armed ? 'Suelta para cancelar' : '◂ Desliza para cancelar';
+      }
+    }
+    async function end(e) {
+      if (!active || e.pointerId !== active.pointerId) return;
+      const { recorder, infoRow, armed } = active;
+      active = null;
+      btn.classList.remove('recording');
+      infoRow.remove();
+      composer.classList.remove('recording');
+      const clip = await recorder.stop(armed);
+      if (clip) sendVoiceBlob(clip.blob, clip.ms);
+    }
+    btn.addEventListener('pointerdown', begin);
+    btn.addEventListener('pointermove', move);
+    btn.addEventListener('pointerup', end);
+    btn.addEventListener('pointercancel', end);
+  }
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
     sendBtn.disabled = input.value.trim() === '';
+    // como en el chat 1 a 1: con el cuadro vacío se ve el micrófono; al escribir, el botón de enviar
+    composer.classList.toggle('has-text', !sendBtn.disabled);
   }
 
   // ---------- autocompletado de @menciones, como en Discord/Telegram ----------

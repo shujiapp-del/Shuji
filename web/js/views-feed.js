@@ -10,7 +10,6 @@ import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg
 import { openReport } from './safety.js';
 import { openCreator as openStoryCreator } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
-import { dailyBadge } from './views-daily.js';
 
 const enc = encodeURIComponent;
 const compact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
@@ -714,10 +713,8 @@ export function feedView(root) {
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   const bell = bellBadge();
-  const daily = dailyBadge(root);
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
-      daily.el,
       h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')),
       h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' }, icon('bell'), bell.el),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),

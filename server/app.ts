@@ -98,83 +98,6 @@ const AVATAR_MAX_BYTES = 512 * 1024;
 const AVATAR_MAX_PX = 1024;
 const JSON_MAX_BYTES = 64 * 1024;
 
-// ---------- "reto del día" (23-dic): banco de preguntas + reparto determinista por día ----------
-/** Cada día (fecha UTC) toda la gente recibe las mismas 5 preguntas, elegidas de este banco con una
- *  semilla derivada de la fecha — mismo reto para todo el mundo, sin guardar nada por adelantado.
- *  Banco general, sin temas delicados ni personas reales. Crece con el tiempo sin tocar nada más. */
-// 23-dic (revisión tras feedback directo: "tienen que ser retos divertidos no unos aburridos
-// raros... sino para que serviria"): la primera versión era un examen de capitales/matemáticas de
-// colegio — aburrida de verdad, sin ningún motivo real para volver a jugarla. Reescrito de cero
-// como datos curiosos y un poco locos (el tipo de cosa que se cuenta por lo rara que es, no por si
-// se "sabe" o no), con las 4 opciones siempre creíbles para que adivinar sea parte de la gracia, y
-// una pizca de humor en las opciones falsas — el objetivo es que alguien lea la pregunta y piense
-// "¿en serio?", no que se sienta evaluado.
-const DAILY_BANK: { q: string; options: [string, string, string, string]; correct: 0 | 1 | 2 | 3 }[] = [
-  { q: "Un grupo de flamencos se llama oficialmente...", options: ["Una bandada", "Una extravagancia", "Un rosario", "Una pompa"], correct: 1 },
-  { q: "¿Qué animal duerme hasta 22 horas al día?", options: ["El perezoso", "El koala", "El murciélago", "El panda"], correct: 1 },
-  { q: "Si estornudas con los ojos abiertos a propósito, lo peor que puede pasar es...", options: ["Nada, es un mito que se te salgan los ojos", "Te mareas un segundo", "Se te irritan por el aire", "Ves doble un momento"], correct: 0 },
-  { q: "¿Cuál de estos animales puede dormir con un ojo abierto y el otro cerrado?", options: ["El pulpo", "El delfín", "La tortuga", "El erizo"], correct: 1 },
-  { q: "La miel encontrada en tumbas egipcias de más de 3000 años...", options: ["Seguía siendo comestible", "Se había convertido en piedra", "Se había vuelto venenosa", "Ya no existía, el frasco estaba vacío"], correct: 0 },
-  { q: "¿Qué fruta flota en el agua por tener un 25% de aire en su interior?", options: ["La sandía", "La manzana", "El melón", "La naranja"], correct: 1 },
-  { q: "Un pulpo tiene, en total...", options: ["1 corazón y 6 brazos", "3 corazones y 8 brazos", "2 corazones y 10 brazos", "4 corazones y 8 brazos"], correct: 1 },
-  { q: "¿Cuál de estas palabras NO tiene vocales, solo consonantes?", options: ["Ritmo", "Trbl", "Txt", "Brrr"], correct: 3 },
-  { q: "Las vacas, si las dejas elegir libremente, tienden a...", options: ["Alinearse con el norte magnético al pastar", "Dormir siempre en manada apretada", "Evitar el sol por completo", "Pastar siempre en círculos"], correct: 0 },
-  { q: "¿Cuánto puede llegar a estirarse la piel de un elefante en algunas zonas?", options: ["Casi nada, es muy rígida", "Lo suficiente para que entren insectos bajo ella sin que lo note", "Solo en las orejas", "Solo cuando hace mucho calor"], correct: 1 },
-  { q: "Si pudieras doblar una hoja de papel por la mitad 42 veces seguidas, llegaría a tener el grosor de...", options: ["Un libro grueso", "Un edificio de 10 pisos", "La distancia de la Tierra a la Luna", "Un campo de fútbol"], correct: 2 },
-  { q: "¿Qué tienen en común las huellas dactilares y la lengua?", options: ["Nada en realidad", "Ambas son únicas en cada persona", "Ambas cambian cada año", "Ambas son iguales entre gemelos"], correct: 1 },
-  { q: "Un día en Venus dura más que...", options: ["Un año en Venus", "Una hora en la Tierra", "Un mes en la Tierra", "Un día en Marte"], correct: 0 },
-  { q: "¿Por qué las palomitas de maíz explotan al calentarse?", options: ["Por el azúcar que llevan dentro", "Por el agua atrapada en el grano que se convierte en vapor", "Por una reacción con el aceite", "No explotan, se abren solas con el calor"], correct: 1 },
-  { q: "¿Cuál de estos animales puede regenerar un ojo entero si lo pierde?", options: ["La estrella de mar", "El caracol", "El cangrejo", "La lagartija"], correct: 1 },
-  { q: "El corazón de una gamba está ubicado en...", options: ["El mismo sitio que en los humanos, el pecho", "La cabeza", "La cola", "No tiene corazón, solo un tubo"], correct: 1 },
-  { q: "¿Qué pasa si mezclas Mentos con un refresco de cola?", options: ["No pasa gran cosa", "Sube la temperatura del líquido", "Sale un chorro de espuma por la reacción con el gas", "Se vuelve dulce de golpe"], correct: 2 },
-  { q: "Los plátanos son, botánicamente hablando, clasificados como...", options: ["Frutos secos", "Verduras", "Bayas", "Raíces"], correct: 2 },
-  { q: "¿Cuántos corazones tiene una lombriz de tierra?", options: ["1", "2", "5", "10"], correct: 2 },
-  { q: "Si gritas durante 8 años, 7 meses y 6 días seguidos, generarías suficiente energía sonora para...", options: ["Calentar una taza de café", "Encender una bombilla un segundo", "Mover un coche un metro", "Nada medible, es demasiado poco"], correct: 0 },
-  { q: "¿Qué animal tiene la lengua más larga en proporción a su cuerpo?", options: ["La jirafa", "El camaleón", "El oso hormiguero", "El perro"], correct: 2 },
-  { q: "Un grupo de cuervos se llama...", options: ["Una parvada", "Un parlamento", "Una conspiración", "Un enjambre"], correct: 2 },
-  { q: "¿Qué parte del cuerpo humano sigue creciendo durante toda la vida?", options: ["Los dientes", "Las orejas y la nariz", "Las manos", "Los pies"], correct: 1 },
-  { q: "El sonido de un látigo al chasquear es en realidad...", options: ["El aire comprimiéndose de golpe", "Una pequeña explosión química", "La punta del látigo rompiendo la barrera del sonido", "Solo el material vibrando muy rápido"], correct: 2 },
-  { q: "¿Cuál de estos datos sobre el espacio es real?", options: ["Hay un planeta hecho mayormente de diamante", "El Sol es completamente plano", "La Luna se aleja de la Tierra cada año", "Saturno tiene más lunas que días en un año terrestre"], correct: 2 },
-  { q: "Si pudieras viajar al centro de la Tierra, encontrarías...", options: ["Un núcleo de hierro sólido tan caliente como la superficie del Sol", "Agua a presión extrema", "Una cavidad vacía", "Roca fundida sin nada sólido"], correct: 0 },
-  { q: "¿Qué animal puede sobrevivir congelado casi por completo y luego \"descongelarse\" con vida?", options: ["La rana de bosque", "El escorpión", "La tortuga", "El pingüino"], correct: 0 },
-  { q: "Una nube típica de tormenta puede pesar...", options: ["Unos cientos de kilos", "Lo mismo que un coche", "Más de un millón de kilos", "Es imposible de pesar"], correct: 2 },
-  { q: "¿Cuál de estas palabras es un palíndromo (se lee igual al derecho y al revés)?", options: ["Casa", "Reconocer", "Sonido", "Camino"], correct: 1 },
-  { q: "El animal terrestre que da los saltos más largos en relación a su tamaño es...", options: ["El canguro", "La pulga", "El saltamontes", "La rana"], correct: 1 },
-  { q: "¿Qué tienen en común el chocolate oscuro y el ajo, según la ciencia?", options: ["Ambos contienen compuestos que suben ligeramente el ánimo", "Ambos son venenosos en grandes cantidades para los gatos", "Nada en absoluto", "Ambos se cultivan solo en climas fríos"], correct: 1 },
-  { q: "¿Cuántos litros de saliva produce en promedio una persona a lo largo de toda su vida?", options: ["Unos 500 litros", "Unos 5.000 litros", "Más de 25.000 litros", "Unos 100 litros"], correct: 2 },
-];
-/** PRNG determinista (mulberry32) para que la misma fecha dé siempre la misma selección. */
-function seededRand(seed: number): () => number {
-  return () => {
-    seed |= 0; seed = (seed + 0x6D2B79F5) | 0;
-    let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
-    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-}
-function hashDay(day: string): number {
-  let h = 0;
-  for (let i = 0; i < day.length; i++) h = (Math.imul(h, 31) + day.charCodeAt(i)) | 0;
-  return h;
-}
-const todayUTC = () => new Date().toISOString().slice(0, 10);
-function addDaysUTC(day: string, delta: number): string {
-  const d = new Date(`${day}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
-/** Elige 5 preguntas del banco para un día dado, siempre las mismas para esa fecha (mismo reto
- *  para todo el mundo). Barajado de Fisher-Yates con semilla propia, sin mutar el banco original. */
-function dailyPick(day: string): { q: string; options: [string, string, string, string]; correct: 0 | 1 | 2 | 3 }[] {
-  const rand = seededRand(hashDay(day));
-  const pool = [...DAILY_BANK];
-  for (let i = pool.length - 1; i > 0; i--) {
-    const j = Math.floor(rand() * (i + 1));
-    [pool[i], pool[j]] = [pool[j], pool[i]];
-  }
-  return pool.slice(0, 5);
-}
-
 /** Reconoce PNG, JPEG y WebP por sus primeros bytes (no por lo que diga el nombre o la cabecera) y lee sus dimensiones. */
 export function imageInfo(b: Uint8Array): { mime: string; w: number; h: number } | null {
   const u16 = (i: number) => (b[i] << 8) | b[i + 1];
@@ -423,22 +346,6 @@ export function openDb(path: string): Database {
       updated_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_chat_games_pair ON chat_games (a, b);
-    -- 23-dic: "reto del día" — objetivo 2 de los Objetivos fijados con la persona (ver
-    -- plan-y-pendientes.md): la pieza que faltaba porque hoy nada en la app hace que alguien la
-    -- abra SOLA, sin depender de que otra persona esté activa. Mismo reto (5 preguntas) para todo
-    -- el mundo cada día (ver dailyPick() más abajo); una sola vez por persona por día; guarda la
-    -- racha de días jugados seguidos (jugar cuenta, sin importar el puntaje — nada de presión).
-    CREATE TABLE IF NOT EXISTS daily_results (
-      id INTEGER PRIMARY KEY AUTOINCREMENT,
-      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-      day TEXT NOT NULL,
-      correct INTEGER NOT NULL,
-      total INTEGER NOT NULL,
-      streak INTEGER NOT NULL,
-      created_at INTEGER NOT NULL,
-      UNIQUE(user_id, day)
-    );
-    CREATE INDEX IF NOT EXISTS idx_daily_results_user ON daily_results (user_id, day);
     -- Actividad que de verdad importa (dic-2026): quién te siguió, quién comentó tu publicación y
     -- quién te mencionó — no reacciones, que son más ruido que señal (ver aprendizajes-y-errores).
     -- Esto es lo que queda guardado para verse después en "Actividad"; el aviso al momento (toast en
@@ -460,6 +367,15 @@ export function openDb(path: string): Database {
   // menciones/reacciones en historias y actividad de grupos (rol asignado, te mencionan en un canal).
   const notifCols = (db.query("PRAGMA table_info(notifications)").all() as Row[]).map((c) => c.name);
   if (!notifCols.includes("group_count")) db.exec("ALTER TABLE notifications ADD COLUMN group_count INTEGER NOT NULL DEFAULT 1");
+  // 23-dic: "reto del día" quitado (feedback directo: "mala idea", "molesta", "tiene que ser util") —
+  // se borra también la tabla, sin dejar nada muerto colgando.
+  db.exec("DROP TABLE IF EXISTS daily_results");
+  // 23-dic: notas de voz también en canales de texto de un grupo, no solo en el chat 1 a 1 — misma
+  // tabla `voice_notes`, con `group_id`/`channel_id` nulos para una nota 1 a 1 (ya existente, `a`/`b`
+  // identifican el par) y `a`/`b` a 0 (sentinela, nunca un id real) para una nota de grupo.
+  const voiceCols = (db.query("PRAGMA table_info(voice_notes)").all() as Row[]).map((c) => c.name);
+  if (!voiceCols.includes("group_id")) db.exec("ALTER TABLE voice_notes ADD COLUMN group_id INTEGER");
+  if (!voiceCols.includes("channel_id")) db.exec("ALTER TABLE voice_notes ADD COLUMN channel_id INTEGER");
   createGroupsSchema(db);
   createPremiumSchema(db);
   createStoriesSchema(db);
@@ -2206,50 +2122,6 @@ export function createApp(opts: AppOptions) {
     return json({ game: tttView(fresh, me) });
   });
 
-  // ---------- "reto del día" (23-dic) ----------
-  /** Estado del reto de hoy para quien pregunta: si ya lo jugó, el resultado de hoy; si no, las 5
-   *  preguntas de hoy sin la respuesta correcta. Siempre manda la racha actual (días jugados
-   *  seguidos, contando hoy si ya jugó) para que un botón en la cabecera pueda mostrarla sin
-   *  obligar a abrir el reto completo. */
-  route("GET", "/api/daily", true, ({ me }) => {
-    const day = todayUTC();
-    const played = db.query("SELECT * FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, day) as Row | null;
-    // racha vigente ANTES de jugar hoy: solo cuenta si ayer se jugó; si no, hoy empezaría una racha nueva
-    const yesterday = db.query("SELECT streak FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, addDaysUTC(day, -1)) as Row | null;
-    const streak = played ? (played.streak as number) : (yesterday ? (yesterday.streak as number) : 0);
-    if (played) {
-      return json({
-        day,
-        played: true,
-        result: { correct: played.correct, total: played.total, streak: played.streak },
-        questions: dailyPick(day).map((it) => ({ q: it.q, options: it.options, correct: it.correct })),
-      });
-    }
-    return json({ day, played: false, streak, questions: dailyPick(day).map((it) => ({ q: it.q, options: it.options })) });
-  });
-  /** Responde las 5 preguntas de hoy de una vez (una sola oportunidad al día). La racha cuenta
-   *  por JUGAR, no por acertar — es un hábito corto, no un examen; fallar no la rompe. */
-  route("POST", "/api/daily/answer", true, async ({ req, me }) => {
-    const day = todayUTC();
-    if (db.query("SELECT 1 FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, day)) {
-      throw new HttpError(400, "Ya jugaste el reto de hoy");
-    }
-    const b = await body(req);
-    const answers = Array.isArray(b.answers) ? b.answers : [];
-    const picks = dailyPick(day);
-    if (answers.length !== picks.length) throw new HttpError(400, "Faltan respuestas");
-    const review = picks.map((it, i) => {
-      const chosen = Number.isInteger(answers[i]) ? (answers[i] as number) : -1;
-      return { q: it.q, options: it.options, correctIndex: it.correct, chosenIndex: chosen, correct: chosen === it.correct };
-    });
-    const correct = review.filter((r) => r.correct).length;
-    const yesterday = db.query("SELECT streak FROM daily_results WHERE user_id = ? AND day = ?").get(me.id, addDaysUTC(day, -1)) as Row | null;
-    const streak = (yesterday ? (yesterday.streak as number) : 0) + 1;
-    db.query("INSERT INTO daily_results (user_id, day, correct, total, streak, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-      .run(me.id, day, correct, picks.length, streak, Date.now());
-    return json({ day, correct, total: picks.length, streak, review }, 201);
-  });
-
   /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta
    *  comprobar "quién puede responder" de esa historia en concreto, no solo bloqueos. El texto llega
    *  en bruto (sin el prefijo "↩ Tu historia:"), que añade el propio servidor al guardar el mensaje. */
@@ -2292,11 +2164,17 @@ export function createApp(opts: AppOptions) {
     const msg = `:voice:${token}:${Math.round(dur)}:`;
     return json(sendDirectMessage(me, other, msg, replyTo), 201);
   });
-  /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación. */
+  /** Se asigna tras registrar groups.ts (más abajo): autoriza una nota de voz de un canal de
+   *  grupo (`group_id` no nulo) comprobando que quien pide el audio sigue siendo miembro. */
+  let groupVoiceAuth: (groupId: number, me: Row) => boolean = () => false;
+  /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación
+   *  (o, si es de un grupo, quien siga siendo miembro de ese grupo). */
   route("GET", "/api/voice-note/:token", true, ({ params, me }) => {
     if (!voiceTokenRe.test(params[0])) throw new HttpError(404, "No encontramos esa nota de voz");
     const v = db.query("SELECT * FROM voice_notes WHERE token = ?").get(params[0]) as Row | null;
-    if (!v || (v.a !== me.id && v.b !== me.id)) throw new HttpError(404, "No encontramos esa nota de voz");
+    if (!v) throw new HttpError(404, "No encontramos esa nota de voz");
+    const allowed = v.group_id != null ? groupVoiceAuth(v.group_id as number, me) : v.a === me.id || v.b === me.id;
+    if (!allowed) throw new HttpError(404, "No encontramos esa nota de voz");
     return new Response(v.data as Uint8Array, { headers: { "Content-Type": v.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   });
 
@@ -2429,7 +2307,8 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- grupos (server/groups.ts) ----------
-  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online });
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken } });
+  groupVoiceAuth = (groupId, me) => groupsApi.isMember(groupId, me.id);
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
   registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });

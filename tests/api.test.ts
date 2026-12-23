@@ -563,49 +563,6 @@ describe("reto rápido: 3 en raya dentro del chat", () => {
   });
 });
 
-// 23-dic: objetivo 2 de los Objetivos (ver plan-y-pendientes.md) — el único bucle de la app que
-// no depende de que otra persona esté activa. Mismo reto cada día para todo el mundo, una vez por
-// persona, racha por jugar (no por acertar).
-describe("reto del día: trivia en solitario con racha", () => {
-  test("preguntas sin respuesta hasta jugar, una sola vez al día, racha empieza en 1", async () => {
-    const a = await register("daily.a");
-    const before = await a.call("GET", "/api/daily");
-    expect(before.status).toBe(200);
-    expect(before.body.played).toBe(false);
-    expect(before.body.questions.length).toBe(5);
-    for (const q of before.body.questions) {
-      expect(q.options.length).toBe(4);
-      expect(q.correct).toBeUndefined(); // no se filtra la respuesta antes de jugar
-    }
-    expect(before.body.streak).toBe(0); // nunca jugó: sin racha previa
-    // faltan respuestas
-    expect((await a.call("POST", "/api/daily/answer", { answers: [0, 1] })).status).toBe(400);
-    const answers = before.body.questions.map(() => 0);
-    const played = await a.call("POST", "/api/daily/answer", { answers });
-    expect(played.status).toBe(201);
-    expect(played.body.total).toBe(5);
-    expect(played.body.streak).toBe(1); // primer día jugado
-    expect(played.body.review.length).toBe(5);
-    expect(played.body.review[0]).toHaveProperty("correctIndex");
-    // no se puede jugar dos veces el mismo día
-    expect((await a.call("POST", "/api/daily/answer", { answers })).status).toBe(400);
-    // al volver a pedir el estado de hoy, ya aparece como jugado, con el mismo resultado
-    const after = await a.call("GET", "/api/daily");
-    expect(after.body.played).toBe(true);
-    expect(after.body.result).toEqual({ correct: played.body.correct, total: 5, streak: 1 });
-  });
-
-  test("cada persona lleva su propia racha, sin mezclarse", async () => {
-    const a = await register("daily.b");
-    const b = await register("daily.c");
-    const qs = (await a.call("GET", "/api/daily")).body.questions;
-    await a.call("POST", "/api/daily/answer", { answers: qs.map(() => 0) });
-    const bState = await b.call("GET", "/api/daily");
-    expect(bState.body.played).toBe(false); // b no ha jugado, aunque a sí
-    expect(bState.body.streak).toBe(0);
-  });
-});
-
 describe("privacidad", () => {
   test("por defecto todo se ve y los ajustes se guardan", async () => {
     const c = await register("ajustes.a");

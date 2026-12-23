@@ -15,7 +15,7 @@ import { avatar, businessMark, dayLabel, h, hour, icon, lastSeenText, levelBar, 
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
 // y control de velocidad 1×/1.5×/2× — en vez de la barra de progreso plana anterior.
 const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
-const voiceNoteOf = (body) => { const m = VOICE_RE.exec(body ?? ''); return m ? { token: m[1], ms: Number(m[2]) } : null; };
+export const voiceNoteOf = (body) => { const m = VOICE_RE.exec(body ?? ''); return m ? { token: m[1], ms: Number(m[2]) } : null; };
 const fmtVoiceDur = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }; // antes daba «0:75» en notas de más de un minuto
 
 // ---------- "reto rápido": «:ttt:id:» dentro del cuerpo apunta a una partida de 3 en raya (23-dic) ----------
@@ -65,7 +65,7 @@ function waveBarsEl(cls, heights) {
   return h('div', { class: cls }, ...heights.map((v) => h('span', { style: `height:${Math.round(v * 100)}%` })));
 }
 
-function voiceNoteEl(src, ms, pending) {
+export function voiceNoteEl(src, ms, pending) {
   const audioEl = new Audio(src);
   let speed = 1;
   const btn = h('button', { class: 'vn-play', type: 'button', 'aria-label': 'Reproducir nota de voz', disabled: !!pending }, icon('play', 15));

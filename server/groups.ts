@@ -123,6 +123,14 @@ export interface GroupsContext {
   verifyAt?: number;
   /** Comprueba que un sticker enviado existe y es del nivel de quien lo manda. */
   checkSticker: (msg: string, me: Row) => void;
+  /** Notas de voz (23-dic): mismo mecanismo ya construido para el chat 1 a 1 (server/app.ts),
+   *  reutilizado aquí para canales de texto de un grupo — misma tabla `voice_notes`. */
+  voice: {
+    limiter: (key: string) => boolean;
+    maxBytes: number;
+    maxMs: number;
+    newToken: () => string;
+  };
   /** Fondos de chat compartidos (server/backgrounds.ts), ya creados en app.ts. */
   bg: {
     getView: (scope: string, skey: string) => Record<string, any>;
@@ -1193,6 +1201,38 @@ export function registerGroups(c: GroupsContext) {
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 
+  // ---------- notas de voz en un canal de texto del grupo (23-dic) ----------
+  // Mismo mecanismo que en el chat 1 a 1 (tabla `voice_notes` de server/app.ts), reutilizado aquí:
+  // `a`/`b` quedan a 0 (sentinela, ningún usuario real tiene ese id) y `group_id`/`channel_id`
+  // identifican la nota en su lugar — así no hace falta tocar el NOT NULL de `a`/`b`.
+  route("PUT", "/api/groups/:id/channels/:cid/voice", true, async ({ req, params, me }) => {
+    if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    if (!c.voice.limiter(String(me.id))) throw new HttpError(429, "Has mandado muchas notas de voz seguidas, espera un poco");
+    const g = mustBeMember(params[0], me);
+    const cid = Number(params[1]);
+    const ch0 = channelOf(g.id, cid);
+    if (!ch0) throw new HttpError(404, "Ese canal no existe");
+    if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    const ctype = (req.headers.get("content-type") ?? "").toLowerCase();
+    if (!ctype.startsWith("audio/")) throw new HttpError(415, "Debe ser un audio");
+    if (Number(req.headers.get("content-length") ?? 0) > c.voice.maxBytes) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(c.voice.maxBytes / 1024)} KB)`);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (!bytes.length) throw new HttpError(400, "No se recibió ningún audio");
+    if (bytes.length > c.voice.maxBytes) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(c.voice.maxBytes / 1024)} KB)`);
+    const dur = Number(req.headers.get("x-voice-duration-ms") ?? NaN);
+    if (!Number.isFinite(dur) || dur <= 0 || dur > c.voice.maxMs + 500) throw new HttpError(400, `La nota de voz no puede durar más de ${c.voice.maxMs / 1000} segundos`);
+    const token = c.voice.newToken();
+    db.query("INSERT INTO voice_notes (token, a, b, sender, mime, data, duration_ms, created_at, group_id, channel_id) VALUES (?, 0, 0, ?, ?, ?, ?, ?, ?, ?)").run(token, me.id, ctype, bytes, Math.round(dur), Date.now(), g.id, cid);
+    const msgBody = `:voice:${token}:${Math.round(dur)}:`;
+    c.checkSticker(msgBody, me); // nunca bloquea una nota de voz (no es un sticker), pero mantiene la misma comprobación que el texto
+    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, cid, Date.now());
+    const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
+    broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
+    notifyGroupMessage(g, me, ch0.name as string, new Set());
+    return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
+  });
+
   // ---------- mensajes fijados por canal (como en Discord/Telegram) ----------
   route("GET", "/api/groups/:id/channels/:cid/pins", true, ({ params, me }) => {
     const g = mustBeMember(params[0], me);
@@ -1948,5 +1988,5 @@ export function registerGroups(c: GroupsContext) {
     return json({ ok: true });
   });
 
-  return { leaveAllVoiceEverywhere };
+  return { leaveAllVoiceEverywhere, isMember };
 }

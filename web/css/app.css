@@ -2212,41 +2212,6 @@ a.soc:active { opacity: .6; }
 .ttt-cell.o { color: #2ECC71; }
 .ttt-card.done .ttt-cell:disabled { opacity: .75; }
 
-/* ---------- "reto del día" (23-dic, pulido tras feedback de "más trabajado y ordenado") ---------- */
-.daily-body { display: flex; flex-direction: column; gap: 16px; padding: 4px 4px 8px; text-align: center; }
-.daily-loading { padding: 32px 0; color: var(--muted); font-size: 14px; }
-/* Mismo lenguaje visual que .gicon (icono de grupo): círculo con degradado radial propio y halo —
-   antes el icono de llama flotaba solo, sin ningún tratamiento, plano frente al resto de la app. */
-.daily-badge { width: 64px; height: 64px; margin: 0 auto; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: #fff; background: radial-gradient(circle at 30% 22%, color-mix(in srgb, var(--accent) 80%, #fff 10%), color-mix(in srgb, var(--accent) 70%, #000)); box-shadow: 0 8px 22px color-mix(in srgb, var(--accent) 35%, transparent); }
-.daily-intro p, .daily-result p { margin: 0; }
-.daily-streak { font-size: 15px; font-weight: 700; margin-top: 10px !important; }
-.daily-sub { color: var(--muted); font-size: 13.5px; line-height: 1.5; margin-top: 6px !important; }
-.daily-q { display: flex; flex-direction: column; gap: 14px; text-align: left; }
-.daily-progress { display: flex; gap: 5px; }
-.daily-progress span { flex: 1; height: 4px; border-radius: 2px; background: var(--line-soft); }
-.daily-progress span.done { background: var(--accent); }
-.daily-progress span.current { background: color-mix(in srgb, var(--accent) 55%, var(--line-soft)); }
-.daily-count { font-size: 12.5px; font-weight: 600; color: var(--muted); margin: 0; }
-.daily-q h3 { margin: 0; font-size: 18px; line-height: 1.35; }
-.daily-opts { display: flex; flex-direction: column; gap: 8px; }
-.daily-opt { display: flex; align-items: center; gap: 12px; text-align: left; padding: 12px 14px; border-radius: 14px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text); font-size: 15px; cursor: pointer; }
-.daily-opt:hover { background: var(--line-soft); }
-.daily-opt-let { flex: none; width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 12.5px; font-weight: 700; color: var(--muted); background: var(--surface); border: 1px solid var(--line-soft); }
-.daily-opt-txt { flex: 1; line-height: 1.35; }
-.daily-score { font-size: 20px; font-weight: 800; line-height: 1.35; margin-top: 12px !important; }
-.daily-divider { height: 1px; background: var(--line-soft); margin: 2px 0; }
-.daily-review { display: flex; flex-direction: column; gap: 14px; text-align: left; }
-.daily-rev { display: flex; align-items: flex-start; gap: 10px; }
-.daily-rev-ic { flex: none; width: 22px; height: 22px; margin-top: 1px; border-radius: 50%; display: flex; align-items: center; justify-content: center; }
-.daily-rev.ok .daily-rev-ic { color: #2ECC71; background: color-mix(in srgb, #2ECC71 16%, transparent); }
-.daily-rev.bad .daily-rev-ic { color: var(--danger); background: color-mix(in srgb, var(--danger) 14%, transparent); }
-.daily-rev-body { flex: 1; min-width: 0; }
-.daily-rev-q { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--text); line-height: 1.4; }
-.daily-rev-a { margin: 4px 0 0; font-size: 12.5px; line-height: 1.5; color: var(--muted); }
-.daily-rev-a .ok { color: #2ECC71; }
-.daily-rev-a .bad { color: var(--danger); }
-.daily-again { color: var(--muted); font-size: 14px; }
-
 /* ---------- roles de grupo (nombre y color, como en Discord) ---------- */
 .grole { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 9px; border-radius: 11px; font-size: 11.5px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); white-space: nowrap; }
 .grole::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
@@ -2836,10 +2801,14 @@ a.soc:hover span { color: var(--text); }
 .composer { padding-top: 8px; gap: 6px; align-items: flex-end; }
 .composer textarea { border-color: transparent; background: var(--surface-2); padding: 11px 16px; }
 .composer textarea:focus { background: var(--bg); border-color: var(--accent-line); }
-.composer.dm:not(.has-text) .send { display: none; }
-.composer.dm.has-text .mic-hold { display: none; }
-.composer.dm:not(.recording) .mic-hold { width: 44px; height: 44px; border-radius: 22px; background: var(--accent); color: var(--bg); box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
-.composer.dm .send { animation: sendIn .22s cubic-bezier(.2, 1.3, .4, 1); }
+/* 23-dic: antes solo el chat 1 a 1 (.dm) tenía el micrófono que se intercambia por enviar — ahora
+   un canal de grupo también puede grabar notas de voz. Clase propia (.voice-composer) en vez de
+   .composer a secas, para no afectar a otros cuadros de "enviar" que no tienen micrófono (como el
+   de un hilo). */
+.composer.dm:not(.has-text) .send, .composer.voice-composer:not(.has-text) .send { display: none; }
+.composer.dm.has-text .mic-hold, .composer.voice-composer.has-text .mic-hold { display: none; }
+.composer.dm:not(.recording) .mic-hold, .composer.voice-composer:not(.recording) .mic-hold { width: 44px; height: 44px; border-radius: 22px; background: var(--accent); color: var(--bg); box-shadow: 0 8px 18px -10px color-mix(in srgb, var(--accent) 70%, transparent); }
+.composer.dm .send, .composer.voice-composer .send { animation: sendIn .22s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes sendIn { from { transform: scale(.6); opacity: 0; } }
 /* el nombre en la cabecera iba en gris: la regla vieja `.chat-head .t span` (pensada para el estado)
    también pintaba el span del nombre. El nombre hereda el color y el tamaño de su <b>. */
