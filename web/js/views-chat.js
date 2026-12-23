@@ -18,6 +18,9 @@ const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
 const voiceNoteOf = (body) => { const m = VOICE_RE.exec(body ?? ''); return m ? { token: m[1], ms: Number(m[2]) } : null; };
 const fmtVoiceDur = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }; // antes daba «0:75» en notas de más de un minuto
 
+// ---------- "reto rápido": «:ttt:id:» dentro del cuerpo apunta a una partida de 3 en raya (23-dic) ----------
+export const TTT_RE = /^:ttt:(\d{1,9}):$/;
+
 const WAVE_BARS = 32;
 const waveCache = new Map(); // src -> Promise<number[] | null>
 
@@ -107,6 +110,7 @@ const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
 export async function chatView(root, username) {
   let other;
   let messages = []; // {id, mine, body, at, seen, pending?, failed?}
+  const gameStates = new Map(); // id del reto -> último estado de la partida ({board, yourTurn, status, winner, yourMark})
   let more = false;
   let link = null;
   let pet = null;
@@ -231,6 +235,7 @@ export async function chatView(root, username) {
         item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
         item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
         !blocked && item('Mensajes programados', 'clock', openScheduledList),
+        !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
         item('Denunciar', 'flag', () => openReport(root, other)),
         item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock),
       ),
@@ -265,9 +270,10 @@ export async function chatView(root, username) {
     if (stickerOf(body, stickers) || customToken(body)) return 'Sticker';
     if (SHARE_RE.test(body ?? '')) return 'Publicación compartida';
     if (STORY_SHARE_RE.test(body ?? '')) return 'Historia compartida';
+    if (TTT_RE.test(body ?? '')) return 'Reto: 3 en raya';
     return body ?? '';
   };
-  const isPlainText = (m) => !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body);
+  const isPlainText = (m) => !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !TTT_RE.test(m.body);
   const canAct = (m) => typeof m.id === 'number' && !m.pending && !m.failed;
 
   function startReply(m) {
@@ -516,6 +522,64 @@ export async function chatView(root, username) {
   }
 
   // ---------- pintar mensajes ----------
+  // ---------- "reto rápido" (3 en raya), jugable dentro de la propia burbuja del chat ----------
+  async function loadGame(id) {
+    try {
+      const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/games/${id}`);
+      gameStates.set(id, d.game);
+    } catch {
+      gameStates.set(id, null); // "ya no existe" (ej. bloqueo entre medias)
+    }
+    paint();
+  }
+  async function moveGame(id, cell) {
+    const prev = gameStates.get(id);
+    if (!prev || !prev.yourTurn || prev.status !== 'playing' || prev.board[cell] !== '-') return;
+    try {
+      const d = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/games/${id}/move`, { cell });
+      gameStates.set(id, d.game);
+      paint();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  function tttStatusText(g) {
+    if (g.status === 'won') return g.winner === 'you' ? 'Ganaste' : 'Perdiste';
+    if (g.status === 'draw') return 'Empate';
+    return g.yourTurn ? 'Tu turno' : `Turno de ${other.name}`;
+  }
+  function tttCardEl(body) {
+    const mm = TTT_RE.exec(body ?? '');
+    if (!mm) return null;
+    const id = Number(mm[1]);
+    const g = gameStates.get(id);
+    if (g === undefined) { loadGame(id); return h('div', { class: 'ttt-card loading', 'aria-label': '3 en raya' }, icon('grid', 18), 'Cargando el reto…'); }
+    if (!g) return h('div', { class: 'ttt-card gone', 'aria-label': '3 en raya' }, icon('grid', 18), 'Esta partida ya no está disponible');
+    const done = g.status !== 'playing';
+    return h(
+      'div',
+      { class: `ttt-card${done ? ' done' : ''}`, 'aria-label': `3 en raya — ${tttStatusText(g)}` },
+      h('div', { class: 'ttt-head' }, icon('grid', 16), h('b', null, '3 en raya'), h('span', { class: `ttt-status${g.status === 'won' ? (g.winner === 'you' ? ' win' : ' lose') : ''}` }, tttStatusText(g))),
+      h(
+        'div',
+        { class: 'ttt-board', role: g.status === 'playing' ? 'group' : undefined, 'aria-label': g.status === 'playing' ? 'Tablero' : undefined },
+        ...g.board.map((v, i) => h(
+          'button',
+          { class: `ttt-cell${v === 'X' ? ' x' : v === 'O' ? ' o' : ''}`, type: 'button', disabled: !g.yourTurn || v !== '-' || done, 'aria-label': v === '-' ? `Casilla ${i + 1}, vacía` : `Casilla ${i + 1}: ${v}`, onClick: (e) => { e.stopPropagation(); moveGame(id, i); } },
+          v !== '-' ? v : '',
+        )),
+      ),
+    );
+  }
+
+  async function challengeToGame() {
+    try {
+      await api('POST', `/api/chats/${encodeURIComponent(other.username)}/games`);
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
   function msgEl(m, cls) {
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
@@ -524,14 +588,14 @@ export async function chatView(root, username) {
     const myReact = reacts.find((r) => r.mine);
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.replyTo ? ' has-quote' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.replyTo ? ' has-quote' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.replyTo && h(
         'button',
         { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } },
         h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.mine ? 'Tú' : other.name),
         h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : previewOf(m.replyTo.body)),
       ),
-      voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? m.body,
+      voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
       h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
       total > 0 && h(
         'button',
@@ -853,6 +917,9 @@ export async function chatView(root, username) {
     }),
     bus.on('bg', (ev) => {
       if (ev.scope === 'dm' && ev.with === other.username) loadBg();
+    }),
+    bus.on('game', (ev) => {
+      if (gameStates.has(ev.id)) loadGame(ev.id); // solo si ya se pintó aquí (evita llamadas de sobra)
     }),
     bus.on('reconnected', async () => {
       const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages`).catch(() => null);

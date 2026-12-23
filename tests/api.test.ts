@@ -491,6 +491,78 @@ describe("chat: responder y reaccionar a mensajes", () => {
   });
 });
 
+// 23-dic: primer paso hacia el objetivo "jugar DE VERDAD dentro del chat con un amigo" (ver
+// plan-y-pendientes.md, "Objetivos") — un 3 en raya en vivo, sin salir de la app, que apunta a un
+// mensaje normal (":ttt:id:") igual que compartir una historia.
+describe("reto rápido: 3 en raya dentro del chat", () => {
+  test("retar, jugar hasta ganar, y respeta bloqueos y turnos", async () => {
+    const a = await register("ttt.a");
+    const b = await register("ttt.b");
+    const c = await register("ttt.c");
+    const created = await a.call("POST", "/api/chats/ttt.b/games");
+    expect(created.status).toBe(201);
+    const g0 = created.body.game;
+    expect(g0.board).toEqual(["-", "-", "-", "-", "-", "-", "-", "-", "-"]);
+    expect(g0.yourMark).toBe("X");
+    expect(g0.yourTurn).toBe(true); // quien reta siempre empieza
+    expect(g0.status).toBe("playing");
+    // el reto aparece como un mensaje normal en el chat, apuntando a la partida
+    const last = (await a.call("GET", "/api/chats/ttt.b/messages")).body.messages.at(-1);
+    expect(last.body).toBe(`:ttt:${g0.id}:`);
+    // b ve la misma partida desde su lado: su turno es false, su marca es "O"
+    const gFromB = (await b.call("GET", `/api/chats/ttt.a/games/${g0.id}`)).body.game;
+    expect(gFromB.yourTurn).toBe(false);
+    expect(gFromB.yourMark).toBe("O");
+    // no es el turno de b todavía: no puede jugar
+    expect((await b.call("POST", `/api/chats/ttt.a/games/${g0.id}/move`, { cell: 4 })).status).toBe(400);
+    // a juega la esquina superior izquierda (X)
+    const m1 = await a.call("POST", `/api/chats/ttt.b/games/${g0.id}/move`, { cell: 0 });
+    expect(m1.status).toBe(200);
+    expect(m1.body.game.board[0]).toBe("X");
+    expect(m1.body.game.yourTurn).toBe(false); // ahora le toca a b
+    // a no puede jugar dos veces seguidas
+    expect((await a.call("POST", `/api/chats/ttt.b/games/${g0.id}/move`, { cell: 1 })).status).toBe(400);
+    // b juega, y tampoco puede repetir una casilla ya ocupada
+    await b.call("POST", `/api/chats/ttt.a/games/${g0.id}/move`, { cell: 1 });
+    expect((await b.call("POST", `/api/chats/ttt.a/games/${g0.id}/move`, { cell: 0 })).status).toBe(400);
+    // a completa la diagonal 0-4-8
+    await a.call("POST", `/api/chats/ttt.b/games/${g0.id}/move`, { cell: 4 });
+    await b.call("POST", `/api/chats/ttt.a/games/${g0.id}/move`, { cell: 2 });
+    const win = await a.call("POST", `/api/chats/ttt.b/games/${g0.id}/move`, { cell: 8 });
+    expect(win.status).toBe(200);
+    expect(win.body.game.status).toBe("won");
+    expect(win.body.game.winner).toBe("you");
+    // desde el lado de b, perdió
+    const loseView = (await b.call("GET", `/api/chats/ttt.a/games/${g0.id}`)).body.game;
+    expect(loseView.status).toBe("won");
+    expect(loseView.winner).toBe("them");
+    // ya no se puede seguir jugando una partida terminada
+    expect((await b.call("POST", `/api/chats/ttt.a/games/${g0.id}/move`, { cell: 5 })).status).toBe(400);
+    // alguien ajeno al chat no ve la partida
+    expect((await c.call("GET", `/api/chats/ttt.a/games/${g0.id}`)).status).toBe(404);
+    // no puedes retarte a ti mismo, ni retar con un bloqueo de por medio
+    expect((await a.call("POST", "/api/chats/ttt.a/games")).status).toBe(400);
+    await a.call("POST", "/api/users/ttt.c/block");
+    expect((await a.call("POST", "/api/chats/ttt.c/games")).status).toBe(403);
+  });
+
+  test("empate cuando se llena el tablero sin ganador", async () => {
+    const a = await register("tttd.a");
+    const b = await register("tttd.b");
+    const g = (await a.call("POST", "/api/chats/tttd.b/games")).body.game;
+    // X:0,1,5,6,8  O:2,3,4,7  -> empate (ninguna línea completa)
+    const xs = [0, 1, 5, 6, 8];
+    const os = [2, 3, 4, 7];
+    for (let i = 0; i < os.length; i++) {
+      await a.call("POST", `/api/chats/tttd.b/games/${g.id}/move`, { cell: xs[i] });
+      await b.call("POST", `/api/chats/tttd.a/games/${g.id}/move`, { cell: os[i] });
+    }
+    const last = await a.call("POST", `/api/chats/tttd.b/games/${g.id}/move`, { cell: xs[4] });
+    expect(last.body.game.status).toBe("draw");
+    expect(last.body.game.winner).toBeNull();
+  });
+});
+
 describe("privacidad", () => {
   test("por defecto todo se ve y los ajustes se guardan", async () => {
     const c = await register("ajustes.a");

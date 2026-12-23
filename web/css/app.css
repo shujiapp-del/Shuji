@@ -2195,6 +2195,23 @@ a.soc:active { opacity: .6; }
 .sc-body small { font-size: 13px; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; }
 .ctext .stk { background: none; border: 0; }
 
+/* ---------- "reto rápido" (3 en raya) dentro del chat (23-dic) ---------- */
+.ttt-card { display: flex; flex-direction: column; gap: 10px; width: 216px; max-width: 100%; padding: 14px; border-radius: 20px; background: var(--surface-2); color: var(--text); }
+.ttt-card.gone, .ttt-card.loading { flex-direction: row; align-items: center; gap: 8px; width: auto; color: var(--muted); font-size: 14px; }
+.msg.mine .ttt-card { background: var(--accent-soft); }
+.ttt-head { display: flex; align-items: center; gap: 8px; }
+.ttt-head b { font-size: 14px; flex: 1; }
+.ttt-status { font-size: 12.5px; font-weight: 600; color: var(--muted); }
+.ttt-status.win { color: #2ECC71; }
+.ttt-status.lose { color: var(--danger); }
+.ttt-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.ttt-cell { aspect-ratio: 1; min-width: 0; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--surface); font-size: 22px; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; color: var(--text); }
+.ttt-cell:not(:disabled) { cursor: pointer; }
+.ttt-cell:not(:disabled):hover { background: var(--line-soft); }
+.ttt-cell.x { color: var(--accent); }
+.ttt-cell.o { color: #2ECC71; }
+.ttt-card.done .ttt-cell:disabled { opacity: .75; }
+
 /* ---------- roles de grupo (nombre y color, como en Discord) ---------- */
 .grole { display: inline-flex; align-items: center; gap: 6px; min-height: 22px; padding: 0 9px; border-radius: 11px; font-size: 11.5px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 14%, transparent); border: 1px solid color-mix(in srgb, var(--c) 32%, transparent); white-space: nowrap; }
 .grole::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }

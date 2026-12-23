@@ -329,6 +329,23 @@ export function openDb(path: string): Database {
       ended_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_dm_calls_pair ON dm_calls (a, b, status);
+    -- 23-dic: "reto rápido" — 3 en raya jugable DENTRO de un chat 1 a 1, sin salir de la app. Quien
+    -- reta siempre empieza con "X". El tablero vive en una fila propia (no en "messages": una partida
+    -- cambia muchas veces y no tiene sentido guardar un mensaje nuevo por cada jugada) — el chat solo
+    -- lleva un mensaje ":ttt:id:" que apunta a esta fila, igual que ":story:id:" apunta a una historia.
+    CREATE TABLE IF NOT EXISTS chat_games (
+      id INTEGER PRIMARY KEY,
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      starter INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      board TEXT NOT NULL DEFAULT '---------',
+      turn INTEGER NOT NULL,
+      status TEXT NOT NULL DEFAULT 'playing',
+      winner INTEGER,
+      created_at INTEGER NOT NULL,
+      updated_at INTEGER NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_chat_games_pair ON chat_games (a, b);
     -- Actividad que de verdad importa (dic-2026): quién te siguió, quién comentó tu publicación y
     -- quién te mencionó — no reacciones, que son más ruido que señal (ver aprendizajes-y-errores).
     -- Esto es lo que queda guardado para verse después en "Actividad"; el aviso al momento (toast en
@@ -2018,6 +2035,82 @@ export function createApp(opts: AppOptions) {
     const info = db.query("DELETE FROM scheduled_messages WHERE id = ? AND sender = ?").run(Number(params[1]) || 0, me.id);
     if (info.changes === 0) throw new HttpError(404, "Ese mensaje ya se envió o no existe");
     return json({ ok: true });
+  });
+
+  // ---------- "reto rápido" (3 en raya dentro de un chat, 23-dic) ----------
+  const TTT_WINS = [
+    [0, 1, 2], [3, 4, 5], [6, 7, 8], // filas
+    [0, 3, 6], [1, 4, 7], [2, 5, 8], // columnas
+    [0, 4, 8], [2, 4, 6], // diagonales
+  ];
+  function tttGameOf(id: number, me: Row): Row {
+    const g = db.query("SELECT * FROM chat_games WHERE id = ?").get(id) as Row | null;
+    if (!g || (g.a !== me.id && g.b !== me.id)) throw new HttpError(404, "Esa partida ya no existe");
+    return g;
+  }
+  function tttView(g: Row, me: Row) {
+    const otherId = g.a === me.id ? g.b : g.a;
+    const youAreX = g.starter === me.id;
+    return {
+      id: g.id,
+      board: (g.board as string).split(""),
+      yourMark: youAreX ? "X" : "O",
+      yourTurn: g.status === "playing" && g.turn === me.id,
+      status: g.status as string, // "playing" | "won" | "draw"
+      winner: g.status === "won" ? (g.winner === me.id ? "you" : "them") : null,
+      otherId,
+    };
+  }
+  /** Retar a alguien a un 3 en raya: crea la partida y manda un mensaje normal que apunta a ella
+   *  (":ttt:id:"), igual que compartir una historia — así el reto aparece en el propio chat. */
+  route("POST", "/api/chats/:username/games", true, ({ me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (other.id === me.id) throw new HttpError(400, "No puedes retarte a ti mismo");
+    if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
+    if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar el reto");
+    const [a, bb] = pair(me.id, other.id);
+    const info = db
+      .query("INSERT INTO chat_games (a, b, starter, turn, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
+      .run(a, bb, me.id, me.id, Date.now(), Date.now());
+    const g = db.query("SELECT * FROM chat_games WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    sendDirectMessage(me, other, `:ttt:${g.id}:`);
+    return json({ game: tttView(g, me) }, 201);
+  });
+  route("GET", "/api/chats/:username/games/:id", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const g = tttGameOf(Number(params[1]) || 0, me);
+    if (g.a !== Math.min(me.id, other.id) || g.b !== Math.max(me.id, other.id)) throw new HttpError(404, "Esa partida ya no existe");
+    return json({ game: tttView(g, me) });
+  });
+  /** Jugar una casilla (0-8). Quien retó siempre es "X" y empieza; se turnan por id de usuario, no por marca. */
+  route("POST", "/api/chats/:username/games/:id/move", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id)) throw new HttpError(403, "No puedes jugar en este chat");
+    const g = tttGameOf(Number(params[1]) || 0, me);
+    if (g.a !== Math.min(me.id, other.id) || g.b !== Math.max(me.id, other.id)) throw new HttpError(404, "Esa partida ya no existe");
+    if (g.status !== "playing") throw new HttpError(400, "Esa partida ya terminó");
+    if (g.turn !== me.id) throw new HttpError(400, "No es tu turno");
+    const b = await body(req);
+    const cell = Number(b.cell);
+    if (!Number.isInteger(cell) || cell < 0 || cell > 8) throw new HttpError(400, "Casilla no válida");
+    const board = (g.board as string).split("");
+    if (board[cell] !== "-") throw new HttpError(400, "Esa casilla ya está ocupada");
+    const mark = g.starter === me.id ? "X" : "O";
+    board[cell] = mark;
+    const won = TTT_WINS.some((line) => line.every((i) => board[i] === mark));
+    const draw = !won && board.every((c) => c !== "-");
+    const status = won ? "won" : draw ? "draw" : "playing";
+    const nextTurn = other.id; // se turnan por persona, no por marca
+    db.query("UPDATE chat_games SET board = ?, turn = ?, status = ?, winner = ?, updated_at = ? WHERE id = ?").run(board.join(""), nextTurn, status, won ? me.id : null, Date.now(), g.id);
+    const fresh = db.query("SELECT * FROM chat_games WHERE id = ?").get(g.id) as Row;
+    // avisa en vivo a quien tenga el chat/la partida abiertos, igual que con los cambios de pareja/nivel
+    push(other.id, { t: "game", id: g.id });
+    push(me.id, { t: "game", id: g.id });
+    return json({ game: tttView(fresh, me) });
   });
 
   /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta

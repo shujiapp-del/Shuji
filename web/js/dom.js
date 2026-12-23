@@ -130,7 +130,7 @@ function toneFor(name) {
 }
 
 /** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker». */
-export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : body);
+export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : body);
 
 const SILHOUETTE = '<svg class="ghost" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17"/><path d="M16 100c0-22 15-35 34-35s34 13 34 35z"/></svg>';
 
