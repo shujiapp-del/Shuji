@@ -4943,6 +4943,56 @@ describe("panel de administración de denuncias", () => {
     // No se puede suspender a otra cuenta administradora.
     expect((await quien.call("POST", "/api/admin/users/adm.ev1/suspend", { on: true })).status).toBe(400);
   });
+
+  // 23-dic: el panel ya tenía borrado de un clic para publicación/comentario/grupo, pero no para un
+  // mensaje denunciado (ni del chat 1 a 1 ni de un canal de grupo) — limitación anotada y dejada sin
+  // corregir en una pasada anterior. `content_id` de una denuncia de mensaje puede apuntar a dos
+  // tablas distintas (`messages` o `group_messages`) que pueden compartir el mismo id por casualidad,
+  // así que hace falta `content_group_id` para saber en cuál borrar.
+  test("borrar de un clic un mensaje denunciado, tanto del chat 1 a 1 como de un canal de grupo", async () => {
+    const quien = await register("adm.msg1");
+    const esAdmin = (await quien.call("GET", "/api/me")).body.user.isAdmin === true;
+    const autor = await register("adm.msg2");
+    const otro = await register("adm.msg3");
+
+    // Mensaje del chat 1 a 1 (autor -> otro), denunciado por "otro".
+    const dm = (await autor.call("POST", "/api/chats/adm.msg3/messages", { body: "mensaje feo del chat" })).body.message;
+    expect((await otro.call("POST", "/api/reports", { username: "adm.msg2", reason: "acoso", messageId: dm.id })).status).toBe(201);
+
+    // Mensaje de un canal de grupo (autor es dueño), denunciado por "otro".
+    const g = (await autor.call("POST", "/api/groups", { name: "Grupo msg admin" })).body.group;
+    await otro.call("POST", "/api/groups/join", { code: g.code });
+    const gm = (await autor.call("POST", `/api/groups/${g.id}/messages`, { body: "mensaje feo del grupo" })).body.message;
+    expect((await otro.call("POST", `/api/groups/${g.id}/messages/${gm.id}/report`, { reason: "acoso" })).status).toBe(201);
+
+    if (!esAdmin) return; // el resto necesita la cuenta administradora real de esta base
+
+    const lista = (await quien.call("GET", "/api/admin/reports?status=all")).body.reports;
+    const dmRep = lista.find((r: any) => r.kind === "user" && r.targetKind === "message" && r.contentId === dm.id && r.messageBody === "mensaje feo del chat");
+    const gmRep = lista.find((r: any) => r.kind === "user" && r.targetKind === "message" && r.contentId === gm.id && r.messageBody?.includes("mensaje feo del grupo"));
+    expect(dmRep).toBeTruthy();
+    expect(dmRep.contentExists).toBe(true);
+    expect(dmRep.contentLink).toBeNull(); // mensaje privado: no hay ruta a la que entrar desde fuera del chat
+    expect(gmRep).toBeTruthy();
+    expect(gmRep.contentExists).toBe(true);
+    expect(gmRep.contentLink).toBe(`#/grupo/${g.id}`);
+
+    // Borrar de un clic cada uno desde su propia denuncia.
+    expect((await quien.call("POST", `/api/admin/reports/user/${dmRep.id}/resolve`, { action: "resolved", removeContent: true })).status).toBe(200);
+    expect((await quien.call("POST", `/api/admin/reports/user/${gmRep.id}/resolve`, { action: "resolved", removeContent: true })).status).toBe(200);
+
+    // El mensaje del chat ya no aparece para ninguna de las dos personas.
+    const dmDespues = (await autor.call("GET", "/api/chats/adm.msg3/messages")).body.messages;
+    expect(dmDespues.find((m: any) => m.id === dm.id)).toBeUndefined();
+    // El mensaje del canal de grupo tampoco.
+    const gmDespues = (await autor.call("GET", `/api/groups/${g.id}/messages`)).body.messages;
+    expect(gmDespues.find((m: any) => m.id === gm.id)).toBeUndefined();
+
+    // La lista ya refleja que ninguno de los dos sigue existiendo.
+    const lista2 = (await quien.call("GET", "/api/admin/reports?status=all")).body.reports;
+    expect(lista2.find((r: any) => r.id === dmRep.id).contentExists).toBe(false);
+    expect(lista2.find((r: any) => r.id === gmRep.id).contentExists).toBe(false);
+  });
 });
 
 describe("gente que quizás conozcas (por amigos o grupos en común)", () => {

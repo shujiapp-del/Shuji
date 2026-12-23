@@ -70,7 +70,7 @@ function reportCard(r, onResolved, root) {
       h('button', { class: 'btn line', type: 'button', onClick: () => act('dismissed') }, icon('close', 16), 'Descartar'),
       h('button', { class: 'btn primary', type: 'button', onClick: () => act('resolved') }, icon('check', 16), 'Resolver'),
     ),
-    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group') && r.contentExists &&
+    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group' || r.targetKind === 'message') && r.contentExists &&
       h('button', { class: 'btn line danger', type: 'button', onClick: removeContent, style: { 'margin-top': '8px' } }, icon('trash', 16), r.targetKind === 'group' ? 'Eliminar el grupo' : 'Eliminar contenido'),
     r.kind === 'user' && r.target !== '(cuenta borrada)' &&
       h('button', { class: `btn line${r.targetSuspended ? '' : ' danger'}`, type: 'button', onClick: suspend, style: { 'margin-top': '8px' } }, icon('shield', 16), r.targetSuspended ? 'Reactivar cuenta' : 'Suspender cuenta'),

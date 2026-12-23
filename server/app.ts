@@ -457,6 +457,13 @@ export function openDb(path: string): Database {
   if (!reportCols.includes("content_id")) db.exec("ALTER TABLE reports ADD COLUMN content_id INTEGER");
   if (!reportCols.includes("evidence_mime")) db.exec("ALTER TABLE reports ADD COLUMN evidence_mime TEXT");
   if (!reportCols.includes("evidence_image")) db.exec("ALTER TABLE reports ADD COLUMN evidence_image BLOB");
+  // 23-dic: para una denuncia de mensaje (target_kind 'message'), `content_id` es el id de la fila
+  // denunciada — pero esa fila puede vivir en `messages` (chat 1 a 1) o en `group_messages` (canal de
+  // grupo), dos tablas con sus propios ids que pueden coincidir por casualidad. Sin esto, el panel no
+  // podía saber en cuál buscar ni borrar de un clic (limitación ya anotada y dejada sin corregir
+  // entonces). `content_group_id` guarda el id del grupo solo cuando el mensaje es de un canal;
+  // queda NULL para un mensaje del chat 1 a 1.
+  if (!reportCols.includes("content_group_id")) db.exec("ALTER TABLE reports ADD COLUMN content_group_id INTEGER");
   ensureUserIdsNeverReused(db);
   ensureOfficialAccount(db);
   return db;
@@ -1671,6 +1678,18 @@ export function createApp(opts: AppOptions) {
           const com = db.query("SELECT post_id FROM comments WHERE id = ?").get(contentId) as Row | null;
           contentExists = !!com;
           if (com) contentLink = `#/post/${com.post_id}`;
+        } else if (targetKind === "message" && contentId != null) {
+          const contentGroupId = r.content_group_id as number | null;
+          if (contentGroupId != null) {
+            const gm = db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND kind = 'text'").get(contentId, contentGroupId);
+            contentExists = !!gm;
+            contentLink = `#/grupo/${contentGroupId}`;
+          } else {
+            // Un mensaje del chat 1 a 1 es privado entre dos personas — no hay ninguna ruta a la que
+            // quien administra pueda entrar a verlo (no es parte de ese chat), así que no se ofrece
+            // enlace, solo si sigue existiendo (para decidir si borrarlo tiene sentido).
+            contentExists = !!db.query("SELECT 1 FROM messages WHERE id = ?").get(contentId);
+          }
         }
         return {
           kind: "user" as const,
@@ -1741,6 +1760,10 @@ export function createApp(opts: AppOptions) {
       if (b.removeContent === true) {
         if (r.target_kind === "post" && r.content_id != null) db.query("DELETE FROM posts WHERE id = ?").run(r.content_id);
         else if (r.target_kind === "comment" && r.content_id != null) db.query("DELETE FROM comments WHERE id = ?").run(r.content_id);
+        else if (r.target_kind === "message" && r.content_id != null) {
+          if (r.content_group_id != null) db.query("DELETE FROM group_messages WHERE id = ? AND group_id = ?").run(r.content_id, r.content_group_id);
+          else db.query("DELETE FROM messages WHERE id = ?").run(r.content_id);
+        }
       }
       db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
     } else if (kind === "group") {

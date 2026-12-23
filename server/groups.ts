@@ -2197,8 +2197,10 @@ export function registerGroups(c: GroupsContext) {
     const b = await body(req);
     if (!c.reportReasons.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
     db
-      .query("INSERT INTO reports (reporter_id, target_id, message_id, message_body, reason, detail, created_at, target_kind, content_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'message', ?)")
-      .run(me.id, m.sender, m.id, `[Grupo "${g.name}"] ${m.body}`, b.reason, text(b.detail, 300), Date.now(), m.id);
+      .query(
+        "INSERT INTO reports (reporter_id, target_id, message_id, message_body, reason, detail, created_at, target_kind, content_id, content_group_id) VALUES (?, ?, ?, ?, ?, ?, ?, 'message', ?, ?)",
+      )
+      .run(me.id, m.sender, m.id, `[Grupo "${g.name}"] ${m.body}`, b.reason, text(b.detail, 300), Date.now(), m.id, g.id);
     return json({ ok: true }, 201);
   });
 
