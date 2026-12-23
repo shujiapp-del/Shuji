@@ -1228,18 +1228,11 @@ export function registerGroups(c: GroupsContext) {
     return json({ messages: visible.map((m) => messageView(m, me, rc, pinned)), more: rows.length === limit });
   });
 
-  route("POST", "/api/groups/:id/messages", true, async ({ req, params, me }) => {
-    if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
-    const g = mustBeMember(params[0], me);
-    const b = await body(req);
-    const msg = text(b.body, 2000);
-    if (!msg) throw new HttpError(400, "El mensaje está vacío");
-    const channels = ensureChannels(g.id);
-    const cid = Number(b.channel) || channels[0].id;
-    const ch0 = channelOf(g.id, cid);
-    if (!ch0) throw new HttpError(404, "Ese canal no existe");
-    if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
-    c.checkSticker(msg, me);
+  /** Lógica compartida de "publicar un mensaje de texto en un canal", usada tanto por el envío en
+   *  vivo (la ruta de abajo) como por el barrido de mensajes programados en grupo (ver
+   *  sendScheduledGroupMessage y scheduledMessagesSweep en server/app.ts) — para no duplicar nada
+   *  entre los dos caminos, el mismo motivo por el que ya se reutilizó "a/b a 0" en las notas de voz. */
+  function postChannelMessage(g: Row, me: Row, cid: number, msg: string) {
     const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msg, cid, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
@@ -1258,7 +1251,62 @@ export function registerGroups(c: GroupsContext) {
       if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
     notifyGroupMessage(g, me, ch.name as string, mentioned);
+    return row;
+  }
+
+  route("POST", "/api/groups/:id/messages", true, async ({ req, params, me }) => {
+    if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const g = mustBeMember(params[0], me);
+    const b = await body(req);
+    const msg = text(b.body, 2000);
+    if (!msg) throw new HttpError(400, "El mensaje está vacío");
+    const channels = ensureChannels(g.id);
+    const cid = Number(b.channel) || channels[0].id;
+    const ch0 = channelOf(g.id, cid);
+    if (!ch0) throw new HttpError(404, "Ese canal no existe");
+    if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    c.checkSticker(msg, me);
+    const row = postChannelMessage(g, me, cid, msg);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
+  });
+
+  /** Programar un mensaje para más tarde en un canal de grupo (23-dic) — mismo mecanismo ya probado
+   *  del chat 1 a 1 (server/app.ts), reutilizando la MISMA tabla scheduled_messages. Solo quien lo
+   *  programó lo ve mientras sigue pendiente; el resto del grupo no se entera de nada hasta que de
+   *  verdad llega la hora y el barrido lo convierte en un mensaje real. */
+  route("POST", "/api/groups/:id/channels/:cid/schedule", true, async ({ req, params, me }) => {
+    if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const g = mustBeMember(params[0], me);
+    const ch = channelOf(g.id, Number(params[1]) || 0);
+    if (!ch) throw new HttpError(404, "Ese canal no existe");
+    if (ch.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    const b = await body(req);
+    const msg = text(b.body, 2000);
+    if (!msg) throw new HttpError(400, "El mensaje está vacío");
+    c.checkSticker(msg, me);
+    const sendAt = Number(b.sendAt);
+    if (!Number.isFinite(sendAt) || sendAt <= Date.now()) throw new HttpError(400, "Elige una fecha y hora futuras");
+    if (sendAt > Date.now() + 1000 * 60 * 60 * 24 * 90) throw new HttpError(400, "No se puede programar con más de 90 días de antelación");
+    const info = db
+      .query("INSERT INTO scheduled_messages (a, b, sender, body, send_at, created_at, group_id, channel_id) VALUES (0, 0, ?, ?, ?, ?, ?, ?)")
+      .run(me.id, msg, sendAt, Date.now(), g.id, ch.id);
+    const row = db.query("SELECT * FROM scheduled_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    return json({ scheduled: { id: row.id, body: row.body, sendAt: row.send_at } }, 201);
+  });
+
+  /** Lista de lo que YO tengo programado en este canal (nunca lo del resto del grupo). */
+  route("GET", "/api/groups/:id/channels/:cid/schedule", true, ({ params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const rows = db.query("SELECT * FROM scheduled_messages WHERE group_id = ? AND channel_id = ? AND sender = ? ORDER BY send_at ASC").all(g.id, Number(params[1]) || 0, me.id) as Row[];
+    return json({ scheduled: rows.map((s) => ({ id: s.id, body: s.body, sendAt: s.send_at })) });
+  });
+
+  /** Cancelar un mensaje programado propio en el grupo, antes de que le toque enviarse. */
+  route("DELETE", "/api/groups/:id/schedule/:sid", true, ({ params, me }) => {
+    mustBeMember(params[0], me);
+    const info = db.query("DELETE FROM scheduled_messages WHERE id = ? AND sender = ? AND group_id = ?").run(Number(params[1]) || 0, me.id, Number(params[0]) || 0);
+    if (info.changes === 0) throw new HttpError(404, "Ese mensaje ya se envió o no existe");
+    return json({ ok: true });
   });
 
   // ---------- notas de voz en un canal de texto del grupo (23-dic) ----------
@@ -2134,5 +2182,18 @@ export function registerGroups(c: GroupsContext) {
     broadcast(gid, { t: "group", event: "typing", group: gid, channel: channelId, username: me.username, name: me.name }, me.id, me.id);
   }
 
-  return { leaveAllVoiceEverywhere, isMember, broadcastTyping };
+  /** Para el barrido de mensajes programados (ver scheduledMessagesSweep en server/app.ts): si para
+   *  cuando toca enviarlo la persona ya no es miembro del grupo, o el canal ya no existe (lo borró
+   *  alguien entre medias), se descarta sin más — igual que un bloqueo posterior descarta uno de
+   *  chat 1 a 1 ya "congelado". */
+  function sendScheduledGroupMessage(groupId: number, channelId: number, senderId: number, msgBody: string) {
+    const g = groupById(groupId);
+    const me = userById(senderId);
+    if (!g || !me || !isMember(groupId, senderId)) return;
+    const ch = channelOf(groupId, channelId);
+    if (!ch || ch.kind === "forum") return;
+    postChannelMessage(g, me, channelId, msgBody);
+  }
+
+  return { leaveAllVoiceEverywhere, isMember, broadcastTyping, sendScheduledGroupMessage };
 }

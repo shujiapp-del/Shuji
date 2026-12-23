@@ -4209,6 +4209,69 @@ describe("hilos dentro de un canal (como en Discord)", () => {
   });
 });
 
+describe("mensajes programados en un canal de grupo (23-dic: mismo mecanismo ya probado del chat 1 a 1)", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("solo quien lo programó lo ve mientras está pendiente, se cancela, y se envía de verdad al barrerlo", async () => {
+    const a = await register("gsched.a");
+    const b = await register("gsched.b");
+    const g = await mk(a, "Planes");
+    await join(b, g.code);
+    const cid = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0].id;
+
+    // fecha pasada, cuerpo vacío o demasiado lejana: rechazado
+    expect((await a.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "", sendAt: Date.now() + 60_000 })).status).toBe(400);
+    expect((await a.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "hola", sendAt: Date.now() - 1000 })).status).toBe(400);
+    expect((await a.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "hola", sendAt: Date.now() + 1000 * 60 * 60 * 24 * 200 })).status).toBe(400);
+    // quien no es miembro no puede programar nada
+    const stranger = await register("gsched.z");
+    expect((await stranger.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "hola", sendAt: Date.now() + 60_000 })).status).toBe(404);
+
+    const sendAt = Date.now() + 50;
+    const created = await a.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "aviso para luego", sendAt });
+    expect(created.status).toBe(201);
+    expect(created.body.scheduled).toMatchObject({ body: "aviso para luego", sendAt });
+
+    // b (otro miembro del grupo) no se entera de nada todavía, ni puede ver la lista de a
+    const before = await b.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`);
+    expect(before.body.messages.map((m: any) => m.body)).not.toContain("aviso para luego");
+    expect((await b.call("GET", `/api/groups/${g.id}/channels/${cid}/schedule`)).body.scheduled).toHaveLength(0);
+    expect((await a.call("GET", `/api/groups/${g.id}/channels/${cid}/schedule`)).body.scheduled).toHaveLength(1);
+
+    // se puede cancelar uno propio; b no puede cancelar el de a
+    const second = await a.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "este se cancela", sendAt: Date.now() + 60_000 });
+    expect((await a.call("DELETE", `/api/groups/${g.id}/schedule/${second.body.scheduled.id}`)).status).toBe(200);
+    expect((await a.call("GET", `/api/groups/${g.id}/channels/${cid}/schedule`)).body.scheduled).toHaveLength(1);
+    expect((await b.call("DELETE", `/api/groups/${g.id}/schedule/${created.body.scheduled.id}`)).status).toBe(404);
+
+    // al barrer antes de hora no pasa nada; tras llegar la hora se manda de verdad, como un mensaje normal del canal
+    await Bun.sleep(10);
+    app.sweepScheduledMessages();
+    expect((await a.call("GET", `/api/groups/${g.id}/channels/${cid}/schedule`)).body.scheduled).toHaveLength(1);
+    await Bun.sleep(60);
+    app.sweepScheduledMessages();
+    expect((await a.call("GET", `/api/groups/${g.id}/channels/${cid}/schedule`)).body.scheduled).toHaveLength(0);
+    const msgsB = await b.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`);
+    expect(msgsB.body.messages.map((m: any) => m.body).filter(Boolean)).toEqual(["aviso para luego"]);
+  });
+
+  test("si para cuando llega la hora ya no es miembro del grupo, se descarta sin romper el barrido", async () => {
+    const a = await register("gsched.c");
+    const b = await register("gsched.d");
+    const g = await mk(a, "Se sale");
+    await join(b, g.code);
+    const cid = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0].id;
+    const sendAt = Date.now() + 50;
+    await b.call("POST", `/api/groups/${g.id}/channels/${cid}/schedule`, { body: "no debería llegar", sendAt });
+    await b.call("POST", `/api/groups/${g.id}/leave`, {});
+    await Bun.sleep(60);
+    expect(() => app.sweepScheduledMessages()).not.toThrow();
+    const after = await a.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`);
+    expect(after.body.messages.map((m: any) => m.body)).not.toContain("no debería llegar");
+  });
+});
+
 describe("reaccionar a un mensaje de grupo (23-dic: quick taps + cualquier sticker, no solo 6 fijos)", () => {
   const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
   const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;

@@ -307,6 +307,9 @@ export function openDb(path: string): Database {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_scheduled_messages_due ON scheduled_messages (send_at);
+    -- 23-dic: mensajes programados también en un canal de grupo (ya existían solo en el chat 1 a 1).
+    -- Misma tabla, nunca una paralela: para un mensaje de grupo, a/b quedan a 0 (sentinela, igual
+    -- que ya se hizo con las notas de voz de grupo) y group_id/channel_id identifican el destino.
     CREATE TABLE IF NOT EXISTS voice_notes (
       id INTEGER PRIMARY KEY,
       token TEXT NOT NULL UNIQUE,
@@ -376,6 +379,11 @@ export function openDb(path: string): Database {
   const voiceCols = (db.query("PRAGMA table_info(voice_notes)").all() as Row[]).map((c) => c.name);
   if (!voiceCols.includes("group_id")) db.exec("ALTER TABLE voice_notes ADD COLUMN group_id INTEGER");
   if (!voiceCols.includes("channel_id")) db.exec("ALTER TABLE voice_notes ADD COLUMN channel_id INTEGER");
+  // 23-dic: mismo mecanismo para mensajes programados en un canal de grupo (ver nota arriba, junto a
+  // la creación de scheduled_messages) — misma tabla que el chat 1 a 1, columnas nuevas nulas.
+  const schedCols = (db.query("PRAGMA table_info(scheduled_messages)").all() as Row[]).map((c) => c.name);
+  if (!schedCols.includes("group_id")) db.exec("ALTER TABLE scheduled_messages ADD COLUMN group_id INTEGER");
+  if (!schedCols.includes("channel_id")) db.exec("ALTER TABLE scheduled_messages ADD COLUMN channel_id INTEGER");
   createGroupsSchema(db);
   createPremiumSchema(db);
   createStoriesSchema(db);
@@ -938,11 +946,22 @@ export function createApp(opts: AppOptions) {
   /** Barrido periódico (como el de historias/publicaciones caducadas): convierte en un mensaje real,
    *  vía sendDirectMessage, cualquier mensaje programado cuya hora ya pasó. Si la otra persona ya
    *  bloqueó a quien lo programó (o al revés) entre medias, se descarta sin enviar, sin romper el
-   *  barrido — un bloqueo posterior no debe colar igualmente un mensaje ya "congelado". */
+   *  barrido — un bloqueo posterior no debe colar igualmente un mensaje ya "congelado". 23-dic: una
+   *  fila con group_id es de un canal de grupo (ver registerGroups) en vez de un chat 1 a 1 — se
+   *  reenvía a groupsApi.sendScheduledGroupMessage, que descarta igual de silencioso si para
+   *  entonces la persona ya no es miembro o el canal ya no existe. */
   function scheduledMessagesSweep() {
     const due = db.query("SELECT * FROM scheduled_messages WHERE send_at <= ?").all(Date.now()) as Row[];
     for (const s of due) {
       db.query("DELETE FROM scheduled_messages WHERE id = ?").run(s.id);
+      if (s.group_id != null) {
+        try {
+          groupsApi.sendScheduledGroupMessage(s.group_id as number, s.channel_id as number, s.sender as number, s.body as string);
+        } catch {
+          // canal borrado, grupo borrado, etc. — se descarta sin romper el resto del barrido
+        }
+        continue;
+      }
       const sender = userById(s.sender as number);
       const other = userById((s.a === s.sender ? s.b : s.a) as number);
       if (!sender || !other) continue;
