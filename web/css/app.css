@@ -1147,7 +1147,12 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .msg.sticker { background: none !important; padding: 2px 4px; box-shadow: none; }
 .msg.sticker time { margin-top: 0; }
 .stk.big { width: auto; height: auto; background: none; border: 0; box-shadow: none; font-size: 76px; line-height: 1.1; }
-.gm .stk.big { font-size: 64px; }
+/* 23-dic, feedback directo ("falta mejorar... los stickers y cosas que sobresalen"): en el chat de
+   grupo, un sticker enviado como mensaje entero flotaba suelto (solo el glifo, sin fondo ni borde),
+   un tamaño y un tratamiento que desentonaban contra las tarjetas (encuesta, voz) y burbujas del resto
+   de la conversación. Se le da la misma tarjeta neutra que ya usa la encuesta, en vez de dejarlo flotando. */
+.gm .stk.big { width: auto; height: auto; font-size: 52px; line-height: 1; background: var(--card); border: 1px solid var(--card-line); border-radius: 20px; padding: 16px; }
+.gm .cstk { width: 92px; height: 92px; padding: 10px; border-radius: 20px; background: var(--card); border: 1px solid var(--card-line); box-sizing: border-box; }
 
 /* --- selector de stickers en el chat --- */
 .sticker-panel { position: absolute; left: 8px; right: 8px; bottom: calc(100% + 6px); background: var(--surface); border: 1px solid var(--line); border-radius: 22px; padding: 10px; box-shadow: 0 -12px 40px rgba(0,0,0,.35); z-index: 5; animation: panelUp .22s cubic-bezier(.2, 1, .3, 1); }

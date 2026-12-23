@@ -327,7 +327,12 @@ const EMOJI_STICKERS: Sticker[] = [
   s("lion", "🦁", "zoom", "León", 2),
   s("diamondheart", "💝", "beat", "Regalo del corazón", 2),
 ];
-export const STICKERS: Sticker[] = [...buddies(), ...EMOJI_STICKERS];
+// 23-dic, feedback directo ("tenemos que cambiar esos stickers y poner los que seguro se usen"): el
+// panel mostraba primero los 7 paquetes de personajes ilustrados (decenas de variantes de humor de
+// Gato/Osito/Panda/Conejito/Rana/Pollito/Ninja) antes de llegar a los emojis de siempre (corazón,
+// fuego, risa, pulgar arriba...) — los que de verdad se usan a diario quedaban enterrados varias
+// pantallas más abajo. Los emojis conocidos van primero; los personajes ilustrados, después.
+export const STICKERS: Sticker[] = [...EMOJI_STICKERS, ...buddies()];
 /** Sticker creado por una persona: «:cs:código:». */
 export const CUSTOM_STICKER_RE = /^:cs:([a-z0-9]{16}):$/;
 export const STICKER_RE = /^:stk:([a-z0-9]{2,20}):$/;
