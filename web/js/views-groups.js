@@ -1,10 +1,10 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
 import { api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
 import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
-import { createHoldRecorder, customStickerEl, stickerBody } from './mystickers.js';
+import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
-import { sharedPostEl } from './views-feed.js';
-import { sharedStoryEl } from './views-stories.js';
+import { SHARE_RE, sharedPostEl } from './views-feed.js';
+import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
@@ -1644,6 +1644,9 @@ export async function groupChatView(root, id) {
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
       const canDelete = m.mine || myPerms.has('messages');
       const canPin = myPerms.has('messages');
+      // 23-dic: "Copiar" el texto — el chat 1 a 1 ya lo tenía, nunca había llegado a los grupos.
+      // Solo para texto de verdad, nunca el token crudo de un sticker/encuesta/nota de voz/etc.
+      const isPlainText = !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
       if (typeof m.id === 'number') {
         let pressTimer = null;
         const askDelete = () => confirmSheet(root, { title: '¿Borrar este mensaje?', text: m.mine ? 'Se borra para todo el mundo.' : `Lo escribió ${m.sender.name}. Se borra para todo el mundo.`, action: 'Borrar mensaje', onYes: async () => {
@@ -1665,6 +1668,7 @@ export async function groupChatView(root, id) {
         const openActions = () => {
           const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openGroupReactPicker(m); } }, icon('smile', 18), 'Reaccionar')];
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
+          if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
           if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
