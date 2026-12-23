@@ -1,8 +1,11 @@
-// ---------- "reto del día" (23-dic) ----------
+// ---------- "reto del día" (23-dic, revisado el mismo día tras feedback directo) ----------
 // Objetivo 2 de los Objetivos fijados con la persona (ver claude/plan-y-pendientes.md): la pieza
 // que faltaba porque nada en la app hacía que alguien la abriera SOLA, sin depender de que otra
-// persona estuviera activa. 5 preguntas cortas, las mismas para todo el mundo cada día, una sola
-// vez al día — un hueco de 1-2 minutos, con racha por JUGAR (fallar no la rompe, no es un examen).
+// persona estuviera activa. 5 datos curiosos y un poco locos (nunca un examen de colegio — ver
+// DAILY_BANK en server/app.ts), las mismas para todo el mundo cada día, una sola vez al día — un
+// hueco de 1-2 minutos, con racha por JUGAR (fallar no la rompe). Feedback directo de la persona
+// que forzó la reescritura del banco de preguntas: *"tienen que ser retos divertidos no unos
+// aburridos raros... sino para que serviria"* — si no engancha, no sirve de nada que exista.
 import { api, bus } from './core.js';
 import { h, icon, toast } from './dom.js';
 import { openSheet } from './views-groups.js';
@@ -34,8 +37,8 @@ export function openDailyChallenge(root, onDone) {
         streak > 0
           ? h('p', { class: 'daily-streak' }, `Llevas ${streak} ${streak === 1 ? 'día' : 'días'} seguidos`)
           : h('p', { class: 'daily-streak' }, 'Empieza tu racha hoy'),
-        h('p', null, '5 preguntas rápidas, las mismas para todo el mundo hoy. Jugar cuenta, aciertes o no.'),
-        h('button', { class: 'btn primary block', type: 'button', onClick: start }, 'Empezar')),
+        h('p', null, '5 datos curiosos y un poco locos, los mismos para todo el mundo hoy. Nada de examen: jugar cuenta, aciertes o no.'),
+        h('button', { class: 'btn primary block', type: 'button', onClick: start }, 'Vamos')),
     );
   }
 
@@ -76,11 +79,21 @@ export function openDailyChallenge(root, onDone) {
     }
   }
 
+  /** Reacción con un poco de personalidad en vez de solo la cifra seca — parte de hacer que el
+   *  reto se sienta un juego, no un boletín de notas. */
+  function scoreLine(correct, total) {
+    if (correct === total) return `¡Las ${total}! Nivel sabelotodo 🧠`;
+    if (correct >= total - 1) return `${correct} de ${total} — te faltó un pelo`;
+    if (correct >= Math.ceil(total / 2)) return `${correct} de ${total} — nada mal`;
+    if (correct > 0) return `${correct} de ${total} — mañana te vengas`;
+    return `0 de ${total}... bueno, al menos jugaste 😅`;
+  }
+
   function paintResult(d) {
     body.replaceChildren(
       h('div', { class: 'daily-result' },
         h('div', { class: 'daily-flame' }, icon('flame', 40)),
-        h('p', { class: 'daily-score' }, `${d.correct} de ${d.total} correctas`),
+        h('p', { class: 'daily-score' }, scoreLine(d.correct, d.total)),
         h('p', { class: 'daily-streak' }, `Racha: ${d.streak} ${d.streak === 1 ? 'día' : 'días'}`),
         ...(d.review
           ? [h('div', { class: 'daily-review' }, ...d.review.map((r, i) => h(
