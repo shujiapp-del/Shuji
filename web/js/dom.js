@@ -76,6 +76,7 @@ const ICONS = {
   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 16"/>',
   play: '<path d="M8 5.5v13l11-6.5Z"/>',
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
+  poll: '<path d="M4 20V10"/><path d="M12 20V4"/><path d="M20 20v-7"/>',
   external: '<path d="M13.5 5.5H18a.5.5 0 0 1 .5.5v4.5"/><path d="M18.5 5.5 11 13"/><path d="M18.5 13.5V18a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h4.5"/>',
   frame: '<rect x="4.5" y="4.5" width="15" height="15" rx="3.5"/><rect x="8" y="8" width="8" height="8" rx="1.5"/>',
   cover: '<rect x="3.5" y="6" width="17" height="12" rx="2"/><path d="M3.5 14.5 8 11l4 3 3-2 5.5 4"/>',
@@ -131,7 +132,7 @@ function toneFor(name) {
 }
 
 /** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker». */
-export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : body);
+export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : body);
 
 const SILHOUETTE = '<svg class="ghost" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17"/><path d="M16 100c0-22 15-35 34-35s34 13 34 35z"/></svg>';
 

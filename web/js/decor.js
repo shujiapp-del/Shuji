@@ -1,6 +1,6 @@
 // Piezas visuales del estilo del perfil: efectos animados sobre la portada, stickers y la nota.
 // Todo texto de personas entra como texto (nunca como HTML).
-import { myStickersSection } from './mystickers.js';
+import { customToken, myStickersSection, stickerImg } from './mystickers.js';
 import { h, icon } from './dom.js';
 import { getDecor, store } from './core.js';
 import { toast } from './dom.js';
@@ -134,8 +134,20 @@ export function stickerOf(body, catalog) {
   return m ? (catalog ?? []).find((s) => s.id === m[1]) ?? null : null;
 }
 
+/** La pastilla pequeña de una reacción (un sticker del catálogo o propio, o un emoji de toque rápido
+ *  tal cual) — ya se usaba así para reaccionar a una publicación (ver views-feed.js); compartida aquí
+ *  para que el chat 1 a 1 y los mensajes de grupo puedan reaccionar con lo mismo (23-dic, "un + donde
+ *  se pueda colocar cualquier sticker", no solo los 6 emojis fijos). */
+export function reactionThumb(value, catalog) {
+  const def = stickerOf(value, catalog);
+  if (def) return stickerEl(def, {});
+  const token = customToken(value);
+  if (token) return stickerImg(token);
+  return null;
+}
+
 /** Panel de stickers: por colecciones; los de pago llevan un candado y avisan al tocarlos. */
-function stickerPanel(catalog, tier, onPick) {
+export function stickerPanel(catalog, tier, onPick) {
   const grid = h('div', { class: 'grid' });
   grid.append(myStickersSection(onPick));
   const packs = [];

@@ -1,6 +1,6 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
 import { api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
-import { stickerButton, stickerEl, stickerOf } from './decor.js';
+import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { SHARE_RE, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
@@ -429,6 +429,31 @@ export async function chatView(root, username) {
     paint();
   }
 
+  /** El "+" del menú de reacciones: el mismo panel de stickers (catálogo + propios) que ya se usa
+   *  para reaccionar a una publicación del feed, reutilizado aquí para reaccionar a un mensaje —
+   *  como hoja inferior (mismo patrón ya usado en este archivo para programar mensajes), no como un
+   *  panel flotante suelto, que quedaría mal posicionado fuera del compositor para el que se diseñó. */
+  async function openStickerReactPicker(m) {
+    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
+    const onKey = (e) => e.key === 'Escape' && close();
+    const body = h('div', { class: 'stack', style: { padding: '0 16px 16px' } }, h('p', { class: 'hint' }, 'Cargando…'));
+    const wrap = h(
+      'div',
+      { class: 'sheet-wrap' },
+      h('div', { class: 'sheet-back', onClick: close }),
+      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reaccionar con un sticker' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Reaccionar con un sticker')), body),
+    );
+    root.append(wrap);
+    document.addEventListener('keydown', onKey);
+    try {
+      const { stickers: catalog } = await getDecor();
+      body.replaceChildren(stickerPanel(catalog, store.me?.tier ?? 0, (st) => { close(); react(m, st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`); }));
+    } catch (err) {
+      close();
+      toast(err.message, true);
+    }
+  }
+
   function openMsgMenu(m, el) {
     if (!canAct(m)) return;
     const previous = document.activeElement;
@@ -439,7 +464,12 @@ export async function chatView(root, username) {
     const panel = h(
       'div',
       { class: `mmenu ${m.mine ? 'mine' : 'them'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones del mensaje' },
-      !blocked && h('div', { class: 'mmenu-bar', role: 'group', 'aria-label': 'Reaccionar' }, ...MSG_REACTIONS.map((e) => h('button', { type: 'button', class: e === myEmoji ? 'on' : null, 'aria-label': e === myEmoji ? `Quitar ${e}` : `Reaccionar ${e}`, 'aria-pressed': String(e === myEmoji), onClick: () => { close(); react(m, e); } }, e))),
+      !blocked && h('div', { class: 'mmenu-bar', role: 'group', 'aria-label': 'Reaccionar' },
+        ...MSG_REACTIONS.map((e) => h('button', { type: 'button', class: e === myEmoji ? 'on' : null, 'aria-label': e === myEmoji ? `Quitar ${e}` : `Reaccionar ${e}`, 'aria-pressed': String(e === myEmoji), onClick: () => { close(); react(m, e); } }, e)),
+        // 23-dic, "un + donde se pueda colocar cualquier sticker": igual que al reaccionar a una
+        // publicación del feed, no limitado a los 6 de toque rápido — abre el mismo panel de stickers.
+        h('button', { type: 'button', class: 'mmenu-more', 'aria-label': 'Reaccionar con cualquier sticker', onClick: () => { close(); openStickerReactPicker(m); } }, icon('plus', 18)),
+      ),
       h(
         'div',
         { class: 'mmenu-list' },
@@ -599,8 +629,8 @@ export async function chatView(root, username) {
       h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
       total > 0 && h(
         'button',
-        { class: `mreacts${poppedReact === m.id ? ' pop' : ''}${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${r.emoji} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: (e) => { e.stopPropagation(); if (myReact) react(m, myReact.emoji); else openMsgMenu(m, el); } },
-        ...reacts.map((r) => h('span', { class: 'e' }, r.emoji)),
+        { class: `mreacts${poppedReact === m.id ? ' pop' : ''}${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.emoji, stickers)?.label ?? r.emoji} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: (e) => { e.stopPropagation(); if (myReact) react(m, myReact.emoji); else openMsgMenu(m, el); } },
+        ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.emoji, stickers) ?? r.emoji)),
         total > 1 && h('span', { class: 'n' }, String(total)),
       ),
       canAct(m) && h(

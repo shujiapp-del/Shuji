@@ -1,6 +1,6 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
 import { api, bus, getDecor, refreshGroups, store, upload } from './core.js';
-import { stickerButton, stickerEl, stickerOf } from './decor.js';
+import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { sharedPostEl } from './views-feed.js';
@@ -810,7 +810,7 @@ export async function groupChatView(root, id) {
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
   const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
   const composer = h('div', { class: 'composer voice-composer' });
-  composer.append(stickerButton(composer, (st) => send(stickerBody(st))), input, micBtn, sendBtn);
+  composer.append(stickerButton(composer, (st) => send(stickerBody(st))), h('button', { class: 'icon-btn poll-btn', type: 'button', 'aria-label': 'Crear una encuesta', onClick: () => openPollComposer() }, icon('poll', 20)), input, micBtn, sendBtn);
   wireHoldToRecord(micBtn);
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
@@ -1415,6 +1415,121 @@ export async function groupChatView(root, id) {
 
   let stickers = [];
   getDecor().then((d) => { stickers = d.stickers; paint(); }).catch(() => {});
+
+  // ---------- encuestas dentro del canal (23-dic, "algo como las encuestas de wsp") ----------
+  const POLL_RE = /^:poll:(\d{1,9}):$/;
+  const pollStates = new Map(); // id de encuesta -> último estado ({question, options, counts, mine, multi, closed, total, createdBy})
+  async function loadPoll(pollId) {
+    try {
+      const d = await api('GET', `/api/groups/${id}/polls/${pollId}`);
+      pollStates.set(pollId, d.poll);
+    } catch {
+      pollStates.set(pollId, null); // ya no existe
+    }
+    paint();
+  }
+  async function votePoll(pollId, idx) {
+    try {
+      const d = await api('POST', `/api/groups/${id}/polls/${pollId}/vote`, { option: idx });
+      pollStates.set(pollId, d.poll);
+      paint();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  async function closePoll(pollId) {
+    try {
+      const d = await api('POST', `/api/groups/${id}/polls/${pollId}/close`);
+      pollStates.set(pollId, d.poll);
+      paint();
+      toast('Encuesta cerrada');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  function pollCardEl(body) {
+    const mm = POLL_RE.exec(body ?? '');
+    if (!mm) return null;
+    const pollId = Number(mm[1]);
+    const p = pollStates.get(pollId);
+    if (p === undefined) { loadPoll(pollId); return h('div', { class: 'poll-card loading', 'aria-label': 'Encuesta' }, icon('poll', 18), 'Cargando la encuesta…'); }
+    if (!p) return h('div', { class: 'poll-card gone', 'aria-label': 'Encuesta' }, icon('poll', 18), 'Esta encuesta ya no está disponible');
+    const canManage = p.createdBy || myPerms.has('messages');
+    return h(
+      'div',
+      { class: `poll-card${p.closed ? ' closed' : ''}`, 'aria-label': `Encuesta: ${p.question}` },
+      h('div', { class: 'poll-head' }, h('span', { class: 'poll-ic' }, icon('poll', 16)), h('b', null, p.question)),
+      h('div', { class: 'poll-opts' }, ...p.options.map((opt, i) => {
+        const pct = p.total ? Math.round((p.counts[i] / Math.max(1, p.counts.reduce((a, b) => a + b, 0) || 1)) * 100) : 0;
+        const mine = (p.mine ?? []).includes(i);
+        return h('button', { class: `poll-opt${mine ? ' mine' : ''}`, type: 'button', disabled: p.closed, style: { '--pct': `${pct}%` }, 'aria-pressed': String(mine), onClick: () => votePoll(pollId, i) },
+          h('span', { class: 'poll-opt-bar' }),
+          h('span', { class: 'poll-opt-label' }, mine ? icon('check', 14) : null, opt),
+          h('span', { class: 'poll-opt-pct' }, `${pct}%`));
+      })),
+      h('div', { class: 'poll-foot' },
+        h('span', null, `${p.total} ${p.total === 1 ? 'voto' : 'votos'}`, p.multi ? ' · elige todas las que quieras' : ''),
+        p.closed ? h('span', { class: 'poll-closed-tag' }, 'Cerrada') : canManage && h('button', { class: 'poll-close-btn', type: 'button', onClick: () => closePoll(pollId) }, 'Cerrar')),
+    );
+  }
+  function openPollComposer() {
+    const qInput = h('input', { class: 'input', maxlength: '200', placeholder: 'Pregunta de la encuesta', autocomplete: 'off' });
+    const optWrap = h('div', { class: 'poll-opts-form' });
+    const optInputs = [];
+    const addOptRow = () => {
+      if (optInputs.length >= 10) return;
+      const row = h('input', { class: 'input', maxlength: '80', placeholder: `Opción ${optInputs.length + 1}`, autocomplete: 'off' });
+      optInputs.push(row);
+      optWrap.append(row);
+    };
+    addOptRow(); addOptRow();
+    const addBtn = h('button', { class: 'btn line block', type: 'button', onClick: () => { addOptRow(); error.textContent = ''; } }, icon('plus', 16), 'Añadir opción');
+    const multiChk = h('input', { type: 'checkbox', id: 'poll-multi' });
+    const error = h('p', { class: 'error' });
+    const create = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
+      const question = qInput.value.trim();
+      const options = optInputs.map((i) => i.value.trim()).filter(Boolean);
+      if (!question) { error.textContent = 'Escribe una pregunta.'; return; }
+      if (options.length < 2) { error.textContent = 'Pon al menos 2 opciones.'; return; }
+      try {
+        await api('POST', `/api/groups/${id}/polls`, { channel: currentChannel, question, options, multi: multiChk.checked });
+        close();
+      } catch (err) {
+        error.textContent = err.message;
+      }
+    } }, 'Crear encuesta');
+    const close = openSheet(root, 'Nueva encuesta', h('div', { class: 'stack' }, qInput, optWrap, addBtn, h('label', { class: 'row chk-row' }, multiChk, h('span', null, 'Permitir elegir varias opciones')), error, create));
+  }
+
+  // ---------- reaccionar a un mensaje de grupo (23-dic, "un + donde se pueda colocar cualquier sticker") ----------
+  const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
+  async function reactGroupMsg(m, value) {
+    try {
+      const prevMine = (m.reactions ?? []).find((r) => r.mine)?.value;
+      const d = await api('POST', `/api/groups/${id}/messages/${m.id}/react`, { value: prevMine === value ? null : value });
+      m.reactions = d.reactions;
+      paint();
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  function openGroupReactPicker(m) {
+    const myValue = (m.reactions ?? []).find((r) => r.mine)?.value;
+    const quickRow = h('div', { class: 'mmenu-bar in-sheet', role: 'group', 'aria-label': 'Reaccionar' },
+      ...QUICK_REACTIONS.map((e) => h('button', { type: 'button', class: e === myValue ? 'on' : null, 'aria-label': e === myValue ? `Quitar ${e}` : `Reaccionar ${e}`, onClick: () => { close(); reactGroupMsg(m, e); } }, e)),
+      // "+": el mismo panel de stickers (catálogo + propios) que ya se usa para reaccionar a una
+      // publicación del feed, no limitado a los 6 de toque rápido (23-dic).
+      h('button', { type: 'button', class: 'mmenu-more', 'aria-label': 'Reaccionar con cualquier sticker', onClick: async () => {
+        try {
+          const { stickers: cat } = await getDecor();
+          quickRow.replaceWith(stickerPanel(cat, store.me?.tier ?? 0, (st) => { close(); reactGroupMsg(m, st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`); }));
+        } catch (err) {
+          toast(err.message, true);
+        }
+      } }, icon('plus', 18)),
+    );
+    const close = openSheet(root, 'Reaccionar', quickRow);
+  }
   // Quién está conectada a cada canal de voz, de entrada (no solo lo que llegue por avisos en vivo a partir de
   // ahora) — si no, al abrir el grupo de nuevas, la barra de llamada y la barra lateral dirían "nadie conectada"
   // aunque hubiera gente hablando desde antes de que tu propio navegador se conectara.
@@ -1458,7 +1573,8 @@ export async function groupChatView(root, id) {
         'div',
         { class: `gm${cont ? ' cont' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}` },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
-        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))), h('div', { class: 'gm-text' }, (m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))),
+        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))), h('div', { class: 'gm-text' }, (m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
+          (() => { const reacts = m.reactions ?? []; const total = reacts.reduce((n, r) => n + r.count, 0); const myReact = reacts.find((r) => r.mine); return total > 0 && h('button', { class: `gm-reacts${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.value, stickers)?.label ?? r.value} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) }, ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.value, stickers) ?? r.value)), total > 1 && h('span', { class: 'n' }, String(total))); })()),
       );
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
       const canDelete = m.mine || myPerms.has('messages');
@@ -1482,7 +1598,8 @@ export async function groupChatView(root, id) {
           }
         };
         const openActions = () => {
-          const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo')];
+          const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openGroupReactPicker(m); } }, icon('smile', 18), 'Reaccionar')];
+          buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
           if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
           if (canDelete) buttons.push(h('button', { class: 'btn danger-solid block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => { close(); askDelete(); } }, 'Borrar mensaje'));
           const close = openSheet(root, 'Mensaje', h('div', { class: 'stack' }, ...buttons));
@@ -1491,6 +1608,12 @@ export async function groupChatView(root, id) {
         gmEl.addEventListener('touchstart', () => { pressTimer = setTimeout(openActions, 600); }, { passive: true });
         gmEl.addEventListener('touchend', () => clearTimeout(pressTimer));
         gmEl.addEventListener('touchmove', () => clearTimeout(pressTimer));
+        // doble toque: reacciona con ❤️ al momento, igual que en el chat 1 a 1 (23-dic)
+        gmEl.addEventListener('dblclick', (e) => {
+          if (e.target.closest('button, a, .voice-note')) return;
+          window.getSelection?.()?.removeAllRanges();
+          if (!(m.reactions ?? []).some((r) => r.mine && r.value === '❤️')) reactGroupMsg(m, '❤️');
+        });
       }
       list.append(gmEl);
     }
@@ -1843,6 +1966,15 @@ export async function groupChatView(root, id) {
         const m = messages.find((x) => x.thread?.id === ev.threadId);
         if (m) { m.thread = null; paint(); }
         if (openThreadId === ev.threadId) toast('Este hilo ya no existe');
+        return;
+      }
+      if (ev.event === 'react') {
+        const m = messages.find((x) => x.id === ev.message?.id);
+        if (m) { m.reactions = ev.message.reactions; paint(); }
+        return;
+      }
+      if (ev.event === 'pollvote') {
+        if (pollStates.has(ev.poll)) loadPoll(ev.poll); // solo si ya se pintó esta encuesta aquí
         return;
       }
       if (ev.event === 'voiceupdate') {

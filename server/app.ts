@@ -1990,7 +1990,11 @@ export function createApp(opts: AppOptions) {
     if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
     const b = await body(req);
     const emoji = b.emoji == null ? null : String(b.emoji);
-    if (emoji !== null && !MSG_REACTIONS.includes(emoji)) throw new HttpError(400, "Reacción no válida");
+    // 23-dic: antes solo aceptaba los 6 emojis fijos de MSG_REACTIONS (como el "+" que ya existía para
+    // reaccionar a una publicación del feed); ahora, además de esos 6 de toque rápido, se acepta
+    // cualquier código de sticker válido (catálogo o propio) con la misma comprobación que ya usan
+    // las reacciones de publicaciones — así el botón "+" puede abrir el mismo panel de stickers.
+    if (emoji !== null && !MSG_REACTIONS.includes(emoji)) checkReactionSticker(emoji, me);
     const prev = db.query("SELECT emoji FROM message_reactions WHERE message_id = ? AND user_id = ?").get(m.id, me.id) as Row | null;
     if (emoji === null || prev?.emoji === emoji) db.query("DELETE FROM message_reactions WHERE message_id = ? AND user_id = ?").run(m.id, me.id);
     else db.query("INSERT INTO message_reactions (message_id, user_id, emoji, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (message_id, user_id) DO UPDATE SET emoji = excluded.emoji, created_at = excluded.created_at").run(m.id, me.id, emoji, Date.now());
@@ -2307,7 +2311,7 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- grupos (server/groups.ts) ----------
-  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken } });
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken } });
   groupVoiceAuth = (groupId, me) => groupsApi.isMember(groupId, me.id);
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------

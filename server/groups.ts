@@ -123,6 +123,8 @@ export interface GroupsContext {
   verifyAt?: number;
   /** Comprueba que un sticker enviado existe y es del nivel de quien lo manda. */
   checkSticker: (msg: string, me: Row) => void;
+  /** Comprueba que un CÓDIGO DE STICKER (no un mensaje entero) es válido, para usarlo como reacción. */
+  checkReactionSticker: (code: string, me: Row) => void;
   /** Notas de voz (23-dic): mismo mecanismo ya construido para el chat 1 a 1 (server/app.ts),
    *  reutilizado aquí para canales de texto de un grupo — misma tabla `voice_notes`. */
   voice: {
@@ -179,6 +181,40 @@ export function createGroupsSchema(db: Database) {
       created_at INTEGER NOT NULL
     );
     CREATE INDEX IF NOT EXISTS idx_group_messages ON group_messages (group_id, id);
+    -- Reacciones a un mensaje de grupo (23-dic): a diferencia del chat 1 a 1 (message_reactions,
+    -- limitado antes a 6 emojis fijos), aquí "value" admite desde el principio tanto un emoji suelto
+    -- como el código de CUALQUIER sticker del catálogo o propio (":stk:id:"/":cstk:token:"), igual que
+    -- ya se podía reaccionar a una publicación del feed — se valida con la misma checkReactionSticker.
+    CREATE TABLE IF NOT EXISTS group_message_reactions (
+      message_id INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      value TEXT NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (message_id, user_id)
+    );
+    CREATE INDEX IF NOT EXISTS idx_group_message_reactions ON group_message_reactions (message_id);
+    -- Encuestas dentro de un canal de texto de un grupo (23-dic, pedido directo: "algo como las
+    -- encuestas de wsp"): pregunta + 2-10 opciones, voto único o múltiple, aparece como un mensaje
+    -- normal que apunta a la encuesta (":poll:id:", mismo patrón que ":ttt:id:"/":story:id:").
+    CREATE TABLE IF NOT EXISTS group_polls (
+      id INTEGER PRIMARY KEY,
+      group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
+      channel_id INTEGER NOT NULL REFERENCES group_channels(id) ON DELETE CASCADE,
+      question TEXT NOT NULL,
+      options TEXT NOT NULL,
+      multi INTEGER NOT NULL DEFAULT 0,
+      created_by INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      closed INTEGER NOT NULL DEFAULT 0
+    );
+    CREATE TABLE IF NOT EXISTS group_poll_votes (
+      poll_id INTEGER NOT NULL REFERENCES group_polls(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      option_idx INTEGER NOT NULL,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (poll_id, user_id, option_idx)
+    );
+    CREATE INDEX IF NOT EXISTS idx_group_poll_votes ON group_poll_votes (poll_id);
     CREATE TABLE IF NOT EXISTS group_channels (
       id INTEGER PRIMARY KEY,
       group_id INTEGER NOT NULL REFERENCES groups(id) ON DELETE CASCADE,
@@ -348,7 +384,14 @@ export function createGroupsSchema(db: Database) {
 }
 
 export function registerGroups(c: GroupsContext) {
-  const { db, route, json, body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, imageInfo, testMode } = c;
+  const { db, route, json, body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, imageInfo, testMode, checkReactionSticker } = c;
+  /** Set rápido de "quick taps" (igual que en el chat 1 a 1, server/app.ts, MSG_REACTIONS) — cualquier
+   *  otro valor tiene que ser un código de sticker válido, comprobado con checkReactionSticker. */
+  const QUICK_REACTIONS = ["❤️", "😂", "😮", "😢", "🔥", "👍"];
+  function validateReaction(value: string, me: Row) {
+    if (QUICK_REACTIONS.includes(value)) return;
+    checkReactionSticker(value, me);
+  }
   const createLimit = c.makeLimiter(10, 3_600_000);
   const joinLimit = c.makeLimiter(20, 3_600_000);
   const iconImgLimit = c.makeLimiter(10, 3_600_000);
@@ -674,6 +717,22 @@ export function registerGroups(c: GroupsContext) {
     return items.map(({ _tier, _name, ...rest }) => rest);
   }
 
+  /** Reacciones de un mensaje de grupo, agrupadas por valor (igual que reactionsOf en server/app.ts
+   *  para el chat 1 a 1), con "mine" calculado para quien mira — por eso `broadcast()` vuelve a pintar
+   *  el mensaje entero (messageView) para cada miembro en vez de mandar un único paquete a todos. */
+  function groupReactionsOf(messageId: number, viewerId: number) {
+    const rows = db.query("SELECT user_id, value FROM group_message_reactions WHERE message_id = ? ORDER BY created_at, user_id").all(messageId) as Row[];
+    const byValue = new Map<string, { value: string; count: number; mine: boolean }>();
+    for (const r of rows) {
+      const v = r.value as string;
+      const entry = byValue.get(v) ?? { value: v, count: 0, mine: false };
+      entry.count++;
+      if (r.user_id === viewerId) entry.mine = true;
+      byValue.set(v, entry);
+    }
+    return [...byValue.values()];
+  }
+
   function messageView(
     m: Row,
     me: Row,
@@ -694,6 +753,7 @@ export function registerGroups(c: GroupsContext) {
       mentions: mentions.map((x) => x.username),
       mentionsMe: mentions.some((x) => x.id === me.id),
       thread: m.thread_id ? null : threadInfoOf(m.id),
+      reactions: groupReactionsOf(m.id as number, me.id),
       sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
     };
   }
@@ -1266,6 +1326,84 @@ export function registerGroups(c: GroupsContext) {
     db.query("DELETE FROM group_pins WHERE message_id = ?").run(m.id);
     broadcast(g.id, { t: "group", event: "unpin", group: g.id, channel: m.channel_id, messageId: m.id });
     return json({ ok: true, pinned: false, channels: channelRows(g.id) });
+  });
+
+  // ---------- reaccionar a un mensaje de grupo (23-dic: "un + donde se pueda colocar cualquier sticker") ----------
+  route("POST", "/api/groups/:id/messages/:mid/react", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
+    if (!m || m.kind !== "text") throw new HttpError(404, "No encontramos ese mensaje");
+    const b = await body(req);
+    const value = b.value == null ? null : String(b.value);
+    const prev = db.query("SELECT value FROM group_message_reactions WHERE message_id = ? AND user_id = ?").get(m.id, me.id) as Row | null;
+    if (value !== null) validateReaction(value, me);
+    if (value === null || prev?.value === value) db.query("DELETE FROM group_message_reactions WHERE message_id = ? AND user_id = ?").run(m.id, me.id);
+    else db.query("INSERT INTO group_message_reactions (message_id, user_id, value, created_at) VALUES (?, ?, ?, ?) ON CONFLICT (message_id, user_id) DO UPDATE SET value = excluded.value, created_at = excluded.created_at").run(m.id, me.id, value, Date.now());
+    broadcast(g.id, { t: "group", event: "react", group: g.id, message: m });
+    return json({ reactions: groupReactionsOf(m.id as number, me.id) });
+  });
+
+  // ---------- encuestas dentro de un canal de texto (23-dic, "algo como las encuestas de wsp") ----------
+  const MAX_POLL_OPTIONS = 10;
+  function pollView(p: Row, me: Row) {
+    const options = JSON.parse(p.options as string) as string[];
+    const votes = db.query("SELECT user_id, option_idx FROM group_poll_votes WHERE poll_id = ?").all(p.id) as Row[];
+    const counts = options.map((_, i) => votes.filter((v) => v.option_idx === i).length);
+    const mine = votes.filter((v) => v.user_id === me.id).map((v) => v.option_idx as number);
+    return { id: p.id, question: p.question, options, multi: p.multi === 1, closed: p.closed === 1, mine: mine.length ? mine : null, createdBy: p.created_by === me.id, total: new Set(votes.map((v) => v.user_id)).size, counts };
+  }
+  route("POST", "/api/groups/:id/polls", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const b = await body(req);
+    const ch = channelOf(g.id, Number(b.channel));
+    if (!ch) throw new HttpError(404, "Ese canal no existe");
+    const question = text(b.question, 200);
+    if (!question) throw new HttpError(400, "Escribe una pregunta para la encuesta");
+    const options = (Array.isArray(b.options) ? b.options : []).map((o: unknown) => text(o, 80)).filter(Boolean);
+    const uniq = [...new Set(options)];
+    if (uniq.length < 2) throw new HttpError(400, "Pon al menos 2 opciones");
+    if (uniq.length > MAX_POLL_OPTIONS) throw new HttpError(400, `Una encuesta admite hasta ${MAX_POLL_OPTIONS} opciones`);
+    if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const info = db.query("INSERT INTO group_polls (group_id, channel_id, question, options, multi, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(g.id, ch.id, question, JSON.stringify(uniq), b.multi ? 1 : 0, me.id, Date.now());
+    const pollId = Number(info.lastInsertRowid);
+    const msgBody = `:poll:${pollId}:`;
+    const minfo = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, ch.id, Date.now());
+    const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(minfo.lastInsertRowid)) as Row;
+    db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
+    broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
+    notifyGroupMessage(g, me, ch.name as string, new Set());
+    const poll = db.query("SELECT * FROM group_polls WHERE id = ?").get(pollId) as Row;
+    return json({ message: messageView(row, me, roleColorMap(g)), poll: pollView(poll, me) }, 201);
+  });
+  route("GET", "/api/groups/:id/polls/:pid", true, ({ params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const p = db.query("SELECT * FROM group_polls WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
+    if (!p) throw new HttpError(404, "Esta encuesta ya no está disponible");
+    return json({ poll: pollView(p, me) });
+  });
+  route("POST", "/api/groups/:id/polls/:pid/vote", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const p = db.query("SELECT * FROM group_polls WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
+    if (!p) throw new HttpError(404, "Esta encuesta ya no está disponible");
+    if (p.closed) throw new HttpError(400, "Esta encuesta ya está cerrada");
+    const options = JSON.parse(p.options as string) as string[];
+    const b = await body(req);
+    const idx = Number(b.option);
+    if (!Number.isInteger(idx) || idx < 0 || idx >= options.length) throw new HttpError(400, "Opción no válida");
+    const already = db.query("SELECT 1 FROM group_poll_votes WHERE poll_id = ? AND user_id = ? AND option_idx = ?").get(p.id, me.id, idx);
+    if (!p.multi) db.query("DELETE FROM group_poll_votes WHERE poll_id = ? AND user_id = ?").run(p.id, me.id);
+    if (!already) db.query("INSERT INTO group_poll_votes (poll_id, user_id, option_idx, created_at) VALUES (?, ?, ?, ?)").run(p.id, me.id, idx, Date.now());
+    broadcast(g.id, { t: "group", event: "pollvote", group: g.id, poll: p.id });
+    return json({ poll: pollView(db.query("SELECT * FROM group_polls WHERE id = ?").get(p.id) as Row, me) });
+  });
+  route("POST", "/api/groups/:id/polls/:pid/close", true, ({ params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const p = db.query("SELECT * FROM group_polls WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
+    if (!p) throw new HttpError(404, "Esta encuesta ya no está disponible");
+    if (p.created_by !== me.id && !hasPerm(g, me.id, "messages")) throw new HttpError(403, "No tienes permiso para cerrar esta encuesta");
+    db.query("UPDATE group_polls SET closed = 1 WHERE id = ?").run(p.id);
+    broadcast(g.id, { t: "group", event: "pollvote", group: g.id, poll: p.id });
+    return json({ poll: pollView(db.query("SELECT * FROM group_polls WHERE id = ?").get(p.id) as Row, me) });
   });
 
   // ---------- hilos dentro de un canal (como en Discord) ----------

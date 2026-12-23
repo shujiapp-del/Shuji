@@ -466,8 +466,13 @@ describe("chat: responder y reaccionar a mensajes", () => {
     // el mismo emoji otra vez la quita
     const off = await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "❤️" });
     expect(off.body.reactions).toEqual([{ emoji: "🔥", count: 1, mine: false }]);
-    // solo el set fijo, nada de texto libre
+    // solo el set fijo o un sticker de verdad, nada de texto libre
     expect((await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "<b>hola</b>" })).status).toBe(400);
+    // el "+" (23-dic): además de los 6 de toque rápido, se acepta cualquier sticker válido del catálogo
+    const withStk = await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: ":stk:joy:" });
+    expect(withStk.body.reactions).toContainEqual({ emoji: ":stk:joy:", count: 1, mine: true });
+    expect((await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: ":stk:nada:" })).status).toBe(400);
+    await b.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: ":stk:joy:" }); // lo quita, para no dejar el estado alterado a las pruebas de abajo
     // una tercera persona no puede reaccionar a un mensaje que no es de su conversación
     expect((await c.call("POST", `/api/chats/rx.a/messages/${m.id}/react`, { emoji: "👍" })).status).toBe(404);
     // con un bloqueo de por medio, no se puede
@@ -4140,6 +4145,93 @@ describe("hilos dentro de un canal (como en Discord)", () => {
     }
     const extra = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "tema 51" })).body.message;
     expect((await a.call("POST", `/api/groups/${g.id}/messages/${extra.id}/thread`, {})).status).toBe(400);
+  });
+});
+
+describe("reaccionar a un mensaje de grupo (23-dic: quick taps + cualquier sticker, no solo 6 fijos)", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("un emoji de toque rápido, un sticker del catálogo, y un sticker no válido", async () => {
+    const a = await register("greact.a");
+    const b = await register("greact.b");
+    const g = await mk(a, "Reacciones");
+    await join(b, g.code);
+    const m = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "hola a todos" })).body.message;
+    // toque rápido con un emoji de la lista fija
+    const r1 = (await b.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: "🔥" })).body.reactions;
+    expect(r1).toMatchObject([{ value: "🔥", count: 1, mine: true }]);
+    // el mismo mensaje visto por quien lo escribió también ve esa reacción (pero no es "mine" para ella)
+    const seenByA = (await a.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m.id);
+    expect(seenByA.reactions).toMatchObject([{ value: "🔥", count: 1, mine: false }]);
+    // el "+": reaccionar con cualquier sticker del catálogo (no está en la lista de 6 fijos)
+    const r2 = (await a.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: ":stk:joy:" })).body.reactions;
+    expect(r2.find((x: any) => x.value === ":stk:joy:")).toMatchObject({ count: 1, mine: true });
+    expect(r2.find((x: any) => x.value === "🔥")).toMatchObject({ count: 1 });
+    // un sticker que no existe se rechaza
+    expect((await b.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: ":stk:nada:" })).status).toBe(400);
+    // un sticker de nivel de pago que la persona no tiene se rechaza igual que al enviarlo como mensaje
+    expect((await b.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: ":stk:crown:" })).status).toBe(403);
+    // repetir la misma reacción la quita (toggle)
+    const r3 = (await a.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: ":stk:joy:" })).body.reactions;
+    expect(r3.find((x: any) => x.value === ":stk:joy:")).toBeUndefined();
+    // quien no es miembro del grupo no puede reaccionar
+    const outsider = await register("greact.c");
+    expect((await outsider.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: "👍" })).status).toBe(404);
+  });
+});
+
+describe("encuestas dentro de un canal de grupo (23-dic, estilo WhatsApp)", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("crear, votar de a una opción, cambiar el voto, y que aparezca como mensaje del canal", async () => {
+    const a = await register("poll.a");
+    const b = await register("poll.b");
+    const g = await mk(a, "Planes");
+    await join(b, g.code);
+    const general = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0];
+    const created = (await a.call("POST", `/api/groups/${g.id}/polls`, { channel: general.id, question: "¿Dónde quedamos?", options: ["Parque", "Casa de Ana", "Parque"] })).body;
+    expect(created.poll.options).toEqual(["Parque", "Casa de Ana"]); // se quitan duplicados
+    expect(created.message.body).toBe(`:poll:${created.poll.id}:`);
+    // aparece en la lista normal de mensajes del canal, como un mensaje más
+    const list = (await b.call("GET", `/api/groups/${g.id}/messages`)).body.messages;
+    expect(list.some((m: any) => m.id === created.message.id)).toBe(true);
+    // votar
+    const v1 = (await b.call("POST", `/api/groups/${g.id}/polls/${created.poll.id}/vote`, { option: 0 })).body.poll;
+    expect(v1.counts).toEqual([1, 0]);
+    expect(v1.total).toBe(1);
+    // de un solo voto (no es "multi"): votar otra opción cambia el voto, no lo suma
+    const v2 = (await b.call("POST", `/api/groups/${g.id}/polls/${created.poll.id}/vote`, { option: 1 })).body.poll;
+    expect(v2.counts).toEqual([0, 1]);
+    expect(v2.mine).toEqual([1]);
+    // una opción fuera de rango se rechaza
+    expect((await b.call("POST", `/api/groups/${g.id}/polls/${created.poll.id}/vote`, { option: 9 })).status).toBe(400);
+    // menos de 2 opciones no se puede crear
+    expect((await a.call("POST", `/api/groups/${g.id}/polls`, { channel: general.id, question: "¿Sí o sí?", options: ["Sí"] })).status).toBe(400);
+  });
+
+  test("encuesta de varias opciones a la vez (multi), y cerrarla impide seguir votando", async () => {
+    const a = await register("poll.c");
+    const b = await register("poll.d");
+    const c2 = await register("poll.e");
+    const g = await mk(a, "Comida");
+    await join(b, g.code);
+    await join(c2, g.code);
+    const general = (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0];
+    const created = (await a.call("POST", `/api/groups/${g.id}/polls`, { channel: general.id, question: "¿Qué pedimos?", options: ["Pizza", "Sushi", "Tacos"], multi: true })).body.poll;
+    // con multi=true, votar dos opciones las suma las dos, sin quitar la primera
+    await b.call("POST", `/api/groups/${g.id}/polls/${created.id}/vote`, { option: 0 });
+    const v = (await b.call("POST", `/api/groups/${g.id}/polls/${created.id}/vote`, { option: 2 })).body.poll;
+    expect(v.counts).toEqual([1, 0, 1]);
+    expect(v.mine.sort()).toEqual([0, 2]);
+    // quien no la creó y no tiene permiso de mensajes no puede cerrarla
+    expect((await c2.call("POST", `/api/groups/${g.id}/polls/${created.id}/close`)).status).toBe(403);
+    // quien la creó sí puede
+    const closed = (await a.call("POST", `/api/groups/${g.id}/polls/${created.id}/close`)).body.poll;
+    expect(closed.closed).toBe(true);
+    // ya cerrada, no se puede votar
+    expect((await c2.call("POST", `/api/groups/${g.id}/polls/${created.id}/vote`, { option: 1 })).status).toBe(400);
   });
 });
 
