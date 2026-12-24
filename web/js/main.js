@@ -139,11 +139,17 @@ function resolve(hash) {
   if (a === 'comunidades') return { tab: 'grupos', nav: true, mount: communitiesView };
   if (a === 'grupos') return { tab: 'grupos', nav: true, mount: groupsView };
   if (a === 'grupo' && b && parts[2] === 'info') return { tab: 'grupos', nav: false, mount: (root) => groupInfoView(root, b) };
+  // 24-dic: enlace directo a un mensaje concreto (desde el panel de denuncias) — mismo groupChatView
+  // de siempre, pero le pasa qué mensaje enfocar en cuanto cargue.
+  if (a === 'grupo' && b && parts[2] === 'mensaje' && parts[3]) return { tab: 'grupos', nav: false, mount: (root) => groupChatView(root, b, { focusMessageId: Number(parts[3]) }) };
   if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupChatView(root, b) };
   if (a === 'inicio') return { tab: 'inicio', nav: true, mount: feedView };
   if (a === 'informacion') return { tab: 'inicio', nav: false, mount: informationView };
   if (a === 'actividad') return { tab: 'inicio', nav: false, mount: notificationsView };
   if (a === 'crear') return { tab: 'inicio', nav: false, mount: createPostView };
+  // 24-dic: enlace directo a un comentario concreto (desde el panel de denuncias) — mismo postView
+  // de siempre, pero le pasa qué comentario abrir y enfocar en cuanto cargue.
+  if (a === 'post' && b && parts[2] === 'comentario' && parts[3]) return { tab: 'inicio', nav: false, mount: (root) => postView(root, b, { focusCommentId: Number(parts[3]) }) };
   if (a === 'post' && b) return { tab: 'inicio', nav: false, mount: (root) => postView(root, b) };
   if (a === 'tag' && b) return { tab: 'inicio', nav: false, mount: (root) => hashtagView(root, decodeURIComponent(b)) };
   if (a === 'u' && b && (parts[2] === 'seguidores' || parts[2] === 'siguiendo')) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: false, mount: (root) => peopleView(root, b, parts[2]) };

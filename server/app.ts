@@ -1677,13 +1677,18 @@ export function createApp(opts: AppOptions) {
         } else if (targetKind === "comment" && contentId != null) {
           const com = db.query("SELECT post_id FROM comments WHERE id = ?").get(contentId) as Row | null;
           contentExists = !!com;
-          if (com) contentLink = `#/post/${com.post_id}`;
+          // 24-dic, pedido directo ("algo que te lleve y te enfoque directamente a lo que
+          // denunciaron"): antes el enlace abría la publicación entera sin ir al comentario
+          // concreto — con muchos comentarios, quien administra tenía que buscarlo a mano.
+          if (com) contentLink = `#/post/${com.post_id}/comentario/${contentId}`;
         } else if (targetKind === "message" && contentId != null) {
           const contentGroupId = r.content_group_id as number | null;
           if (contentGroupId != null) {
             const gm = db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND kind = 'text'").get(contentId, contentGroupId);
             contentExists = !!gm;
-            contentLink = `#/grupo/${contentGroupId}`;
+            // Mismo motivo que el comentario: ir directo al mensaje real, no solo al grupo entero
+            // en su primer canal (que, además, podía no ser el canal donde vive este mensaje).
+            contentLink = `#/grupo/${contentGroupId}/mensaje/${contentId}`;
           } else {
             // Un mensaje del chat 1 a 1 es privado entre dos personas — no hay ninguna ruta a la que
             // quien administra pueda entrar a verlo (no es parte de ese chat), así que no se ofrece

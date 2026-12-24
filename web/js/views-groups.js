@@ -649,7 +649,7 @@ function mentionBody(bodyText, mentions) {
   return out;
 }
 
-export async function groupChatView(root, id) {
+export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   let data;
   let page;
   try {
@@ -1521,6 +1521,23 @@ export async function groupChatView(root, id) {
 
   let stickers = [];
   getDecor().then((d) => { stickers = d.stickers; paint(); }).catch(() => {});
+
+  // 24-dic, pedido directo ("algo que te lleve y te enfoque directamente a lo que denunciaron"):
+  // al llegar desde un enlace de denuncia con un mensaje concreto, cambiar primero al canal donde
+  // vive ese mensaje (puede no ser el primero) y luego ir a él — mismo jumpTo ya usado para "ir al
+  // mensaje citado". Si ya no existe (se borró o el enlace es viejo), un aviso en vez de fallar en
+  // silencio.
+  if (focusMessageId != null) {
+    (async () => {
+      try {
+        const { channelId } = await api('GET', `/api/groups/${id}/messages/${focusMessageId}`);
+        if (channelId !== currentChannel) await switchChannel(channelId);
+        jumpTo(focusMessageId);
+      } catch (err) {
+        toast(err.message || 'Ese mensaje ya no está disponible', true);
+      }
+    })();
+  }
 
   // ---------- encuestas dentro del canal (23-dic, "algo como las encuestas de wsp") ----------
   const POLL_RE = /^:poll:(\d{1,9}):$/;

@@ -167,7 +167,7 @@ async function openReactions(root, post, reactions, onClear) {
 }
 
 // ---------- comentarios ----------
-export async function openComments(root, post, onCount = () => {}) {
+export async function openComments(root, post, onCount = () => {}, focusCommentId = null) {
   const catalog = await loadStickerCatalog();
   let sort = 'top';
   let items = [];
@@ -202,7 +202,7 @@ export async function openComments(root, post, onCount = () => {}) {
       // denunciar a una persona (motivo + qué pasó), con el comentario como prueba.
       !c.mine && { label: 'Denunciar comentario', run: () => openReport(root, c.user ?? { username: '', name: 'esta cuenta' }, null, () => {}, { kind: 'comment', id: c.id }) },
     ]) }, icon('more', 18));
-    return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}` },
+    return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}`, 'data-id': String(c.id) },
       h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
       h('div', { class: 'cbody' },
         h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, pending ? 'Enviando…' : ago(c.at))),
@@ -285,10 +285,24 @@ export async function openComments(root, post, onCount = () => {}) {
 
   const close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
   await load();
+  // 24-dic: ir directo al comentario denunciado (desde el panel de administración) — mismo patrón
+  // ya probado de "ir al mensaje citado" en el chat (jumpTo/.flash), aplicado aquí a comentarios.
+  if (focusCommentId != null) {
+    const target = items.find((x) => x.id === focusCommentId);
+    if (target?.parentId) { open.add(target.parentId); paint(); }
+    const el = list.querySelector(`.cmt[data-id="${focusCommentId}"]`);
+    if (el) {
+      el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+      el.classList.add('flash');
+      setTimeout(() => el.classList.remove('flash'), 1400);
+    } else {
+      toast('Ese comentario ya no está disponible', true);
+    }
+  }
 }
 
 // ---------- tarjeta de publicación (limpia, estilo tarjeta) ----------
-export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {} } = {}) {
+export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {}, focusCommentId = null } = {}) {
   let saved = post.saved;
   let following = post.following;
   let ncom = post.comments;
@@ -360,10 +374,15 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   // comentarios
   const comBtn = h('button', { class: `fbtn${post.commentsOn ? '' : ' off'}`, type: 'button', 'aria-label': post.commentsOn ? 'Ver comentarios' : 'Comentarios desactivados' }, icon('chat', 25), h('span', null, post.commentsOn && ncom > 0 ? num(ncom) : ''));
-  comBtn.addEventListener('click', () => {
+  const openCommentsNow = (focusId) => {
     if (!post.commentsOn) return toast('Los comentarios están desactivados en esta publicación');
-    openComments(root, post, (n) => { if (typeof n === 'number') { ncom = n; comBtn.lastChild.textContent = n > 0 ? num(n) : ''; } });
-  });
+    openComments(root, post, (n) => { if (typeof n === 'number') { ncom = n; comBtn.lastChild.textContent = n > 0 ? num(n) : ''; } }, focusId);
+  };
+  comBtn.addEventListener('click', () => openCommentsNow());
+  // 24-dic, pedido directo ("algo que te lleve y te enfoque directamente a lo que denunciaron"):
+  // al llegar desde un enlace de denuncia con un comentario concreto, abrir la hoja de comentarios
+  // sola, sin esperar a que la persona toque el botón.
+  if (focusCommentId != null) openCommentsNow(focusCommentId);
 
   // guardar
   const saveBtn = h('button', { class: 'fbtn save', type: 'button' });
@@ -896,7 +915,7 @@ export function feedView(root) {
 }
 
 /** Una sola publicación (al abrirla desde el perfil, un chat o un enlace). */
-export async function postView(root, id) {
+export async function postView(root, id, { focusCommentId = null } = {}) {
   root.classList.add('feedv');
   root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), h('h1', null, 'Publicación')));
   let post;
@@ -906,7 +925,7 @@ export async function postView(root, id) {
     root.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No está disponible'), h('p', null, e.status === 404 ? 'Esta publicación se eliminó o no puedes verla.' : e.message), h('a', { class: 'btn primary', href: '#/inicio' }, 'Ir al inicio')));
     return;
   }
-  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); } });
+  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); }, focusCommentId });
   root.append(h('div', { class: 'feed single' }, c.el));
   c.play();
   api('POST', `/api/posts/${post.id}/view`).catch(() => {});

@@ -826,6 +826,20 @@ export function registerGroups(c: GroupsContext) {
     return g;
   }
 
+  /** 24-dic, pedido directo tras el panel de denuncias ("tiene que haber algo que te lleve y te
+   *  enfoque directamente a lo que denunciaron"): quien administra necesita poder ABRIR un grupo
+   *  denunciado para revisar el mensaje real, aunque no sea miembro de ese grupo — con `mustBeMember`
+   *  a secas, el enlace "Ver tal como está ahora" de una denuncia de grupo ya fallaba en silencio
+   *  (404) si la cuenta administradora nunca se había unido. Usado SOLO en las rutas de solo lectura
+   *  que hacen falta para revisar una denuncia (ver el grupo y sus mensajes) — nunca para publicar,
+   *  gestionar ni ninguna acción que cambie el grupo, que siguen exigiendo ser miembro de verdad. */
+  function mustBeMemberOrAdmin(idParam: string, me: Row) {
+    const g = groupById(Number(idParam));
+    if (!g) throw new HttpError(404, "No encontramos ese grupo");
+    if (!isMember(g.id, me.id) && me.is_admin !== 1) throw new HttpError(404, "No encontramos ese grupo");
+    return g;
+  }
+
   function parseLook(b: Row, g: Row | null) {
     const name = b.name === undefined ? g?.name : text(b.name, 30);
     if (!name || name.length < 2) throw new HttpError(400, "El nombre debe tener al menos 2 letras");
@@ -1007,7 +1021,10 @@ export function registerGroups(c: GroupsContext) {
   });
 
   route("GET", "/api/groups/:id", true, ({ params, me }) => {
-    const g = mustBeMember(params[0], me);
+    // 24-dic: mustBeMemberOrAdmin (no mustBeMember) — quien administra puede necesitar abrir un
+    // grupo denunciado para revisarlo aunque no sea miembro (ver nota en mustBeMemberOrAdmin). Esta
+    // ruta solo LEE datos del grupo; publicar/gestionar algo sigue exigiendo membresía real.
+    const g = mustBeMemberOrAdmin(params[0], me);
     const board = byBoard(g.theme_tag);
     return json({ group: groupView(g, me), members: membersView(g, me), channels: ensureChannels(g.id), maxChannels: MAX_CHANNELS, categories: categoryRows(g.id), maxCategories: MAX_CATEGORIES, roles: roleRows(g.id), maxRoles: MAX_ROLES, permissions: PERMISSIONS, myPermissions: PERMISSION_KEYS.filter((k) => hasPerm(g, me.id, k)), badges: BADGES, customBadges: badgeRows(g.id), badgeEmojis: BADGE_EMOJIS, fxOptions: GROUP_FX, fxWelcomeMax: WELCOME_MAX, fxVideoMaxMb: Math.round(GROUP_FX_VIDEO_MAX_BYTES / 1048576), fxVideoMaxSecs: GROUP_FX_VIDEO_MAX_SECS, tierNames: TIER_NAMES, board: board ?? null, items: board ? itemRows(g.id) : [], maxItems: MAX_ITEMS });
   });
@@ -1226,7 +1243,7 @@ export function registerGroups(c: GroupsContext) {
   });
 
   route("GET", "/api/groups/:id/messages", true, ({ url, params, me }) => {
-    const g = mustBeMember(params[0], me);
+    const g = mustBeMemberOrAdmin(params[0], me); // 24-dic: ver nota de mustBeMemberOrAdmin, mismo motivo
     const channels = ensureChannels(g.id);
     const cid = Number(url.searchParams.get("channel")) || channels[0].id;
     if (!channelOf(g.id, cid)) throw new HttpError(404, "Ese canal no existe");
@@ -1238,6 +1255,23 @@ export function registerGroups(c: GroupsContext) {
     const rc = roleColorMap(g);
     const pinned = pinnedIdsOf(cid);
     return json({ messages: visible.map((m) => messageView(m, me, rc, pinned)), more: rows.length === limit });
+  });
+
+  /** 24-dic, pedido directo ("tiene que haber algo que te lleve y te enfoque directamente a lo que
+   *  denunciaron"): el panel de administración enlazaba a `#/grupo/:id` a secas para una denuncia de
+   *  mensaje de grupo — abría el grupo entero en su primer canal, sin ir al mensaje real ni saber
+   *  siquiera en qué canal vive. Esta ruta de solo lectura dice en qué canal está un mensaje concreto,
+   *  para que el cliente pueda cambiar al canal correcto antes de pedir sus mensajes y saltar a él.
+   *  `mustBeMemberOrAdmin` (no `mustBeMember`): quien administra puede necesitar revisar un grupo
+   *  denunciado sin ser miembro — pero solo para ESTA lectura puntual, nunca para publicar ni
+   *  gestionar nada del grupo, que sigue exigiendo membresía real. */
+  route("GET", "/api/groups/:id/messages/:mid", true, ({ params, me }) => {
+    const g = mustBeMemberOrAdmin(params[0], me);
+    const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]) || 0, g.id) as Row | null;
+    if (!m) throw new HttpError(404, "Ese mensaje ya no está disponible");
+    const rc = roleColorMap(g);
+    const pinned = pinnedIdsOf(m.channel_id as number);
+    return json({ message: messageView(m, me, rc, pinned), channelId: m.channel_id });
   });
 
   /** Lógica compartida de "publicar un mensaje de texto en un canal", usada tanto por el envío en

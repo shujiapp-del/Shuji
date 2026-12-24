@@ -4923,6 +4923,9 @@ describe("panel de administración de denuncias", () => {
     expect(comRep).toBeTruthy();
     expect(comRep.hasEvidenceImage).toBe(false);
     expect(comRep.messageBody).toBe("un comentario");
+    // 24-dic, pedido directo ("algo que te lleve y te enfoque directamente a lo que denunciaron"):
+    // el enlace de una denuncia de comentario va al comentario concreto, no solo a la publicación entera.
+    expect(comRep.contentLink).toBe(`#/post/${post.id}/comentario/${com.id}`);
 
     const img = await quien.call("GET", `/api/admin/reports/${postRep.id}/evidence-image`);
     expect(img.status).toBe(200);
@@ -4975,7 +4978,25 @@ describe("panel de administración de denuncias", () => {
     expect(dmRep.contentLink).toBeNull(); // mensaje privado: no hay ruta a la que entrar desde fuera del chat
     expect(gmRep).toBeTruthy();
     expect(gmRep.contentExists).toBe(true);
-    expect(gmRep.contentLink).toBe(`#/grupo/${g.id}`);
+    // 24-dic, pedido directo ("algo que te lleve y te enfoque directamente a lo que denunciaron"):
+    // el enlace va directo al mensaje concreto dentro del grupo, no solo al grupo entero en su
+    // primer canal (formato cambiado respecto a la versión anterior, que era solo `#/grupo/${g.id}`).
+    expect(gmRep.contentLink).toBe(`#/grupo/${g.id}/mensaje/${gm.id}`);
+
+    // Mismo pedido: quien administra necesita poder ABRIR el grupo denunciado para revisar el
+    // mensaje real, aunque no sea miembro — `quien` (la cuenta admin) nunca se unió a este grupo.
+    const verGrupo = await quien.call("GET", `/api/groups/${g.id}`);
+    expect(verGrupo.status).toBe(200);
+    const verMensajes = await quien.call("GET", `/api/groups/${g.id}/messages`);
+    expect(verMensajes.status).toBe(200);
+    // Nueva ruta de solo lectura: dice en qué canal vive un mensaje concreto, para que el cliente
+    // pueda cambiar de canal antes de saltar a él (el mensaje podía no estar en el primer canal).
+    const verMensaje = await quien.call("GET", `/api/groups/${g.id}/messages/${gm.id}`);
+    expect(verMensaje.status).toBe(200);
+    expect(verMensaje.body.message.id).toBe(gm.id);
+    expect(typeof verMensaje.body.channelId).toBe("number");
+    // Pero sigue sin poder hacer nada que cambie el grupo sin ser miembro de verdad (solo lectura).
+    expect((await quien.call("POST", `/api/groups/${g.id}/messages`, { body: "intento de admin no miembro" })).status).toBe(404);
 
     // Borrar de un clic cada uno desde su propia denuncia.
     expect((await quien.call("POST", `/api/admin/reports/user/${dmRep.id}/resolve`, { action: "resolved", removeContent: true })).status).toBe(200);
