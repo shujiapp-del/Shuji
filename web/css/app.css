@@ -2879,6 +2879,11 @@ a.soc:hover span { color: var(--text); }
 .msg { padding: 7px 12px 7px 13px; border-radius: 19px; line-height: 1.38; }
 .msg time { display: inline-block; float: right; margin: 8px -3px -6px 10px; font-size: 11px; line-height: 1.3; opacity: .62; font-variant-numeric: tabular-nums; }
 .msg.mine time { opacity: .78; }
+/* 24-dic: "editado" junto a la hora, como WhatsApp/Telegram — nunca su propia fila, para no romper
+   el patrón ya establecido de "la hora va dentro de la última línea". */
+.msg .medited { display: inline-block; float: right; margin: 8px 4px -6px 0; font-size: 11px; line-height: 1.3; opacity: .62; font-style: italic; }
+.msg.mine .medited { opacity: .78; }
+.msg.sticker .medited, .msg.voice-msg .medited { display: none; } /* un sticker/nota de voz no se puede editar, nunca llevará esta marca, pero por si acaso */
 .msg.sticker time, .msg.voice-msg time { float: none; margin: 0; }
 .msg.sticker time { display: block; text-align: right; }
 /* Entre grupos de mensajes (cuando cambia quién escribe, o el último de una racha propia) el hueco
@@ -2931,7 +2936,12 @@ a.soc:hover span { color: var(--text); }
 .gm-head b { letter-spacing: -0.01em; }
 .gm-head .lvl.mini { height: auto; margin-left: 0; padding: 0; background: none; color: var(--muted); font-size: 11.5px; font-weight: 600; }
 .gm-head time { margin-left: 0; font-size: 11.5px; }
-.gm-head .lvl.mini + time::before, .gm-head .pin-flag + time::before { content: "· "; }
+/* 24-dic: "editado" dentro de la misma cabecera del mensaje (nombre · fijado · editado · hora), a
+   diferencia del chat 1 a 1 (burbuja con flujo de texto, ahí sí tiene sentido flotarlo junto a la
+   hora) — aquí .gm-head ya es una fila flex propia, así que solo hace falta el tamaño/estilo, sin
+   el float ni los márgenes negativos pensados para flotar dentro de una burbuja. */
+.gm-head .medited { float: none; display: inline; margin: 0; font-size: 11.5px; opacity: .62; font-style: italic; }
+.gm-head .lvl.mini + time::before, .gm-head .pin-flag + time::before, .gm-head .medited + time::before { content: "· "; }
 .gm-text { padding: 8px 13px; border-radius: 4px 18px 18px 18px; }
 .gm-list { padding-top: 4px; }
 .chat-head .t .gsub { font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

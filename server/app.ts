@@ -442,6 +442,12 @@ export function openDb(path: string): Database {
   // Responder a un mensaje concreto (la cita que sale encima de la burbuja). Sin FK: si el original
   // desaparece, la respuesta sigue viva y la cita se muestra como "mensaje no disponible".
   if (!msgCols.includes("reply_to")) db.exec("ALTER TABLE messages ADD COLUMN reply_to INTEGER");
+  // 24-dic: editar un mensaje ya enviado — el último hueco de la familia "conectar lo que existe"
+  // (reenviar, fijar, responder, denunciar... ya estaban). Mismo patrón que editar el pie de una
+  // publicación (posts.edited_at, ver server/posts.ts): sin límite de tiempo, sin historial, solo
+  // la marca "Editado" — se reutiliza esa misma decisión de producto ya tomada y probada en la app,
+  // en vez de inventar una nueva (¿se marca? ¿se guarda historial? ¿hasta cuándo?).
+  if (!msgCols.includes("edited_at")) db.exec("ALTER TABLE messages ADD COLUMN edited_at INTEGER");
   // Si la base de datos ya tenía cuentas de antes de que existiera "is_admin", la primera persona
   // que se registró (la que construye la aplicación) se convierte en administradora.
   const anyAdmin = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").get() as Row).n > 0;
@@ -993,7 +999,20 @@ export function createApp(opts: AppOptions) {
     }
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
-    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number) };
+    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number), edited: m.edited_at != null };
+  }
+
+  /** Un mensaje de texto de verdad, no el token crudo de un sticker, nota de voz, encuesta, reto de
+   *  3 en raya o contenido compartido — mismo alcance exacto que ya usan "Copiar"/"Reenviar" en el
+   *  cliente (isPlainText en views-chat.js/views-groups.js): editar uno de esos convertiría el token
+   *  en texto literal y lo rompería en silencio, así que no se puede editar lo que no se puede copiar. */
+  function isEditableMessageBody(msg: string): boolean {
+    if (!msg) return false;
+    if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg)) return false;
+    if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
+    if (VOICE_RE.test(msg)) return false;
+    if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
+    return true;
   }
 
   /** Lo que ve quien programó un mensaje (solo ella) mientras sigue pendiente de enviarse. */
@@ -2084,6 +2103,28 @@ export function createApp(opts: AppOptions) {
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
     checkSticker(msg, me);
     return json(sendDirectMessage(me, other, msg, replyIdOf(b.replyTo)), 201);
+  });
+
+  /** Editar un mensaje de texto ya enviado (último hueco de "conectar lo que existe"): solo quien lo
+   *  escribió, solo si sigue siendo texto de verdad antes y después del cambio (ver isEditableMessageBody),
+   *  sin límite de tiempo ni historial — misma decisión que ya se tomó para el pie de una publicación. */
+  route("PATCH", "/api/chats/:username/messages/:id", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m || m.sender !== me.id) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    if (!isEditableMessageBody(m.body as string)) throw new HttpError(400, "Ese mensaje no se puede editar");
+    const b = await body(req);
+    const msg = text(b.body, 2000);
+    if (!msg) throw new HttpError(400, "El mensaje no puede quedar vacío");
+    if (!isEditableMessageBody(msg)) throw new HttpError(400, "Ese texto no es válido");
+    if (msg === m.body) return json({ message: messageView(m, me, other) });
+    db.query("UPDATE messages SET body = ?, edited_at = ? WHERE id = ?").run(msg, Date.now(), m.id);
+    const row = db.query("SELECT * FROM messages WHERE id = ?").get(m.id) as Row;
+    push(other.id, { t: "msgedit", from: me.username, message: messageView(row, other, me) });
+    push(me.id, { t: "msgedit", from: other.username, message: messageView(row, me, other), echo: true });
+    return json({ message: messageView(row, me, other) });
   });
 
   /** Reaccionar a un mensaje (de cualquiera de los dos): el mismo emoji otra vez lo quita, otro lo cambia. */

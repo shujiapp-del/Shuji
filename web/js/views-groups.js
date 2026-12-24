@@ -920,6 +920,53 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     paintReplyBar();
     return r;
   }
+  // 24-dic: editar un mensaje de canal ya enviado — mismo patrón ya probado en el chat 1 a 1.
+  let editingMessage = null;
+  const editBar = h('div', { class: 'reply-bar', hidden: true });
+  function paintEditBar() {
+    editBar.hidden = !editingMessage;
+    if (!editingMessage) { editBar.replaceChildren(); return; }
+    editBar.replaceChildren(
+      icon('edit', 20),
+      h('div', { class: 'rb-t' }, h('b', null, 'Editando mensaje')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar edición', onClick: () => { cancelEdit(); input.focus(); } }, icon('close', 18)),
+    );
+  }
+  function startEdit(m) {
+    if (typeof m.id !== 'number' || !m.mine) return;
+    replyingTo = null;
+    paintReplyBar();
+    editingMessage = m;
+    input.value = m.body;
+    autoGrow();
+    paintEditBar();
+    input.focus();
+  }
+  function cancelEdit() {
+    if (!editingMessage) return;
+    editingMessage = null;
+    input.value = '';
+    autoGrow();
+    paintEditBar();
+  }
+  async function saveEdit() {
+    const m = editingMessage;
+    const newBody = input.value.trim();
+    if (!newBody) { toast('El mensaje no puede quedar vacío', true); return; }
+    input.value = '';
+    autoGrow();
+    editingMessage = null;
+    paintEditBar();
+    if (newBody === m.body) return;
+    try {
+      const res = await api('PATCH', `/api/groups/${id}/messages/${m.id}`, { body: newBody });
+      const i = messages.findIndex((x) => x.id === m.id);
+      if (i >= 0) { messages[i] = { ...messages[i], ...res.message }; paint(); }
+      refreshGroups().catch(() => {});
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
   function jumpTo(mid) {
     const el = list.querySelector(`.gm[data-id="${mid}"]`);
     if (!el) { toast('Ese mensaje ya no está disponible', true); return; }
@@ -1534,7 +1581,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
-      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, replyBar, composer),
+      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, replyBar, editBar, composer),
     ),
   );
 
@@ -1715,7 +1762,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         'div',
         { class: `gm${cont ? ' cont' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}`, 'data-id': typeof m.id === 'number' ? m.id : null },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
-        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))),
+        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), m.edited && h('span', { class: 'medited' }, 'editado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))),
           m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : previewBody(m.replyTo.body))),
           h('div', { class: 'gm-text' }, (m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
           (() => { const reacts = m.reactions ?? []; const total = reacts.reduce((n, r) => n + r.count, 0); const myReact = reacts.find((r) => r.mine); return total > 0 && h('button', { class: `gm-reacts${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.value, stickers)?.label ?? r.value} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) }, ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.value, stickers) ?? r.value)), total > 1 && h('span', { class: 'n' }, String(total))); })()),
@@ -1762,6 +1809,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
           if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
           if (isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 18), 'Reenviar'));
+          // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".
+          if (m.mine && isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 18), 'Editar'));
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
           if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
@@ -2011,6 +2060,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   async function send(forced) {
+    if (typeof forced !== 'string' && editingMessage) { saveEdit(); return; }
     const body = typeof forced === 'string' ? forced : input.value.trim();
     if (!body) return;
     const typed = typeof forced !== 'string';
@@ -2192,6 +2242,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       send();
+    } else if (e.key === 'Escape' && editingMessage) {
+      cancelEdit();
     }
   });
   // Mantener pulsado "enviar" abre "Programar mensaje" (mismo gesto que en el chat 1 a 1, soltar
@@ -2199,7 +2251,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   let sendHoldTimer = null;
   let sendHeld = false;
   sendBtn.addEventListener('pointerdown', () => {
-    if (sendBtn.disabled) return;
+    if (sendBtn.disabled || editingMessage) return;
     sendHeld = false;
     sendHoldTimer = setTimeout(() => { sendHeld = true; openScheduleSheet(); }, 450);
   });
@@ -2259,6 +2311,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (ev.event === 'react') {
         const m = messages.find((x) => x.id === ev.message?.id);
         if (m) { m.reactions = ev.message.reactions; paint(); }
+        return;
+      }
+      // 24-dic: editar un mensaje de canal ya enviado, en vivo.
+      if (ev.event === 'edit') {
+        const i = messages.findIndex((x) => x.id === ev.message?.id);
+        if (i >= 0) { messages[i] = { ...messages[i], ...ev.message }; paint(); }
         return;
       }
       if (ev.event === 'pollvote') {

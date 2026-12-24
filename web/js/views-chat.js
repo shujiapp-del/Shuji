@@ -125,6 +125,8 @@ export async function chatView(root, username) {
   let tempId = 0;
   let replyingTo = null; // mensaje al que se está respondiendo (barra encima del cuadro de escribir)
   let poppedReact = null; // id del mensaje cuya reacción acaba de cambiar (anima la pastilla una vez)
+  let editingMessage = null; // mensaje propio que se está editando (24-dic): mismo cuadro de escribir,
+  // el botón de enviar guarda el cambio en vez de mandar uno nuevo — nunca a la vez que "Responder".
 
   let data;
   try {
@@ -204,6 +206,10 @@ export async function chatView(root, username) {
   getDecor().then((d) => { stickers = d.stickers; paint(); }).catch(() => {});
   const composerEl = h('div', { class: 'composer dm' });
   const replyBar = h('div', { class: 'reply-bar', hidden: true });
+  // 24-dic: editar un mensaje ya enviado — mismo cuadro de escribir que responder/escribir normal,
+  // la barra de arriba avisa de que se está editando en vez de escribiendo uno nuevo (igual de
+  // visible que "Respondiendo a…", nunca un modal aparte).
+  const editBar = h('div', { class: 'reply-bar', hidden: true });
   // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje": "que la gente pueda ver
   // que escribieron" sin tener que abrir la lista) — el más reciente fijado, siempre visible debajo
   // de la cabecera, como en Telegram/WhatsApp. Tocarla va al mensaje; un aparte quita el fijado.
@@ -261,6 +267,7 @@ export async function chatView(root, username) {
     pinBanner,
     list,
     replyBar,
+    editBar,
     composerEl,
   );
 
@@ -344,9 +351,55 @@ export async function chatView(root, username) {
 
   function startReply(m) {
     if (blocked || !canAct(m)) return;
+    cancelEdit();
     replyingTo = m;
     paintReplyBar();
     input.focus();
+  }
+
+  function startEdit(m) {
+    if (blocked || !m.mine || !isPlainText(m)) return;
+    replyingTo = null;
+    paintReplyBar();
+    editingMessage = m;
+    input.value = m.body;
+    autoGrow();
+    paintEditBar();
+    input.focus();
+  }
+  function cancelEdit() {
+    if (!editingMessage) return;
+    editingMessage = null;
+    input.value = '';
+    autoGrow();
+    paintEditBar();
+  }
+  function paintEditBar() {
+    editBar.hidden = !editingMessage;
+    if (!editingMessage) { editBar.replaceChildren(); return; }
+    editBar.replaceChildren(
+      icon('edit', 20),
+      h('div', { class: 'rb-t' }, h('b', null, 'Editando mensaje')),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar edición', onClick: () => { cancelEdit(); input.focus(); } }, icon('close', 18)),
+    );
+  }
+  async function saveEdit() {
+    const m = editingMessage;
+    const newBody = input.value.trim();
+    if (!newBody) { toast('El mensaje no puede quedar vacío', true); return; }
+    input.value = '';
+    autoGrow();
+    editingMessage = null;
+    paintEditBar();
+    if (newBody === m.body) return;
+    try {
+      const { message } = await api('PATCH', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}`, { body: newBody });
+      const i = messages.findIndex((x) => x.id === m.id);
+      if (i >= 0) messages[i] = { ...messages[i], ...message };
+      paint();
+    } catch (err) {
+      toast(err.message, true);
+    }
   }
   function takeReply() {
     const r = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, body: replyingTo.body } : null;
@@ -589,6 +642,7 @@ export async function chatView(root, username) {
         !blocked && item(m.pinned ? 'Quitar de fijados' : 'Fijar mensaje', m.pinned ? 'close' : 'pin', togglePin),
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
         isPlainText(m) && item('Reenviar', 'share', () => openForward(m)),
+        m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
       ),
     );
@@ -741,6 +795,7 @@ export async function chatView(root, username) {
       ),
       voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
       m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 12)),
+      m.edited && h('span', { class: 'medited' }, 'editado'),
       h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
       total > 0 && h(
         'button',
@@ -843,6 +898,7 @@ export async function chatView(root, username) {
   }
 
   function send() {
+    if (editingMessage) { saveEdit(); return; }
     const body = input.value.trim();
     if (!body) return;
     input.value = '';
@@ -967,6 +1023,8 @@ export async function chatView(root, username) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       send();
+    } else if (e.key === 'Escape' && editingMessage) {
+      cancelEdit();
     } else if (e.key === 'Escape' && replyingTo) {
       replyingTo = null;
       paintReplyBar();
@@ -977,7 +1035,7 @@ export async function chatView(root, username) {
   let sendHoldTimer = null;
   let sendHeld = false;
   sendBtn.addEventListener('pointerdown', () => {
-    if (sendBtn.disabled) return;
+    if (sendBtn.disabled || editingMessage) return;
     sendHeld = false;
     sendHoldTimer = setTimeout(() => { sendHeld = true; openScheduleSheet(); }, 450);
   });
@@ -1008,6 +1066,14 @@ export async function chatView(root, username) {
       }
       paint();
       paintHead();
+    }),
+    // 24-dic: editar un mensaje ya enviado, en vivo (p.ej. editado desde otra pestaña/aparato, o
+    // por la otra persona si alguna vez se permite — hoy solo quien lo escribió puede, pero el
+    // cliente refleja el evento tal cual, sin asumir de quién vino).
+    bus.on('msgedit', (ev) => {
+      if (ev.from !== other.username) return;
+      const i = messages.findIndex((x) => x.id === ev.message.id);
+      if (i >= 0) { messages[i] = { ...messages[i], ...ev.message }; paint(); }
     }),
     bus.on('link', (ev) => {
       if (ev.from !== other.username) return;

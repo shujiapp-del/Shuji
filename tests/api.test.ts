@@ -534,6 +534,71 @@ describe("fijar un mensaje en el chat 1 a 1 (23-dic: el grupo ya podía, el 1 a 
   });
 });
 
+// 24-dic: editar un mensaje ya enviado — el último hueco de la familia "conectar lo que existe"
+// (ver plan-y-pendientes.md). Misma decisión de producto que editar el pie de una publicación
+// (posts.edited_at): sin límite de tiempo, sin historial, solo la marca "Editado".
+describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
+  test("quien lo escribió puede editarlo; queda marcado y llega en vivo a ambos", async () => {
+    const a = await register("dmedit.a");
+    const b = await register("dmedit.b");
+    const m = (await a.call("POST", "/api/chats/dmedit.b/messages", { body: "hoal" })).body.message;
+    expect(m.edited).toBe(false);
+    const edited = (await a.call("PATCH", `/api/chats/dmedit.b/messages/${m.id}`, { body: "hola" })).body.message;
+    expect(edited).toMatchObject({ id: m.id, body: "hola", edited: true });
+    const msgsA = (await a.call("GET", "/api/chats/dmedit.b/messages")).body.messages;
+    expect(msgsA.find((x: any) => x.id === m.id)).toMatchObject({ body: "hola", edited: true });
+    const msgsB = (await b.call("GET", "/api/chats/dmedit.a/messages")).body.messages;
+    expect(msgsB.find((x: any) => x.id === m.id)).toMatchObject({ body: "hola", edited: true });
+  });
+
+  test("solo quien lo escribió puede editar; no se puede dejar vacío; un sticker/nota de voz no se puede editar", async () => {
+    const a = await register("dmedit.c");
+    const b = await register("dmedit.d");
+    const m = (await a.call("POST", "/api/chats/dmedit.d/messages", { body: "texto" })).body.message;
+    // la otra persona de la conversación no puede editar un mensaje que no escribió
+    expect((await b.call("PATCH", `/api/chats/dmedit.c/messages/${m.id}`, { body: "intento" })).status).toBe(404);
+    // vacío no se permite
+    expect((await a.call("PATCH", `/api/chats/dmedit.d/messages/${m.id}`, { body: "   " })).status).toBe(400);
+    // una nota de voz (o cualquier token especial) no se puede editar, aunque sea propia
+    const audio = new Uint8Array([1, 2, 3, 4, 5]);
+    const put = await fetch(base + "/api/chats/dmedit.d/voice", { method: "PUT", headers: { "Content-Type": "audio/webm", "X-Voice-Duration-Ms": "1200", cookie: a.cookie() }, body: audio });
+    const voiceMsg = ((await put.json()) as any).message;
+    expect((await a.call("PATCH", `/api/chats/dmedit.d/messages/${voiceMsg.id}`, { body: "ya no es un audio" })).status).toBe(400);
+    // y no se puede "convertir" un texto normal en el token crudo de un sticker al editar
+    expect((await a.call("PATCH", `/api/chats/dmedit.d/messages/${m.id}`, { body: ":stk:wave:" })).status).toBe(400);
+  });
+});
+
+describe("editar un mensaje ya enviado en un canal de grupo", () => {
+  test("quien lo escribió puede editarlo; queda marcado y llega en vivo a los miembros", async () => {
+    const a = await register("gmedit.a");
+    const b = await register("gmedit.b");
+    const { group } = (await a.call("POST", "/api/groups", { name: "Edición de grupo" })).body;
+    await b.call("POST", "/api/groups/join", { code: group.code });
+    const sent = (await a.call("POST", `/api/groups/${group.id}/messages`, { body: "mensjae" })).body.message;
+    expect(sent.edited).toBe(false);
+    const edited = (await a.call("PATCH", `/api/groups/${group.id}/messages/${sent.id}`, { body: "mensaje" })).body.message;
+    expect(edited).toMatchObject({ id: sent.id, body: "mensaje", edited: true });
+    const msgsB = (await b.call("GET", `/api/groups/${group.id}/messages`)).body.messages;
+    expect(msgsB.find((x: any) => x.id === sent.id)).toMatchObject({ body: "mensaje", edited: true });
+  });
+
+  test("solo quien lo escribió puede editar, aunque tenga permiso de administrar mensajes; no se puede editar una encuesta", async () => {
+    const a = await register("gmedit.c");
+    const b = await register("gmedit.d");
+    const { group } = (await a.call("POST", "/api/groups", { name: "Edición de grupo 2" })).body;
+    await b.call("POST", "/api/groups/join", { code: group.code });
+    const sent = (await b.call("POST", `/api/groups/${group.id}/messages`, { body: "de b" })).body.message;
+    // "a" es la dueña del grupo (todos los permisos), pero no escribió este mensaje
+    expect((await a.call("PATCH", `/api/groups/${group.id}/messages/${sent.id}`, { body: "intento" })).status).toBe(404);
+    const general = (await a.call("GET", `/api/groups/${group.id}`)).body.channels[0];
+    const poll = (await a.call("POST", `/api/groups/${group.id}/polls`, { channel: general.id, question: "¿Pizza?", options: ["Sí", "No"] })).body.poll;
+    const pollMsgs = (await a.call("GET", `/api/groups/${group.id}/messages`)).body.messages;
+    const pollMsg = pollMsgs.find((x: any) => x.body === `:poll:${poll.id}:`);
+    expect((await a.call("PATCH", `/api/groups/${group.id}/messages/${pollMsg.id}`, { body: "ya no es una encuesta" })).status).toBe(400);
+  });
+});
+
 // 23-dic: primer paso hacia el objetivo "jugar DE VERDAD dentro del chat con un amigo" (ver
 // plan-y-pendientes.md, "Objetivos") — un 3 en raya en vivo, sin salir de la app, que apunta a un
 // mensaje normal (":ttt:id:") igual que compartir una historia.

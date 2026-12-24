@@ -375,6 +375,10 @@ export function createGroupsSchema(db: Database) {
   // 23-dic: "responder a un mensaje" (citarlo), como en el chat 1 a 1 — nunca había llegado a los
   // grupos (solo existía el hilo, un mecanismo más pesado para una sub-conversación sostenida).
   if (gmcols.length && !gmcols.includes("reply_to")) db.exec("ALTER TABLE group_messages ADD COLUMN reply_to INTEGER");
+  // 24-dic: editar un mensaje de canal ya enviado — mismo hueco simétrico que en el chat 1 a 1
+  // (ver messages.edited_at en server/app.ts), misma decisión de producto: sin límite de tiempo,
+  // sin historial, solo la marca "Editado".
+  if (gmcols.length && !gmcols.includes("edited_at")) db.exec("ALTER TABLE group_messages ADD COLUMN edited_at INTEGER");
   if (chcols.length && !chcols.includes("kind")) db.exec("ALTER TABLE group_channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
   // Salas de "estudiar juntos": un canal de voz con el modo de estudio encendido lleva un temporizador
   // compartido (enfoque/descanso) que cualquiera conectada puede ver y controlar.
@@ -767,7 +771,20 @@ export function registerGroups(c: GroupsContext) {
       replyTo,
       reactions: groupReactionsOf(m.id as number, me.id),
       sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
+      edited: m.edited_at != null,
     };
+  }
+
+  /** Mismo alcance que "Copiar"/"Reenviar" en el canal (ver isPlainText en views-groups.js): un
+   *  mensaje de texto de verdad, nunca el token crudo de un sticker, nota de voz, encuesta o
+   *  contenido compartido — editar uno de esos lo rompería en silencio. */
+  function isEditableMessageBody(msg: string): boolean {
+    if (!msg) return false;
+    if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg)) return false;
+    if (/^:stk:[a-z0-9]{2,20}:$/.test(msg) || /^:cs:[a-z0-9]{16}:$/.test(msg)) return false;
+    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg)) return false;
+    if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
+    return true;
   }
 
   function addSystem(gid: number, uid: number, kind: string, bodyText = "") {
@@ -1430,6 +1447,25 @@ export function registerGroups(c: GroupsContext) {
     db.query("DELETE FROM group_pins WHERE message_id = ?").run(m.id);
     broadcast(g.id, { t: "group", event: "unpin", group: g.id, channel: m.channel_id, messageId: m.id });
     return json({ ok: true, pinned: false, channels: channelRows(g.id) });
+  });
+
+  /** Editar un mensaje de canal ya enviado: solo quien lo escribió, solo si sigue siendo texto de
+   *  verdad antes y después (ver isEditableMessageBody) — sin permiso especial, es tu propio mensaje,
+   *  igual que "Copiar"/"Reenviar" ya no piden ningún permiso de rol. */
+  route("PATCH", "/api/groups/:id/messages/:mid", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
+    if (!m || m.sender !== me.id) throw new HttpError(404, "No encontramos ese mensaje");
+    if (m.kind !== "text" || !isEditableMessageBody(m.body as string)) throw new HttpError(400, "Ese mensaje no se puede editar");
+    const b = await body(req);
+    const msg = text(b.body, 2000);
+    if (!msg) throw new HttpError(400, "El mensaje no puede quedar vacío");
+    if (!isEditableMessageBody(msg)) throw new HttpError(400, "Ese texto no es válido");
+    if (msg === m.body) return json({ message: messageView(m, me, roleColorMap(g)) });
+    db.query("UPDATE group_messages SET body = ?, edited_at = ? WHERE id = ?").run(msg, Date.now(), m.id);
+    const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(m.id) as Row;
+    broadcast(g.id, { t: "group", event: "edit", group: g.id, channel: row.channel_id, message: row });
+    return json({ message: messageView(row, me, roleColorMap(g)) });
   });
 
   // ---------- reaccionar a un mensaje de grupo (23-dic: "un + donde se pueda colocar cualquier sticker") ----------
