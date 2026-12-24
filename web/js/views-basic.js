@@ -253,7 +253,12 @@ export async function chatsView(root) {
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('search'))),
     h('div', { class: 'rail' }, stories.el, notes),
-    sectionTabs,
+    // Mismo envoltorio `.feed-tabbar` que ya usan Inicio y Administración para sus propias
+    // `.feed-tabs` — le da el margen de 16px a los lados que tiene el resto de la pantalla
+    // (cabecera, rail, filtros). Sin él, las pestañas quedaban pegadas al borde mientras todo
+    // lo demás no: corregido el mismo 24-dic tras "tiene que estar ordenado, geometrico y sin
+    // estar pegado a las cosas".
+    h('div', { class: 'feed-tabbar' }, sectionTabs),
     filters,
     list,
   );
