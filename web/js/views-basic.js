@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, store } from './core.js';
-import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
+import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
 import { noteBubble } from './decor.js';
 import { storiesRow } from './views-stories.js';
 
@@ -218,34 +218,36 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
-  // Solicitudes de mensaje (24-dic; 24-dic más tarde, pedido directo: "no se nota que es una
-  // solicitud, todo se ve igual visualmente" / "pareciera que todo esta junto y no se ve
-  // trabajo") — a propósito YA NO se parece a una fila de chat: nada de foto de la persona (daría
-  // a entender que es una conversación con ella en concreto), nada de franja pegada a la lista.
-  // Es una tarjeta propia, con su propio color de fondo (tinte de acento) y un icono de "personas"
-  // en vez de una foto — para que de un vistazo, sin leer el texto, ya se note que lleva a OTRO
-  // sitio (como "Personas bloqueadas" en Privacidad: mismo icono-chip + flecha), no a un chat.
-  // Solo se muestra si hay alguna pendiente, para no meter ruido en el caso normal (nadie
-  // restringe quién le escribe). Nunca se mezclan con los chats de verdad: aceptar o rechazar se
-  // decide dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
-  const requestsRow = h('a', { class: 'request-card', href: '#/solicitudes' });
+  // Solicitudes de mensaje (24-dic; dos correcciones el mismo día tras ver la primera versión:
+  // "no se nota que es una solicitud, todo se ve igual visualmente", y luego, tras un primer
+  // intento con un tinte de color, "no se ve bien ese recuadro... las cosas tienen que estar
+  // organizadas y bien hechas, completas") — un tinte de `--accent` se veía plano/gris de verdad:
+  // `--accent` vale lo mismo que el color del texto hasta que la persona elige un color en Tema,
+  // así que esa tarjeta no destacaba nada por defecto. En vez de inventar otro estilo propio,
+  // ahora reutiliza TAL CUAL el componente que la app ya usa para exactamente este caso — "lleva a
+  // otra pantalla, no es una conversación" — visto en "Personas bloqueadas"/"Documentos legales"
+  // de Privacidad: una tarjeta `.gsettings` con una fila `navRow` (icono-chip neutro + título +
+  // subtítulo + flecha). Mismo aspecto ya probado y consistente en toda la app, sin depender de
+  // ningún color de acento. Solo se muestra si hay alguna pendiente, para no meter ruido en el
+  // caso normal (nadie restringe quién le escribe). Nunca se mezclan con los chats de verdad:
+  // aceptar o rechazar se decide dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
+  const requestsCard = h('div', { class: 'gsettings request-card', style: { margin: '2px 10px 14px' } });
   const paintRequestsRow = () => {
     const n = store.chatRequests.length;
-    requestsRow.hidden = n === 0;
+    requestsCard.hidden = n === 0;
     if (n === 0) return;
     const first = store.chatRequests[0];
-    requestsRow.replaceChildren(
-      h('span', { class: 'request-card-ic' }, icon('group', 20)),
-      h('div', { class: 'body' }, h('div', { class: 'name' }, 'Solicitudes de mensaje'), h('div', { class: 'sub strong' }, n === 1 ? `${first.user.name} quiere escribirte` : `${first.user.name} y ${n - 1} más quieren escribirte`)),
-      h('span', { class: 'badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n),
-      h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)),
+    const sub = n === 1 ? `${first.user.name} quiere escribirte` : `${first.user.name} y ${n - 1} más quieren escribirte`;
+    requestsCard.replaceChildren(
+      navRow('group', 'Solicitudes de mensaje', sub, '#/solicitudes',
+        h('span', { class: 'req-trail' }, h('span', { class: 'badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n), h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)))),
     );
   };
 
   const paint = () => {
     list.replaceChildren();
     paintRequestsRow();
-    list.append(requestsRow);
+    list.append(requestsCard);
     const unreadCount = store.chats.filter((c) => c.unread > 0).length;
     filters.hidden = store.chats.length === 0;
     filters.replaceChildren(filterBtn('all', 'Todos'), filterBtn('unread', unreadCount ? `No leídos · ${unreadCount}` : 'No leídos'));
