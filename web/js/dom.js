@@ -265,6 +265,28 @@ export function toast(message, bad = false) {
   setTimeout(() => el.remove(), 2800);
 }
 
+/** Pone un placeholder que puede ser largo (por ejemplo "Escribe en #<nombre de canal>", donde el
+ *  nombre lo elige la persona) acortándolo con "…" si no cabe en una línea del campo. 24-dic: hace
+ *  falta medir con canvas y no basta con `text-overflow: ellipsis` en CSS — en un <textarea>, con
+ *  un nombre de canal largo o un móvil estrecho (320px), ese `::placeholder` se queda en "clip" en
+ *  vez de mostrar los puntos, y el texto que no cabe simplemente se recortaba a media altura,
+ *  ilegible. El propio elemento debe estar ya en el documento (con su ancho real) cuando se llama. */
+let _measureCanvas = null;
+export function setFittingPlaceholder(el, text) {
+  if (!el.isConnected) { el.placeholder = text; return; }
+  const cs = getComputedStyle(el);
+  const ctx = (_measureCanvas ??= document.createElement('canvas')).getContext('2d');
+  ctx.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
+  const avail = el.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight) - 2;
+  if (!(avail > 0) || ctx.measureText(text).width <= avail) { el.placeholder = text; return; }
+  let lo = 0, hi = text.length;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (ctx.measureText(text.slice(0, mid) + '…').width <= avail) lo = mid; else hi = mid - 1;
+  }
+  el.placeholder = lo > 0 ? text.slice(0, lo) + '…' : '…';
+}
+
 /** Etiqueta de nivel y barra de progreso hasta el siguiente. */
 export function levelPill(info, label = 'Nv') {
   return h('span', { class: 'lvl', 'data-tier': info.tier ?? null, title: `${label ? label + ' ' : 'Nivel '}${info.level} · ${info.xp} puntos` }, `${label ? label + ' ' : ''}${info.level}`);

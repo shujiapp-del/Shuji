@@ -5,7 +5,7 @@ import { createHoldRecorder, customStickerEl, customToken, stickerBody } from '.
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './views-links.js';
@@ -966,7 +966,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     }
     chancats.replaceChildren(...body);
     const cur = channels.find((c) => c.id === currentChannel);
-    if (cur) input.placeholder = `Escribe en #${cur.name}`;
+    if (cur) setFittingPlaceholder(input, `Escribe en #${cur.name}`);
     paintPinBtn();
     paintHeadSub();
   };
