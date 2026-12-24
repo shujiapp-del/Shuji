@@ -32,6 +32,12 @@ export const MESSAGE_POLICIES = ["everyone", "requests", "follows_only"];
 const DAY = 86_400_000;
 /** Cuántos días lleváis hablando decide el color del vínculo y de la mascota. */
 const TIER_DAYS = [0, 7, 30, 90, 180, 365];
+/** Insignia automática de alcance: nivel 1/2/3 según el número de seguidores, sin intervención
+ *  de administración (al contrario que official/verified/notable, que siguen siendo manuales).
+ *  Mismo patrón ya usado para las mejoras de comunidad (BOOST_TIERS en groups.ts). Pedido el
+ *  24-dic para dar más motivo a conseguir seguidores; con la app recién lanzada, cualquier umbral
+ *  sería arbitrario — se eligen números redondos y alcanzables, fáciles de explicar. */
+export const REACH_TIERS = [100, 1_000, 10_000];
 /** Ropa de la mascota. Se desbloquea con el nivel del vínculo o con la mejor racha (nunca con dinero). */
 type Need = { level?: number; streak?: number };
 type Slot = "hat" | "face" | "neck" | "back" | "held";
@@ -795,6 +801,13 @@ export function createApp(opts: AppOptions) {
     return u.is_notable === 1;
   }
 
+  /** Nivel 0-3 de la insignia automática de alcance, según el número de seguidores. */
+  function reachTier(id: number): number {
+    const n = db.query("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?").get(id) as Row;
+    const count = (n?.n as number) ?? 0;
+    return REACH_TIERS.filter((t) => count >= t).length;
+  }
+
   /** Datos que una persona registrada puede ver de otra, según la privacidad de esa otra. */
   function publicUser(u: Row, viewer: Row | null) {
     const full = canSeeProfile(u, viewer);
@@ -809,6 +822,7 @@ export function createApp(opts: AppOptions) {
       official: u.is_official === 1,
       verified: u.is_verified === 1,
       notable: isNotable(u),
+      reachTier: reachTier(u.id),
       theme: u.theme_tag || null,
       accountType: u.account_type === "business" ? "business" : "personal",
       purpose: u.purpose || null,

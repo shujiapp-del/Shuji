@@ -317,6 +317,18 @@ export const personVerifiedMark = (user) => (user?.verified ? h('span', { class:
  * o se gana solo al pasar cierto número de seguidores. No se muestra si la cuenta ya es oficial (ese check gana). */
 export const notableMark = (user) => (user?.notable && !user?.official ? h('span', { class: 'vcheck notable', title: 'Cuenta destacada', role: 'img', 'aria-label': 'Cuenta destacada' }, icon('check', 12)) : null);
 
+/** Insignia automática de alcance (1/2/3), ganada sola por número de seguidores — a diferencia de
+ * official/verified/notable, que siguen siendo un sello manual de la administración. Pedido el
+ * 24-dic: "un verificado distinto según la cantidad de seguidores, para dar más esfuerzo en
+ * conseguir seguidores". Se oculta si la cuenta ya lleva un sello manual (official/verified/notable),
+ * para que esos — más prestigiosos, a mano — manden siempre y nunca convivan dos checks a la vez. */
+const REACH_TITLES = { 1: 'Insignia de alcance · Nivel 1', 2: 'Insignia de alcance · Nivel 2', 3: 'Insignia de alcance · Nivel 3' };
+export const reachMark = (user) => {
+  const t = user?.reachTier ?? 0;
+  if (!t || user?.official || user?.verified || user?.notable) return null;
+  return h('span', { class: `vcheck reach t${t}`, title: REACH_TITLES[t], role: 'img', 'aria-label': REACH_TITLES[t] }, icon('check', 12));
+};
+
 /** Etiqueta "Patrocinado": perfiles y grupos que pagaron por visibilidad (nunca seguidores/visitas falsos,
  * solo aparecer antes en búsqueda/sugerencias/Comunidades). Se muestra siempre con claridad, nunca oculta. */
 export const sponsoredPill = (entity) => (entity?.sponsored ? h('span', { class: 'pill sponsored' }, 'Patrocinado') : null);
@@ -389,6 +401,6 @@ export function navRow(iconName, title, sub, hrefOrOpts = {}, trailing = null) {
  * `nameNode` puede ser un string o ya un elemento (p.ej. un <span> con color propio). */
 export const nameWithMarks = (nameNode, user, ...extra) => [
   h('span', { class: 'nm-text' }, nameNode),
-  premiumStar(user), officialMark(user), notableMark(user), personVerifiedMark(user), businessMark(user),
+  premiumStar(user), officialMark(user), notableMark(user), personVerifiedMark(user), reachMark(user), businessMark(user),
   ...extra,
 ].filter((x) => x != null);

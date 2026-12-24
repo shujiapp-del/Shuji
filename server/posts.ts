@@ -8,6 +8,9 @@ import { parseMentions } from "./stories";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
+// Mismos umbrales que REACH_TIERS en app.ts (duplicado aquí para evitar un import circular,
+// igual que ya pasa con DAY) — insignia automática de alcance por número de seguidores.
+const REACH_TIERS = [100, 1_000, 10_000];
 // "only_me" (Solo yo) es audiencia válida desde la edición/publicación nivel Instagram (dic-2026):
 // una publicación que solo ve quien la hizo, como un borrador guardado en el feed de nadie más.
 export const POST_AUDIENCES = ["everyone", "followers", "close", "only_me"];
@@ -472,8 +475,15 @@ export function registerPosts(c: PostsContext) {
     // el número de publicaciones del perfil cuenta lo mismo que de verdad se ve en su cuadrícula:
     // lo archivado no suma, ni siquiera para quien lo publicó (ya no está "en el perfil").
     const visible = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0").all(u.id) as Row[]).filter((p) => canSee(p, me)).length;
+    const followerCount = num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id);
+    // 24-dic, pedido directo "un verificado distinto según la cantidad de seguidores, para que haya
+    // más esfuerzo en conseguir seguidores": progreso hacia el siguiente nivel de la insignia de
+    // alcance (reachTier, ya expuesta en publicUser). Solo tiene sentido en el propio perfil — a
+    // nadie le hace falta ver cuánto le falta a otra persona para su próxima insignia.
+    const reachTierNow = REACH_TIERS.filter((t) => followerCount >= t).length;
+    const nextReachTier = reachTierNow < REACH_TIERS.length ? REACH_TIERS[reachTierNow] : null;
     return json({
-      followers: num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id),
+      followers: followerCount,
       following: num("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?", u.id),
       posts: visible,
       iFollow: u.id === me.id ? null : iFollow(me.id, u.id),
@@ -483,6 +493,7 @@ export function registerPosts(c: PostsContext) {
       // para la propia cuenta (nadie necesita saber cuántos seguidores nuevos tuvo otra persona), así
       // que viaja null para cualquier perfil que no sea el propio, igual que iFollow/followsMe al revés.
       newFollowers7d: u.id === me.id ? num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ? AND created_at >= ?", u.id, Date.now() - 7 * 86400000) : null,
+      reachNext: u.id === me.id && nextReachTier !== null ? { tier: reachTierNow, next: nextReachTier, missing: nextReachTier - followerCount } : null,
     });
   });
 

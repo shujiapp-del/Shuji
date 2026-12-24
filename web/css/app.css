@@ -839,6 +839,15 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .vcheck.person::after { border-color: #2DD4BF; }
 .vcheck.notable { background: linear-gradient(140deg, #4F8DFF, #3461D6); box-shadow: 0 0 0 2px color-mix(in srgb, #4F8DFF 28%, transparent); }
 .vcheck.notable::after { border-color: #4F8DFF; }
+/* Insignia automática de alcance (por seguidores, nunca por administración): un color propio por
+   nivel, ninguno repetido de los de arriba, para que de un vistazo se note que es un nivel distinto
+   y no el mismo sello de siempre. */
+.vcheck.reach.t1 { background: linear-gradient(140deg, #C97C5D, #8A4F36); box-shadow: 0 0 0 2px color-mix(in srgb, #C97C5D 28%, transparent); }
+.vcheck.reach.t1::after { border-color: #C97C5D; }
+.vcheck.reach.t2 { background: linear-gradient(140deg, #C3CBDA, #8A94A6); box-shadow: 0 0 0 2px color-mix(in srgb, #C3CBDA 28%, transparent); }
+.vcheck.reach.t2::after { border-color: #C3CBDA; }
+.vcheck.reach.t3 { background: linear-gradient(135deg, #FFD36E, #FF6FD8 55%, #8B5CF6); box-shadow: 0 0 0 2px color-mix(in srgb, #FF6FD8 30%, transparent); }
+.vcheck.reach.t3::after { border-color: #FF6FD8; animation-duration: 2.2s; }
 @keyframes vPing { 0% { opacity: .7; transform: scale(.9); } 40%, 100% { opacity: 0; transform: scale(1.9); } }
 /* Etiqueta discreta de "Cuenta de negocio": solo texto, nunca un check — para que no se confunda con
    los sellos de verificación de arriba (son dos cosas distintas: quién lo verificó vs. qué tipo de cuenta es). */
@@ -3616,7 +3625,14 @@ a.soc:hover b { color: var(--accent-text); }
 .ph-user .bio.clamp.open { -webkit-line-clamp: unset; overflow: visible; }
 .ph-user .bio-more { margin-top: 2px; border: 0; background: none; padding: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
 .ph-user .pmeta { margin-top: 12px; }
-.ph-user .new-followers-hint { margin-top: 12px; }
+/* `.chip` es `inline-flex` por defecto (para convivir en una fila con otros chips) — aquí, en
+   cambio, cada uno debe quedar en su propia línea aunque los dos estén presentes a la vez (p.ej.
+   alguien con seguidores nuevos Y que todavía no llega a su primera insignia). `display: flex`
+   (en vez de inline-flex) los vuelve cajas de bloque, así que no comparten línea por sí solos, sin
+   tocar la clase `.chip` general que sí se usa en filas horizontales en el resto de la app. */
+.ph-user .new-followers-hint, .ph-user .reach-hint { display: flex; width: fit-content; margin-top: 12px; }
+.ph-user .reach-hint { color: var(--muted); }
+.ph-user .new-followers-hint + .reach-hint { margin-top: 8px; }
 
 /* ---------- chat 1 a 1: responder y reaccionar a mensajes (20-dic) ----------
    Cita encima de la burbuja, pastilla de reacciones en su esquina, menú del mensaje en cristal

@@ -1141,7 +1141,7 @@ export function createPostView(root) {
 
 // ---------- perfil: números, seguir y cuadrícula ----------
 export function profileSocial(user, self) {
-  let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null, newFollowers7d: null };
+  let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null, newFollowers7d: null, reachNext: null };
   const stats = h('div', { class: 'soc-stats' });
   const btn = h('button', { class: 'btn primary', type: 'button' });
   // 24-dic: resumen de seguidores nuevos (pedido pendiente "más cosas de información... como
@@ -1151,6 +1151,12 @@ export function profileSocial(user, self) {
   // ahí habría arriesgado romper ese ajuste para un dato secundario. Solo se pinta si es la propia
   // cuenta (en perfil ajeno no tiene sentido) y si de verdad hubo alguno en los últimos 7 días.
   const newFollowersHint = h('a', { class: 'chip small accent new-followers-hint', href: `#/u/${enc(user.username)}/seguidores`, hidden: true });
+  // 24-dic, pedido directo: "un verificado distinto según la cantidad de seguidores, para dar más
+  // esfuerzo en conseguir seguidores" (ver reachMark en dom.js). Sin este aviso, la insignia nueva
+  // sería invisible como meta — nadie sabría cuánto le falta. Chip aparte, discreto (sin `accent`,
+  // porque todavía no se ha ganado nada: es una meta, no un logro, a diferencia del de arriba),
+  // solo en el propio perfil y solo mientras quede algún nivel por delante.
+  const reachHint = h('span', { class: 'chip small reach-hint', hidden: true });
   const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
   // 21-dic (misma tarde, tercera vuelta): la persona rechazó TODO recorte visual — ni partir la
   // palabra en dos líneas, ni una elipsis que además rompía el centrado de "publicaciones" frente
@@ -1195,6 +1201,8 @@ export function profileSocial(user, self) {
     fitStats();
     newFollowersHint.hidden = !s.newFollowers7d;
     if (s.newFollowers7d) newFollowersHint.textContent = `+${s.newFollowers7d} ${plural(s.newFollowers7d, 'seguidor nuevo', 'seguidores nuevos')} esta semana`;
+    reachHint.hidden = !s.reachNext;
+    if (s.reachNext) reachHint.textContent = `Te faltan ${s.reachNext.missing} para tu ${s.reachNext.tier ? 'próxima' : 'primera'} insignia`;
     if (!self) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
@@ -1213,7 +1221,7 @@ export function profileSocial(user, self) {
   });
   paint();
   api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; paint(); }).catch(() => {});
-  return { stats, followBtn: btn, newFollowersHint };
+  return { stats, followBtn: btn, newFollowersHint, reachHint };
 }
 
 // pin/lock son iconos de trazo (contorno), nunca rellenos — compartido entre la cuadrícula de
