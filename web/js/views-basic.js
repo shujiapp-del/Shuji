@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, store } from './core.js';
-import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
+import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
 import { noteBubble } from './decor.js';
 import { storiesRow } from './views-stories.js';
 
@@ -218,29 +218,43 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
-  // Solicitudes de mensaje (24-dic; dos correcciones el mismo día tras ver la primera versión:
-  // "no se nota que es una solicitud, todo se ve igual visualmente", y luego, tras un primer
-  // intento con un tinte de color, "no se ve bien ese recuadro... las cosas tienen que estar
-  // organizadas y bien hechas, completas") — un tinte de `--accent` se veía plano/gris de verdad:
-  // `--accent` vale lo mismo que el color del texto hasta que la persona elige un color en Tema,
-  // así que esa tarjeta no destacaba nada por defecto. En vez de inventar otro estilo propio,
-  // ahora reutiliza TAL CUAL el componente que la app ya usa para exactamente este caso — "lleva a
-  // otra pantalla, no es una conversación" — visto en "Personas bloqueadas"/"Documentos legales"
-  // de Privacidad: una tarjeta `.gsettings` con una fila `navRow` (icono-chip neutro + título +
-  // subtítulo + flecha). Mismo aspecto ya probado y consistente en toda la app, sin depender de
-  // ningún color de acento. Solo se muestra si hay alguna pendiente, para no meter ruido en el
-  // caso normal (nadie restringe quién le escribe). Nunca se mezclan con los chats de verdad:
-  // aceptar o rechazar se decide dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
-  const requestsCard = h('div', { class: 'gsettings request-card', style: { margin: '2px 10px 14px' } });
+  // Solicitudes de mensaje (24-dic; tres pasadas el mismo día sobre el mismo elemento —
+  // "no se nota que es una solicitud, todo se ve igual" → tarjeta con tinte de `--accent`
+  // (commit b678cbf) → "no se ve bien ese recuadro, las cosas tienen que estar organizadas y
+  // bien hechas" → se cambió a reutilizar `.gsettings`/`navRow` tal cual (commit 80edf02) →
+  // "se puede hacer algo mejor, no me gusta ese diseño... tienes via libre para hacer algo
+  // interesante". El `navRow` neutro quedó correcto pero genérico — un icono-chip de "personas"
+  // no dice NADA de quién escribió, cuando el dato ya existe (`store.chatRequests[].user`, con
+  // foto). Instagram/iOS muestran justo eso, un racimo de caras reales superpuestas, para que la
+  // fila se lea de un vistazo sin abrir nada — más informativo que cualquier icono genérico, y no
+  // es "copiar el diseño de Instagram" (regla de 00-resumen-y-instrucciones.md), es reutilizar el
+  // propio componente `avatar()` que ya pinta cada cara en el resto de la app. El cristal
+  // translúcido (`backdrop-filter: blur`) ya es ley de la Constitución de diseño (regla 1,
+  // CLAUDE.md) y ya se usa en cabeceras/menús (`.chat-head`, `.mmenu-bar`) — aquí es lo que hace
+  // que la tarjeta "destaque" de verdad sin inventar ningún color nuevo ni depender de `--accent`
+  // (que por defecto es el mismo que el texto — la raíz de por qué los dos intentos anteriores
+  // con tinte de acento se veían planos). El contador usa el mismo truco: fondo `var(--text)` con
+  // texto `var(--bg)` — colores invertidos, no un color nuevo — así que contrasta de verdad en
+  // cualquier tema, claro u oscuro, sin tocar ningún acento. Solo se muestra si hay alguna
+  // solicitud pendiente. Nunca se mezcla con los chats de verdad: aceptar o rechazar se decide
+  // dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
+  const requestsCard = h('a', { class: 'request-card', href: '#/solicitudes' });
   const paintRequestsRow = () => {
     const n = store.chatRequests.length;
     requestsCard.hidden = n === 0;
     if (n === 0) return;
+    const shown = store.chatRequests.slice(0, 3);
+    const rest = n - shown.length;
     const first = store.chatRequests[0];
     const sub = n === 1 ? `${first.user.name} quiere escribirte` : `${first.user.name} y ${n - 1} más quieren escribirte`;
     requestsCard.replaceChildren(
-      navRow('group', 'Solicitudes de mensaje', sub, '#/solicitudes',
-        h('span', { class: 'req-trail' }, h('span', { class: 'badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n), h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)))),
+      h('span', { class: 'req-avatars' },
+        ...shown.map((r) => h('span', { class: 'req-av' }, avatar(r.user, { size: 40 }))),
+        rest > 0 && h('span', { class: 'req-av req-more' }, rest > 9 ? '9+' : `+${rest}`),
+      ),
+      h('span', { class: 'req-body' }, h('b', null, 'Solicitudes de mensaje'), h('span', { class: 'req-sub' }, sub)),
+      h('span', { class: 'req-badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n),
+      h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)),
     );
   };
 
