@@ -511,7 +511,13 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .setting { display: flex; align-items: center; gap: 16px; padding: 14px 0; }
 .row.setting { padding: 14px 16px; gap: 14px; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); margin: 0; }
 .setting .body { flex: 1; min-width: 0; }
-.setting .name { font-size: 16px; font-weight: 600; }
+/* 24-dic: `.row .name` (arriba) trunca a una línea con elipsis — correcto para una fila de lista
+   (un chat, un usuario), pero aquí el "nombre" es el título de un ajuste ("Ocultar el número de
+   reacciones", 32 caracteres) y esa regla seguía aplicando por cascada (esta declara font-size y
+   font-weight, nunca pisaba white-space/overflow/text-overflow), así que el título se cortaba a
+   mitad de palabra ("Ocultar el número de r...") — justo el mismo patrón de propiedad-huérfana que
+   ya pasó antes con los badges del nombre. Aquí el título debe envolver en dos líneas si hace falta. */
+.setting .name { font-size: 16px; font-weight: 600; white-space: normal; overflow: visible; text-overflow: clip; }
 .setting .sub.wrap { white-space: normal; font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .switch { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; border: none; background: var(--surface-2); transition: background .2s; }
 .switch i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
