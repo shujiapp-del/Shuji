@@ -2245,15 +2245,17 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sc-thumb.txt { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 /* 24-dic: tira aparte de "publicaciones de texto" en el perfil (ver nota larga junto a `textCard`
  * en views-feed.js) — mismo patrón ya probado de `.memories-row`/`.mem-card` (tira horizontal
- * deslizable, tarjetas de ancho fijo). Las tarjetas llevan el mismo degradado + texto centrado
- * que antes se probó (sin éxito) dentro de la cuadrícula cuadrada. */
+ * deslizable, tarjetas de ancho fijo). Primer diseño: degradado de color + texto centrado en
+ * blanco — la persona avisó que "arruina el perfil" y rompe la Constitución de diseño (fondos
+ * puros #000/#FFF, nada "raro o chillón"). Rehecho como tarjeta neutra: mismo fondo plano
+ * `var(--surface-2)` y borde ultrafino que ya usa `.mem-card`, sin ningún color por id. */
 .ptext-row { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; padding: 2px 16px 14px; }
 .ptext-row::-webkit-scrollbar { display: none; }
 .ptext-row[hidden] { display: none; }
-.ptext-card { position: relative; flex: none; width: 140px; height: 140px; border-radius: 16px; overflow: hidden; display: flex; align-items: center; justify-content: center; text-align: center; padding: 14px; }
-.ptext-card .cover { position: absolute; inset: 0; width: 100%; height: 100%; }
-.ptext-txt { position: relative; font-size: 13.5px; font-weight: 700; line-height: 1.4; letter-spacing: -0.005em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; word-break: break-word; color: #fff; text-shadow: 0 1px 4px rgba(0,0,0,.45); }
-.ptext-card .gbadge2 { right: 8px; top: 8px; }
+.ptext-card { position: relative; flex: none; width: 140px; height: 140px; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); display: flex; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 8px; padding: 14px; color: var(--text); }
+.ptext-card > svg { color: var(--muted); flex: none; }
+.ptext-txt { font-size: 13px; font-weight: 600; line-height: 1.4; letter-spacing: -0.005em; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 5; overflow: hidden; word-break: break-word; color: var(--text); text-align: left; }
+.ptext-card .gbadge2 { right: 8px; top: 8px; color: var(--muted); filter: none; }
 
 /* ---------- perfil: números y cuadrícula ---------- */
 /* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla

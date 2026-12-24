@@ -1,7 +1,7 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, businessMark, cover, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
+import { avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet, sendToGroupChannel } from './views-groups.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
@@ -24,10 +24,6 @@ const ago = (ts) => {
   return shortTime(ts);
 };
 const AUD = { everyone: 'Público', followers: 'Seguidores', close: 'Mejores amigos', only_me: 'Solo yo' };
-// 24-dic: mismo tipo de paleta ya usada para portadas de grupo (views-groups.js) y para el color
-// de "Mi nota" (server/extras.ts) — reutilizada aquí para el degradado de una publicación de solo
-// texto en la cuadrícula del perfil, en vez de inventar colores nuevos.
-const TEXT_TILE_COLORS = ['#8F7BF6', '#4FBDBE', '#D9A64E', '#E2735B', '#C97BA3', '#5C8FC9', '#B98B6B', '#4F5DF0'];
 const mount = () => document.querySelector('.view') ?? document.getElementById('app');
 const plural = (n, one, many) => (n === 1 ? one : many);
 const loadStickerCatalog = () => getDecor().then((d) => d.stickers).catch(() => []);
@@ -1240,19 +1236,16 @@ function thumb(p) {
 }
 
 // 24-dic: primero se probó mezclar las publicaciones de solo texto dentro de la misma cuadrícula
-// cuadrada de fotos/vídeos (con un degradado y el texto centrado, para que no se vieran como una
-// caja gris suelta) — aviso directo de la persona: "eso no va a funcionar, no podemos combinar eso
-// con las publicaciones del perfil". No era solo cuestión de estilo: una cuadrícula de recortes
-// cuadrados (pensada para fotos reales) y una tarjeta de cita con párrafo entero son dos formatos
-// distintos, y mezclarlos en la misma rejilla rompe el ritmo visual sin importar cómo se pinte cada
-// una. Se separan del todo: la cuadrícula (`thumb`, arriba) vuelve a ser solo fotos/vídeos, y las
-// publicaciones de texto tienen su propia tira horizontal deslizable debajo (mismo patrón ya
-// probado de "Recuerdos" en Inicio — `.memories-row`/`.mem-card` — y de "Comunidades" — `.dcards`),
-// con el mismo degradado de color (ver TEXT_TILE_COLORS) y el texto centrado que sí funcionaba,
-// solo que ahora en su propio carril, nunca encajada a la fuerza en un cuadrado de foto.
+// cuadrada de fotos/vídeos — rechazado ("no podemos combinar eso con las publicaciones del
+// perfil"). Separado en su propia tira (mismo patrón de "Recuerdos"/`.mem-card`), pero el primer
+// diseño de la tarjeta usaba un degradado de color por publicación (`TEXT_TILE_COLORS` + `cover()`)
+// — la persona avisó que eso "arruina el perfil" y "no tiene sentido": la Constitución de diseño
+// del proyecto (CLAUDE.md) exige fondos puros #000/#FFF y nada "raro o chillón", y una fila de
+// tarjetas de colores saturados distintos entre sí rompe justo esa regla, aunque la separación en
+// sí (el carril aparte) fuera la decisión correcta. Rehecho como una tarjeta neutra, igual de plana
+// y monocroma que el resto de la app (mismo fondo `var(--surface-2)` y borde ultrafino que ya usa
+// `.mem-card`): sin degradado, sin color por id, solo el texto de la publicación.
 function textCard(p) {
-  const c1 = TEXT_TILE_COLORS[p.id % TEXT_TILE_COLORS.length];
-  const c2 = TEXT_TILE_COLORS[(p.id + 4) % TEXT_TILE_COLORS.length];
   const icons = [
     p.pinned ? outlineIcon('pin', 14) : null,
     p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 14) : null,
@@ -1260,9 +1253,9 @@ function textCard(p) {
   return h(
     'a',
     { class: 'ptext-card', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
-    cover({ style: 'aurora', color: c1, color2: c2 }),
+    icon('chat', 18),
     h('span', { class: 'ptext-txt' }, p.caption),
-    icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null,
+    icons.length ? h('span', { class: 'gbadge2 neutral' }, ...icons) : null,
   );
 }
 
