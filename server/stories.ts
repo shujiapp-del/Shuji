@@ -42,8 +42,9 @@ export interface StoriesContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
-  /** Guarda en "Actividad" (menciones y reacciones en historias, agrupadas en el caso de reaccionar). */
-  notify: (userId: number, type: "storymention" | "storyreact", actorId: number, extra?: { postId?: number }) => void;
+  /** Guarda en "Actividad" (menciones, reacciones, votos y republicaciones de historias —
+   *  agrupadas salvo la mención, igual que en server/app.ts). */
+  notify: (userId: number, type: "storymention" | "storyreact" | "storyvote" | "storyrepost", actorId: number, extra?: { postId?: number }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -562,6 +563,9 @@ export function registerStories(c: StoriesContext) {
     if (!w || w.t !== "poll" || (b.choice !== "a" && b.choice !== "b")) throw new HttpError(400, "Voto no válido");
     db.query("INSERT OR IGNORE INTO story_votes (story_id, user_id, widget, choice) VALUES (?, ?, ?, ?)").run(s.id, me.id, idx, b.choice);
     push(s.user_id, { t: "storyvote", story: s.id, from: { username: me.username, name: me.name } });
+    // 24-dic: antes solo avisaba en vivo (si la autora estaba conectada justo en ese momento) — ahora
+    // también queda en la Actividad durable, igual que ya pasa con reaccionar a una historia.
+    notify(s.user_id, "storyvote", me.id, { postId: s.id });
     return json({ widgets: widgetsView(s, me) });
   });
 
@@ -633,6 +637,8 @@ export function registerStories(c: StoriesContext) {
     }
     const made = storyById(id)!;
     push(s.user_id, { t: "storyrepost", story: s.id, from: { username: me.username, name: me.name } });
+    // 24-dic: mismo hueco que "storyvote" arriba — antes solo avisaba en vivo, nunca en Actividad.
+    notify(s.user_id, "storyrepost", me.id, { postId: s.id });
     return json({ story: view(made, me) }, 201);
   });
 

@@ -605,16 +605,25 @@ export function createApp(opts: AppOptions) {
    *  publicación nunca generaba aviso alguno, ni en vivo (el cliente tampoco reconocía ese `push`,
    *  igual que pasaba con "postrepost") ni durable. No se agrupa (como "mention"/"follow"): etiquetar
    *  a la misma persona varias veces en publicaciones distintas son avisos distintos de verdad, no
-   *  ruido repetido como reaccionar. */
+   *  ruido repetido como reaccionar.
+   *  24-dic, misma sesión, mismo hueco encontrado en historias: "storyvote" (votar en una encuesta de
+   *  una historia) y "storyrepost" (republicar una historia donde te mencionan) ya mandaban su `push`
+   *  en vivo, y el cliente sí lo reconocía (toast al momento, en `views-stories.js`) — pero ninguno de
+   *  los dos llegaba nunca a esta memoria durable, a diferencia de sus hermanos "storyreact"/
+   *  "storymention" que sí la tenían desde antes. Como una historia caduca en 24h, el hueco era aún
+   *  más grave que el de "repost" en publicaciones: quien votaba o republicaba mientras la autora no
+   *  estaba conectada en ese instante no se enteraba NUNCA, ni siquiera revisando Actividad después.
+   *  Se agrupan igual que "storyreact" (varias personas votando o republicando la misma historia son
+   *  "María y N más", no una fila por cada una). */
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
     if (userId === actorId) return;
     const postId = extra.postId ?? null;
-    if (type === "react" || type === "storyreact" || type === "repost") {
+    if (type === "react" || type === "storyreact" || type === "repost" || type === "storyvote" || type === "storyrepost") {
       const existing = db.query(
         "SELECT id, group_count FROM notifications WHERE user_id = ? AND type = ? AND post_id = ? AND read_at IS NULL ORDER BY id DESC LIMIT 1",
       ).get(userId, type, postId) as Row | null;
@@ -1105,7 +1114,7 @@ export function createApp(opts: AppOptions) {
           if (p && !p.hidden && !p.archived) post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
         }
         let story: { id: number; kind: string; media: string | null } | null = null;
-        if (n.post_id != null && (type === "storymention" || type === "storyreact")) {
+        if (n.post_id != null && (type === "storymention" || type === "storyreact" || type === "storyvote" || type === "storyrepost")) {
           const s = db.query("SELECT id, kind, expires_at FROM stories WHERE id = ?").get(n.post_id) as Row | null;
           if (s && (s.expires_at as number) > Date.now()) story = { id: s.id as number, kind: s.kind as string, media: s.kind === "text" ? null : `/api/stories/${s.id}/${s.kind === "video" ? "video" : "image"}` };
         }

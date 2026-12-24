@@ -1,9 +1,9 @@
 // Actividad: lo que de verdad importa — te siguieron, comentaron, reaccionaron o compartieron tu
 // publicación (reacciones y compartidos se agrupan: "y 12 más", nunca una fila por cada una), te
 // mencionaron en una publicación, un comentario o una nota, te etiquetaron en una publicación, te
-// mencionaron o reaccionaron a tu historia, o algo pasó en un grupo (te dieron un rol, te
-// mencionaron en un canal). Antes de esto, un aviso solo existía como un toast al momento (si
-// estabas dentro de la app en ese segundo exacto) y se perdía para siempre si no lo veías — esta
+// mencionaron, reaccionaron, votaron o republicaron tu historia, o algo pasó en un grupo (te dieron
+// un rol, te mencionaron en un canal). Antes de esto, un aviso solo existía como un toast al momento
+// (si estabas dentro de la app en ese segundo exacto) y se perdía para siempre si no lo veías — esta
 // pantalla es la memoria durable de eso.
 import { api, bus } from './core.js';
 import { avatar, h, icon, nameWithMarks, toast } from './dom.js';
@@ -36,6 +36,8 @@ function lineFor(n) {
   if (n.type === 'react') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu publicación` : 'reaccionó a tu publicación';
   if (n.type === 'repost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más compartieron tu publicación` : 'compartió tu publicación';
   if (n.type === 'storyreact') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu historia` : 'reaccionó a tu historia';
+  if (n.type === 'storyvote') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más votaron en tu encuesta` : 'votó en tu encuesta';
+  if (n.type === 'storyrepost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más republicaron tu historia` : 'republicó tu historia';
   if (n.type === 'storymention') return 'te mencionó en su historia';
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
@@ -128,6 +130,7 @@ export function bellBadge() {
   const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => { dot.hidden = true; }),
     bus.on('follow', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
     bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
-    bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('grouprole', refresh), bus.on('groupmention', refresh)];
+    bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storyrepost', refresh),
+    bus.on('grouprole', refresh), bus.on('groupmention', refresh)];
   return { el: dot, stop: () => offs.forEach((off) => off()) };
 }

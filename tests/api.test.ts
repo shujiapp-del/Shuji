@@ -2267,6 +2267,12 @@ describe("historias de 24 horas", () => {
     expect(rep.status).toBe(201);
     expect(rep.body.story.repostOf).toBe("hist.m1");
     expect((await b.call("GET", "/api/stories")).body.mine).toHaveLength(1);
+    // 24-dic: mismo hueco que "storyvote" — republicar una historia donde te mencionan solo avisaba
+    // en vivo, nunca quedaba en Actividad.
+    const notifsA = (await a.call("GET", "/api/notifications")).body.items;
+    const repostNotif = notifsA.find((n: any) => n.type === "storyrepost" && n.story?.id === story.id);
+    expect(repostNotif).toBeTruthy();
+    expect(repostNotif.actor.username).toBe("hist.m2");
     // quien no fue mencionado no puede republicar ni ver
     const other = await register("hist.m5");
     expect((await other.call("POST", `/api/stories/${story.id}/repost`, {})).status).toBe(404);
@@ -2413,6 +2419,13 @@ describe("historias de 24 horas", () => {
     await b.call("POST", `/api/stories/${story.id}/vote`, { widget: 0, choice: "a" }); // no se puede cambiar
     expect((await a.call("GET", "/api/stories")).body.mine[0].widgets[0].votes).toEqual({ a: 0, b: 1 });
     expect((await c.call("POST", `/api/stories/${story.id}/vote`, { widget: 0, choice: "a" })).status).toBe(404); // sin acceso
+    // 24-dic: antes de hoy, votar en una encuesta de historia solo avisaba en vivo (si la autora
+    // estaba conectada en ese instante) — nunca quedaba en Actividad. Mismo hueco que "repost" en
+    // publicaciones, pero más grave aquí porque la historia caduca en 24h.
+    const notifsA = (await a.call("GET", "/api/notifications")).body.items;
+    const voteNotif = notifsA.find((n: any) => n.type === "storyvote" && n.story?.id === story.id);
+    expect(voteNotif).toBeTruthy();
+    expect(voteNotif.actor.username).toBe("wid.b");
   });
 
   test("se puede borrar la propia historia y no la ajena", async () => {
