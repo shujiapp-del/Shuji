@@ -780,9 +780,29 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const pinCountEl = h('span', { class: 'pin-count' });
   const pinBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mensajes fijados', onClick: () => openPins() }, icon('pin', 20), pinCountEl);
   // 23-dic: mensajes programados en el canal — mismo mecanismo ya probado del chat 1 a 1 (ver
-  // views-chat.js), que nunca había llegado a los grupos. Mantener pulsado "enviar" abre la hoja
-  // para elegir fecha/hora; este botón del header abre la lista de lo que ya tengo programado aquí.
-  const scheduleBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mensajes programados en este canal', onClick: () => openScheduledList() }, icon('clock', 20));
+  // views-chat.js). 24-dic: este botón, más el de "Información" al final de la cabecera, dejaban
+  // la cabecera con 5 botones fijos de 40px — medido con Playwright a 320px, el nombre del grupo
+  // se quedaba con solo 18px de ancho real (una letra y el punto de "…", ilegible). El chat 1 a 1
+  // nunca tuvo este problema porque ya mete "Mensajes programados" dentro de un menú "más opciones"
+  // en vez de un botón propio (ver openMenu() en views-chat.js) — mismo patrón aplicado aquí: este
+  // botón y el de información se unen en un único menú, liberando un hueco entero de 40px+gap para
+  // el nombre. No se pierde ningún acceso: solo se agrupan dos acciones secundarias en una.
+  function openMoreMenu() {
+    const previous = document.activeElement;
+    const close = () => { menu.remove(); document.removeEventListener('keydown', onKey); previous?.focus?.(); };
+    const onKey = (e) => e.key === 'Escape' && close();
+    const item = (label, ic, fn) => h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 20), label);
+    const menu = h('div', { class: 'sheet-wrap' },
+      h('div', { class: 'sheet-back', onClick: close }),
+      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Más opciones' },
+        h('div', { class: 'sheet-head' }, h('h2', { style: { 'padding-left': '12px' } }, group.name)),
+        item('Mensajes programados', 'clock', openScheduledList),
+        item('Información del grupo', 'info', () => { location.hash = `#/grupo/${id}/info`; })));
+    root.append(menu);
+    document.addEventListener('keydown', onKey);
+    menu.querySelector('.menu-item')?.focus();
+  }
+  const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMoreMenu }, icon('more'));
   const paintPinBtn = () => {
     const n = channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
     pinBtn.classList.toggle('has-pins', n > 0);
@@ -1509,9 +1529,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')),
       h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Mostrar panel de canales', onClick: toggleSide }, icon('list', 20)),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
-      scheduleBtn,
       pinBtn,
-      h('a', { class: 'icon-btn', href: `#/grupo/${id}/info`, 'aria-label': 'Información del grupo' }, icon('info'))),
+      moreBtn),
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
