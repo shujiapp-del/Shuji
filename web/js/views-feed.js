@@ -1250,6 +1250,12 @@ function thumb(p) {
 //    nunca un tipo de tarjeta inventado. Sigue siendo una lista aparte de la cuadrícula (nunca
 //    mezclada con las fotos, eso seguía siendo correcto), pero visualmente es solo más contenido
 //    del perfil, sin ningún marco que la aísle.
+// 24-dic (2ª mejora, a petición de "eso puede mejorar"): la fila sola, sin más que el
+// texto truncado a una línea, se sentía incompleta frente al resto de filas de la app
+// (chats, miembros de grupo), que siempre llevan una línea secundaria. Se añade la hora
+// relativa como `.sub` (mismo patrón que cualquier lista) y el texto ahora puede ocupar
+// dos líneas en vez de cortarse enseguida — son publicaciones pensadas para leerse, no
+// solo un título. Sigue sin caja, borde ni fondo propio: puro contenido del perfil.
 function textCard(p) {
   const icons = [
     p.pinned ? outlineIcon('pin', 15) : null,
@@ -1257,9 +1263,9 @@ function textCard(p) {
   ].filter(Boolean);
   return h(
     'a',
-    { class: 'row', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
+    { class: 'row ptext-row', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
     h('span', { class: 'gcard-ic' }, icon('chat', 17)),
-    h('div', { class: 'body' }, h('div', { class: 'name' }, p.caption)),
+    h('div', { class: 'body' }, h('div', { class: 'name' }, p.caption), h('div', { class: 'sub' }, ago(p.at))),
     icons.length ? h('span', { class: 'meta' }, ...icons) : null,
   );
 }
