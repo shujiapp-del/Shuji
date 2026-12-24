@@ -119,9 +119,16 @@ function sealCard(user, onChanged) {
 
 function sealsSection() {
   const wrap = h('div');
-  const input = h('input', { type: 'text', placeholder: 'Usuario a buscar (sin @)', maxlength: '20' });
+  // 24-dic: el campo no tenía la clase "input" (se quedaba con el tamaño por defecto del
+  // navegador, fijo y sin encoger) — a 320px el botón "Buscar" quedaba parcialmente fuera de
+  // la pantalla sin que se notara (overflow-x: hidden lo escondía), y al enfocarlo con un clic
+  // el propio navegador desplazaba toda la vista en horizontal para mostrarlo entero, dejando
+  // el resto de la pantalla (cabecera incluida) cortado por la izquierda. Arreglado usando la
+  // fila "campo + botón" ya existente (".inline-add"), igual que al añadir una categoría de
+  // canal en un grupo: el campo encoge de verdad, el botón no.
+  const input = h('input', { class: 'input', type: 'text', placeholder: 'Usuario a buscar (sin @)', maxlength: '20' });
   const searchBtn = h('button', { class: 'btn primary', type: 'button' }, 'Buscar');
-  const err = h('p', { class: 'hint err' });
+  const err = h('p', { class: 'hint err', style: { padding: '0 16px' } });
   const card = h('div');
   const list = h('div', { class: 'list' });
 
@@ -175,8 +182,8 @@ function sealsSection() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
 
   wrap.append(
-    h('p', { class: 'hint' }, 'Un solo lugar para los 3 sellos de cualquier cuenta: oficial (dorado), verificada (verde-azulado) y destacada (azul). Busca por usuario, igual que al registrarte, y actívalos o desactívalos con el interruptor — sin entrar a tres sitios distintos.'),
-    h('div', { class: 'actions' }, input, searchBtn),
+    h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Un solo lugar para los 3 sellos de cualquier cuenta: oficial (dorado), verificada (verde-azulado) y destacada (azul). Busca por usuario, igual que al registrarte, y actívalos o desactívalos con el interruptor — sin entrar a tres sitios distintos.'),
+    h('div', { class: 'inline-add', style: { padding: '0 16px' } }, input, searchBtn),
     err,
     card,
     h('h3', { class: 'admin-seal-list-title' }, 'Cuentas con algún sello'),
@@ -207,11 +214,15 @@ function noticeRow(n, onChanged) {
 function noticesSection() {
   const wrap = h('div');
   const list = h('div', { class: 'list' });
-  const title = h('input', { type: 'text', placeholder: 'Título (ej. Novedad de la semana)', maxlength: '80' });
-  const body = h('textarea', { placeholder: 'Qué quieres contar…', maxlength: '500', rows: '3' });
-  const link = h('input', { type: 'text', placeholder: 'Enlace opcional (https://…)' });
+  // 24-dic: les faltaba la clase "input" (sin ella no cogen el estilo propio de la app —
+  // borde, fondo y radio correctos — y dependen solo del estilo por defecto del navegador,
+  // que por casualidad se parecía bastante en modo oscuro). Mismo descuido que el buscador de
+  // Sellos, encontrado al revisar esa misma pantalla a fondo.
+  const title = h('input', { class: 'input', type: 'text', placeholder: 'Título (ej. Novedad de la semana)', maxlength: '80' });
+  const body = h('textarea', { class: 'input', placeholder: 'Qué quieres contar…', maxlength: '500', rows: '3' });
+  const link = h('input', { class: 'input', type: 'text', placeholder: 'Enlace opcional (https://…)' });
   const addBtn = h('button', { class: 'btn primary', type: 'button' }, 'Publicar aviso');
-  const err = h('p', { class: 'hint err' });
+  const err = h('p', { class: 'hint err', style: { padding: '0 16px' } });
 
   async function load() {
     list.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Cargando…')));
@@ -244,7 +255,7 @@ function noticesSection() {
   };
 
   wrap.append(
-    h('p', { class: 'hint' }, 'Esto es lo que la gente ve en "Información" (junto a Inicio), como novedades de la cuenta oficial de Shuji. Se publica a mano, cuando quieras contar algo.'),
+    h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Esto es lo que la gente ve en "Información" (junto a Inicio), como novedades de la cuenta oficial de Shuji. Se publica a mano, cuando quieras contar algo.'),
     h('div', { class: 'actions stacked' }, title, body, link, addBtn),
     err,
     list,

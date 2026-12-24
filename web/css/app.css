@@ -2602,11 +2602,17 @@ button.conn:hover { background: var(--surface-2); }
 
 /* ---------- panel de administración: denuncias ---------- */
 .admin-reports { padding: 4px 16px 24px; gap: 12px; }
-.admin-seal-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 4px 16px; margin: 10px 0; }
+/* 24-dic: estas tarjetas/títulos vivían sueltos directamente en la vista (sin ningún
+ * contenedor con margen lateral, a diferencia de ".admin-reports" arriba, que sí lo tiene) —
+ * tocaban el borde físico de la pantalla sin ningún margen, igual que el texto de ayuda y la
+ * fila de búsqueda de Sellos (ver nota en sealsSection(), views-admin.js). Se añade el mismo
+ * margen lateral de 16px que ya usa el resto del panel de administración, para que no quede
+ * todo "pegado" al borde. */
+.admin-seal-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 4px 16px; margin: 10px 16px; }
 .admin-seal-card .row { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
-.admin-seal-list-title { font-size: 14px; font-weight: 700; color: var(--muted); margin: 18px 0 8px; }
+.admin-seal-list-title { font-size: 14px; font-weight: 700; color: var(--muted); margin: 18px 16px 8px; }
 .admin-report { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
-.admin-notice { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px; }
+.admin-notice { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; margin: 0 16px 10px; }
 .admin-notice .sub { word-break: break-word; }
 .actions.stacked { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
 .actions.stacked textarea { resize: vertical; font: inherit; }
