@@ -5418,6 +5418,73 @@ describe("panel de administración: cuentas oficiales", () => {
   });
 });
 
+describe("insignia de alcance automática (por seguidores)", () => {
+  const follow = (c: ReturnType<typeof client>, u: string, on = true) => c.call("POST", `/api/follow/${u}`, { on });
+
+  test("se gana sola al pasar un umbral, avisa, y la administración puede impedirla a una cuenta en concreto", async () => {
+    const target = await register("reach.target1");
+    const quien = await register("reach.admin1");
+    const esAdmin = (await quien.call("GET", "/api/me")).body.user.isAdmin === true;
+
+    // 99 seguidores: todavía nivel 0, sin aviso, sin insignia
+    for (let i = 0; i < 99; i++) {
+      const f = await register(`reach.f${i}`);
+      await follow(f, "reach.target1");
+    }
+    let social = (await target.call("GET", "/api/users/reach.target1/social")).body;
+    expect(social.reachNext).toMatchObject({ tier: 0, next: 100, missing: 1 });
+    expect((await target.call("GET", "/api/users/reach.target1")).body.user.reachTier).toBe(0);
+
+    // el seguidor número 100 cruza el umbral: insignia nivel 1 + aviso durable
+    const f100 = await register("reach.f100");
+    await follow(f100, "reach.target1");
+    expect((await target.call("GET", "/api/users/reach.target1")).body.user.reachTier).toBe(1);
+    social = (await target.call("GET", "/api/users/reach.target1/social")).body;
+    expect(social.reachNext).toMatchObject({ tier: 1, next: 1000 });
+    const notifs = (await target.call("GET", "/api/notifications")).body.items;
+    const aviso = notifs.find((n: any) => n.type === "reachlevel");
+    expect(aviso).toBeTruthy();
+    expect(aviso.noteText).toBe("1");
+    expect(aviso.actor.username).toBe("reach.f100");
+
+    // un seguidor más (101) no genera un segundo aviso: solo se avisa al CRUZAR el umbral
+    const f101 = await register("reach.f101");
+    await follow(f101, "reach.target1");
+    const notifs2 = (await target.call("GET", "/api/notifications")).body.items;
+    expect(notifs2.filter((n: any) => n.type === "reachlevel").length).toBe(1);
+
+    if (!esAdmin) {
+      expect((await quien.call("GET", "/api/admin/reach")).status).toBe(403);
+      expect((await quien.call("POST", "/api/admin/reach/reach.target1", { blocked: true })).status).toBe(403);
+      return;
+    }
+
+    // la administración ve a quién se le ha dado (visibilidad pedida: "saber a quien se les dan")
+    const lista = await quien.call("GET", "/api/admin/reach");
+    expect(lista.status).toBe(200);
+    const fila = lista.body.accounts.find((u: any) => u.username === "reach.target1");
+    expect(fila).toMatchObject({ reachTier: 1, followerCount: 101, reachBlocked: false });
+
+    // quien no administra no puede bloquear
+    expect((await target.call("POST", "/api/admin/reach/reach.target1", { blocked: true })).status).toBe(403);
+
+    // bloquear: la cuenta sigue sumando seguidores pero pierde la insignia, aunque llegue al umbral
+    const bloquear = await quien.call("POST", "/api/admin/reach/reach.target1", { blocked: true });
+    expect(bloquear.status).toBe(200);
+    expect((await target.call("GET", "/api/users/reach.target1")).body.user.reachTier).toBe(0);
+    const socialBloqueado = (await target.call("GET", "/api/users/reach.target1/social")).body;
+    expect(socialBloqueado.reachNext).toBeNull(); // nunca promete un progreso que no va a cobrar
+
+    const listaTrasBloquear = await quien.call("GET", "/api/admin/reach");
+    const filaBloqueada = listaTrasBloquear.body.accounts.find((u: any) => u.username === "reach.target1");
+    expect(filaBloqueada.reachBlocked).toBe(true); // sigue visible en la lista (para saber que está bloqueada), solo sin la insignia
+
+    // desbloquear: recupera la insignia sin tener que volver a cruzar el umbral
+    await quien.call("POST", "/api/admin/reach/reach.target1", { blocked: false });
+    expect((await target.call("GET", "/api/users/reach.target1")).body.user.reachTier).toBe(1);
+  }, 30_000); // más de 100 registros+seguimientos reales por HTTP: el timeout por defecto (5s) no alcanza
+});
+
 describe("panel de administración: verificación personal", () => {
   test("solo quien administra la app puede verificar o quitar la verificación de una persona, y se ve en el perfil público", async () => {
     const quien = await register("adm.ver1");

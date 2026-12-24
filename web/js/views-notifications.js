@@ -44,6 +44,7 @@ function lineFor(n) {
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
   if (n.type === 'mention' && n.post && n.commentBody) return `te mencionó en un comentario: «${n.commentBody}»`;
   if (n.type === 'tag') return 'te etiquetó en una publicación';
+  if (n.type === 'reachlevel') return `te siguió y te hizo llegar al nivel ${n.noteText} de tu insignia de alcance`;
   if (n.post) return 'te mencionó en una publicación';
   return n.noteText ? `te mencionó en su nota: «${n.noteText}»` : 'te mencionó';
 }

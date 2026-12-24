@@ -51,7 +51,7 @@ export interface PostsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
-  notify: (userId: number, type: "follow" | "comment" | "mention" | "react", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
+  notify: (userId: number, type: "follow" | "comment" | "mention" | "react" | "repost" | "tag" | "reachlevel", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -463,7 +463,19 @@ export function registerPosts(c: PostsContext) {
     if (b.on) {
       if (num("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?", me.id) >= MAX_FOLLOWING) throw new HttpError(400, "Has llegado al máximo de personas que puedes seguir");
       const r = db.query("INSERT OR IGNORE INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, ?)").run(me.id, u.id, Date.now());
-      if (r.changes) { c.push(u.id, { t: "follow", from: { username: me.username, name: me.name } }); c.notify(u.id, "follow", me.id); }
+      if (r.changes) {
+        c.push(u.id, { t: "follow", from: { username: me.username, name: me.name } });
+        c.notify(u.id, "follow", me.id);
+        // 24-dic, pedido directo "algo que llame la atención" sobre la insignia de alcance: un aviso
+        // de verdad (no solo el check nuevo junto al nombre, que nadie mira dos veces) justo en el
+        // momento en que un seguidor nuevo hace cruzar un umbral — igual que seguir ya avisa, esto se
+        // suma como una fila aparte. El contador sube de uno en uno con cada follow, así que basta
+        // comprobar si el nuevo total es EXACTAMENTE uno de los umbrales (no hace falta comparar
+        // antes/después: solo una llamada puede ser la que lo cruza, y es esta misma).
+        const newCount = num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id);
+        const newTier = REACH_TIERS.indexOf(newCount);
+        if (newTier !== -1 && u.reach_blocked !== 1) c.notify(u.id, "reachlevel", me.id, { noteText: String(newTier + 1) });
+      }
     } else db.query("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?").run(me.id, u.id);
     return json({ following: b.on, followers: num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id) });
   });
@@ -480,8 +492,10 @@ export function registerPosts(c: PostsContext) {
     // más esfuerzo en conseguir seguidores": progreso hacia el siguiente nivel de la insignia de
     // alcance (reachTier, ya expuesta en publicUser). Solo tiene sentido en el propio perfil — a
     // nadie le hace falta ver cuánto le falta a otra persona para su próxima insignia.
-    const reachTierNow = REACH_TIERS.filter((t) => followerCount >= t).length;
-    const nextReachTier = reachTierNow < REACH_TIERS.length ? REACH_TIERS[reachTierNow] : null;
+    // Si la administración bloqueó la insignia para esta cuenta (panel Sellos, "ay que saber a quien
+    // se les dan, no a cualquiera"), no tiene sentido prometerle un progreso que nunca va a cobrar.
+    const reachTierNow = u.reach_blocked === 1 ? 0 : REACH_TIERS.filter((t) => followerCount >= t).length;
+    const nextReachTier = u.reach_blocked === 1 ? null : reachTierNow < REACH_TIERS.length ? REACH_TIERS[reachTierNow] : null;
     return json({
       followers: followerCount,
       following: num("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?", u.id),

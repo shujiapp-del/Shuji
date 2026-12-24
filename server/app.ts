@@ -433,6 +433,11 @@ export function openDb(path: string): Database {
   if (!cols.includes("purpose_data")) db.exec("ALTER TABLE users ADD COLUMN purpose_data TEXT NOT NULL DEFAULT '{}'");
   if (!cols.includes("is_verified")) db.exec("ALTER TABLE users ADD COLUMN is_verified INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("is_notable")) db.exec("ALTER TABLE users ADD COLUMN is_notable INTEGER NOT NULL DEFAULT 0");
+  // 24-dic, pedido directo tras construir la insignia de alcance automática: "ay que saber a quien
+  // se les dan, no a cualquiera" — la insignia sigue siendo automática por seguidores para todo el
+  // mundo, pero la administración puede impedirla a una cuenta en concreto (spam, seguidores
+  // comprados, etc.), igual que ya puede dar/quitar los otros 3 sellos a mano.
+  if (!cols.includes("reach_blocked")) db.exec("ALTER TABLE users ADD COLUMN reach_blocked INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("account_type")) db.exec("ALTER TABLE users ADD COLUMN account_type TEXT NOT NULL DEFAULT 'personal'");
   if (!cols.includes("promoted_until")) db.exec("ALTER TABLE users ADD COLUMN promoted_until INTEGER");
   // 21-dic, a pedido directo ("el sistema de administración tiene que estar más avanzado"): hasta
@@ -659,7 +664,7 @@ export function createApp(opts: AppOptions) {
    *  contador — esto solo añade el aviso puntual del primer contacto. */
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
@@ -801,9 +806,11 @@ export function createApp(opts: AppOptions) {
     return u.is_notable === 1;
   }
 
-  /** Nivel 0-3 de la insignia automática de alcance, según el número de seguidores. */
-  function reachTier(id: number): number {
-    const n = db.query("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?").get(id) as Row;
+  /** Nivel 0-3 de la insignia automática de alcance, según el número de seguidores — 0 si la
+   *  administración la bloqueó para esta cuenta en concreto (ver reach_blocked, panel Sellos). */
+  function reachTier(u: Row): number {
+    if (u.reach_blocked === 1) return 0;
+    const n = db.query("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?").get(u.id) as Row;
     const count = (n?.n as number) ?? 0;
     return REACH_TIERS.filter((t) => count >= t).length;
   }
@@ -822,7 +829,7 @@ export function createApp(opts: AppOptions) {
       official: u.is_official === 1,
       verified: u.is_verified === 1,
       notable: isNotable(u),
-      reachTier: reachTier(u.id),
+      reachTier: reachTier(u),
       theme: u.theme_tag || null,
       accountType: u.account_type === "business" ? "business" : "personal",
       purpose: u.purpose || null,
@@ -1202,7 +1209,7 @@ export function createApp(opts: AppOptions) {
           story,
           group,
           commentBody,
-          noteText: type === "mention" ? (n.note_text as string | null) ?? null : null,
+          noteText: type === "mention" || type === "reachlevel" ? (n.note_text as string | null) ?? null : null,
           groupCount: n.group_count as number,
           at: n.created_at as number,
           read: n.read_at != null,
@@ -1907,7 +1914,9 @@ export function createApp(opts: AppOptions) {
     mustBeAdmin(me);
     const u = userByName(decodeURIComponent(params[0]));
     if (!u) throw new HttpError(404, "No encontramos a esa persona");
-    return json({ user: publicUser(u, me) });
+    // reachBlocked es un dato de moderación (panel Sellos), no algo que publicUser() deba exponer
+    // a cualquiera que mire un perfil — se añade aparte, solo en esta ruta de administración.
+    return json({ user: { ...publicUser(u, me), reachBlocked: u.reach_blocked === 1 } });
   });
 
   route("GET", "/api/admin/officials", true, ({ me }) => {
@@ -1954,6 +1963,26 @@ export function createApp(opts: AppOptions) {
     if (!target) throw new HttpError(404, "No encontramos a esa persona");
     const b = await body(req);
     db.query("UPDATE users SET is_notable = ? WHERE id = ?").run(b.on ? 1 : 0, target.id);
+    return json({ ok: true, user: publicUser(userById(target.id)!, me) });
+  });
+
+  // ---------- panel de administración: insignia de alcance automática (por seguidores) ----------
+  // A diferencia de los 3 sellos de arriba, esta no se "da": se gana sola al pasar cada umbral. Lo
+  // que la administración necesita aquí es otra cosa, pedida el 24-dic: ver A QUIÉN se le ha dado
+  // (visibilidad) y poder impedírsela a una cuenta en concreto si no corresponde — seguidores
+  // comprados, una cuenta de prueba, spam — sin tener que tocar el umbral para todo el mundo.
+  route("GET", "/api/admin/reach", true, ({ me }) => {
+    mustBeAdmin(me);
+    const rows = db.query("SELECT u.*, (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.id) AS follower_count FROM users u WHERE (SELECT COUNT(*) FROM follows f WHERE f.followed_id = u.id) >= ? ORDER BY follower_count DESC").all(REACH_TIERS[0]) as Row[];
+    return json({ accounts: rows.map((u) => ({ ...publicUser(u, me), followerCount: u.follower_count as number, reachBlocked: u.reach_blocked === 1 })) });
+  });
+
+  route("POST", "/api/admin/reach/:username", true, async ({ req, me, params }) => {
+    mustBeAdmin(me);
+    const target = userByName(decodeURIComponent(params[0]));
+    if (!target) throw new HttpError(404, "No encontramos a esa persona");
+    const b = await body(req);
+    db.query("UPDATE users SET reach_blocked = ? WHERE id = ?").run(b.blocked ? 1 : 0, target.id);
     return json({ ok: true, user: publicUser(userById(target.id)!, me) });
   });
 

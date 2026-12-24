@@ -3,6 +3,17 @@ import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
 import { confirmSheet } from './views-groups.js';
 
+// Mismo formato compacto ya usado en el perfil (views-feed.js) para "1 mil"/"10 mil" — duplicado
+// aquí para no importar entre módulos de vista que no se importan entre sí.
+const compact = new Intl.NumberFormat('es', { notation: 'compact', maximumFractionDigits: 1 });
+const num = (n) => (n >= 1000 ? compact.format(n) : String(n));
+// Mismos 3 umbrales que REACH_TIERS en server/app.ts (duplicado aquí por el mismo motivo que arriba).
+const REACH_TIER_NAMES = [
+  { min: 100, label: 'Nivel 1 (cobre)' },
+  { min: 1000, label: 'Nivel 2 (plata)' },
+  { min: 10000, label: 'Nivel 3 (oro)' },
+];
+
 const REASON_LABELS = {
   spam: 'Spam o publicidad',
   acoso: 'Acoso o insultos',
@@ -110,10 +121,38 @@ function sealSwitch(def, user, onToggle) {
   return h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name' }, def.label), h('div', { class: 'sub wrap' }, def.hint)), btn);
 }
 
+// 24-dic: la insignia de alcance (por seguidores) no se "da" como los 3 sellos de arriba — se gana
+// sola. Este interruptor hace lo contrario: BLOQUEARLA para una cuenta en concreto (seguidores
+// comprados, spam, cuenta de prueba), pedido directo tras construirla ("ay que saber a quien se
+// les dan, no a cualquiera"). Mismo componente `.setting`, pero con su propia ruta/cuerpo (no
+// encaja en el `SEAL_DEFS` genérico porque ahí "on" significa "tiene el sello"; aquí "on" significa
+// "se le impide tenerlo").
+function reachBlockSwitch(user, onToggle) {
+  const btn = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(!!user.reachBlocked) }, h('i'));
+  btn.onclick = async () => {
+    const next = !(btn.getAttribute('aria-checked') === 'true');
+    btn.setAttribute('aria-checked', String(next));
+    btn.disabled = true;
+    try {
+      await api('POST', `/api/admin/reach/${encodeURIComponent(user.username)}`, { blocked: next });
+      user.reachBlocked = next;
+      toast(next ? 'Insignia de alcance bloqueada para esta cuenta' : 'Insignia de alcance permitida de nuevo');
+      onToggle();
+    } catch (e) {
+      btn.setAttribute('aria-checked', String(!next));
+      toast(e.message, true);
+    } finally {
+      btn.disabled = false;
+    }
+  };
+  return h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name' }, 'Bloquear insignia de alcance'), h('div', { class: 'sub wrap' }, 'Esta cuenta sigue sumando seguidores, pero nunca se le da la insignia automática (cobre/plata/oro) aunque llegue al umbral.')), btn);
+}
+
 function sealCard(user, onChanged) {
   return h('div', { class: 'admin-seal-card' },
     h('div', { class: 'row' }, h('div', { class: 'body' }, h('div', { class: 'name' }, user.name), h('div', { class: 'sub' }, `@${user.username}`))),
     ...SEAL_DEFS.map((def) => sealSwitch(def, user, onChanged)),
+    reachBlockSwitch(user, onChanged),
   );
 }
 
@@ -131,6 +170,7 @@ function sealsSection() {
   const err = h('p', { class: 'hint err', style: { padding: '0 16px' } });
   const card = h('div');
   const list = h('div', { class: 'list' });
+  const reachList = h('div', { class: 'list' });
 
   async function loadList() {
     list.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Cargando…')));
@@ -155,13 +195,39 @@ function sealsSection() {
           h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)),
           h('div', { class: 'chips' }, ...SEAL_DEFS.filter((def) => u[def.key]).map((def) => h('span', { class: 'chip' }, def.short))),
         );
-        row.onclick = () => { input.value = u.username; card.replaceChildren(sealCard(u, loadList)); };
+        // Se re-busca de verdad (en vez de reusar este objeto parcial, que no trae reachBlocked):
+        // así el interruptor nuevo de "bloquear insignia de alcance" siempre parte del estado real.
+        row.onclick = () => { input.value = u.username; search(); };
         return row;
       }));
     } catch (e) {
       list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
     }
   }
+
+  async function loadReachList() {
+    reachList.replaceChildren(h('div', { class: 'empty' }, h('p', null, 'Cargando…')));
+    try {
+      const { accounts } = await api('GET', '/api/admin/reach');
+      if (!accounts.length) {
+        reachList.replaceChildren(h('div', { class: 'empty' }, icon('shield', 36), h('h2', null, 'Nadie ha llegado todavía'), h('p', null, `A partir de ${REACH_TIER_NAMES[0].min} seguidores aparecerán aquí.`)));
+        return;
+      }
+      reachList.replaceChildren(...accounts.map((u) => {
+        const tierName = REACH_TIER_NAMES[u.reachTier - 1]?.label ?? '';
+        const row = h('div', { class: 'row', style: { cursor: 'pointer' } },
+          h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username} · ${num(u.followerCount)} seguidores`)),
+          h('div', { class: 'chips' }, h('span', { class: 'chip' }, u.reachBlocked ? 'Bloqueada' : tierName)),
+        );
+        row.onclick = () => { input.value = u.username; search(); };
+        return row;
+      }));
+    } catch (e) {
+      reachList.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+    }
+  }
+
+  const refreshAll = () => { loadList(); loadReachList(); };
 
   async function search() {
     const uname = input.value.trim().replace(/^@/, '');
@@ -170,7 +236,7 @@ function sealsSection() {
     searchBtn.disabled = true;
     try {
       const { user } = await api('GET', `/api/admin/lookup/${encodeURIComponent(uname)}`);
-      card.replaceChildren(sealCard(user, loadList));
+      card.replaceChildren(sealCard(user, refreshAll));
     } catch (e) {
       card.replaceChildren();
       err.textContent = e.message;
@@ -182,14 +248,18 @@ function sealsSection() {
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } });
 
   wrap.append(
-    h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Un solo lugar para los 3 sellos de cualquier cuenta: oficial (dorado), verificada (verde-azulado) y destacada (azul). Busca por usuario, igual que al registrarte, y actívalos o desactívalos con el interruptor — sin entrar a tres sitios distintos.'),
+    h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Un solo lugar para los 3 sellos de cualquier cuenta: oficial (dorado), verificada (verde-azulado) y destacada (azul), más el control de la insignia de alcance automática. Busca por usuario, igual que al registrarte, y actívalos o desactívalos con el interruptor — sin entrar a varios sitios distintos.'),
     h('div', { class: 'inline-add', style: { padding: '0 16px' } }, input, searchBtn),
     err,
     card,
     h('h3', { class: 'admin-seal-list-title' }, 'Cuentas con algún sello'),
     list,
+    h('h3', { class: 'admin-seal-list-title' }, 'Cuentas con insignia de alcance (automática, por seguidores)'),
+    h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Se gana sola al pasar cada umbral — aquí solo se ve quién la tiene y, si hace falta, se le puede impedir a una cuenta en concreto.'),
+    reachList,
   );
   loadList();
+  loadReachList();
   return wrap;
 }
 
