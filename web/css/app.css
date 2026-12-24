@@ -2028,8 +2028,14 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .mem-card img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .mem-text { padding: 10px; font-size: 12.5px; line-height: 1.35; color: var(--text); }
 .mem-tag { position: absolute; left: 6px; bottom: 6px; right: 6px; padding: 4px 8px; border-radius: 10px; background: color-mix(in srgb, #000 55%, transparent); color: #fff; font-size: 10.5px; font-weight: 600; text-align: center; }
-.feed-tabs { display: flex; gap: 8px; }
-.feed-tabs button { min-height: 38px; padding: 0 18px; border-radius: 19px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; }
+/* 24-dic: con solo 2 pestañas (Inicio: "Para ti"/"Siguiendo") esto siempre cupo entero y nunca hizo
+ * falta desplazar — pero Administración usa esta misma clase con 4 pestañas, que en un móvil
+ * normal (390px) ya no caben todas: sin `overflow-x`, la última ("Información") se dibujaba fuera
+ * de la pantalla, invisible y sin forma real de tocarla con el dedo. Mismo idiom ya usado en
+ * `.chips.row`/`.efilters`/etc. para una fila que puede no caber entera. */
+.feed-tabs { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.feed-tabs::-webkit-scrollbar { display: none; }
+.feed-tabs button { min-height: 38px; padding: 0 18px; border-radius: 19px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; flex: none; }
 .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 /* .feed/.fpost/.fhead: el resto de sus propiedades (relleno, espacio, fondo, borde) se fijan más
  * abajo, en "Inicio: tarjetas con tono propio" y "Tarjeta de publicación" — quedaban repetidas
