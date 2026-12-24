@@ -1141,9 +1141,16 @@ export function createPostView(root) {
 
 // ---------- perfil: números, seguir y cuadrícula ----------
 export function profileSocial(user, self) {
-  let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null };
+  let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null, newFollowers7d: null };
   const stats = h('div', { class: 'soc-stats' });
   const btn = h('button', { class: 'btn primary', type: 'button' });
+  // 24-dic: resumen de seguidores nuevos (pedido pendiente "más cosas de información... como
+  // visitas, seguidores") — un elemento APARTE de `stats`, nunca metido dentro de la fila de las 3
+  // cifras: esa fila ya tiene su propio ajuste fino de tamaño de letra (`fitStats`, ver arriba),
+  // delicado y ya corregido varias veces en esta sesión por desbordar a 320px — añadirle más texto
+  // ahí habría arriesgado romper ese ajuste para un dato secundario. Solo se pinta si es la propia
+  // cuenta (en perfil ajeno no tiene sentido) y si de verdad hubo alguno en los últimos 7 días.
+  const newFollowersHint = h('a', { class: 'chip small accent new-followers-hint', href: `#/u/${enc(user.username)}/seguidores`, hidden: true });
   const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
   // 21-dic (misma tarde, tercera vuelta): la persona rechazó TODO recorte visual — ni partir la
   // palabra en dos líneas, ni una elipsis que además rompía el centrado de "publicaciones" frente
@@ -1186,6 +1193,8 @@ export function profileSocial(user, self) {
   const paint = () => {
     stats.replaceChildren(item(s.posts, plural(s.posts, 'publicación', 'publicaciones')), item(s.followers, plural(s.followers, 'seguidor', 'seguidores'),`#/u/${enc(user.username)}/seguidores`), item(s.following, 'siguiendo', `#/u/${enc(user.username)}/siguiendo`));
     fitStats();
+    newFollowersHint.hidden = !s.newFollowers7d;
+    if (s.newFollowers7d) newFollowersHint.textContent = `+${s.newFollowers7d} ${plural(s.newFollowers7d, 'seguidor nuevo', 'seguidores nuevos')} esta semana`;
     if (!self) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
@@ -1204,7 +1213,7 @@ export function profileSocial(user, self) {
   });
   paint();
   api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; paint(); }).catch(() => {});
-  return { stats, followBtn: btn };
+  return { stats, followBtn: btn, newFollowersHint };
 }
 
 // pin/lock son iconos de trazo (contorno), nunca rellenos — compartido entre la cuadrícula de

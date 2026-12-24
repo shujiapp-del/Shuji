@@ -90,6 +90,7 @@ function headCard(user, self, extras = {}, statsEl) {
       h('div', { class: 'handle' }, `@${user.username}`)),
     user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
     status && h('div', { class: 'pmeta' }, status),
+    extras.newFollowersHint,
     extras.stickerRow,
     user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
   );
@@ -218,7 +219,7 @@ export async function profileView(root, username) {
   // antes de que exista todavía (primer pintado) simplemente no se muestra nada en su lugar.
   let menuBtn = null;
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user), menuBtn, true), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog) }, social.stats));
+    head.replaceChildren(plate(styledCover(user), menuBtn, true), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();

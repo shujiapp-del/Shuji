@@ -478,6 +478,11 @@ export function registerPosts(c: PostsContext) {
       posts: visible,
       iFollow: u.id === me.id ? null : iFollow(me.id, u.id),
       followsMe: u.id === me.id ? null : iFollow(u.id, me.id),
+      // 24-dic, pedido pendiente "más cosas de información... como visitas, seguidores": un resumen
+      // de seguidores NUEVOS (no solo el total de siempre, que ya se mostraba) — solo tiene sentido
+      // para la propia cuenta (nadie necesita saber cuántos seguidores nuevos tuvo otra persona), así
+      // que viaja null para cualquier perfil que no sea el propio, igual que iFollow/followsMe al revés.
+      newFollowers7d: u.id === me.id ? num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ? AND created_at >= ?", u.id, Date.now() - 7 * 86400000) : null,
     });
   });
 
