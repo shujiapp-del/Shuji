@@ -1326,3 +1326,6 @@ bus.on('follow', (ev) => toast(`${ev.from.name} empezó a seguirte`));
 bus.on('postcomment', (ev) => toast(ev.reply ? `${ev.from.name} respondió a tu comentario` : `${ev.from.name} comentó tu publicación`));
 bus.on('postlike', throttledToast((ev) => `A ${ev.from.name} le gustó tu publicación`));
 bus.on('postreact', throttledToast((ev) => `${ev.from.name} reaccionó a tu publicación con un sticker`));
+// 24-dic: ya existía el `push`, pero el cliente nunca lo reconocía (ver core.js) — sin aviso al
+// momento, y tampoco quedaba guardado en Actividad (ver notify() en server/app.ts).
+bus.on('postrepost', throttledToast((ev) => `${ev.from.name} compartió tu publicación`));

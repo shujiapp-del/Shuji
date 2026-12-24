@@ -989,7 +989,9 @@ export function registerPosts(c: PostsContext) {
     if (typeof b.on !== "boolean") throw new HttpError(400, "Valor no válido");
     if (b.on) {
       const r = db.query("INSERT OR IGNORE INTO post_reposts (post_id, user_id, created_at) VALUES (?, ?, ?)").run(p.id, me.id, Date.now());
-      if (r.changes) c.push(p.user_id, { t: "postrepost", post: p.id, from: { username: me.username, name: me.name } });
+      // 24-dic: antes solo mandaba el toast en vivo (que el cliente tampoco sabía reconocer); ahora
+      // también queda guardado en la "Actividad" durable, como ya pasa con reaccionar y comentar.
+      if (r.changes) { c.push(p.user_id, { t: "postrepost", post: p.id, from: { username: me.username, name: me.name } }); c.notify(p.user_id, "repost", me.id, { postId: p.id }); }
     } else db.query("DELETE FROM post_reposts WHERE post_id = ? AND user_id = ?").run(p.id, me.id);
     return json({ post: view(p, me) });
   });

@@ -584,23 +584,30 @@ export function createApp(opts: AppOptions) {
   }
 
   /** Guarda en "Actividad" lo que de verdad importa: seguir, comentar, mencionar (en publicación o
-   *  nota), reaccionar (agrupado: "X y N más", nunca una fila por cada "me gusta"), menciones y
-   *  reacciones en historias, y actividad de grupos (rol asignado, mención en un canal). Esto es la
-   *  memoria durable; el aviso al momento (toast, vía `push`) ya pasa aparte en cada sitio donde se
-   *  llama. No se guarda un autoaviso de una misma persona hacia ella misma (no debería llegar aquí,
-   *  pero por si acaso). Para "react"/"storyreact": en vez de una fila nueva por cada reacción, se
-   *  reutiliza la última fila sin leer de ese mismo tipo+publicación/historia, sumando a group_count
-   *  y refrescando quién fue el último en reaccionar — así se lee "María y 12 más", no 13 avisos
-   *  sueltos. Si ya se marcó como leída, se abre una fila nueva (es una tanda de interés distinta). */
+   *  nota), reaccionar (agrupado: "X y N más", nunca una fila por cada "me gusta"), compartir una
+   *  publicación (repost, agrupado igual que reaccionar), menciones y reacciones en historias, y
+   *  actividad de grupos (rol asignado, mención en un canal). Esto es la memoria durable; el aviso
+   *  al momento (toast, vía `push`) ya pasa aparte en cada sitio donde se llama. No se guarda un
+   *  autoaviso de una misma persona hacia ella misma (no debería llegar aquí, pero por si acaso).
+   *  Para "react"/"storyreact"/"repost": en vez de una fila nueva por cada una, se reutiliza la
+   *  última fila sin leer de ese mismo tipo+publicación/historia, sumando a group_count y
+   *  refrescando quién fue la última persona — así se lee "María y 12 más", no 13 avisos sueltos.
+   *  Si ya se marcó como leída, se abre una fila nueva (es una tanda de interés distinta).
+   *  24-dic: "repost" se añadió porque ya existía el botón de compartir en el feed (`post_reposts`)
+   *  y un `push` en vivo (`postrepost`), pero ninguno de los dos llegaba nunca a esta memoria
+   *  durable ni el cliente sabía reconocer ese `push` — quien compartía una publicación mientras la
+   *  autora no estaba conectada no se enteraba nunca (confirmado explícitamente como pedido por la
+   *  persona: "que se revisen la bandeja y le digan... los likes" — reacciones ya avisaban, compartir
+   *  no). */
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
     if (userId === actorId) return;
     const postId = extra.postId ?? null;
-    if (type === "react" || type === "storyreact") {
+    if (type === "react" || type === "storyreact" || type === "repost") {
       const existing = db.query(
         "SELECT id, group_count FROM notifications WHERE user_id = ? AND type = ? AND post_id = ? AND read_at IS NULL ORDER BY id DESC LIMIT 1",
       ).get(userId, type, postId) as Row | null;
@@ -1086,7 +1093,7 @@ export function createApp(opts: AppOptions) {
         if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
         const type = n.type as string;
         let post: { id: number; kind: string; media: string | null } | null = null;
-        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react")) {
+        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost")) {
           const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
           if (p && !p.hidden && !p.archived) post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
         }

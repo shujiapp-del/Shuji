@@ -3271,9 +3271,20 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     const r1 = await b.call("POST", `/api/posts/${p.id}/repost`, { on: true });
     expect(r1.status).toBe(200);
     expect(r1.body.post).toMatchObject({ reposted: true, reposts: 1 });
-    // repetirlo no duplica
+    // 24-dic, pedido directo ("que se revisen la bandeja y le digan... los likes" — las reacciones ya
+    // avisaban, compartir nunca llegó a quedar guardado en la Actividad durable de quien publicó):
+    // a (autora original) debe ver el repost de b en su bandeja de Actividad.
+    const notifsA = (await a.call("GET", "/api/notifications")).body.items;
+    const repostNotif = notifsA.find((n: any) => n.type === "repost" && n.post?.id === p.id);
+    expect(repostNotif).toBeTruthy();
+    expect(repostNotif.actor.username).toBe("pst.rp2");
+    expect(repostNotif.groupCount).toBe(1);
+    // repetirlo no duplica el repost en sí, ni genera una segunda fila de notificación (se agrupa,
+    // como las reacciones) aunque aquí no cambie group_count porque es la misma persona repitiendo.
     await b.call("POST", `/api/posts/${p.id}/repost`, { on: true });
     expect((await b.call("GET", `/api/posts/${p.id}`)).body.post.reposts).toBe(1);
+    const notifsA2 = (await a.call("GET", "/api/notifications")).body.items;
+    expect(notifsA2.filter((n: any) => n.type === "repost" && n.post?.id === p.id).length).toBe(1);
     // c sigue a b (no a a): el repost de b hace que la publicación de a aparezca en el "Siguiendo" de c
     await follow(c, "pst.rp2");
     const feedC = (await c.call("GET", "/api/feed?tab=people")).body.posts;
@@ -3291,6 +3302,20 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     // bloqueos: si la autora te bloquea, ya no puedes compartir lo suyo (ni verlo)
     await a.call("POST", "/api/users/pst.rp3/block");
     expect((await c.call("POST", `/api/posts/${p.id}/repost`, { on: true })).status).toBe(404);
+  });
+
+  test("repost: notificaciones de varias personas distintas se agrupan en una sola fila", async () => {
+    const a = await register("pst.rg1"); // autora
+    const b = await register("pst.rg2");
+    const d = await register("pst.rg3");
+    const p = await publish(a, "kind=image&caption=agrupado");
+    await b.call("POST", `/api/posts/${p.id}/repost`, { on: true });
+    await d.call("POST", `/api/posts/${p.id}/repost`, { on: true });
+    const notifs = (await a.call("GET", "/api/notifications")).body.items;
+    const grouped = notifs.find((n: any) => n.type === "repost" && n.post?.id === p.id);
+    expect(grouped).toBeTruthy();
+    expect(grouped.groupCount).toBe(2);
+    expect(grouped.actor.username).toBe("pst.rg3"); // la más reciente
   });
 
   test("compartir una publicación en tu historia (estilo TikTok/Instagram)", async () => {
