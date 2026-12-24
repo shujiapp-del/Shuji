@@ -4,6 +4,7 @@ export const store = {
   me: null,
   chats: [],
   groups: [],
+  chatRequests: [], // solicitudes de mensaje pendientes dirigidas a mí (24-dic)
   openChat: null, // usuario cuya conversación está abierta
 };
 
@@ -158,11 +159,19 @@ export async function prepareCover(file, maxBytes = 650 * 1024) {
 }
 
 export async function refreshChats() {
-  const { chats } = await api('GET', '/api/chats');
+  const [{ chats }] = await Promise.all([api('GET', '/api/chats'), refreshChatRequests()]);
   store.chats = chats;
   bus.emit('chats');
 }
 export const unreadTotal = () => store.chats.reduce((n, c) => n + c.unread, 0);
+// Solicitudes de mensaje pendientes dirigidas a mí (24-dic): se refrescan siempre junto a los chats
+// (mismo evento en vivo que los avisa — un mensaje nuevo puede ser justo una solicitud nueva), para
+// que la fila "Solicitudes de mensaje" de la lista de chats nunca se quede con un número viejo.
+export async function refreshChatRequests() {
+  const { requests } = await api('GET', '/api/chats/requests');
+  store.chatRequests = requests;
+  bus.emit('chatRequests');
+}
 export async function refreshGroups() {
   const { groups } = await api('GET', '/api/groups');
   store.groups = groups;
@@ -240,6 +249,12 @@ function handle(ev) {
     bus.emit('msgedit', ev);
     // igual que un mensaje nuevo: si el editado era el último de la conversación, la vista previa
     // de la lista de chats debe reflejar el texto nuevo, no el viejo.
+    refreshChats().catch(() => {});
+  } else if (ev.t === 'chatrequest') {
+    // Me aceptaron una solicitud de mensaje que yo había mandado (24-dic): la conversación pasa a
+    // verse como un chat normal, tanto si estoy mirándola (views-chat.js la escucha) como en la
+    // propia lista de chats (ya no lleva "Solicitud enviada").
+    bus.emit('chatrequest', ev);
     refreshChats().catch(() => {});
   } else if (ev.t === 'storyreact' || ev.t === 'storymention' || ev.t === 'storyrepost' || ev.t === 'storyvote' || ev.t === 'anon' || ev.t === 'follow' || ev.t === 'visit' || ev.t === 'postlike' || ev.t === 'postreact' || ev.t === 'postrepost' || ev.t === 'postcomment' || ev.t === 'postmention' || ev.t === 'commentmention' || ev.t === 'posttag' || ev.t === 'grouprole' || ev.t === 'msgreact') {
     bus.emit(ev.t, ev);

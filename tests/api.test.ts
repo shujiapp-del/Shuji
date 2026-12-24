@@ -675,9 +675,9 @@ describe("privacidad", () => {
   test("por defecto todo se ve y los ajustes se guardan", async () => {
     const c = await register("ajustes.a");
     const me = await c.call("GET", "/api/me");
-    expect(me.body.user.privacy).toEqual({ showOnline: true, readReceipts: true, profile: "everyone", ghost: false, achievements: true });
+    expect(me.body.user.privacy).toEqual({ showOnline: true, readReceipts: true, profile: "everyone", ghost: false, achievements: true, messagePolicy: "everyone" });
     const r = await c.call("PATCH", "/api/me", { privacy: { showOnline: false, readReceipts: false, profile: "contacts" } });
-    expect(r.body.user.privacy).toEqual({ showOnline: false, readReceipts: false, profile: "contacts", ghost: false, achievements: true });
+    expect(r.body.user.privacy).toEqual({ showOnline: false, readReceipts: false, profile: "contacts", ghost: false, achievements: true, messagePolicy: "everyone" });
   });
 
   test("valida los ajustes", async () => {
@@ -744,6 +744,102 @@ describe("privacidad", () => {
     await b.call("PATCH", "/api/me", { privacy: { readReceipts: true } });
     expect((await a.call("GET", "/api/chats/priv.r2/messages")).body.messages[0].seen).toBe(true);
     wsA.close();
+  });
+});
+
+describe("solicitudes de mensaje (24-dic, pedido directo)", () => {
+  test("con el ajuste por defecto ('everyone'), escribir a quien no sigues entra directo, sin solicitud", async () => {
+    const a = await register("msgreq.a1");
+    const b = await register("msgreq.b1");
+    const r = await a.call("POST", "/api/chats/msgreq.b1/messages", { body: "hola, no te sigo" });
+    expect(r.status).toBe(201);
+    expect(r.body.requestPending).toBe(false);
+    expect((await b.call("GET", "/api/chats")).body.chats).toHaveLength(1);
+    expect((await b.call("GET", "/api/chats/msgreq.a1/messages")).body.request).toBeNull();
+  });
+
+  test("con 'requests', quien no sigues entra como solicitud: no aparece en tu lista normal, sí en /api/chats/requests", async () => {
+    const a = await register("msgreq.a2");
+    const b = await register("msgreq.b2");
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "requests" } });
+    const sent = await a.call("POST", "/api/chats/msgreq.b2/messages", { body: "hola, soy un desconocido" });
+    expect(sent.status).toBe(201);
+    expect(sent.body.requestPending).toBe(true);
+    // para quien la recibe: no está en la lista normal de chats
+    expect((await b.call("GET", "/api/chats")).body.chats).toHaveLength(0);
+    const reqs = (await b.call("GET", "/api/chats/requests")).body.requests;
+    expect(reqs).toHaveLength(1);
+    expect(reqs[0].user.username).toBe("msgreq.a2");
+    expect(reqs[0].preview).toBe("hola, soy un desconocido");
+    // para quien la mandó: sí aparece en su propia lista, marcada como enviada
+    const aChats = (await a.call("GET", "/api/chats")).body.chats;
+    expect(aChats).toHaveLength(1);
+    expect(aChats[0].requestSentByMe).toBe(true);
+    // el estado de la conversación, visto desde cada lado
+    expect((await b.call("GET", "/api/chats/msgreq.a2/messages")).body.request).toEqual({ pendingFromThem: true, pendingFromMe: false });
+    expect((await a.call("GET", "/api/chats/msgreq.b2/messages")).body.request).toEqual({ pendingFromThem: false, pendingFromMe: true });
+  });
+
+  test("aceptar una solicitud la convierte en chat normal para siempre", async () => {
+    const a = await register("msgreq.a3");
+    const b = await register("msgreq.b3");
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "requests" } });
+    await a.call("POST", "/api/chats/msgreq.b3/messages", { body: "hola" });
+    expect((await b.call("POST", "/api/chats/msgreq.a3/requests/decline"))).toMatchObject({ status: 200 }); // probamos rechazar primero, en otra conversación de prueba sería raro — aquí solo confirmamos que decline no revienta nada
+    await a.call("POST", "/api/chats/msgreq.b3/messages", { body: "¿sigues ahí?" }); // tras rechazar, se puede volver a escribir y reabre la solicitud
+    expect((await b.call("GET", "/api/chats/requests")).body.requests).toHaveLength(1);
+    const acc = await b.call("POST", "/api/chats/msgreq.a3/requests/accept");
+    expect(acc.status).toBe(200);
+    expect((await b.call("GET", "/api/chats")).body.chats).toHaveLength(1); // ya aparece en la lista normal
+    expect((await b.call("GET", "/api/chats/msgreq.a3/messages")).body.request).toBeNull();
+    // y queda aceptada para siempre: un mensaje nuevo no vuelve a pedir solicitud
+    const again = await a.call("POST", "/api/chats/msgreq.b3/messages", { body: "otro más" });
+    expect(again.body.requestPending).toBe(false);
+  });
+
+  test("con 'follows_only', quien no sigues no puede escribir en absoluto, ni como solicitud", async () => {
+    const a = await register("msgreq.a4");
+    const b = await register("msgreq.b4");
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "follows_only" } });
+    const r = await a.call("POST", "/api/chats/msgreq.b4/messages", { body: "hola" });
+    expect(r.status).toBe(403);
+    expect((await b.call("GET", "/api/chats/requests")).body.requests).toHaveLength(0);
+  });
+
+  test("seguir (en cualquier dirección) evita la solicitud, con cualquier ajuste", async () => {
+    const a = await register("msgreq.a5");
+    const b = await register("msgreq.b5");
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "follows_only" } });
+    await a.call("POST", "/api/follow/msgreq.b5", { on: true }); // a sigue a b
+    const r1 = await a.call("POST", "/api/chats/msgreq.b5/messages", { body: "hola, te sigo" });
+    expect(r1.status).toBe(201);
+    expect(r1.body.requestPending).toBe(false);
+    // y también si es la propia b quien sigue a quien le escribe, aunque a no la siga a ella
+    const c = await register("msgreq.c5");
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "requests" } });
+    await b.call("POST", "/api/follow/msgreq.c5", { on: true }); // b sigue a c
+    const r2 = await c.call("POST", "/api/chats/msgreq.b5/messages", { body: "hola, me sigues" });
+    expect(r2.body.requestPending).toBe(false);
+  });
+
+  test("una conversación que ya existía de antes no se corta si la otra persona endurece su ajuste después", async () => {
+    const a = await register("msgreq.a6");
+    const b = await register("msgreq.b6");
+    await a.call("POST", "/api/chats/msgreq.b6/messages", { body: "hola, hablamos con el ajuste de antes" });
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "follows_only" } }); // b endurece después
+    const r = await a.call("POST", "/api/chats/msgreq.b6/messages", { body: "¿sigue funcionando?" });
+    expect(r.status).toBe(201);
+    expect(r.body.requestPending).toBe(false);
+  });
+
+  test("rechazar una solicitud no bloquea a la persona, solo la quita de la lista", async () => {
+    const a = await register("msgreq.a7");
+    const b = await register("msgreq.b7");
+    await b.call("PATCH", "/api/me", { privacy: { messagePolicy: "requests" } });
+    await a.call("POST", "/api/chats/msgreq.b7/messages", { body: "hola" });
+    await b.call("POST", "/api/chats/msgreq.a7/requests/decline");
+    expect((await b.call("GET", "/api/chats/requests")).body.requests).toHaveLength(0);
+    expect((await a.call("GET", "/api/users/msgreq.b7"))).toMatchObject({ status: 200 }); // a no está bloqueada
   });
 });
 

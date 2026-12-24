@@ -25,6 +25,10 @@ export const USERNAME_RE = /^[a-z0-9._]{3,20}$/;
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 export const COVER_STYLES = COVERS.map((c) => c.id);
 export const PROFILE_VISIBILITY = ["everyone", "contacts"];
+/** "everyone": cualquiera te escribe directo (el de siempre). "requests": quien no sigues te manda
+ *  una solicitud de mensaje en vez de un chat normal, hasta que la aceptas. "follows_only": quien no
+ *  sigues no puede escribirte en absoluto, ni como solicitud. */
+export const MESSAGE_POLICIES = ["everyone", "requests", "follows_only"];
 const DAY = 86_400_000;
 /** Cuántos días lleváis hablando decide el color del vínculo y de la mascota. */
 const TIER_DAYS = [0, 7, 30, 90, 180, 365];
@@ -448,6 +452,22 @@ export function openDb(path: string): Database {
   // la marca "Editado" — se reutiliza esa misma decisión de producto ya tomada y probada en la app,
   // en vez de inventar una nueva (¿se marca? ¿se guarda historial? ¿hasta cuándo?).
   if (!msgCols.includes("edited_at")) db.exec("ALTER TABLE messages ADD COLUMN edited_at INTEGER");
+  // 24-dic, pedido directo ("si no sigues a alguien solo puedes mandarlo un mensaje o una solicitud
+  // de mensaje, o depende de como lo tengan activado o quieran ponerlo las personas"): quien recibe
+  // decide, en Privacidad, quién puede escribirle directo. Mismo valor por defecto ("everyone") que
+  // el comportamiento de siempre, para no romper ninguna conversación existente sin que nadie lo pida.
+  if (!cols.includes("message_policy")) db.exec("ALTER TABLE users ADD COLUMN message_policy TEXT NOT NULL DEFAULT 'everyone'");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS chat_requests (
+      a INTEGER NOT NULL,
+      b INTEGER NOT NULL,
+      requester_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at INTEGER NOT NULL,
+      responded_at INTEGER,
+      PRIMARY KEY (a, b)
+    );
+  `);
   // Si la base de datos ya tenía cuentas de antes de que existiera "is_admin", la primera persona
   // que se registró (la que construye la aplicación) se convierte en administradora.
   const anyAdmin = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_admin = 1").get() as Row).n > 0;
@@ -664,6 +684,8 @@ export function createApp(opts: AppOptions) {
 
   /** Bloqueos: `a` bloqueó a `b`. */
   const hasBlocked = (a: number, b: number) => !!db.query("SELECT 1 FROM blocks WHERE blocker_id = ? AND blocked_id = ?").get(a, b);
+  /** `a` sigue a `b` (usado para la solicitud de mensaje: quién sigue a quién, no si es mutuo). */
+  const isFollowing = (a: number, b: number) => !!db.query("SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?").get(a, b);
   const blockedEither = (x: number, y: number) => hasBlocked(x, y) || hasBlocked(y, x);
   /** Se puede interactuar (mascota, acciones) si ya hablan y nadie bloqueó a nadie. */
   const canInteract = (x: number, y: number) => hasChat(x, y) && !blockedEither(x, y);
@@ -860,7 +882,7 @@ export function createApp(opts: AppOptions) {
     id: u.id,
     level: personLevel(u.id),
     premiumUntil: isPremium(u) ? u.premium_until : null,
-    privacy: { showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0 },
+    privacy: { showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0, messagePolicy: u.message_policy ?? "everyone" },
     isAdmin: u.is_admin === 1,
     suspended: u.suspended === 1,
     suspendedReason: (u.suspended_reason as string) || "",
@@ -1267,6 +1289,7 @@ export function createApp(opts: AppOptions) {
     let visibility = me.profile_visibility;
     let ghost = me.ghost;
     let achievements = me.show_achievements;
+    let messagePolicy = (me.message_policy as string) || "everyone";
     if (b.privacy !== undefined) {
       const p = (b.privacy ?? {}) as Row;
       if (p.showOnline !== undefined) {
@@ -1288,6 +1311,10 @@ export function createApp(opts: AppOptions) {
       if (p.profile !== undefined) {
         if (!PROFILE_VISIBILITY.includes(p.profile)) throw new HttpError(400, "Ajuste no válido");
         visibility = p.profile;
+      }
+      if (p.messagePolicy !== undefined) {
+        if (!MESSAGE_POLICIES.includes(p.messagePolicy)) throw new HttpError(400, "Ajuste no válido");
+        messagePolicy = p.messagePolicy;
       }
     }
     let theme = me.theme_tag;
@@ -1334,7 +1361,7 @@ export function createApp(opts: AppOptions) {
       if (!ACCOUNT_TYPES.includes(b.accountType)) throw new HttpError(400, "Tipo de cuenta no válido");
       accountType = b.accountType;
     }
-    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, me.id);
+    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ?, message_policy = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, messagePolicy, me.id);
     if (showOnline !== me.show_online) notifyPresence(me.id);
     return json({ user: selfUser(userById(me.id)!) });
   });
@@ -2025,6 +2052,12 @@ export function createApp(opts: AppOptions) {
     return json({ ok: true });
   });
 
+  /** Fila de `chat_requests` para el par (a,b) de estas dos personas, o null si nunca hubo ninguna. */
+  const requestRowOf = (x: number, y: number) => {
+    const [a, bb] = pair(x, y);
+    return db.query("SELECT * FROM chat_requests WHERE a = ? AND b = ?").get(a, bb) as Row | null;
+  };
+
   route("GET", "/api/chats", true, ({ me }) => {
     const last = db
       .query(
@@ -2037,10 +2070,17 @@ export function createApp(opts: AppOptions) {
       .query("SELECT sender, COUNT(*) AS n FROM messages WHERE (a = ?1 OR b = ?1) AND sender != ?1 AND read_at IS NULL GROUP BY sender")
       .all(me.id) as Row[];
     const unread = new Map(unreadRows.map((r) => [r.sender as number, r.n as number]));
-    const chats = last.map((m) => {
-      const other = userById(m.a === me.id ? m.b : m.a)!;
-      return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0 };
-    });
+    const chats = last
+      .map((m) => {
+        const other = userById(m.a === me.id ? m.b : m.a)!;
+        const req = requestRowOf(me.id, other.id);
+        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, req };
+      })
+      // Una solicitud pendiente que ME mandaron a MÍ no aparece en la lista normal de chats — vive
+      // aparte, en "Solicitudes de mensaje", hasta que la acepto o la rechazo. La que yo mandé SÍ
+      // aparece en mi propia lista (quiero verla), solo que marcada como "solicitud enviada".
+      .filter((c) => !(c.req?.status === "pending" && c.req.requester_id !== me.id))
+      .map(({ req, ...c }) => ({ ...c, requestSentByMe: req?.status === "pending" && req.requester_id === me.id }));
     return json({ chats });
   });
 
@@ -2053,7 +2093,11 @@ export function createApp(opts: AppOptions) {
     const rows = db.query("SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? ORDER BY id DESC LIMIT ?").all(a, b, before, limit) as Row[];
     rows.reverse();
     const pinned = pinnedIdsOf(a, b);
-    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id) });
+    const req = requestRowOf(me.id, other.id);
+    // "pendingFromThem": la otra persona me escribió y espero mi decisión (aceptar/rechazar) antes de
+    // poder responder normal. "pendingFromMe": yo le escribí sin seguirla y espero que ella decida.
+    const request = req?.status === "pending" ? { pendingFromThem: req.requester_id !== me.id, pendingFromMe: req.requester_id === me.id } : null;
+    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), request });
   });
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
@@ -2091,6 +2135,30 @@ export function createApp(opts: AppOptions) {
     return n;
   };
 
+  /** Solicitud de mensaje (24-dic, pedido directo): decide si escribirle a `other` entra directo, se
+   *  bloquea del todo, o crea/reabre una solicitud pendiente — según el ajuste de PRIVACIDAD de QUIEN
+   *  RECIBE (`other.message_policy`), nunca de quien escribe. Nunca corta una conversación que ya
+   *  existía antes de que se activara este ajuste (o antes de que la otra persona lo endureciera) —
+   *  solo aplica a una conversación nueva de verdad. */
+  function messageGate(me: Row, other: Row): { pending: boolean } {
+    const policy = (other.message_policy as string) || "everyone";
+    if (policy === "everyone") return { pending: false };
+    if (isFollowing(me.id, other.id) || isFollowing(other.id, me.id)) return { pending: false };
+    const [a, bb] = pair(me.id, other.id);
+    const existing = db.query("SELECT * FROM chat_requests WHERE a = ? AND b = ?").get(a, bb) as Row | null;
+    if (existing?.status === "accepted") return { pending: false };
+    // Resguardo ("grandfather"): una conversación que ya tenía mensajes ANTES de que existiera este
+    // ajuste (o antes de que la otra persona lo endureciera) no se corta en seco — pero solo cuando
+    // nunca hubo ninguna fila de solicitud para este par; si la hubo (pendiente o rechazada), manda
+    // esa fila, no el mero hecho de que haya mensajes — si no, rechazar y reescribir "reabriría" la
+    // solicitud pero este resguardo la volvería a saltar en silencio, por los mensajes ya existentes.
+    if (!existing && db.query("SELECT 1 FROM messages WHERE a = ? AND b = ?").get(a, bb)) return { pending: false };
+    if (policy === "follows_only") throw new HttpError(403, `${other.name} solo acepta mensajes de personas que sigue`);
+    if (!existing) db.query("INSERT INTO chat_requests (a, b, requester_id, status, created_at) VALUES (?, ?, ?, 'pending', ?)").run(a, bb, me.id, Date.now());
+    else if (existing.status !== "pending") db.query("UPDATE chat_requests SET status = 'pending', requester_id = ?, created_at = ?, responded_at = NULL WHERE a = ? AND b = ?").run(me.id, Date.now(), a, bb);
+    return { pending: true };
+  }
+
   route("POST", "/api/chats/:username/messages", true, async ({ req, me, params }) => {
     if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
     const other = userByName(decodeURIComponent(params[0]));
@@ -2102,7 +2170,54 @@ export function createApp(opts: AppOptions) {
     const msg = text(b.body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
     checkSticker(msg, me);
-    return json(sendDirectMessage(me, other, msg, replyIdOf(b.replyTo)), 201);
+    const gate = messageGate(me, other);
+    return json({ ...sendDirectMessage(me, other, msg, replyIdOf(b.replyTo)), requestPending: gate.pending }, 201);
+  });
+
+  /** Solicitudes de mensaje pendientes dirigidas a mí (nunca las que yo mismo mandé — esas se ven
+   *  normales en mi propia lista de chats, con su propio aviso de "solicitud enviada"). */
+  route("GET", "/api/chats/requests", true, ({ me }) => {
+    const rows = db
+      .query(
+        `SELECT cr.*, m.id AS mid, m.body AS mbody, m.created_at AS mcreated
+         FROM chat_requests cr
+         LEFT JOIN messages m ON m.id = (
+           SELECT id FROM messages WHERE a = cr.a AND b = cr.b ORDER BY id DESC LIMIT 1
+         )
+         WHERE cr.status = 'pending' AND cr.requester_id != ?1 AND (cr.a = ?1 OR cr.b = ?1)
+         ORDER BY cr.created_at DESC`,
+      )
+      .all(me.id) as Row[];
+    const requests = rows.map((r) => {
+      const other = userById(r.requester_id as number)!;
+      return { user: publicUser(other, me), at: r.created_at, preview: (r.mbody as string) ?? "" };
+    });
+    return json({ requests });
+  });
+
+  route("POST", "/api/chats/:username/requests/accept", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const r = db.query("SELECT * FROM chat_requests WHERE a = ? AND b = ?").get(a, bb) as Row | null;
+    if (!r || r.status !== "pending" || r.requester_id === me.id) throw new HttpError(404, "No hay ninguna solicitud pendiente de esa persona");
+    db.query("UPDATE chat_requests SET status = 'accepted', responded_at = ? WHERE a = ? AND b = ?").run(Date.now(), a, bb);
+    push(other.id, { t: "chatrequest", event: "accepted", from: me.username });
+    return json({ ok: true });
+  });
+
+  route("POST", "/api/chats/:username/requests/decline", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const r = db.query("SELECT * FROM chat_requests WHERE a = ? AND b = ?").get(a, bb) as Row | null;
+    if (!r || r.status !== "pending" || r.requester_id === me.id) throw new HttpError(404, "No hay ninguna solicitud pendiente de esa persona");
+    // Se marca "declined", no se borra: si la persona insiste y escribe otra vez, `messageGate`
+    // ve esta fila y la reabre como pendiente nueva (rechazar no es lo mismo que bloquear) — pero si
+    // se borrara del todo, el resguardo de "ya había mensajes antes" la confundiría con una
+    // conversación que nunca pasó por aquí y dejaría pasar el mensaje nuevo sin pedir nada.
+    db.query("UPDATE chat_requests SET status = 'declined', responded_at = ? WHERE a = ? AND b = ?").run(Date.now(), a, bb);
+    return json({ ok: true });
   });
 
   /** Editar un mensaje de texto ya enviado (último hueco de "conectar lo que existe"): solo quien lo

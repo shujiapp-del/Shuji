@@ -1062,6 +1062,23 @@ export function privacyView(root) {
     );
   paintWho();
 
+  // Quién puede escribirte (24-dic, pedido directo): mismo patrón de chips que "Quién ve tu perfil
+  // completo", ya probado arriba — 3 opciones en vez de 2, porque aquí hay un término medio real
+  // (solicitud de mensaje) entre "todos" y "nadie que no siga".
+  const msgPolicy = h('div', { class: 'chips', role: 'group', 'aria-label': 'Quién puede escribirte' });
+  const paintMsgPolicy = () =>
+    msgPolicy.replaceChildren(
+      ...[['everyone', 'Todos'], ['requests', 'Solicitud si no te sigue'], ['follows_only', 'Solo quien sigues']].map(([id, label]) =>
+        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(p().messagePolicy === id), onClick: () => {
+          const before = p().messagePolicy;
+          store.me.privacy.messagePolicy = id;
+          paintMsgPolicy();
+          save({ messagePolicy: id }, () => { store.me.privacy.messagePolicy = before; paintMsgPolicy(); });
+        } }, label),
+      ),
+    );
+  paintMsgPolicy();
+
   root.append(
     h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Privacidad')),
     h(
@@ -1079,6 +1096,9 @@ export function privacyView(root) {
       h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién ve tu perfil completo'),
       who,
       h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Las demás personas siempre verán tu nombre y usuario para poder encontrarte.'),
+      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién puede escribirte'),
+      msgPolicy,
+      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Si eliges "Solicitud si no te sigue", quien no sigues puede escribirte igual, pero la conversación no se abre como un chat normal hasta que la aceptas. Seguir a alguien (o que te siga) siempre te deja escribirle directo, sin importar este ajuste.'),
       h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Documentos legales'),
       h('div', { class: 'gsettings', style: { margin: '0 0 16px' } },
         navRow('info', 'Términos de uso', 'Lo que puedes y no puedes hacer en la app', { href: '/terminos.html', target: '_blank', rel: 'noopener' }),

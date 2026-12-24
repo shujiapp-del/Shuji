@@ -218,8 +218,27 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
+  // Solicitudes de mensaje (24-dic): como en Instagram, una fila aparte arriba de la lista normal
+  // — solo se muestra si hay alguna pendiente, para no meter ruido en el caso normal (nadie
+  // restringe quién le escribe). Nunca se mezclan con los chats de verdad: aceptar o rechazar se
+  // decide dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
+  const requestsRow = h('a', { class: 'row chat-row request-row', href: '#/solicitudes' });
+  const paintRequestsRow = () => {
+    const n = store.chatRequests.length;
+    requestsRow.hidden = n === 0;
+    if (n === 0) return;
+    const first = store.chatRequests[0];
+    requestsRow.replaceChildren(
+      avatar(first.user, { size: 52 }),
+      h('div', { class: 'body' }, h('div', { class: 'name' }, 'Solicitudes de mensaje'), h('div', { class: 'sub strong' }, n === 1 ? `${first.user.name} quiere escribirte` : `${first.user.name} y ${n - 1} más quieren escribirte`)),
+      h('div', { class: 'meta' }, h('span', { class: 'badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n)),
+    );
+  };
+
   const paint = () => {
     list.replaceChildren();
+    paintRequestsRow();
+    list.append(requestsRow);
     const unreadCount = store.chats.filter((c) => c.unread > 0).length;
     filters.hidden = store.chats.length === 0;
     filters.replaceChildren(filterBtn('all', 'Todos'), filterBtn('unread', unreadCount ? `No leídos · ${unreadCount}` : 'No leídos'));
@@ -228,27 +247,29 @@ export async function chatsView(root) {
       return;
     }
     if (store.chats.length === 0) {
-      list.append(
-        h(
-          'div',
-          { class: 'empty' },
-          h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')),
-          h('h2', null, 'Aún no hay conversaciones'),
-          h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
-          h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
-        ),
-      );
+      if (store.chatRequests.length === 0) {
+        list.append(
+          h(
+            'div',
+            { class: 'empty' },
+            h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')),
+            h('h2', null, 'Aún no hay conversaciones'),
+            h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
+            h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
+          ),
+        );
+      }
       return;
     }
     for (const c of store.chats) {
       if (filter === 'unread' && !(c.unread > 0)) continue;
-      const lastText = (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
+      const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
       list.append(
         h(
           'a',
           { class: `row chat-row${c.unread > 0 ? ' unread' : ''}`, href: `#/chat/${encodeURIComponent(c.user.username)}`, 'aria-current': location.hash === `#/chat/${encodeURIComponent(c.user.username)}` ? 'page' : null },
           avatar(c.user, { size: 52, presence: true }),
-          h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user)), h('div', { class: `sub${c.unread ? ' strong' : ''}` }, lastText)),
+          h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user)), h('div', { class: `sub${c.unread ? ' strong' : ''}${c.requestSentByMe ? ' muted-italic' : ''}` }, lastText)),
           h('div', { class: 'meta' }, h('span', null, shortTime(c.last.at)), c.unread > 0 && h('span', { class: 'badge', 'aria-label': `${c.unread} sin leer` }, c.unread > 99 ? '99+' : c.unread)),
         ),
       );
@@ -256,15 +277,60 @@ export async function chatsView(root) {
   };
 
   paint();
-  const off = bus.on('chats', paint);
+  const off = [bus.on('chats', paint), bus.on('chatRequests', paint)];
   window.addEventListener('hashchange', paint);
   refreshChats().catch(() => {});
   return () => {
-    off();
+    off.forEach((f) => f());
     offNotes.forEach((f) => f());
     stories.destroy();
     window.removeEventListener('hashchange', paint);
   };
+}
+
+// ---------- solicitudes de mensaje (24-dic) ----------
+// Quien escribe a alguien que no sigue (y esa persona tiene activado "requests" en Privacidad)
+// entra aquí en vez de al chat normal — como en Instagram. Aceptar/rechazar también se puede hacer
+// desde dentro del chat (ver views-chat.js), esto es solo el acceso rápido de toda la lista.
+export async function requestsView(root) {
+  const list = h('div', { class: 'list' });
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a Chats' }, icon('back')), h('h1', null, 'Solicitudes de mensaje')), list);
+
+  async function respond(username, accept) {
+    try {
+      await api('POST', `/api/chats/${encodeURIComponent(username)}/requests/${accept ? 'accept' : 'decline'}`);
+      await refreshChats();
+      toast(accept ? 'Solicitud aceptada' : 'Solicitud rechazada');
+      if (accept) location.hash = `#/chat/${encodeURIComponent(username)}`;
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  const paint = () => {
+    list.replaceChildren();
+    if (store.chatRequests.length === 0) {
+      list.append(h('div', { class: 'empty' }, h('h2', null, 'Sin solicitudes'), h('p', null, 'Aquí aparecerán los mensajes de personas que no sigues, hasta que decidas aceptarlas.')));
+      return;
+    }
+    for (const r of store.chatRequests) {
+      list.append(
+        h(
+          'div',
+          { class: 'row req-item' },
+          h('a', { class: 'av', href: `#/chat/${encodeURIComponent(r.user.username)}`, 'aria-label': `Ver la conversación con ${r.user.name}` }, avatar(r.user, { size: 52 })),
+          h('a', { class: 'body', href: `#/chat/${encodeURIComponent(r.user.username)}` }, h('div', { class: 'name with-marks' }, ...nameWithMarks(r.user.name, r.user)), h('div', { class: 'sub' }, previewBody(r.preview))),
+          h('div', { class: 'req-actions' },
+            h('button', { class: 'btn line small', type: 'button', onClick: () => respond(r.user.username, false) }, 'Rechazar'),
+            h('button', { class: 'btn primary small', type: 'button', onClick: () => respond(r.user.username, true) }, 'Aceptar')),
+        ),
+      );
+    }
+  };
+  paint();
+  const off = bus.on('chatRequests', paint);
+  refreshChats().catch(() => {});
+  return () => off();
 }
 
 // ---------- búsqueda ----------

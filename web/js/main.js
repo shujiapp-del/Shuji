@@ -1,7 +1,7 @@
 // Arranque, rutas y barra inferior.
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal } from './core.js';
 import { h, icon, toast } from './dom.js';
-import { authView, chatsView, searchView } from './views-basic.js';
+import { authView, chatsView, requestsView, searchView } from './views-basic.js';
 import { chatView } from './views-chat.js';
 import { premiumView } from './views-premium.js';
 import { promotionView } from './views-promotion.js';
@@ -169,6 +169,7 @@ function resolve(hash) {
   if (a === 'perfil') return { tab: 'perfil', nav: true, mount: (root) => profileView(root) };
   if (a === 'u' && b) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: true, mount: (root) => profileView(root, b) };
   if (a === 'chat' && b) return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatView(root, b) };
+  if (a === 'solicitudes') return { tab: 'chats', nav: false, mount: requestsView };
   return { redirect: '#/' };
 }
 

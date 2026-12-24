@@ -140,6 +140,10 @@ export async function chatView(root, username) {
   more = data.more;
   link = data.link;
   blocked = !!data.blocked;
+  // Solicitud de mensaje (24-dic, pedido directo): si `other` tiene activado "requests" o
+  // "follows_only" en su Privacidad y no la seguía/seguías cuando escribió (o le escribiste), la
+  // conversación queda pendiente de aceptar antes de tratarse como un chat normal.
+  let request = data.request; // { pendingFromThem, pendingFromMe } | null
   store.openChat = other.username;
 
   // ---------- estructura ----------
@@ -159,13 +163,15 @@ export async function chatView(root, username) {
   const barEl = h('div', { class: 'barwrap' });
   // Mensajes fijados (23-dic): mismo mecanismo ya probado en los grupos (ver views-groups.js), aquí sin
   // roles — cualquiera de las dos personas puede fijar o quitar.
-  const pinCountEl = h('span', { class: 'pin-count' });
-  const pinBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mensajes fijados', onClick: () => openPins() }, icon('pin', 19), pinCountEl);
-  const paintPinBtn = () => {
-    const n = messages.filter((m) => m.pinned).length;
-    pinBtn.classList.toggle('has-pins', n > 0);
-    pinCountEl.textContent = n > 0 ? String(n) : '';
-  };
+  // 24-dic, auditoría propia: el botón vivía en la cabecera como un icono propio, pero con el botón
+  // de la mascota (vínculo) ya ahí, la cabecera del chat 1 a 1 tenía 5 elementos de ancho fijo (igual
+  // que el bug ya encontrado y arreglado en la cabecera del chat de grupo el mismo día) y el nombre
+  // quedaba cortado a ~50px de ancho real — menos de 6 letras — en cualquier conversación, con
+  // cualquier nombre, a 320px. Medido con getBoundingClientRect, no solo a ojo: `.who` (avatar+nombre)
+  // medía 100px de ancho total contra 320px de cabecera, con 200px ya repartidos entre 5 botones
+  // fijos de 40px. Arreglado con el mismo patrón ya aplicado al grupo: este botón pasa al menú "Más
+  // opciones" (nunca tuvo entrada propia ahí hasta ahora), liberando un hueco entero de 40px+gap.
+  const pinCount = () => messages.filter((m) => m.pinned).length;
   const paintLink = () => {
     if (!link) return;
     linkEl.replaceChildren(pet && h('button', { class: 'pet-btn', type: 'button', 'aria-label': `Mascota ${pet.name}`, onClick: () => { closePanel?.(); closePanel = openPetPanel(root, other.username, pet, (next) => { pet = next; paintLink(); }, (action) => playAction(linkEl.querySelector('.pet'), action)); } }, petSvg(pet, link.tier, 34)));
@@ -260,12 +266,43 @@ export async function chatView(root, username) {
   }
   paintComposer();
 
+  // Barra de solicitud de mensaje: se ve ARRIBA del cuadro de escribir, no en lugar de él — responder
+  // directo también acepta la solicitud (como en Instagram), sin obligar a tocar "Aceptar" primero.
+  const requestBar = h('div', { class: 'request-bar', hidden: true });
+  async function respondRequest(accept) {
+    try {
+      await api('POST', `/api/chats/${encodeURIComponent(other.username)}/requests/${accept ? 'accept' : 'decline'}`);
+      request = accept ? null : { pendingFromThem: false, pendingFromMe: false };
+      paintRequestBar();
+      refreshChats().catch(() => {});
+      if (!accept) { location.hash = '#/'; }
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  function paintRequestBar() {
+    requestBar.hidden = !request || (!request.pendingFromThem && !request.pendingFromMe);
+    if (requestBar.hidden) { requestBar.replaceChildren(); return; }
+    if (request.pendingFromThem) {
+      requestBar.replaceChildren(
+        h('div', { class: 't' }, h('b', null, `${other.name} quiere escribirte`), h('span', null, 'Esto es una solicitud de mensaje — todavía no se sigue con quien la manda.')),
+        h('div', { class: 'actions' },
+          h('button', { class: 'btn line', type: 'button', onClick: () => respondRequest(false) }, 'Rechazar'),
+          h('button', { class: 'btn primary', type: 'button', onClick: () => respondRequest(true) }, 'Aceptar')),
+      );
+    } else {
+      requestBar.replaceChildren(h('div', { class: 't' }, h('b', null, 'Solicitud de mensaje enviada'), h('span', null, `Verás esta conversación como un chat normal en cuanto ${other.name} la acepte.`)));
+    }
+  }
+  paintRequestBar();
+
   root.classList.add('fixed');
   root.append(
     bgSlot,
-    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, pinBtn, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
+    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
     pinBanner,
     list,
+    requestBar,
     replyBar,
     editBar,
     composerEl,
@@ -291,6 +328,7 @@ export async function chatView(root, username) {
         h('div', { class: 'sheet-head' }, h('h2', { style: { 'padding-left': '12px' } }, other.name)),
         !blocked && item('Videollamada', 'video', () => callOther(true)),
         item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
+        item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
         item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
         !blocked && item('Mensajes programados', 'clock', openScheduledList),
         !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
@@ -829,7 +867,6 @@ export async function chatView(root, username) {
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
   function paint(mode) {
-    paintPinBtn();
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 120;
     const prevHeight = list.scrollHeight;
     list.replaceChildren();
@@ -883,6 +920,11 @@ export async function chatView(root, username) {
   // ---------- enviar ----------
   async function deliver(temp) {
     try {
+      // Responder a una solicitud de mensaje también la acepta, como en Instagram — sin obligar a
+      // tocar "Aceptar" aparte si de todas formas ya se está contestando.
+      if (request?.pendingFromThem) {
+        api('POST', `/api/chats/${encodeURIComponent(other.username)}/requests/accept`).then(() => { request = null; paintRequestBar(); }).catch(() => {});
+      }
       const { message, link: l, level, levelUp } = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/messages`, { body: temp.body, replyTo: temp.replyTo?.id ?? null });
       link = l;
       paintLink();
@@ -1083,6 +1125,14 @@ export async function chatView(root, username) {
       if (ev.from !== other.username) return;
       const i = messages.findIndex((x) => x.id === ev.message.id);
       if (i >= 0) { messages[i] = { ...messages[i], ...ev.message }; paint(); }
+    }),
+    // 24-dic: la otra persona acepta una solicitud de mensaje que yo le mandé — mientras tengo esta
+    // conversación abierta, la barra "Solicitud enviada" desaparece sola, sin recargar.
+    bus.on('chatrequest', (ev) => {
+      if (ev.from !== other.username || ev.event !== 'accepted') return;
+      request = null;
+      paintRequestBar();
+      toast(`${other.name} aceptó tu solicitud de mensaje`);
     }),
     bus.on('link', (ev) => {
       if (ev.from !== other.username) return;
