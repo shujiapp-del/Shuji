@@ -617,6 +617,12 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .chip.emoji { width: 48px; padding: 0; font-size: 22px; display: grid; place-items: center; }
 .chips.icons { gap: 6px; }
 .code-input { text-transform: uppercase; letter-spacing: .08em; }
+/* 24-dic, auditoría propia: el mayúsculas+espaciado de arriba es para el CÓDIGO que la persona
+   escribe (más fácil de leer/pegar), pero `text-transform`/`letter-spacing` en un <input> también
+   pinta el `::placeholder` — así la frase de ayuda completa ("Código o enlace de invitación") salía
+   gritada en mayúsculas y, al ser más ancha con ese espaciado extra, se cortaba a mitad de palabra
+   a 320px ("CÓDIGO O ENLACE DE INVIT…"). El propio texto ya escrito por la persona no se toca. */
+.code-input::placeholder { text-transform: none; letter-spacing: normal; }
 .bar.g i { background: linear-gradient(90deg, color-mix(in srgb, var(--g, var(--accent)) 70%, #000), var(--g, var(--accent))); }
 .chat-head .hi { display: flex; }
 .gform-preview { display: flex; align-items: center; gap: 14px; padding: 14px; margin: 12px 0 4px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
