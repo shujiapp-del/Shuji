@@ -1085,6 +1085,13 @@ a.at { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .req-item { display: grid; grid-template-columns: 52px 1fr; grid-template-rows: auto auto; column-gap: 12px; row-gap: 8px; padding: 14px 16px; }
 .req-item .av { grid-row: 1 / 3; align-self: start; }
 .req-item .body { grid-column: 2; min-width: 0; }
+/* 24-dic, de inmediato tras lo de arriba: "tienes que haber an sea un poquito de espacio
+   entre las cosas" — sin el `border-bottom` de antes, dos solicitudes seguidas quedaban
+   pegadas entre sí (nada separaba visualmente dónde acaba una y empieza la otra). Un
+   margen entre filas consecutivas, en vez de volver a la línea recta: mismo hueco de 8px
+   de la cuadrícula de espaciado que usa el resto de la app, sin tocar el margen lateral de
+   6px que ya pone `.list > .row` (mayor especificidad, por eso basta `margin-top` suelto). */
+.list > .req-item + .req-item { margin-top: 8px; }
 .req-actions { grid-column: 2; display: flex; gap: 8px; }
 .req-actions .btn.small { flex: 1; min-height: 36px; padding: 0 14px; font-size: 13px; }
 /* "Aceptar" con el mismo truco de color invertido (`var(--text)`/`var(--bg)`) que ya usan
