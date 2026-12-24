@@ -1211,11 +1211,20 @@ export function profileSocial(user, self) {
   return { stats, followBtn: btn };
 }
 
+// pin/lock son iconos de trazo (contorno), nunca rellenos — compartido entre la cuadrícula de
+// fotos/vídeos (`thumb`) y la tira de publicaciones de texto (`textCard`), para que el mismo
+// badge se vea igual en los dos sitios en vez de "casi igual".
+function outlineIcon(name, size) {
+  const el = icon(name, size);
+  el.style.fill = 'none';
+  return el;
+}
+
 function thumb(p) {
   const isVideo = p.kind === 'video';
   // Un único badge en la esquina superior derecha, como en Instagram: solo iconos (nunca texto),
   // apilados si hace falta más de uno (fijada + privada + vídeo a la vez son poco frecuentes, pero caben).
-  const outline = (name) => { const el = icon(name, 16); el.style.fill = 'none'; return el; }; // pin/lock son de trazo, no rellenos
+  const outline = (name) => outlineIcon(name, 16);
   const icons = [
     p.pinned ? outline('pin') : null,
     p.mine && p.audience !== 'everyone' ? outline('lock') : null,
@@ -1245,8 +1254,8 @@ function textCard(p) {
   const c1 = TEXT_TILE_COLORS[p.id % TEXT_TILE_COLORS.length];
   const c2 = TEXT_TILE_COLORS[(p.id + 4) % TEXT_TILE_COLORS.length];
   const icons = [
-    p.pinned ? icon('pin', 14) : null,
-    p.mine && p.audience !== 'everyone' ? icon('lock', 14) : null,
+    p.pinned ? outlineIcon('pin', 14) : null,
+    p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 14) : null,
   ].filter(Boolean);
   return h(
     'a',
