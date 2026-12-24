@@ -52,7 +52,7 @@ function reportCard(r, onResolved, root) {
     action: 'Eliminar y resolver',
     onYes: () => act('resolved', { removeContent: true }),
   });
-  const suspend = async () => {
+  const doSuspend = async () => {
     try {
       await api('POST', `/api/admin/users/${encodeURIComponent(r.target)}/suspend`, { on: !r.targetSuspended, reason: r.reason });
       toast(r.targetSuspended ? 'Cuenta reactivada' : 'Cuenta suspendida');
@@ -61,6 +61,19 @@ function reportCard(r, onResolved, root) {
       toast(err.message, true);
     }
   };
+  // Reactivar es deshacer una restricción (de bajo riesgo, sin confirmación, igual que antes), pero
+  // suspender bloquea la cuenta al instante — mismo nivel de impacto que "Eliminar contenido", que sí
+  // pide confirmación con confirmSheet. Encontrado en la auditoría del 25-dic: era la única acción
+  // destructiva del panel de administración sin su confirmSheet, a diferencia de borrar publicación/
+  // comentario/canal/categoría/insignia/expulsar, que sí la tienen.
+  const suspend = () => r.targetSuspended
+    ? doSuspend()
+    : confirmSheet(root, {
+        title: `¿Suspender a @${r.target}?`,
+        text: 'Bloquea cualquier acción suya al instante. Puedes reactivarla después, desde aquí mismo.',
+        action: 'Suspender cuenta',
+        onYes: doSuspend,
+      });
   row.append(
     h('div', { class: 'admin-report-top' },
       h('span', { class: `chip ${r.kind === 'group' ? 'alt' : ''}` }, icon(r.kind === 'group' ? 'group' : 'flag', 14), r.kind === 'group' ? 'Grupo' : 'Persona'),
