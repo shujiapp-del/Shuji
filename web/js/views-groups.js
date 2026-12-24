@@ -932,6 +932,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar edición', onClick: () => { cancelEdit(); input.focus(); } }, icon('close', 18)),
     );
   }
+  // Como en WhatsApp: mientras se edita, el botón de enviar cambia a una marca de verificación —
+  // así queda claro de un vistazo que ese toque guarda el cambio, no manda un mensaje nuevo.
+  function paintSendIcon() {
+    sendBtn.replaceChildren(icon(editingMessage ? 'check' : 'send', 22));
+    sendBtn.setAttribute('aria-label', editingMessage ? 'Guardar edición' : 'Enviar');
+  }
   function startEdit(m) {
     if (typeof m.id !== 'number' || !m.mine) return;
     replyingTo = null;
@@ -940,6 +946,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     input.value = m.body;
     autoGrow();
     paintEditBar();
+    paintSendIcon();
     input.focus();
   }
   function cancelEdit() {
@@ -948,6 +955,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     input.value = '';
     autoGrow();
     paintEditBar();
+    paintSendIcon();
   }
   async function saveEdit() {
     const m = editingMessage;
@@ -957,6 +965,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     autoGrow();
     editingMessage = null;
     paintEditBar();
+    paintSendIcon();
     if (newBody === m.body) return;
     try {
       const res = await api('PATCH', `/api/groups/${id}/messages/${m.id}`, { body: newBody });

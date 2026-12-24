@@ -357,6 +357,12 @@ export async function chatView(root, username) {
     input.focus();
   }
 
+  // Como en WhatsApp: mientras se edita, el botón de enviar cambia a una marca de verificación —
+  // así queda claro de un vistazo que ese toque guarda el cambio, no manda un mensaje nuevo.
+  function paintSendIcon() {
+    sendBtn.replaceChildren(icon(editingMessage ? 'check' : 'send', 22));
+    sendBtn.setAttribute('aria-label', editingMessage ? 'Guardar edición' : 'Enviar');
+  }
   function startEdit(m) {
     if (blocked || !m.mine || !isPlainText(m)) return;
     replyingTo = null;
@@ -365,6 +371,7 @@ export async function chatView(root, username) {
     input.value = m.body;
     autoGrow();
     paintEditBar();
+    paintSendIcon();
     input.focus();
   }
   function cancelEdit() {
@@ -373,6 +380,7 @@ export async function chatView(root, username) {
     input.value = '';
     autoGrow();
     paintEditBar();
+    paintSendIcon();
   }
   function paintEditBar() {
     editBar.hidden = !editingMessage;
@@ -391,6 +399,7 @@ export async function chatView(root, username) {
     autoGrow();
     editingMessage = null;
     paintEditBar();
+    paintSendIcon();
     if (newBody === m.body) return;
     try {
       const { message } = await api('PATCH', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}`, { body: newBody });
