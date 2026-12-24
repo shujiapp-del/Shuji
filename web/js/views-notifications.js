@@ -1,9 +1,10 @@
 // Actividad: lo que de verdad importa — te siguieron, comentaron, reaccionaron o compartieron tu
 // publicación (reacciones y compartidos se agrupan: "y 12 más", nunca una fila por cada una), te
-// mencionaron en una publicación o nota, te mencionaron o reaccionaron a tu historia, o algo pasó
-// en un grupo (te dieron un rol, te mencionaron en un canal). Antes de esto, un aviso solo existía
-// como un toast al momento (si estabas dentro de la app en ese segundo exacto) y se perdía para
-// siempre si no lo veías — esta pantalla es la memoria durable de eso.
+// mencionaron en una publicación, un comentario o una nota, te etiquetaron en una publicación, te
+// mencionaron o reaccionaron a tu historia, o algo pasó en un grupo (te dieron un rol, te
+// mencionaron en un canal). Antes de esto, un aviso solo existía como un toast al momento (si
+// estabas dentro de la app en ese segundo exacto) y se perdía para siempre si no lo veías — esta
+// pantalla es la memoria durable de eso.
 import { api, bus } from './core.js';
 import { avatar, h, icon, nameWithMarks, toast } from './dom.js';
 
@@ -39,6 +40,7 @@ function lineFor(n) {
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
   if (n.type === 'mention' && n.post && n.commentBody) return `te mencionó en un comentario: «${n.commentBody}»`;
+  if (n.type === 'tag') return 'te etiquetó en una publicación';
   if (n.post) return 'te mencionó en una publicación';
   return n.noteText ? `te mencionó en su nota: «${n.noteText}»` : 'te mencionó';
 }
@@ -125,6 +127,7 @@ export function bellBadge() {
   refresh();
   const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => { dot.hidden = true; }),
     bus.on('follow', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
+    bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
     bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('grouprole', refresh), bus.on('groupmention', refresh)];
   return { el: dot, stop: () => offs.forEach((off) => off()) };
 }

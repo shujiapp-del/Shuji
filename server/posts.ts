@@ -399,7 +399,9 @@ export function registerPosts(c: PostsContext) {
     db.query("DELETE FROM post_tags WHERE post_id = ?").run(p.id);
     for (const id of ids) {
       db.query("INSERT OR IGNORE INTO post_tags (post_id, user_id) VALUES (?, ?)").run(p.id, id);
-      if (id !== p.user_id) c.push(id, { t: "posttag", post: p.id, from: { username: me.username, name: me.name } });
+      // 24-dic: ya existía el push en vivo, pero el cliente no lo reconocía (ver core.js) y nunca se
+      // guardaba en Actividad — quien etiquetaba a alguien nunca generaba ningún aviso de verdad.
+      if (id !== p.user_id) { c.push(id, { t: "posttag", post: p.id, from: { username: me.username, name: me.name } }); c.notify(id, "tag", me.id, { postId: p.id }); }
     }
     return true;
   }

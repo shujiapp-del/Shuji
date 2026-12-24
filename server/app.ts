@@ -598,10 +598,17 @@ export function createApp(opts: AppOptions) {
    *  durable ni el cliente sabía reconocer ese `push` — quien compartía una publicación mientras la
    *  autora no estaba conectada no se enteraba nunca (confirmado explícitamente como pedido por la
    *  persona: "que se revisen la bandeja y le digan... los likes" — reacciones ya avisaban, compartir
-   *  no). */
+   *  no). "tag" se añadió el mismo día, al encontrar un hueco más grave aún mientras se arreglaba lo
+   *  del repost: "Personas etiquetadas" (distinto de una @mención en el pie de foto) ya existía como
+   *  función completa (`post_tags`, `setTaggedUsers()` en server/posts.ts) y mandaba su propio
+   *  `push` en vivo (`posttag`), pero sin ningún `notify()` — quien etiquetaba a alguien en una
+   *  publicación nunca generaba aviso alguno, ni en vivo (el cliente tampoco reconocía ese `push`,
+   *  igual que pasaba con "postrepost") ni durable. No se agrupa (como "mention"/"follow"): etiquetar
+   *  a la misma persona varias veces en publicaciones distintas son avisos distintos de verdad, no
+   *  ruido repetido como reaccionar. */
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
@@ -1093,7 +1100,7 @@ export function createApp(opts: AppOptions) {
         if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
         const type = n.type as string;
         let post: { id: number; kind: string; media: string | null } | null = null;
-        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost")) {
+        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost" || type === "tag")) {
           const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
           if (p && !p.hidden && !p.archived) post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
         }

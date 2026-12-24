@@ -1329,3 +1329,9 @@ bus.on('postreact', throttledToast((ev) => `${ev.from.name} reaccionó a tu publ
 // 24-dic: ya existía el `push`, pero el cliente nunca lo reconocía (ver core.js) — sin aviso al
 // momento, y tampoco quedaba guardado en Actividad (ver notify() en server/app.ts).
 bus.on('postrepost', throttledToast((ev) => `${ev.from.name} compartió tu publicación`));
+// 24-dic, mismo hueco encontrado al arreglar lo de arriba: estos tres `push` tampoco los reconocía
+// el cliente — @mención en el pie de foto, @mención dentro de un comentario, y ser etiquetado en
+// una publicación (esta última ni siquiera tenía un aviso durable en Actividad hasta hoy).
+bus.on('postmention', (ev) => toast(`${ev.from.name} te mencionó en su publicación`));
+bus.on('commentmention', (ev) => toast(`${ev.from.name} te mencionó en un comentario`));
+bus.on('posttag', throttledToast((ev) => `${ev.from.name} te etiquetó en una publicación`));

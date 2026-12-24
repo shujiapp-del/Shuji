@@ -236,7 +236,7 @@ function handle(ev) {
   } else if (ev.t === 'message') {
     bus.emit('message', ev);
     refreshChats().catch(() => {});
-  } else if (ev.t === 'storyreact' || ev.t === 'storymention' || ev.t === 'storyrepost' || ev.t === 'storyvote' || ev.t === 'anon' || ev.t === 'follow' || ev.t === 'postlike' || ev.t === 'postreact' || ev.t === 'postrepost' || ev.t === 'postcomment' || ev.t === 'grouprole' || ev.t === 'msgreact') {
+  } else if (ev.t === 'storyreact' || ev.t === 'storymention' || ev.t === 'storyrepost' || ev.t === 'storyvote' || ev.t === 'anon' || ev.t === 'follow' || ev.t === 'postlike' || ev.t === 'postreact' || ev.t === 'postrepost' || ev.t === 'postcomment' || ev.t === 'postmention' || ev.t === 'commentmention' || ev.t === 'posttag' || ev.t === 'grouprole' || ev.t === 'msgreact') {
     bus.emit(ev.t, ev);
   } else if (ev.t === 'gift') {
     bus.emit('gift', ev);

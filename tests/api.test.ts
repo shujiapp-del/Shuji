@@ -3641,6 +3641,12 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
     expect(p.location).toBe("Madrid, España");
     expect(p.taggedUsers.map((u: any) => u.username)).toEqual(["edt.b1"]);
     expect(p.edited).toBe(false);
+    // 24-dic: antes de hoy, etiquetar a alguien no generaba ningún aviso (ni en vivo ni en
+    // Actividad) — hueco real encontrado mientras se arreglaba el mismo problema con "compartir".
+    const notifsB = (await b.call("GET", "/api/notifications")).body.items;
+    const tagNotif = notifsB.find((n: any) => n.type === "tag" && n.post?.id === p.id);
+    expect(tagNotif).toBeTruthy();
+    expect(tagNotif.actor.username).toBe("edt.a1");
     // cambiar un ajuste (no el contenido) no marca "Editado"
     await a.call("PATCH", `/api/posts/${p.id}`, { commentsOn: false });
     expect((await a.call("GET", `/api/posts/${p.id}`)).body.post.edited).toBe(false);
