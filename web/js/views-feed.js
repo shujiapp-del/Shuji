@@ -1250,23 +1250,27 @@ function thumb(p) {
 //    nunca un tipo de tarjeta inventado. Sigue siendo una lista aparte de la cuadrícula (nunca
 //    mezclada con las fotos, eso seguía siendo correcto), pero visualmente es solo más contenido
 //    del perfil, sin ningún marco que la aísle.
-// 24-dic (2ª mejora, a petición de "eso puede mejorar"): la fila sola, sin más que el
-// texto truncado a una línea, se sentía incompleta frente al resto de filas de la app
-// (chats, miembros de grupo), que siempre llevan una línea secundaria. Se añade la hora
-// relativa como `.sub` (mismo patrón que cualquier lista) y el texto ahora puede ocupar
-// dos líneas en vez de cortarse enseguida — son publicaciones pensadas para leerse, no
-// solo un título. Sigue sin caja, borde ni fondo propio: puro contenido del perfil.
+// 24-dic (3ª mejora sobre esta misma fila, a petición de "no convence, es raro" justo
+// tras la 2ª): visto en vivo, el icono de "chat" en un círculo + título en negrita + línea
+// secundaria debajo es, literalmente, el mismo patrón visual que una fila de la lista de
+// Chats (avatar + nombre + vista previa) — una publicación de texto propia se leía como un
+// mensaje recibido en la bandeja, no como algo que la persona escribió y publicó. Quitado
+// el icono (ya era redundante: la pestaña "Textos" ya dice de qué tipo es cada fila) y la
+// hora pasa de línea secundaria (igual que el preview de un chat) a la esquina derecha, en
+// el mismo `.meta` donde ya viven los badges de fijada/privada — así ya no hay ningún
+// "remitente" simulado ni una segunda línea que imite la bandeja de mensajes.
 function textCard(p) {
-  const icons = [
-    p.pinned ? outlineIcon('pin', 15) : null,
-    p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 15) : null,
-  ].filter(Boolean);
   return h(
     'a',
     { class: 'row ptext-row', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
-    h('span', { class: 'gcard-ic' }, icon('chat', 17)),
-    h('div', { class: 'body' }, h('div', { class: 'name' }, p.caption), h('div', { class: 'sub' }, ago(p.at))),
-    icons.length ? h('span', { class: 'meta' }, ...icons) : null,
+    h('div', { class: 'body' }, h('div', { class: 'name' }, p.caption)),
+    h(
+      'span',
+      { class: 'meta' },
+      p.pinned ? outlineIcon('pin', 15) : null,
+      p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 15) : null,
+      h('small', null, ago(p.at)),
+    ),
   );
 }
 

@@ -2254,12 +2254,15 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ptext-list[hidden] { display: none; }
 /* 24-dic, mejora sobre lo anterior: `.row .name` trunca a una sola línea (correcto para un
  * nombre), pero aquí el "nombre" es el propio texto de la publicación — una sola línea se
- * quedaba corta para algo pensado para leerse. Se deja crecer hasta dos líneas con elipsis,
- * y se añade la hora relativa como `.sub`, igual que cualquier otra fila de la app. */
+ * quedaba corta para algo pensado para leerse. Se deja crecer hasta dos líneas con elipsis. */
 .ptext-row .name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.32; }
 .ptext-row { min-height: 76px; align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
-.ptext-row .gcard-ic { margin-top: 2px; }
+/* 24-dic, 3ª vuelta ("no convence, es raro"): sin icono propio — el texto ocupa todo el
+ * ancho de la fila — y la hora vive en `.meta`, a la derecha, igual que ya hace la hora de
+ * un chat en su propia lista; nunca como línea secundaria bajo el texto (eso es justo lo
+ * que hacía que una publicación se leyera como un mensaje recibido). */
 .ptext-row .meta { align-self: flex-start; margin-top: 2px; }
+.ptext-row .meta small { font-size: 12px; }
 
 /* ---------- perfil: números y cuadrícula ---------- */
 /* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla
