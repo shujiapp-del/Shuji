@@ -218,20 +218,27 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
-  // Solicitudes de mensaje (24-dic): como en Instagram, una fila aparte arriba de la lista normal
-  // — solo se muestra si hay alguna pendiente, para no meter ruido en el caso normal (nadie
+  // Solicitudes de mensaje (24-dic; 24-dic más tarde, pedido directo: "no se nota que es una
+  // solicitud, todo se ve igual visualmente" / "pareciera que todo esta junto y no se ve
+  // trabajo") — a propósito YA NO se parece a una fila de chat: nada de foto de la persona (daría
+  // a entender que es una conversación con ella en concreto), nada de franja pegada a la lista.
+  // Es una tarjeta propia, con su propio color de fondo (tinte de acento) y un icono de "personas"
+  // en vez de una foto — para que de un vistazo, sin leer el texto, ya se note que lleva a OTRO
+  // sitio (como "Personas bloqueadas" en Privacidad: mismo icono-chip + flecha), no a un chat.
+  // Solo se muestra si hay alguna pendiente, para no meter ruido en el caso normal (nadie
   // restringe quién le escribe). Nunca se mezclan con los chats de verdad: aceptar o rechazar se
   // decide dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
-  const requestsRow = h('a', { class: 'row chat-row request-row', href: '#/solicitudes' });
+  const requestsRow = h('a', { class: 'request-card', href: '#/solicitudes' });
   const paintRequestsRow = () => {
     const n = store.chatRequests.length;
     requestsRow.hidden = n === 0;
     if (n === 0) return;
     const first = store.chatRequests[0];
     requestsRow.replaceChildren(
-      avatar(first.user, { size: 52 }),
+      h('span', { class: 'request-card-ic' }, icon('group', 20)),
       h('div', { class: 'body' }, h('div', { class: 'name' }, 'Solicitudes de mensaje'), h('div', { class: 'sub strong' }, n === 1 ? `${first.user.name} quiere escribirte` : `${first.user.name} y ${n - 1} más quieren escribirte`)),
-      h('div', { class: 'meta' }, h('span', { class: 'badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n)),
+      h('span', { class: 'badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n),
+      h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)),
     );
   };
 

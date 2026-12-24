@@ -2840,9 +2840,32 @@ a.soc:hover span { color: var(--text); }
 /* 24-dic: "Solicitud de mensaje enviada" — ni en negrita (no hay nada nuevo que leer) ni con el
    texto plano de siempre (no es la última frase que escribió la persona, es un estado del sistema). */
 .chat-row .sub.muted-italic { font-style: italic; }
-/* Fila "Solicitudes de mensaje": mismo look que un chat normal, pero el nombre en negrita marca que
-   es un acceso a una lista, no una conversación con una persona concreta. */
-.chat-row.request-row .name { font-weight: 700; }
+/* "Solicitudes de mensaje" (24-dic, corrección directa: "no se nota que es una solicitud, todo se
+   ve igual" / "pareciera que todo esta junto y no se ve trabajo") — tarjeta propia, separada de la
+   lista de chats con su propio margen, fondo con tinte de acento siempre visible (no solo al tocar,
+   como un chat normal) e icono de "personas" en vez de foto: de un vistazo se nota que lleva a OTRA
+   pantalla, no a una conversación — mismo lenguaje que "Personas bloqueadas" en Privacidad
+   (icono-chip + flecha), reutilizado a propósito en vez de inventar un estilo nuevo. */
+.request-card {
+  display: flex; align-items: center; gap: 12px; width: calc(100% - 20px); margin: 10px 10px 18px;
+  padding: 12px 14px; border-radius: 20px; text-align: left;
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 24%, transparent);
+  transition: background .15s, transform .12s;
+}
+.request-card:active { transform: scale(.985); background: color-mix(in srgb, var(--accent) 20%, var(--surface)); }
+.request-card-ic { display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; border-radius: 14px; flex: none; color: var(--accent-text); background: color-mix(in srgb, var(--accent) 30%, transparent); }
+.request-card .body { flex: 1; min-width: 0; }
+.request-card .name { font-size: 15.5px; font-weight: 700; letter-spacing: -0.008em; }
+.request-card .sub { font-size: 13.5px; color: var(--text); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.request-card .badge { flex: none; }
+.request-card .row-chev { flex: none; }
+/* 24-dic: "Solicitud de mensaje enviada" — ni en negrita (no hay nada nuevo que leer) ni con el
+   texto plano de siempre (no es la última frase que escribió la persona, es un estado del sistema);
+   además ahora con su propio chip de color, para que se note igual de claro que en la tarjeta de
+   arriba que es un estado especial, no un mensaje cualquiera. */
+.chat-row .sub.muted-italic { display: inline-flex; align-items: center; gap: 5px; font-style: normal; color: var(--accent-text); font-weight: 600; }
+.chat-row .sub.muted-italic::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: currentColor; flex: none; }
 .list-note { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 36px 24px; text-align: center; }
 .list-note b { font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.008em; }
 .list-note span { color: var(--muted); font-size: 14px; line-height: 1.4; }
