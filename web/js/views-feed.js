@@ -1235,27 +1235,32 @@ function thumb(p) {
   return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, badge);
 }
 
-// 24-dic: primero se probó mezclar las publicaciones de solo texto dentro de la misma cuadrícula
-// cuadrada de fotos/vídeos — rechazado ("no podemos combinar eso con las publicaciones del
-// perfil"). Separado en su propia tira (mismo patrón de "Recuerdos"/`.mem-card`), pero el primer
-// diseño de la tarjeta usaba un degradado de color por publicación (`TEXT_TILE_COLORS` + `cover()`)
-// — la persona avisó que eso "arruina el perfil" y "no tiene sentido": la Constitución de diseño
-// del proyecto (CLAUDE.md) exige fondos puros #000/#FFF y nada "raro o chillón", y una fila de
-// tarjetas de colores saturados distintos entre sí rompe justo esa regla, aunque la separación en
-// sí (el carril aparte) fuera la decisión correcta. Rehecho como una tarjeta neutra, igual de plana
-// y monocroma que el resto de la app (mismo fondo `var(--surface-2)` y borde ultrafino que ya usa
-// `.mem-card`): sin degradado, sin color por id, solo el texto de la publicación.
+// 24-dic, tres vueltas sobre el mismo punto:
+// 1) se probó mezclar las publicaciones de solo texto dentro de la misma cuadrícula cuadrada de
+//    fotos/vídeos — rechazado ("no podemos combinar eso con las publicaciones del perfil").
+// 2) separado en su propia tira horizontal de tarjetas (mismo patrón de "Recuerdos"/`.mem-card`),
+//    primero con un degradado de color por publicación (rechazado: "arruina el perfil", choca con
+//    la Constitución de diseño — fondos puros, nada "chillón"), luego con una tarjeta neutra plana
+//    pero igual con su propio fondo/borde — la persona lo rechazó también: "hiciste carpetas
+//    raras", "no podemos combinar publicaciones con eso". Una tira de cajas con su propio fondo y
+//    borde, aunque monocroma, sigue leyéndose como un contenedor aparte pegado al perfil — un
+//    "cajón" o "carpeta" distinto del resto, en vez de sentirse parte natural de la pantalla.
+// 3) rehecho sin ninguna caja propia: cada publicación de texto es una fila plana (`.row`), el
+//    MISMO componente ya usado en toda la app para listas (chats, ajustes, miembros de un grupo) —
+//    nunca un tipo de tarjeta inventado. Sigue siendo una lista aparte de la cuadrícula (nunca
+//    mezclada con las fotos, eso seguía siendo correcto), pero visualmente es solo más contenido
+//    del perfil, sin ningún marco que la aísle.
 function textCard(p) {
   const icons = [
-    p.pinned ? outlineIcon('pin', 14) : null,
-    p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 14) : null,
+    p.pinned ? outlineIcon('pin', 15) : null,
+    p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 15) : null,
   ].filter(Boolean);
   return h(
     'a',
-    { class: 'ptext-card', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
-    icon('chat', 18),
-    h('span', { class: 'ptext-txt' }, p.caption),
-    icons.length ? h('span', { class: 'gbadge2 neutral' }, ...icons) : null,
+    { class: 'row', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
+    h('span', { class: 'gcard-ic' }, icon('chat', 17)),
+    h('div', { class: 'body' }, h('div', { class: 'name' }, p.caption)),
+    icons.length ? h('span', { class: 'meta' }, ...icons) : null,
   );
 }
 
@@ -1267,40 +1272,62 @@ export function postsSection(user, self) {
   const box = h('div', { class: 'psec' });
   const tabsEl = h('div', { class: 'ptabs', role: 'tablist' });
   const grid = h('div', { class: 'pgrid' });
-  // 24-dic: tira aparte para las publicaciones de solo texto — ver nota larga junto a `textCard`
-  // sobre por qué ya no comparten la cuadrícula cuadrada con las fotos/vídeos.
-  const textRow = h('div', { class: 'ptext-row' });
+  // 24-dic: lista aparte para las publicaciones de solo texto — ver nota larga junto a `textCard`
+  // sobre por qué ya no comparten la cuadrícula cuadrada con las fotos/vídeos, y por qué ya no es
+  // una tira de tarjetas con caja propia (se veía como "carpetas" pegadas al perfil).
+  const textRow = h('div', { class: 'list ptext-list' });
   const moreBtn = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load(true) }, 'Ver más');
   const empty = h('div', { class: 'pempty', hidden: true });
-  box.append(self ? tabsEl : null, grid, textRow, empty, moreBtn);
+  box.append(tabsEl, grid, textRow, empty, moreBtn);
 
-  // Pestañas solo con icono, como Instagram (antes icono + texto) — el texto queda en aria-label
-  // para quien usa lector de pantalla.
-  const paintTabs = () => tabsEl.replaceChildren(...[['posts', 'Publicaciones', 'grid'], ['saved', 'Guardados', 'bookmark']].map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
+  // 24-dic, pedido directo tras seguir viendo fotos y texto en la misma pantalla: "para no ligar
+  // cosas se pueden hacer pestañas especiales para cada cosa" / "que queden bien con todo lo que
+  // haiga en esa pestaña". Antes "Publicaciones" ya mezclaba cuadrícula + lista de texto, una
+  // debajo de otra, en la misma pestaña — ahora cada pestaña pinta solo un tipo de contenido,
+  // nunca dos a la vez: "Publicaciones" (fotos/vídeos), "Textos" (solo texto) y, solo en el propio
+  // perfil, "Guardados" (lo guardado, que sigue siendo una bolsa mixta — es otro ORIGEN de
+  // contenido, no un tipo, así que no aplica el mismo filtro). Las dos primeras pestañas existen
+  // para cualquier perfil, no solo el propio, para que se pueda ver el texto de otra persona sin
+  // que sus fotos lo tapen.
+  const tabDefs = () => [['posts', 'Publicaciones', 'grid'], ['texts', 'Textos', 'chat'], ...(self ? [['saved', 'Guardados', 'bookmark']] : [])];
+  const paintTabs = () => tabsEl.replaceChildren(...tabDefs().map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
   async function load(more) {
     try {
-      const path = tab === 'saved' ? '/api/saved' : `/api/users/${enc(user.username)}/posts${more && next != null ? `?offset=${next}` : ''}`;
+      // `kind=media`/`kind=text` filtra en el servidor ANTES de paginar (nuevo, `server/posts.ts`)
+      // para que "Ver más" en Textos no gaste páginas enteras trayendo solo fotos descartadas.
+      const kindParam = tab === 'texts' ? 'kind=text' : tab === 'posts' ? 'kind=media' : '';
+      const path = tab === 'saved'
+        ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
+        : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
       const d = await api('GET', path);
       items = more ? [...items, ...d.posts] : d.posts;
       next = d.next ?? null;
       loaded = true;
     } catch (e) { toast(e.message, true); return; }
-    const media = items.filter((p) => p.kind !== 'text');
-    const texts = items.filter((p) => p.kind === 'text');
+    // "Guardados" sigue siendo una bolsa mixta (lo que la persona guardó, foto o texto) — ahí sí se
+    // muestran ambos bloques, cada uno en el suyo, nunca entrelazados. En "Publicaciones"/"Textos"
+    // el servidor ya filtró, así que solo queda pintar lo que corresponde y ocultar el otro bloque.
+    const media = tab === 'texts' ? [] : items.filter((p) => p.kind !== 'text');
+    const texts = tab === 'posts' ? [] : items.filter((p) => p.kind === 'text');
     grid.replaceChildren(...media.map(thumb));
+    grid.hidden = media.length === 0;
     textRow.replaceChildren(...texts.map(textCard));
     textRow.hidden = texts.length === 0;
     moreBtn.hidden = next == null;
     empty.hidden = items.length > 0;
     if (!items.length) {
-      empty.replaceChildren(
-        icon(tab === 'saved' ? 'bookmark' : 'image', 34),
-        h('b', null, tab === 'saved' ? 'Aún no has guardado nada' : self ? 'Aún no has publicado' : 'Todavía no hay publicaciones'),
-        h('span', null, tab === 'saved' ? 'Toca el marcador en una publicación para verla después aquí.' : self ? 'Comparte tu primera foto o vídeo.' : 'Cuando publique algo, lo verás aquí.'),
-        self && tab === 'posts' ? h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar') : null);
+      const ic = tab === 'saved' ? 'bookmark' : tab === 'texts' ? 'chat' : 'image';
+      const title = tab === 'saved' ? 'Aún no has guardado nada'
+        : tab === 'texts' ? (self ? 'Aún no has escrito nada' : 'Todavía no hay publicaciones de texto')
+        : (self ? 'Aún no has publicado' : 'Todavía no hay publicaciones');
+      const sub = tab === 'saved' ? 'Toca el marcador en una publicación para verla después aquí.'
+        : tab === 'texts' ? (self ? 'Comparte una reflexión o una idea en texto.' : 'Cuando publique un texto, lo verás aquí.')
+        : (self ? 'Comparte tu primera foto o vídeo.' : 'Cuando publique algo, lo verás aquí.');
+      empty.replaceChildren(icon(ic, 34), h('b', null, title), h('span', null, sub),
+        self && tab !== 'saved' ? h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar') : null);
     }
   }
-  if (self) paintTabs();
+  paintTabs();
   load(false);
   return box;
 }

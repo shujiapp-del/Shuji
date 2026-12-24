@@ -857,7 +857,14 @@ export function registerPosts(c: PostsContext) {
     const u = c.userByName(decodeURIComponent(params[0]));
     if (!u || (u.id !== me.id && c.blockedEither(u.id, me.id))) return json({ posts: [], next: null });
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
-    const all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    // 24-dic: filtro opcional por tipo (`?kind=media`/`?kind=text`), pedido para las pestañas
+    // "Publicaciones"/"Textos" del perfil (cada pestaña pinta solo su propio tipo, nunca las dos
+    // mezcladas) — filtrado AQUÍ, antes de paginar, para que "Ver más" en la pestaña de Textos no
+    // gaste páginas enteras trayendo solo fotos que luego se descartan sin mostrar nada nuevo.
+    const kindFilter = url.searchParams.get("kind");
+    let all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    if (kindFilter === "text") all = all.filter((p) => p.kind === "text");
+    else if (kindFilter === "media") all = all.filter((p) => p.kind !== "text");
     return json({ posts: all.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < all.length ? offset + 18 : null });
   });
 
