@@ -698,6 +698,44 @@ describe("visitas al perfil", () => {
     expect((await b.call("GET", "/api/visits")).body.visits).toHaveLength(0);
   });
 
+  // 24-dic: pedido otra vez por la persona ("más cosas... como visitas, seguidores") — hasta hoy,
+  // una visita se guardaba (arriba) pero nunca generaba ningún aviso real. Se avisa solo la
+  // PRIMERA vez que cada quien visita, para no empalagar con un aviso por cada visita repetida.
+  test("visitar un perfil por primera vez avisa en Actividad; repetir la visita no vuelve a avisar", async () => {
+    const a = await register("visn.a");
+    const b = await register("visn.b");
+    await b.call("GET", "/api/users/visn.a");
+    const notifs1 = (await a.call("GET", "/api/notifications")).body.items;
+    const visitNotif = notifs1.find((n: any) => n.type === "visit");
+    expect(visitNotif).toBeTruthy();
+    expect(visitNotif.actor.username).toBe("visn.b");
+    // repetir la visita no crea una segunda fila de aviso
+    await b.call("GET", "/api/users/visn.a");
+    await b.call("GET", "/api/users/visn.a");
+    const notifs2 = (await a.call("GET", "/api/notifications")).body.items;
+    expect(notifs2.filter((n: any) => n.type === "visit")).toHaveLength(1);
+    // pero sí se sigue contando en "quién visitó mi perfil" (3 visitas en total)
+    const v = (await a.call("GET", "/api/visits")).body.visits;
+    expect(v.find((x: any) => x.user.username === "visn.b")).toMatchObject({ count: 3 });
+  });
+
+  test("el modo fantasma no genera aviso de visita, ni visitar a alguien bloqueado", async () => {
+    const a = await register("visn.c");
+    const g = await register("visn.d");
+    await g.call("PATCH", "/api/me", { privacy: { ghost: true } });
+    await g.call("GET", "/api/users/visn.c");
+    expect((await a.call("GET", "/api/notifications")).body.items.some((n: any) => n.type === "visit")).toBe(false);
+
+    // quien bloquea puede seguir viendo el perfil de a quien bloqueó (no al revés, ver bloque de
+    // "bloquear y denunciar"), pero esa visita no debe ni registrarse ni avisar
+    const bl1 = await register("visn.e");
+    const bl2 = await register("visn.f");
+    await bl2.call("POST", "/api/users/visn.e/block");
+    expect((await bl2.call("GET", "/api/users/visn.e")).status).toBe(200);
+    expect((await bl1.call("GET", "/api/notifications")).body.items.some((n: any) => n.type === "visit")).toBe(false);
+    expect((await bl1.call("GET", "/api/visits")).body.visits).toHaveLength(0);
+  });
+
   test("el modo fantasma no deja rastro y oculta tu lista de visitas", async () => {
     const a = await register("gho.a");
     const b = await register("gho.b");

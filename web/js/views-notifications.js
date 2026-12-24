@@ -32,6 +32,7 @@ function dateLabel(ts) {
 function lineFor(n) {
   const more = (n.groupCount || 1) - 1;
   if (n.type === 'follow') return 'empezó a seguirte';
+  if (n.type === 'visit') return 'visitó tu perfil por primera vez';
   if (n.type === 'comment') return n.commentBody ? `comentó: «${n.commentBody}»` : 'comentó tu publicación';
   if (n.type === 'react') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu publicación` : 'reaccionó a tu publicación';
   if (n.type === 'repost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más compartieron tu publicación` : 'compartió tu publicación';
@@ -128,7 +129,7 @@ export function bellBadge() {
   };
   refresh();
   const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => { dot.hidden = true; }),
-    bus.on('follow', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
+    bus.on('follow', refresh), bus.on('visit', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
     bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
     bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storyrepost', refresh),
     bus.on('grouprole', refresh), bus.on('groupmention', refresh)];

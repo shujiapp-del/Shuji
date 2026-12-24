@@ -1323,6 +1323,11 @@ function throttledToast(message) {
   };
 }
 bus.on('follow', (ev) => toast(`${ev.from.name} empezó a seguirte`));
+// 24-dic: "visitas al perfil" ya guardaba la visita (server/app.ts, profile_visits), pero nunca
+// generaba ningún aviso — pedido otra vez por la persona ("más cosas... como visitas, seguidores").
+// Solo llega este evento la primera vez que cada quien visita tu perfil (ver notify() en el
+// servidor), así que no hay riesgo de empalagar con un aviso por cada visita repetida.
+bus.on('visit', (ev) => toast(`${ev.from.name} visitó tu perfil`));
 bus.on('postcomment', (ev) => toast(ev.reply ? `${ev.from.name} respondió a tu comentario` : `${ev.from.name} comentó tu publicación`));
 bus.on('postlike', throttledToast((ev) => `A ${ev.from.name} le gustó tu publicación`));
 bus.on('postreact', throttledToast((ev) => `${ev.from.name} reaccionó a tu publicación con un sticker`));

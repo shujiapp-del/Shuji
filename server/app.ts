@@ -615,9 +615,19 @@ export function createApp(opts: AppOptions) {
    *  estaba conectada en ese instante no se enteraba NUNCA, ni siquiera revisando Actividad después.
    *  Se agrupan igual que "storyreact" (varias personas votando o republicando la misma historia son
    *  "María y N más", no una fila por cada una). */
+  /** 24-dic: "visitas al perfil" quedó pendiente desde el 16-dic por una ambigüedad real de
+   *  producto sin resolver con la persona (¿se avisa en cada visita? ¿una vez al día? ¿solo la
+   *  primera vez de cada quien?). Vuelto a pedir el 24-dic ("tendrían que aparecer más cosas de
+   *  información... como visitas, seguidores"), y resuelto con el criterio menos intrusivo posible,
+   *  sin inventar un umbral arbitrario de tiempo: se avisa solo la PRIMERA vez que una persona
+   *  concreta visita tu perfil (como un "follow" — un hecho discreto, no ruido repetido cada vez que
+   *  alguien vuelve a mirar). Quien entra a tu perfil varias veces seguidas no te bombardea de
+   *  avisos; quien te visita por primera vez, sí te enteras. La vista "quién visitó mi perfil" (ya
+   *  existente, privada) sigue siendo la fuente completa si quieres ver cada visita, con hora y
+   *  contador — esto solo añade el aviso puntual del primer contacto. */
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
@@ -1539,10 +1549,18 @@ export function createApp(opts: AppOptions) {
     if (!u || hasBlocked(u.id, me.id)) throw new HttpError(404, "No encontramos a esa persona");
     const blockedByMe = hasBlocked(me.id, u.id);
     // Visita al perfil: no cuenta la propia, ni la de quien está en modo fantasma, ni si hay un bloqueo.
+    // 24-dic: se avisa en "Actividad" solo la primera vez que esta persona concreta visita este
+    // perfil — se mira si la fila ya existía ANTES de guardar esta visita, no después (el UPSERT de
+    // abajo sucede siempre, así que mirar después nunca distinguiría primera vez de repetida).
     if (u.id !== me.id && me.ghost !== 1 && !blockedByMe) {
+      const firstVisit = !db.query("SELECT 1 FROM profile_visits WHERE profile_id = ? AND visitor_id = ?").get(u.id, me.id);
       db.query(
         "INSERT INTO profile_visits (profile_id, visitor_id, last_at, count) VALUES (?1, ?2, ?3, 1) ON CONFLICT (profile_id, visitor_id) DO UPDATE SET last_at = ?3, count = count + 1",
       ).run(u.id, me.id, Date.now());
+      if (firstVisit) {
+        push(u.id, { t: "visit", from: { username: me.username, name: me.name } });
+        notify(u.id, "visit", me.id);
+      }
     }
     return json({ user: { ...publicUser(u, me), level: personLevel(u.id), blocked: blockedByMe } });
   });
