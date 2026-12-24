@@ -200,9 +200,60 @@ export async function chatsView(root) {
   try { filter = sessionStorage.getItem('chatsFilter') === 'unread' ? 'unread' : 'all'; } catch {}
   const filterBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); } }, label);
   const filters = h('div', { class: 'chat-filters', role: 'tablist', 'aria-label': 'Filtrar chats' });
+
+  // Mensajes/Solicitudes en pestañas, como el Primario/General de Instagram (24-dic, sexta pasada
+  // sobre esta misma función el mismo día — ver las notas de cada intento anterior en el
+  // historial de versiones de este archivo — tras "estaria mejor que se separaran en pestañas y
+  // no este eso feo arriba": nada de fila especial arriba de la lista, por bien integrada que
+  // estuviera — dos secciones de verdad, una pestaña para cada una, mismo componente `.feed-tabs`
+  // ya usado en Inicio (Para ti/Siguiendo) y en el panel de Administración — nada inventado de
+  // cero. "Solicitudes" se queda siempre visible (aunque esté en 0), igual que el "General" de
+  // Instagram nunca desaparece; solo lleva un contador cuando hay alguna pendiente.
+  let section = 'mensajes';
+  const sectionTabs = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Mensajes o solicitudes' });
+  const paintSectionTabs = () => {
+    const n = store.chatRequests.length;
+    sectionTabs.replaceChildren(
+      h('button', { type: 'button', role: 'tab', 'aria-selected': String(section === 'mensajes'), onClick: () => { section = 'mensajes'; paint(); } }, 'Mensajes'),
+      h('button', { type: 'button', role: 'tab', 'aria-selected': String(section === 'solicitudes'), onClick: () => { section = 'solicitudes'; paint(); } }, n > 0 ? `Solicitudes · ${n > 99 ? '99+' : n}` : 'Solicitudes'),
+    );
+  };
+
+  async function respondToRequest(username, accept) {
+    try {
+      await api('POST', `/api/chats/${encodeURIComponent(username)}/requests/${accept ? 'accept' : 'decline'}`);
+      await refreshChats();
+      toast(accept ? 'Solicitud aceptada' : 'Solicitud rechazada');
+      if (accept) location.hash = `#/chat/${encodeURIComponent(username)}`;
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+
+  const paintRequestsList = () => {
+    if (store.chatRequests.length === 0) {
+      list.append(h('div', { class: 'empty' }, h('h2', null, 'Sin solicitudes'), h('p', null, 'Aquí aparecerán los mensajes de personas que no sigues, hasta que decidas aceptarlas.')));
+      return;
+    }
+    for (const r of store.chatRequests) {
+      list.append(
+        h(
+          'div',
+          { class: 'row req-item' },
+          h('a', { class: 'av', href: `#/chat/${encodeURIComponent(r.user.username)}`, 'aria-label': `Ver la conversación con ${r.user.name}` }, avatar(r.user, { size: 52 })),
+          h('a', { class: 'body', href: `#/chat/${encodeURIComponent(r.user.username)}` }, h('div', { class: 'name with-marks' }, ...nameWithMarks(r.user.name, r.user)), h('div', { class: 'sub' }, previewBody(r.preview))),
+          h('div', { class: 'req-actions' },
+            h('button', { class: 'btn line small', type: 'button', onClick: () => respondToRequest(r.user.username, false) }, 'Rechazar'),
+            h('button', { class: 'btn primary small', type: 'button', onClick: () => respondToRequest(r.user.username, true) }, 'Aceptar')),
+        ),
+      );
+    }
+  };
+
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('search'))),
     h('div', { class: 'rail' }, stories.el, notes),
+    sectionTabs,
     filters,
     list,
   );
@@ -218,50 +269,14 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
-  // Solicitudes de mensaje (24-dic; tres pasadas el mismo día sobre el mismo elemento —
-  // "no se nota que es una solicitud, todo se ve igual" → tarjeta con tinte de `--accent`
-  // (commit b678cbf) → "no se ve bien ese recuadro, las cosas tienen que estar organizadas y
-  // bien hechas" → se cambió a reutilizar `.gsettings`/`navRow` tal cual (commit 80edf02) →
-  // "se puede hacer algo mejor, no me gusta ese diseño... tienes via libre para hacer algo
-  // interesante". El `navRow` neutro quedó correcto pero genérico — un icono-chip de "personas"
-  // no dice NADA de quién escribió, cuando el dato ya existe (`store.chatRequests[].user`, con
-  // foto). Instagram/iOS muestran justo eso, un racimo de caras reales superpuestas, para que la
-  // fila se lea de un vistazo sin abrir nada — más informativo que cualquier icono genérico, y no
-  // es "copiar el diseño de Instagram" (regla de 00-resumen-y-instrucciones.md), es reutilizar el
-  // propio componente `avatar()` que ya pinta cada cara en el resto de la app. El cristal
-  // translúcido (`backdrop-filter: blur`) ya es ley de la Constitución de diseño (regla 1,
-  // CLAUDE.md) y ya se usa en cabeceras/menús (`.chat-head`, `.mmenu-bar`) — aquí es lo que hace
-  // que la tarjeta "destaque" de verdad sin inventar ningún color nuevo ni depender de `--accent`
-  // (que por defecto es el mismo que el texto — la raíz de por qué los dos intentos anteriores
-  // con tinte de acento se veían planos). El contador usa el mismo truco: fondo `var(--text)` con
-  // texto `var(--bg)` — colores invertidos, no un color nuevo — así que contrasta de verdad en
-  // cualquier tema, claro u oscuro, sin tocar ningún acento. Solo se muestra si hay alguna
-  // solicitud pendiente. Nunca se mezcla con los chats de verdad: aceptar o rechazar se decide
-  // dentro de cada conversación (ver `#/solicitudes`), no desde aquí.
-  const requestsCard = h('a', { class: 'request-card', href: '#/solicitudes' });
-  const paintRequestsRow = () => {
-    const n = store.chatRequests.length;
-    requestsCard.hidden = n === 0;
-    if (n === 0) return;
-    const shown = store.chatRequests.slice(0, 3);
-    const rest = n - shown.length;
-    const first = store.chatRequests[0];
-    const sub = n === 1 ? `${first.user.name} quiere escribirte` : `${first.user.name} y ${n - 1} más quieren escribirte`;
-    requestsCard.replaceChildren(
-      h('span', { class: 'req-avatars' },
-        ...shown.map((r) => h('span', { class: 'req-av' }, avatar(r.user, { size: 40 }))),
-        rest > 0 && h('span', { class: 'req-av req-more' }, rest > 9 ? '9+' : `+${rest}`),
-      ),
-      h('span', { class: 'req-body' }, h('b', null, 'Solicitudes de mensaje'), h('span', { class: 'req-sub' }, sub)),
-      h('span', { class: 'req-badge', 'aria-label': `${n} solicitudes` }, n > 99 ? '99+' : n),
-      h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)),
-    );
-  };
-
   const paint = () => {
     list.replaceChildren();
-    paintRequestsRow();
-    list.append(requestsCard);
+    paintSectionTabs();
+    if (section === 'solicitudes') {
+      filters.hidden = true;
+      paintRequestsList();
+      return;
+    }
     const unreadCount = store.chats.filter((c) => c.unread > 0).length;
     filters.hidden = store.chats.length === 0;
     filters.replaceChildren(filterBtn('all', 'Todos'), filterBtn('unread', unreadCount ? `No leídos · ${unreadCount}` : 'No leídos'));
@@ -270,18 +285,16 @@ export async function chatsView(root) {
       return;
     }
     if (store.chats.length === 0) {
-      if (store.chatRequests.length === 0) {
-        list.append(
-          h(
-            'div',
-            { class: 'empty' },
-            h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')),
-            h('h2', null, 'Aún no hay conversaciones'),
-            h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
-            h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
-          ),
-        );
-      }
+      list.append(
+        h(
+          'div',
+          { class: 'empty' },
+          h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')),
+          h('h2', null, 'Aún no hay conversaciones'),
+          h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
+          h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
+        ),
+      );
       return;
     }
     for (const c of store.chats) {
