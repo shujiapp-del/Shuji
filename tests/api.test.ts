@@ -3846,7 +3846,7 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
   const put = (c: ReturnType<typeof client>, q: string) => fetch(base + "/api/posts?" + q, { method: "PUT", headers: { "Content-Type": "application/octet-stream", cookie: c.cookie() }, body: PNG });
   const publish = async (c: ReturnType<typeof client>, q = "kind=image&caption=hola") => ((await (await put(c, q)).json()) as any).post;
 
-  test("ubicación y personas etiquetadas al publicar y al editar; marca Editado", async () => {
+  test("ubicación y personas etiquetadas al publicar y al editar; marca Editado solo por cambios visibles", async () => {
     const a = await register("edt.a1");
     const b = await register("edt.b1");
     const p = await publish(a, `kind=image&caption=hola&location=${encodeURIComponent("Madrid, España")}&tags=edt.b1`);
@@ -3865,9 +3865,13 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
     // cambiar el pie sí lo marca
     const r = await a.call("PATCH", `/api/posts/${p.id}`, { caption: "hola editado" });
     expect(r.body.post).toMatchObject({ caption: "hola editado", edited: true });
-    // quitar la etiqueta también cuenta como edición de contenido
+    // 24-dic, aviso directo ("que sentido tiene lo otro con publicaciones"): etiquetar a alguien
+    // nunca se ve en la propia tarjeta de la publicación (solo dentro de "Personas etiquetadas" al
+    // editar), así que marcarla "Editado" por un cambio de etiquetas no tenía sentido para quien la
+    // mira — parecía que el texto había cambiado sin que nada cambiara de verdad. La etiqueta se
+    // sigue guardando (y su aviso sigue llegando), pero ya no cuenta como "contenido editado".
     const p2 = await publish(a, "kind=image&caption=otra");
-    expect((await a.call("PATCH", `/api/posts/${p2.id}`, { taggedUsernames: ["edt.b1"] })).body.post.edited).toBe(true);
+    expect((await a.call("PATCH", `/api/posts/${p2.id}`, { taggedUsernames: ["edt.b1"] })).body.post.edited).toBe(false);
     expect((await b.call("GET", `/api/posts/${p.id}`)).body.post.caption).toBe("hola editado"); // b sí la ve (no bloqueado)
   });
 

@@ -713,8 +713,15 @@ export function registerPosts(c: PostsContext) {
       const location = c.text(b.location, LOCATION_MAX);
       if (location !== (p.location ?? "")) { db.query("UPDATE posts SET location = ? WHERE id = ?").run(location, p.id); contentChanged = true; }
     }
+    // 24-dic, auditoría propia tras aviso directo ("las ultimas cosas que pusite dañan el perfil
+    // por completo, que sentido tiene lo otro con publicaciones"): etiquetar a alguien NUNCA se ve
+    // en la propia tarjeta de la publicación (solo dentro de la hoja de edición, en "Personas
+    // etiquetadas") — así que marcarla como "Editado" por un cambio de etiquetas, sin ningún cambio
+    // visible de verdad, no tenía sentido para quien la mira: parecía que el texto había cambiado
+    // cuando no era así. Se sigue guardando el cambio de etiquetas (y su aviso), pero ya no cuenta
+    // como "contenido editado" — solo el pie de foto y la ubicación, que sí se ven, lo cuentan.
     if (Array.isArray(b.taggedUsernames)) {
-      if (setTaggedUsers(p, me, b.taggedUsernames.filter((x: unknown) => typeof x === "string"))) contentChanged = true;
+      setTaggedUsers(p, me, b.taggedUsernames.filter((x: unknown) => typeof x === "string"));
     }
     if (b.audience !== undefined) {
       if (!POST_AUDIENCES.includes(b.audience)) throw new HttpError(400, "Audiencia no válida");

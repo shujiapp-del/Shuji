@@ -1,7 +1,7 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
+import { avatar, businessMark, cover, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet, sendToGroupChannel } from './views-groups.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
@@ -24,6 +24,10 @@ const ago = (ts) => {
   return shortTime(ts);
 };
 const AUD = { everyone: 'Público', followers: 'Seguidores', close: 'Mejores amigos', only_me: 'Solo yo' };
+// 24-dic: mismo tipo de paleta ya usada para portadas de grupo (views-groups.js) y para el color
+// de "Mi nota" (server/extras.ts) — reutilizada aquí para el degradado de una publicación de solo
+// texto en la cuadrícula del perfil, en vez de inventar colores nuevos.
+const TEXT_TILE_COLORS = ['#8F7BF6', '#4FBDBE', '#D9A64E', '#E2735B', '#C97BA3', '#5C8FC9', '#B98B6B', '#4F5DF0'];
 const mount = () => document.querySelector('.view') ?? document.getElementById('app');
 const plural = (n, one, many) => (n === 1 ? one : many);
 const loadStickerCatalog = () => getDecor().then((d) => d.stickers).catch(() => []);
@@ -1219,12 +1223,38 @@ function thumb(p) {
     p.imageCount > 1 ? outline('copy') : null,
   ].filter(Boolean);
   const badge = icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null;
-  if (p.kind === 'text') return h('a', { class: 'gitem txt', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` }, h('span', { class: 'gtxt' }, p.caption), badge);
   const media = isVideo
     ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
     : h('img', { src: p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
   if (isVideo) media.muted = true;
   return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, badge);
+}
+
+// 24-dic: primero se probó mezclar las publicaciones de solo texto dentro de la misma cuadrícula
+// cuadrada de fotos/vídeos (con un degradado y el texto centrado, para que no se vieran como una
+// caja gris suelta) — aviso directo de la persona: "eso no va a funcionar, no podemos combinar eso
+// con las publicaciones del perfil". No era solo cuestión de estilo: una cuadrícula de recortes
+// cuadrados (pensada para fotos reales) y una tarjeta de cita con párrafo entero son dos formatos
+// distintos, y mezclarlos en la misma rejilla rompe el ritmo visual sin importar cómo se pinte cada
+// una. Se separan del todo: la cuadrícula (`thumb`, arriba) vuelve a ser solo fotos/vídeos, y las
+// publicaciones de texto tienen su propia tira horizontal deslizable debajo (mismo patrón ya
+// probado de "Recuerdos" en Inicio — `.memories-row`/`.mem-card` — y de "Comunidades" — `.dcards`),
+// con el mismo degradado de color (ver TEXT_TILE_COLORS) y el texto centrado que sí funcionaba,
+// solo que ahora en su propio carril, nunca encajada a la fuerza en un cuadrado de foto.
+function textCard(p) {
+  const c1 = TEXT_TILE_COLORS[p.id % TEXT_TILE_COLORS.length];
+  const c2 = TEXT_TILE_COLORS[(p.id + 4) % TEXT_TILE_COLORS.length];
+  const icons = [
+    p.pinned ? icon('pin', 14) : null,
+    p.mine && p.audience !== 'everyone' ? icon('lock', 14) : null,
+  ].filter(Boolean);
+  return h(
+    'a',
+    { class: 'ptext-card', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
+    cover({ style: 'aurora', color: c1, color2: c2 }),
+    h('span', { class: 'ptext-txt' }, p.caption),
+    icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null,
+  );
 }
 
 export function postsSection(user, self) {
@@ -1235,9 +1265,12 @@ export function postsSection(user, self) {
   const box = h('div', { class: 'psec' });
   const tabsEl = h('div', { class: 'ptabs', role: 'tablist' });
   const grid = h('div', { class: 'pgrid' });
+  // 24-dic: tira aparte para las publicaciones de solo texto — ver nota larga junto a `textCard`
+  // sobre por qué ya no comparten la cuadrícula cuadrada con las fotos/vídeos.
+  const textRow = h('div', { class: 'ptext-row' });
   const moreBtn = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load(true) }, 'Ver más');
   const empty = h('div', { class: 'pempty', hidden: true });
-  box.append(self ? tabsEl : null, grid, empty, moreBtn);
+  box.append(self ? tabsEl : null, grid, textRow, empty, moreBtn);
 
   // Pestañas solo con icono, como Instagram (antes icono + texto) — el texto queda en aria-label
   // para quien usa lector de pantalla.
@@ -1250,7 +1283,11 @@ export function postsSection(user, self) {
       next = d.next ?? null;
       loaded = true;
     } catch (e) { toast(e.message, true); return; }
-    grid.replaceChildren(...items.map(thumb));
+    const media = items.filter((p) => p.kind !== 'text');
+    const texts = items.filter((p) => p.kind === 'text');
+    grid.replaceChildren(...media.map(thumb));
+    textRow.replaceChildren(...texts.map(textCard));
+    textRow.hidden = texts.length === 0;
     moreBtn.hidden = next == null;
     empty.hidden = items.length > 0;
     if (!items.length) {
