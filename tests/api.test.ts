@@ -591,6 +591,33 @@ describe("silenciar avisos y vaciar un chat (solo de mi lado)", () => {
 });
 
 // 26-dic: mensajes destacados. Cada persona destaca los suyos; solo texto normal; nada borrado ni oculto.
+// 26-dic: quién reaccionó a un mensaje, agrupado por emoji (la lista que se abre desde "Ver reacciones").
+describe("lista de reacciones de un mensaje", () => {
+  test("agrupa por emoji, marca las mías y no se ve fuera de la conversación", async () => {
+    const a = await register("rl.a");
+    const b = await register("rl.b");
+    const c = await register("rl.c");
+    const m = (await a.call("POST", "/api/chats/rl.b/messages", { body: "¿quedamos el sábado?" })).body.message;
+    await b.call("POST", `/api/chats/rl.a/messages/${m.id}/react`, { emoji: "❤️" });
+    await a.call("POST", `/api/chats/rl.b/messages/${m.id}/react`, { emoji: "😂" });
+    const fromA = await a.call("GET", `/api/chats/rl.b/messages/${m.id}/reactions`);
+    expect(fromA.status).toBe(200);
+    const byEmoji = Object.fromEntries(fromA.body.reactions.map((g: any) => [g.emoji, g.users.map((u: any) => u.username)]));
+    expect(byEmoji).toEqual({ "❤️": ["rl.b"], "😂": ["rl.a"] });
+    // quien mira ve "mine" en sus propias reacciones
+    const mine = fromA.body.reactions.find((g: any) => g.emoji === "😂").users[0];
+    expect(mine.mine).toBe(true);
+    const fromB = await b.call("GET", `/api/chats/rl.a/messages/${m.id}/reactions`);
+    const heartsB = fromB.body.reactions.find((g: any) => g.emoji === "❤️").users[0];
+    expect(heartsB.mine).toBe(true);
+    // una persona ajena a la conversación no ve nada
+    expect((await c.call("GET", `/api/chats/rl.b/messages/${m.id}/reactions`)).status).toBe(404);
+    // un mensaje borrado para todos ya no muestra reacciones
+    await a.call("DELETE", `/api/chats/rl.b/messages/${m.id}?scope=all`);
+    expect((await a.call("GET", `/api/chats/rl.b/messages/${m.id}/reactions`)).status).toBe(404);
+  });
+});
+
 describe("mensajes destacados", () => {
   test("destacar solo texto, verlo solo quien lo destaca, y quitarlo", async () => {
     const a = await register("star.a");

@@ -2361,6 +2361,25 @@ export function createApp(opts: AppOptions) {
     return json({ ok: true, scope: "all" });
   });
 
+  /** Quién reaccionó a un mensaje, agrupado por emoji (26-dic): para ver la lista al estilo WhatsApp/Instagram.
+   *  Solo se ve dentro de la conversación; un mensaje borrado no tiene reacciones que mostrar. */
+  route("GET", "/api/chats/:username/messages/:id/reactions", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    if (hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id)) throw new HttpError(403, "No puedes ver las reacciones de este chat");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT id FROM messages WHERE id = ? AND a = ? AND b = ? AND deleted_at IS NULL").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    const rows = db.query("SELECT r.emoji, r.user_id, u.username, u.name FROM message_reactions r JOIN users u ON u.id = r.user_id WHERE r.message_id = ? ORDER BY r.created_at, r.user_id").all(m.id) as Row[];
+    const groups = new Map<string, { emoji: string; users: { username: string; name: string; photo: string | null; mine: boolean }[] }>();
+    for (const r of rows) {
+      let g = groups.get(r.emoji as string);
+      if (!g) groups.set(r.emoji as string, (g = { emoji: r.emoji as string, users: [] }));
+      g.users.push({ username: r.username as string, name: r.name as string, photo: photoUrl(r.user_id as number, r.username as string), mine: r.user_id === me.id });
+    }
+    return json({ reactions: [...groups.values()] });
+  });
+
   /** Reaccionar a un mensaje (de cualquiera de los dos): el mismo emoji otra vez lo quita, otro lo cambia. */
   route("POST", "/api/chats/:username/messages/:id/react", true, async ({ req, me, params }) => {
     if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");

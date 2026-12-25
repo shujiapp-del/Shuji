@@ -723,6 +723,7 @@ export async function chatView(root, username) {
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
         isPlainText(m) && item('Reenviar', 'share', () => openForward(m)),
         isPlainText(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
+        (m.reactions ?? []).length > 0 && item('Ver reacciones', 'heart', () => openReactionList(m)),
         m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
         item('Eliminar', 'trash', () => openDelete(m), 'danger'),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
@@ -884,6 +885,34 @@ export async function chatView(root, username) {
     jumpTo(id);
   }
   // Silenciar los avisos de esta conversación (26-dic): solo deja de sonar el aviso; el chat sigue igual.
+  // Quién reaccionó a un mensaje y con qué emoji (26-dic). Filtro por emoji arriba y la lista de personas abajo.
+  async function openReactionList(m) {
+    const filters = h('div', { class: 'react-filters', role: 'tablist', 'aria-label': 'Filtrar por emoji' });
+    const list = h('div', { class: 'react-list' }, h('p', { class: 'hint' }, 'Cargando…'));
+    const closeSheet = openSheet(root, 'Reacciones', h('div', { class: 'stack' }, filters, list));
+    let groups;
+    try {
+      ({ reactions: groups } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/reactions`));
+    } catch (err) {
+      closeSheet();
+      toast(err.message, true);
+      return;
+    }
+    const everyone = groups.flatMap((g) => g.users.map((u) => ({ ...u, emoji: g.emoji })));
+    const show = (key) => {
+      const rows = key === 'all' ? everyone : everyone.filter((u) => u.emoji === key);
+      [...filters.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.key === key)));
+      list.replaceChildren(...rows.map((u) => h('div', { class: 'react-row' },
+        avatar(u, { size: 40 }),
+        h('div', { class: 'react-who' }, h('b', null, u.mine ? 'Tú' : u.name), h('span', null, `@${u.username}`)),
+        h('span', { class: 'react-emoji' }, reactionThumb(u.emoji, stickers) ?? u.emoji))));
+    };
+    const pill = (key, label, count) => h('button', { class: 'react-filter', type: 'button', role: 'tab', 'data-key': key, onClick: () => show(key) },
+      label, h('b', null, String(count)));
+    filters.replaceChildren(pill('all', 'Todas', everyone.length), ...groups.map((g) => pill(g.emoji, reactionThumb(g.emoji, stickers) ?? g.emoji, g.users.length)));
+    show('all');
+  }
+
   // Destacar o quitar de destacados un mensaje de texto (26-dic). Solo lo ve quien lo destaca.
   async function toggleStar(m) {
     const on = !starred.has(m.id);

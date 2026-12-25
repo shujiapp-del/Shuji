@@ -2946,6 +2946,21 @@ a.soc:hover span { color: var(--text); }
 .search-results { display: flex; flex-direction: column; max-height: 56vh; overflow-y: auto; }
 .search-row { display: grid; gap: 2px; width: 100%; padding: 12px 4px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
 .search-row:last-child { border-bottom: 0; }
+/* Lista de reacciones (26-dic): filtro por emoji y filas de personas, sin cajas. */
+.react-filters { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 8px; scrollbar-width: none; }
+.react-filters::-webkit-scrollbar { display: none; }
+.react-filter { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; cursor: pointer; }
+.react-filter b { font-weight: 600; color: inherit; }
+.react-filter[aria-selected="true"] { color: inherit; border-color: var(--accent-line); background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.react-filter[aria-selected="true"] b { color: var(--accent); }
+.react-list { display: flex; flex-direction: column; max-height: 50vh; overflow-y: auto; }
+.react-row { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid var(--line); }
+.react-row:last-child { border-bottom: 0; }
+.react-who { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.react-who b { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.react-who span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.react-emoji { flex: none; display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; font-size: 22px; }
+.react-emoji img, .react-emoji svg { width: 28px; height: 28px; }
 .search-row:hover, .search-row:focus-visible { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .search-row b { font-size: 13px; color: var(--muted); font-weight: 600; }
 .search-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
