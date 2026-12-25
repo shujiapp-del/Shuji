@@ -2695,6 +2695,25 @@ describe("historias en vídeo", () => {
     expect((await a.call("GET", "/api/stories")).body.mine).toHaveLength(0);
   });
 
+  test("miniatura de la historia con foto: solo la dueña, solo JPEG; ?thumb=1 la sirve y sin ella sale la foto", async () => {
+    const a = await register("hthumb.a");
+    const b = await register("hthumb.b");
+    const PNG1 = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+    const JPG = Uint8Array.from([0xff, 0xd8, 0xff, 0xd9]);
+    const s = await made(await fetch(base + "/api/stories", { method: "PUT", headers: { "Content-Type": "image/png", cookie: a.cookie() }, body: PNG1 }));
+    const get = (q = "") => fetch(base + `/api/stories/${s.id}/image${q}`, { headers: { cookie: a.cookie() } });
+    // sin miniatura, ?thumb=1 cae en la foto completa
+    expect((await get("?thumb=1")).headers.get("content-type")).toBe("image/png");
+    const put = (who: typeof a, body: Uint8Array) => fetch(base + `/api/stories/${s.id}/thumb`, { method: "PUT", headers: { "Content-Type": "image/jpeg", cookie: who.cookie() }, body });
+    expect((await put(b, JPG)).status).toBe(404);
+    expect((await put(a, PNG1)).status).toBe(400);
+    expect((await put(a, new Uint8Array(0))).status).toBe(411);
+    expect((await put(a, new Uint8Array(300 * 1024).fill(0xff))).status).toBe(413);
+    expect((await put(a, JPG)).status).toBe(200);
+    expect((await get("?thumb=1")).headers.get("content-type")).toBe("image/jpeg");
+    expect((await get()).headers.get("content-type")).toBe("image/png");
+  });
+
   test("vídeo válido: se guarda en disco y se sirve por rangos, con o sin capa encima", async () => {
     const a = await register("hvid.ok");
     const s = await made(await putVideo(a, MP4, "?audience=contacts&alt=" + encodeURIComponent("Hola desde la playa") + "&widgets=" + encodeURIComponent(JSON.stringify([{ t: "question", q: "¿Qué tal?", x: 0.5, y: 0.3 }])), PNG));

@@ -39,7 +39,7 @@ export async function archiveView(root) {
       if (picked) chosen.delete(s.id); else if (chosen.size < 30) chosen.add(s.id); else toast('Máximo 30 historias por destacada', true);
       paint();
     } },
-      s.image ? h('img', { src: s.image, alt: '', loading: 'lazy', decoding: 'async' }) : s.video ? videoThumb(s.video) : h('span', { class: `arc-bg sbg-${s.bg}` }, h('small', null, s.text)),
+      s.image ? h('img', { src: `${s.image}?thumb=1`, alt: '', loading: 'lazy', decoding: 'async' }) : s.video ? videoThumb(s.video) : h('span', { class: `arc-bg sbg-${s.bg}` }, h('small', null, s.text)),
       h('span', { class: 'arc-date' }, shortTime(s.at)),
       s.audience === 'close' && h('span', { class: 'arc-close' }, '★'),
       selecting && h('span', { class: 'arc-check' }, picked ? '✓' : ''));

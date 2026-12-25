@@ -61,6 +61,7 @@ function mediaSrc(n) {
   if (n.post && n.post.kind === 'image') return `${media.media}?thumb=1&v=${n.post.thumbV ?? 0}`;
   if (n.post && n.post.kind === 'video') return `${media.media}#t=0.1`;
   if (n.story && n.story.kind === 'video') return `${media.media}#t=0.1`;
+  if (n.story && n.story.kind === 'image') return `${media.media}?thumb=1`;
   return media.media;
 }
 

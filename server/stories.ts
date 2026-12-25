@@ -208,6 +208,10 @@ export function registerStories(c: StoriesContext) {
   const videoPath = (s: Row) => (s.video_file ? join(c.mediaDir, s.video_file as string) : "");
 
   /** Sin mirar si venció: para el archivo y las destacadas. */
+  // Miniatura (480 px) de la foto de una historia: la usan archivo, destacadas, notificaciones y compartidas.
+  const siCols = (db.query("PRAGMA table_info(story_images)").all() as Row[]).map((c) => c.name);
+  if (!siCols.includes("thumb")) db.exec("ALTER TABLE story_images ADD COLUMN thumb BLOB");
+  const THUMB_MAX = 256 * 1024;
   const storyAny = (id: number): Row | null => db.query("SELECT * FROM stories WHERE id = ?").get(id) as Row | null;
   const inHighlight = (id: number) => !!db.query("SELECT 1 FROM highlight_items WHERE story_id = ?").get(id);
   /** Para fotos y audios: activa, o vencida si es tuya o está en una destacada que puedes ver. */
@@ -409,6 +413,20 @@ export function registerStories(c: StoriesContext) {
     return json({ story: view(made, me) }, 201);
   });
 
+  // Miniatura de tu historia con foto: la sube el cliente justo después de publicarla.
+  route("PUT", "/api/stories/:id/thumb", true, async ({ req, params, me }) => {
+    const s = storyAny(Number(params[0]));
+    if (!s || s.user_id !== me.id) throw new HttpError(404, "No encontramos esa historia");
+    if (s.kind !== "image") throw new HttpError(400, "Solo las historias con foto tienen miniatura");
+    if (Number(req.headers.get("content-length") ?? 0) > THUMB_MAX) throw new HttpError(413, "La miniatura pesa demasiado");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) throw new HttpError(411, "Falta la miniatura");
+    if (bytes.length > THUMB_MAX) throw new HttpError(413, "La miniatura pesa demasiado");
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new HttpError(400, "La miniatura tiene que ser JPEG");
+    db.query("UPDATE story_images SET thumb = ? WHERE story_id = ?").run(bytes, s.id);
+    return json({ ok: true });
+  });
+
   /** Compartir una publicación en tu historia (al estilo TikTok/Instagram): la publicación debe existir
    *  y poder verla quien la comparte; la historia solo guarda su id, el contenido se muestra en vivo
    *  igual que una publicación compartida en un chat. */
@@ -514,11 +532,14 @@ export function registerStories(c: StoriesContext) {
   });
 
   // la foto de una historia de foto, o la capa transparente (texto, stickers…) de una historia en vídeo
-  route("GET", "/api/stories/:id/image", true, ({ params, me }) => {
+  route("GET", "/api/stories/:id/image", true, ({ params, me, url }) => {
     const s = mediaStory(Number(params[0]), me);
     if (!s || (s.kind !== "image" && s.kind !== "video")) throw new HttpError(404, "No encontramos esa historia");
-    const row = db.query("SELECT mime, data FROM story_images WHERE story_id = ?").get(s.id) as Row | null;
+    const row = db.query("SELECT mime, data, thumb FROM story_images WHERE story_id = ?").get(s.id) as Row | null;
     if (!row) throw new HttpError(404, "No encontramos esa historia");
+    if (url.searchParams.get("thumb") === "1" && row.thumb) {
+      return new Response(row.thumb as Uint8Array, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+    }
     return new Response(row.data as Uint8Array, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
   });
 
@@ -654,7 +675,7 @@ export function registerStories(c: StoriesContext) {
       const r = db.query("INSERT INTO stories (user_id, kind, text, bg, caption, alt, audience, created_at, expires_at, from_user_id, link_url, link_label, widgets, video_mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, s.kind, s.text, s.bg, s.caption, s.alt ?? "", audience, now, now + STORY_LIFE, s.user_id, s.link_url, s.link_label, s.widgets, s.video_mime ?? null);
       const nid = Number(r.lastInsertRowid);
       // la foto, o la capa de encima del vídeo
-      if (s.kind === "image" || s.kind === "video") db.query("INSERT INTO story_images (story_id, mime, data) SELECT ?, mime, data FROM story_images WHERE story_id = ?").run(nid, s.id);
+      if (s.kind === "image" || s.kind === "video") db.query("INSERT INTO story_images (story_id, mime, data, thumb) SELECT ?, mime, data, thumb FROM story_images WHERE story_id = ?").run(nid, s.id);
       db.query("INSERT INTO story_audio (story_id, mime, data) SELECT ?, mime, data FROM story_audio WHERE story_id = ?").run(nid, s.id);
       return nid;
     })();

@@ -7,6 +7,7 @@ import { openCropper } from './cropper.js';
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { avatar, h, icon, toast } from './dom.js';
+import { makeJpeg } from './resize.js';
 import {
   COLORS, TEXT_STYLES, EMOJIS, uid, lum, rrect, textLayout, drawText, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes,
 } from './overlay-editor.js';
@@ -670,6 +671,9 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
       }
       if (!blob) throw new Error('La imagen es demasiado pesada, prueba con otra foto');
       const { story } = await upload('PUT', `/api/stories?${storyQuery()}`, blob);
+      // miniatura para archivo, destacadas y notificaciones; si falla, la historia sigue viendo la foto completa
+      const thumb = await makeJpeg(blob, 480, 0.82);
+      if (thumb) await upload('PUT', `/api/stories/${story.id}/thumb`, thumb).catch(() => {});
       if (audio) { try { await upload('PUT', `/api/stories/${story.id}/audio`, audio.blob); } catch (e) { toast(`Historia publicada, pero el audio no se pudo subir: ${e.message}`, true); } }
       toast('Historia publicada · dura 24 horas');
       close();

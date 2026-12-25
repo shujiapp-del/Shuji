@@ -28,7 +28,7 @@ export function sharedStoryEl(body) {
     if (!s || s.expired) { el.classList.add('gone'); el.replaceChildren(h('span', { class: 'sc-body' }, h('b', null, 'Historia'), h('small', null, 'Ya no está disponible'))); return; }
     el.setAttribute('aria-label', `Historia de ${s.user.name}`);
     el.onclick = () => openViewer([{ user: s.user, stories: [s] }], 0);
-    if (s.kind === 'image') el.replaceChildren(h('span', { class: 'sc-thumb' }, h('img', { src: s.image, alt: '', loading: 'lazy' })), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.caption || 'Foto')));
+    if (s.kind === 'image') el.replaceChildren(h('span', { class: 'sc-thumb' }, h('img', { src: `${s.image}?thumb=1`, alt: '', loading: 'lazy' })), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.caption || 'Foto')));
     else if (s.kind === 'video') el.replaceChildren(h('span', { class: 'sc-thumb' }, videoThumb(s.video)), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.caption || 'Vídeo')));
     else if (s.kind === 'post') el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('repost', 20)), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, 'Publicación compartida')));
     else el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('font', 20)), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.text || 'Historia')));
@@ -452,7 +452,7 @@ export async function openHighlight(id, onClose) {
 /** Fila de círculos con las destacadas de una persona (en su perfil). */
 export function highlightsRow(user, self) {
   const el = h('div', { class: 'hl-row', hidden: true, 'aria-label': 'Historias destacadas' });
-  const thumb = (c) => c?.image ? h('img', { src: c.image, alt: '', decoding: 'async', loading: 'lazy' }) : c?.video ? videoThumb(c.video) : h('span', { class: `hl-bg sbg-${c?.bg ?? 'indigo'}` });
+  const thumb = (c) => c?.image ? h('img', { src: `${c.image}?thumb=1`, alt: '', decoding: 'async', loading: 'lazy' }) : c?.video ? videoThumb(c.video) : h('span', { class: `hl-bg sbg-${c?.bg ?? 'indigo'}` });
   const load = () => api('GET', `/api/users/${encodeURIComponent(user.username)}/highlights`).then(({ highlights }) => {
     el.replaceChildren(
       ...highlights.map((x) => h('button', { class: 'hl', type: 'button', 'aria-label': `Destacada ${x.title}`, onClick: () => openHighlight(x.id, load) }, h('span', { class: 'hl-ring' }, thumb(x.cover)), h('small', null, x.title))),
