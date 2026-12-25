@@ -561,7 +561,14 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   // texto primero, como en X: el texto va justo debajo de quien publica y la foto (si hay) debajo del
   // texto — igual en publicaciones de solo texto y con foto, sin repetir el nombre delante del texto.
-  const cap = h('p', { class: isText ? 'ftext' : 'fcap' }, richText(post.caption ?? '', post.mentions));
+  // Como en Instagram, el nombre va en negrita al inicio del texto (y el texto queda junto a él).
+  // Solo en publicaciones con foto o vídeo: en las de texto el nombre ya está en la cabecera.
+  const capText = richText(post.caption ?? '', post.mentions);
+  const cap = isText
+    ? h('p', { class: 'ftext' }, capText)
+    : (post.caption
+        ? h('p', { class: 'fcap' }, h('b', { class: 'fcap-user' }, post.user.username), ' ', capText)
+        : h('p', { class: 'fcap' }, capText));
   cap.hidden = !post.caption;
   cap.addEventListener('click', () => cap.classList.toggle('open'));
   const editedTag = h('span', { class: 'fedited' }, 'Editado');
