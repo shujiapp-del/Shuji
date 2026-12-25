@@ -3345,7 +3345,8 @@ a.soc:hover b { color: var(--accent-text); }
 /* 14-dic: sin ningún color de por medio, --surface/--line-soft/--bg quedaban casi iguales entre sí
    (sobre todo en claro) y la tarjeta se perdía contra la página, apagada. Un borde con más
    presencia y una sombra muy suave le dan peso propio sin usar color. */
-.profile-card { margin: 14px 16px 0; padding: 4px 16px 12px; background: var(--surface); border: 1px solid color-mix(in srgb, var(--line-soft) 55%, var(--text) 12%); border-radius: 18px; box-shadow: 0 1px 2px color-mix(in srgb, var(--text) 4%, transparent), 0 6px 20px color-mix(in srgb, var(--text) 3%, transparent); }
+/* Sin caja: los botones van sueltos bajo la cabecera, como el resto del perfil (sin tarjetas). */
+.profile-card { margin: 0; padding: 0 16px; background: none; border: 0; border-radius: 0; box-shadow: none; }
 .profile-card .purpose-block { padding: 0; margin-top: 12px; }
 .profile-card .prof-actions, .profile-card .actions { padding: 4px 0 0; }
 
