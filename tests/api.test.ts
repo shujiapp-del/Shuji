@@ -3783,6 +3783,8 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     const own = await a.call("POST", "/api/stories/share-post", { postId: p.id, audience: "contacts" });
     expect(own.status).toBe(201);
     expect(own.body.story).toMatchObject({ kind: "post", sharedPostId: p.id, audience: "contacts" });
+    // sin color propio, la historia de una publicación compartida usa un paisaje (antes salía el índigo plano)
+    expect(own.body.story.bg).toBe("noche");
     // quien no puede ver la publicación (no sigue, audiencia restringida) no puede compartirla en su historia
     const priv = await publish(a, "kind=image&audience=followers");
     expect((await b.call("POST", "/api/stories/share-post", { postId: priv.id })).status).toBe(404);

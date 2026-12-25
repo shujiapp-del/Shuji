@@ -439,7 +439,8 @@ export function registerStories(c: StoriesContext) {
     if (!Number.isFinite(postId) || !c.canSeePost(postId, me)) throw new HttpError(404, "Esa publicación ya no está disponible");
     const audience = audienceOf(b.audience);
     const now = Date.now();
-    const info = db.query("INSERT INTO stories (user_id, kind, audience, allow_replies, created_at, expires_at, shared_post_id) VALUES (?, 'post', ?, ?, ?, ?, ?)").run(me.id, audience, allowRepliesOf(b.allowReplies), now, now + STORY_LIFE, postId);
+    // fondo de paisaje fijo: la tarjeta de la publicación se lee bien sobre la noche (antes caía al índigo plano de la base de datos)
+    const info = db.query("INSERT INTO stories (user_id, kind, audience, allow_replies, created_at, expires_at, shared_post_id, bg) VALUES (?, 'post', ?, ?, ?, ?, ?, 'noche')").run(me.id, audience, allowRepliesOf(b.allowReplies), now, now + STORY_LIFE, postId);
     const made = storyById(Number(info.lastInsertRowid))!;
     return json({ story: view(made, me) }, 201);
   });
