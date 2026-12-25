@@ -78,22 +78,31 @@ export function drawText(ctx, it) {
   ctx.font = FONTS[it.style][0];
   const c = it.color;
   if (it.style === 'arc') {
-    ctx.fillStyle = c;
-    ctx.shadowColor = 'rgba(0,0,0,.4)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
     const cy = L.R - L.sag / 2;
-    let ang = -L.a / 2;
-    const widths = [...L.t].map((ch) => ctx.measureText(ch).width);
+    const chars = [...L.t];
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
     const total = widths.reduce((x, y) => x + y, 0) || 1;
-    [...L.t].forEach((ch, i) => {
+    const place = [];
+    let ang = -L.a / 2;
+    chars.forEach((ch, i) => {
       const part = (widths[i] / total) * L.a;
-      const th = ang + part / 2 - Math.PI / 2;
-      ctx.save();
-      ctx.translate(Math.cos(th) * L.R, cy + Math.sin(th) * L.R);
-      ctx.rotate(th + Math.PI / 2);
-      ctx.fillText(ch, 0, 0);
-      ctx.restore();
+      place.push({ ch, th: ang + part / 2 - Math.PI / 2 });
       ang += part;
     });
+    // Igual que el resto de estilos: primero el halo oscuro de todas las letras y después las letras,
+    // para que la sombra no quede pintada encima de las letras vecinas.
+    ctx.lineJoin = 'round'; ctx.lineWidth = L.size * 0.14; ctx.strokeStyle = 'rgba(0,0,0,.30)';
+    ctx.shadowColor = 'rgba(0,0,0,.42)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2;
+    for (const pass of ['halo', 'letras']) {
+      if (pass === 'letras') { ctx.shadowColor = 'transparent'; ctx.fillStyle = c; }
+      for (const { ch, th } of place) {
+        ctx.save();
+        ctx.translate(Math.cos(th) * L.R, cy + Math.sin(th) * L.R);
+        ctx.rotate(th + Math.PI / 2);
+        if (pass === 'halo') ctx.strokeText(ch, 0, 0); else ctx.fillText(ch, 0, 0);
+        ctx.restore();
+      }
+    }
     return;
   }
   const y0 = -((L.lines.length - 1) * L.lh) / 2;
@@ -124,10 +133,19 @@ export function drawText(ctx, it) {
     ctx.globalAlpha = 1;
     return;
   }
-  ctx.fillStyle = c;
-  ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 8; ctx.shadowOffsetY = 2;
+  // Halo oscuro fino detrás de las letras: el texto claro sigue leyéndose sobre cielos, sol y nieve
+  // claros (antes solo tenía una sombra suave, que se perdía en esos fondos). Se restaura el estado del canvas.
   const lines = it.style === 'bold' ? L.lines.map((l) => l.toUpperCase()) : L.lines;
+  ctx.save();
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = L.size * 0.14;
+  ctx.strokeStyle = 'rgba(0,0,0,.30)';
+  ctx.shadowColor = 'rgba(0,0,0,.42)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 2;
+  lines.forEach((l, i) => ctx.strokeText(l, 0, y0 + i * L.lh));
+  ctx.shadowColor = 'transparent';
+  ctx.fillStyle = c;
   lines.forEach((l, i) => ctx.fillText(l, 0, y0 + i * L.lh));
+  ctx.restore();
 }
 
 // ---------- elementos reutilizables: texto, emoji, imagen (sticker) ----------
