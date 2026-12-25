@@ -52,9 +52,9 @@
   color-scheme: dark;
 }
 :root[data-theme="light"] {
-  --bg: #FEFDFF;
-  --surface: #F4F3F8;
-  --surface-2: #EAE8F2;
+  --bg: #FFFFFF;
+  --surface: #F2F2F7;
+  --surface-2: #EFEFF4;
   --line: #E0DDEA;
   --line-soft: #EDEAF3;
   --text: #17151E;
@@ -3231,7 +3231,8 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 :root {
   --shadow-brand: 0 1px 2px color-mix(in srgb, var(--accent-deep) 10%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--accent-deep) 38%, transparent);
 }
-:root[data-theme="light"] { --feed-bg: #EFECF6; }
+/* Modo claro: fondo blanco puro (#FFFFFF), como pide la constitución de diseño del proyecto. */
+:root[data-theme="light"] { --feed-bg: #FFFFFF; }
 
 /* acción principal de estas pantallas: relleno plano en morado profundo, sin degradado ni halo */
 .auth-card .btn.primary, .prof-actions .btn.primary { background: var(--accent-deep); color: var(--bg); box-shadow: none; border-radius: 14px; }
