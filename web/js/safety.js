@@ -12,14 +12,17 @@ export const REASONS = [
   ['otro', 'Otro motivo'],
 ];
 
-/** Panel inferior para denunciar a una persona, a uno de sus mensajes, o a una publicación/comentario
- *  concretos (21-dic: antes reportar una publicación o un comentario era un solo clic sin motivo ni
- *  detalle — pedido directo de la persona, "tienen que haber pruebas y cosas"; ahora pasa por el
- *  mismo panel completo que denunciar a alguien). `content`, si se pasa, es { kind: 'post'|'comment',
- *  id } o { kind: 'group-message', groupId, id } (23-dic: un mensaje de un canal de grupo, que no
- *  vive en la tabla `messages` del chat 1 a 1): cuando está, se manda a `/api/posts/:id/report`,
- *  `/api/comments/:id/report` o `/api/groups/:groupId/messages/:id/report` en vez de al endpoint
- *  genérico de cuenta/mensaje. Devuelve una función que lo cierra. */
+/** Panel inferior para denunciar a una persona, a uno de sus mensajes, o a una publicación/comentario/
+ *  historia concretos (21-dic: antes reportar una publicación o un comentario era un solo clic sin
+ *  motivo ni detalle — pedido directo de la persona, "tienen que haber pruebas y cosas"; ahora pasa
+ *  por el mismo panel completo que denunciar a alguien). `content`, si se pasa, es { kind:
+ *  'post'|'comment', id } o { kind: 'group-message', groupId, id } (23-dic: un mensaje de un canal de
+ *  grupo, que no vive en la tabla `messages` del chat 1 a 1) o { kind: 'story', id } (25-dic: antes
+ *  "Denunciar historia" caía siempre en el genérico de cuenta, sin guardar ni rastro de qué historia
+ *  era ni de su foto, así que quien administra no tenía nada que revisar una vez que la historia
+ *  venciera a las 24 horas): cuando está, se manda a `/api/posts/:id/report`,
+ *  `/api/comments/:id/report`, `/api/groups/:groupId/messages/:id/report` o `/api/stories/:id/report`
+ *  en vez de al endpoint genérico de cuenta/mensaje. Devuelve una función que lo cierra. */
 export function openReport(root, user, message = null, onDone = () => {}, content = null) {
   const previous = document.activeElement;
   let reason = null;
@@ -32,6 +35,7 @@ export function openReport(root, user, message = null, onDone = () => {}, conten
       if (content?.kind === 'post') await api('POST', `/api/posts/${content.id}/report`, { reason, detail: detail.value });
       else if (content?.kind === 'comment') await api('POST', `/api/comments/${content.id}/report`, { reason, detail: detail.value });
       else if (content?.kind === 'group-message') await api('POST', `/api/groups/${content.groupId}/messages/${content.id}/report`, { reason, detail: detail.value });
+      else if (content?.kind === 'story') await api('POST', `/api/stories/${content.id}/report`, { reason, detail: detail.value });
       else await api('POST', '/api/reports', { username: user.username, reason, detail: detail.value, messageId: message?.id });
       toast('Gracias. Revisaremos tu denuncia.');
       close();

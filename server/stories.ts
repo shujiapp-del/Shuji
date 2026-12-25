@@ -54,6 +54,7 @@ export interface StoriesContext {
   canSeePost: (postId: number, me: Row) => boolean;
   imageInfo: (b: Uint8Array) => { mime: string; w: number; h: number } | null;
   makeLimiter: (max: number, windowMs: number) => (key: string) => boolean;
+  reportReasons: string[];
   fetchImpl?: typeof fetch;
   /** Carpeta de vídeos en disco (la misma de las publicaciones); los de historias se guardan como "story-<id>.<ext>". */
   mediaDir: string;
@@ -605,6 +606,35 @@ export function registerStories(c: StoriesContext) {
     const row = db.query("SELECT mime, data FROM story_audio WHERE story_id = ?").get(s.id) as Row | null;
     if (!row) throw new HttpError(404, "Sin audio");
     return new Response(row.data as Uint8Array, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+  });
+
+  // 25-dic: antes el botón "Denunciar historia" del visor mandaba una denuncia de cuenta genérica
+  // (sin story, sin foto, sin texto — campo `content` nulo en el cliente), así que quien administra
+  // no veía NADA de lo que de verdad se denunció — ni siquiera el pie de foto, y menos una vez que la
+  // historia venciera a las 24 horas, como ya le pasaba a una publicación antes de este mismo arreglo.
+  // Misma solución que ya existe para publicaciones de foto: se guarda una copia de la imagen (si la
+  // hay) y el texto/pie en el momento de denunciar, así sobrevive aunque la historia desaparezca.
+  const reportLimit = c.makeLimiter(10, 3_600_000);
+  route("POST", "/api/stories/:id/report", true, async ({ req, params, me }) => {
+    if (!reportLimit(String(me.id))) throw new HttpError(429, "Has enviado muchas denuncias seguidas, espera un poco");
+    const s = storyById(Number(params[0]));
+    if (!s || !canSee(s, me)) throw new HttpError(404, "No encontramos esa historia");
+    if (s.user_id === me.id) throw new HttpError(400, "Es tu propia historia");
+    const b = await body(req);
+    if (!c.reportReasons.includes(b.reason)) throw new HttpError(400, "Elige un motivo");
+    let evidenceMime: string | null = null;
+    let evidenceImage: Uint8Array | null = null;
+    if (s.kind === "image" || s.kind === "video") {
+      const img = db.query("SELECT mime, data FROM story_images WHERE story_id = ?").get(s.id) as Row | null;
+      if (img) { evidenceMime = img.mime as string; evidenceImage = img.data as Uint8Array; }
+    }
+    const messageBody = s.kind === "text" ? (s.text as string) : (s.caption as string) || null;
+    db
+      .query(
+        "INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at, target_kind, content_id, evidence_mime, evidence_image) VALUES (?, ?, ?, ?, ?, ?, 'story', ?, ?, ?)",
+      )
+      .run(me.id, s.user_id, messageBody, b.reason, text(b.detail, 300), Date.now(), s.id, evidenceMime, evidenceImage);
+    return json({ ok: true }, 201);
   });
 
   /** Republicar: solo una historia donde te mencionaron (como "Añadir a tu historia" de Instagram). Queda con el crédito de quien la hizo. */

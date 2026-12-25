@@ -28,7 +28,7 @@ function reasonText(r) {
   return REASON_LABELS[r.reason] ?? r.reason;
 }
 
-const TARGET_KIND_LABELS = { account: 'La cuenta', message: 'Un mensaje', post: 'Una publicación', comment: 'Un comentario', group: 'El grupo' };
+const TARGET_KIND_LABELS = { account: 'La cuenta', message: 'Un mensaje', post: 'Una publicación', comment: 'Un comentario', group: 'El grupo', story: 'Una historia' };
 
 // 21-dic, ampliación pedida directamente ("tienen que haber pruebas y cosas... se tiene que ver a
 // fondo y resolver a fondo"): cada tarjeta ahora muestra la prueba real (la foto guardada en el
@@ -94,7 +94,7 @@ function reportCard(r, onResolved, root) {
       h('button', { class: 'btn line', type: 'button', onClick: () => act('dismissed') }, icon('close', 16), 'Descartar'),
       h('button', { class: 'btn primary', type: 'button', onClick: () => act('resolved') }, icon('check', 16), 'Resolver'),
     ),
-    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group' || r.targetKind === 'message') && r.contentExists &&
+    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group' || r.targetKind === 'message' || r.targetKind === 'story') && r.contentExists &&
       h('button', { class: 'btn line danger', type: 'button', onClick: removeContent, style: { 'margin-top': '8px' } }, icon('trash', 16), r.targetKind === 'group' ? 'Eliminar el grupo' : 'Eliminar contenido'),
     r.kind === 'user' && r.target !== '(cuenta borrada)' &&
       h('button', { class: `btn line${r.targetSuspended ? '' : ' danger'}`, type: 'button', onClick: suspend, style: { 'margin-top': '8px' } }, icon('shield', 16), r.targetSuspended ? 'Reactivar cuenta' : 'Suspender cuenta'),

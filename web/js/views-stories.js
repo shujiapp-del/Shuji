@@ -183,7 +183,10 @@ export function openViewer(groups, startGroup, onClose) {
       h('div', { class: 'who' }, h('b', null, isMine() ? 'Tu historia' : u.name), h('small', null, shortTime(s.at), s.repostOf && h('span', { class: 'repostbadge' }, `↻ de @${s.repostOf}`), s.audience === 'close' && h('span', { class: 'closebadge' }, '★ Mejores amigos'))),
       (s.audio || s.music || s.kind === 'video') && h('button', { class: 'icon-btn snd', type: 'button', 'aria-label': muted ? 'Activar el sonido' : 'Silenciar', onClick: () => setMuted(!muted) }, icon(muted ? 'mute' : 'volume', 20)),
       !s.expired && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Enviar en un chat', onClick: () => { paused = true; openShareStory(layer, s.id); const iv = setInterval(() => { if (!layer.querySelector('.sheet-wrap')) { paused = false; clearInterval(iv); } }, 300); } }, icon('share', 20)),
-      !isMine() && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Denunciar historia', onClick: () => { paused = true; openReport(layer, owner(), null); const iv = setInterval(() => { if (!layer.querySelector('.sheet-wrap')) { paused = false; clearInterval(iv); } }, 300); } }, icon('flag', 20)),
+      // 25-dic: antes se pasaba `content: null`, cayendo en la denuncia genérica de cuenta —
+      // sin guardar qué historia era ni, si tenía foto, una copia de esa foto como prueba. Ahora
+      // va a `/api/stories/:id/report` igual que una publicación, con copia de la foto incluida.
+      !isMine() && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Denunciar historia', onClick: () => { paused = true; openReport(layer, owner(), null, () => {}, { kind: 'story', id: s.id }); const iv = setInterval(() => { if (!layer.querySelector('.sheet-wrap')) { paused = false; clearInterval(iv); } }, 300); } }, icon('flag', 20)),
       isMine() && (s.kind === 'image' || s.kind === 'video') && h('a', { class: 'icon-btn', href: s.kind === 'video' ? s.video : s.image, download: s.kind === 'video' ? 'historia.mp4' : 'historia.jpg', 'aria-label': 'Guardar en tu dispositivo' }, icon('download', 20)),
       isMine() && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar historia', onClick: async () => {
         paused = true;

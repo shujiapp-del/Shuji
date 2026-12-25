@@ -1803,6 +1803,12 @@ export function createApp(opts: AppOptions) {
             // enlace, solo si sigue existiendo (para decidir si borrarlo tiene sentido).
             contentExists = !!db.query("SELECT 1 FROM messages WHERE id = ?").get(contentId);
           }
+        } else if (targetKind === "story" && contentId != null) {
+          // Igual que un mensaje del chat 1 a 1: una historia es privada y no tiene una ruta a la
+          // que quien administra pueda entrar — por eso esta denuncia guarda una copia de la foto y
+          // el texto en el momento (ver /api/stories/:id/report), para que sirvan de prueba aunque la
+          // historia ya haya vencido (24 horas) o se haya borrado. Solo hace falta saber si sigue viva.
+          contentExists = !!db.query("SELECT 1 FROM stories WHERE id = ? AND expires_at > ?").get(contentId, Date.now());
         }
         return {
           kind: "user" as const,
@@ -1876,7 +1882,7 @@ export function createApp(opts: AppOptions) {
         else if (r.target_kind === "message" && r.content_id != null) {
           if (r.content_group_id != null) db.query("DELETE FROM group_messages WHERE id = ? AND group_id = ?").run(r.content_id, r.content_group_id);
           else db.query("DELETE FROM messages WHERE id = ?").run(r.content_id);
-        }
+        } else if (r.target_kind === "story" && r.content_id != null) db.query("DELETE FROM stories WHERE id = ?").run(r.content_id);
       }
       db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
     } else if (kind === "group") {
@@ -2681,7 +2687,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- historias de 24 h (server/stories.ts) ----------
   {
-    const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir });
+    const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir, reportReasons: REPORT_REASONS });
     canSeeStoryToShare = storiesApi.canSeeStory;
     storyForReply = storiesApi.storyForReply;
   }
