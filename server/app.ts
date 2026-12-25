@@ -322,6 +322,12 @@ export function openDb(path: string): Database {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY (message_id, user_id)
     );
+    -- Silenciar una conversación (26-dic): solo quita el aviso push de esa persona para quien la silencia.
+    CREATE TABLE IF NOT EXISTS chat_mutes (
+      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      other_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (owner_id, other_id)
+    );
     -- Mensajes programados (22-dic): se guardan aparte de "messages" hasta que les toca enviarse de
     -- verdad — solo quien los programó los ve mientras están pendientes (la otra persona no se entera
     -- de nada hasta que de verdad llega la hora). Un barrido periódico (ver scheduledMessagesSweep) los
@@ -2166,11 +2172,13 @@ export function createApp(opts: AppOptions) {
     // "pendingFromThem": la otra persona me escribió y espero mi decisión (aceptar/rechazar) antes de
     // poder responder normal. "pendingFromMe": yo le escribí sin seguirla y espero que ella decida.
     const request = req?.status === "pending" ? { pendingFromThem: req.requester_id !== me.id, pendingFromMe: req.requester_id === me.id } : null;
-    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), request });
+    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), request });
   });
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
    *  a una historia (que no pasa por checkSticker, porque no es un sticker/compartido, es texto libre). */
+  /** ¿Silenció `owner` esta conversación con `other`? (26-dic) */
+  const isMuted = (owner: number, other: number) => !!db.query("SELECT 1 FROM chat_mutes WHERE owner_id = ? AND other_id = ?").get(owner, other);
   function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null) {
     const [a, bb] = pair(me.id, other.id);
     // solo se puede citar un mensaje de esta misma conversación (nunca de otra, aunque se adivine el id)
@@ -2185,7 +2193,7 @@ export function createApp(opts: AppOptions) {
     // Si no tiene la app abierta en ningún aparato en este instante, además del evento en vivo
     // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
     // donde no haría falta es si ya se iba a enterar al momento de todas formas.
-    if (!deliveredAt) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
+    if (!deliveredAt && !isMuted(other.id, me.id)) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
     const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo);
     const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
@@ -2632,6 +2640,27 @@ export function createApp(opts: AppOptions) {
     if (call.status === "ended") throw new HttpError(404, "Esa llamada ya terminó");
     const b = await body(req);
     push(otherOfCall(call, me), { t: "callsignal", callId: call.id, from: me.id, data: b.data });
+    return json({ ok: true });
+  });
+
+  /** Silenciar o volver a activar los avisos de una conversación (26-dic). Solo afecta al aviso push
+   *  de quien silencia: los mensajes siguen llegando al chat, y la otra persona no se entera. */
+  route("PUT", "/api/chats/:username/mute", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const on = (await body(req)).on === true;
+    if (on) db.query("INSERT OR IGNORE INTO chat_mutes (owner_id, other_id) VALUES (?, ?)").run(me.id, other.id);
+    else db.query("DELETE FROM chat_mutes WHERE owner_id = ? AND other_id = ?").run(me.id, other.id);
+    return json({ muted: on });
+  });
+
+  /** Vaciar la conversación solo para mí (26-dic): cada mensaje se oculta de mi lado, igual que borrar
+   *  "para mí", pero en bloque. La otra persona conserva todos sus mensajes. */
+  route("POST", "/api/chats/:username/clear", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    db.query("INSERT OR IGNORE INTO message_hides (message_id, user_id) SELECT id, ? FROM messages WHERE a = ? AND b = ?").run(me.id, a, bb);
     return json({ ok: true });
   });
 

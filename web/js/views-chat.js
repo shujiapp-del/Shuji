@@ -6,7 +6,7 @@ import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
-import { openSheet, sendToGroupChannel } from './sheet.js';
+import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
@@ -119,6 +119,7 @@ export async function chatView(root, username) {
   let pet = null;
   let greeted = false;
   let blocked = false;
+  let muted = false; // avisos de esta conversación silenciados (26-dic)
   let closePanel = null;
   let typingTimer = null;
   let lastTypingSent = 0;
@@ -140,6 +141,7 @@ export async function chatView(root, username) {
   more = data.more;
   link = data.link;
   blocked = !!data.blocked;
+  muted = !!data.muted;
   // Solicitud de mensaje (24-dic, pedido directo): si `other` tiene activado "requests" o
   // "follows_only" en su Privacidad y no la seguía/seguías cuando escribió (o le escribiste), la
   // conversación queda pendiente de aceptar antes de tratarse como un chat normal.
@@ -331,6 +333,8 @@ export async function chatView(root, username) {
         item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
         item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
         !blocked && item('Mensajes programados', 'clock', openScheduledList),
+        item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
+        item('Vaciar chat', 'trash', clearChat),
         !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
         item('Denunciar', 'flag', () => openReport(root, other)),
         item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock),
@@ -843,6 +847,31 @@ export async function chatView(root, username) {
     );
   }
 
+  // Silenciar los avisos de esta conversación (26-dic): solo deja de sonar el aviso; el chat sigue igual.
+  async function toggleMute() {
+    try {
+      const r = await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on: !muted });
+      muted = !!r.muted;
+      toast(muted ? 'Avisos silenciados' : 'Avisos activados');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  // Vaciar el chat solo de mi lado (26-dic): los mensajes se ocultan para mí; la otra persona conserva los suyos.
+  function clearChat() {
+    confirmSheet(root, {
+      title: '¿Vaciar el chat?',
+      text: 'Los mensajes desaparecen solo de tu lado. La otra persona conserva los suyos.',
+      action: 'Vaciar chat',
+      onYes: async () => {
+        await api('POST', `/api/chats/${encodeURIComponent(other.username)}/clear`);
+        messages = [];
+        paint();
+        refreshChats().catch(() => {});
+        toast('Chat vaciado');
+      },
+    });
+  }
   async function challengeToGame() {
     try {
       await api('POST', `/api/chats/${encodeURIComponent(other.username)}/games`);

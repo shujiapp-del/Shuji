@@ -569,6 +569,27 @@ describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
   });
 });
 
+// 26-dic: silenciar avisos y vaciar un chat, solo de mi lado.
+describe("silenciar avisos y vaciar un chat (solo de mi lado)", () => {
+  test("silenciar se guarda por persona y se ve al abrir el chat; vaciar oculta solo para mí", async () => {
+    const a = await register("chatopt.a");
+    const b = await register("chatopt.b");
+    const first = (await a.call("POST", "/api/chats/chatopt.b/messages", { body: "uno" })).body.message;
+    await a.call("POST", "/api/chats/chatopt.b/messages", { body: "dos" });
+    // silenciar: b silencia a; a no se entera (su estado no cambia)
+    expect((await b.call("PUT", "/api/chats/chatopt.a/mute", { on: true })).body).toEqual({ muted: true });
+    expect((await b.call("GET", "/api/chats/chatopt.a/messages")).body.muted).toBe(true);
+    expect((await a.call("GET", "/api/chats/chatopt.b/messages")).body.muted).toBe(false);
+    expect((await b.call("PUT", "/api/chats/chatopt.a/mute", { on: false })).body).toEqual({ muted: false });
+    expect((await b.call("GET", "/api/chats/chatopt.a/messages")).body.muted).toBe(false);
+    // vaciar: b no ve nada; a conserva sus mensajes
+    expect((await b.call("POST", "/api/chats/chatopt.a/clear")).status).toBe(200);
+    expect((await b.call("GET", "/api/chats/chatopt.a/messages")).body.messages).toEqual([]);
+    const inA = (await a.call("GET", "/api/chats/chatopt.b/messages")).body.messages;
+    expect(inA.find((x: any) => x.id === first.id)).toMatchObject({ body: "uno" });
+  });
+});
+
 // 26-dic: canal de solo anuncios. Si está encendido, solo quien puede gestionar mensajes escribe ahí.
 describe("canal de solo anuncios", () => {
   test("quien no gestiona mensajes no puede escribir; al quitar el bloqueo vuelve a poder", async () => {
