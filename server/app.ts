@@ -1419,6 +1419,28 @@ export function createApp(opts: AppOptions) {
     return json({ ok: true }, 200, { "Set-Cookie": "session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" });
   });
 
+  // Descargar una copia de lo propio (perfil, publicaciones, destacadas y conexiones). Solo datos de
+  // la propia cuenta: sin contraseña, sin mensajes privados de otras personas ni datos de terceros.
+  route("GET", "/api/me/export", true, ({ me }) => {
+    const posts = (db.query("SELECT id, kind, caption, location, created_at FROM posts WHERE user_id = ? ORDER BY created_at DESC").all(me.id) as Row[])
+      .map((p) => ({ id: p.id, kind: p.kind, caption: p.caption, location: p.location ?? "", createdAt: new Date(p.created_at as number).toISOString() }));
+    const highlights = (db.query("SELECT id, title, created_at FROM highlights WHERE user_id = ? ORDER BY id DESC").all(me.id) as Row[])
+      .map((h) => ({ id: h.id, title: h.title, createdAt: new Date(h.created_at as number).toISOString() }));
+    const following = (db.query("SELECT u.username FROM follows f JOIN users u ON u.id = f.followed_id WHERE f.follower_id = ? ORDER BY u.username").all(me.id) as Row[]).map((r) => r.username);
+    const followers = (db.query("SELECT u.username FROM follows f JOIN users u ON u.id = f.follower_id WHERE f.followed_id = ? ORDER BY u.username").all(me.id) as Row[]).map((r) => r.username);
+    const exported = {
+      exportedAt: new Date().toISOString(),
+      profile: { username: me.username, name: me.name, bio: me.bio ?? "", createdAt: new Date(me.created_at as number).toISOString() },
+      posts,
+      highlights,
+      following,
+      followers,
+    };
+    return new Response(JSON.stringify(exported, null, 2), {
+      headers: { "Content-Type": "application/json; charset=utf-8", "Content-Disposition": `attachment; filename="shuji-mis-datos-${me.username}.json"`, "Cache-Control": "private, no-store" },
+    });
+  });
+
   route("PUT", "/api/me/avatar", true, async ({ req, me }) => {
     if (!photoLimit(String(me.id))) throw new HttpError(429, "Has cambiado la foto muchas veces, espera un poco");
     if (Number(req.headers.get("content-length") ?? 0) > AVATAR_MAX_BYTES) throw new HttpError(413, "La foto pesa demasiado (máximo 512 KB)");

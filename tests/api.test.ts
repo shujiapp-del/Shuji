@@ -5897,3 +5897,30 @@ describe("notificaciones push", () => {
     }
   });
 });
+
+describe("descargar mis datos", () => {
+  test("devuelve lo propio, sin contraseña ni datos de otras personas", async () => {
+    const ana = await register("ana_export", "Ana");
+    const bruno = await register("bruno_export", "Bruno");
+    expect((await ana.call("PUT", "/api/posts?kind=text&caption=hola-mundo")).status).toBe(201);
+    expect((await ana.call("POST", "/api/follow/bruno_export", { on: true })).status).toBe(200);
+
+    const r = await ana.call("GET", "/api/me/export");
+    expect(r.status).toBe(200);
+    expect(r.body.profile.username).toBe("ana_export");
+    expect(r.body.posts.some((p: any) => p.caption === "hola-mundo")).toBe(true);
+    expect(r.body.following).toContain("bruno_export");
+    expect(JSON.stringify(r.body)).not.toContain("pass");
+    expect(JSON.stringify(r.body)).not.toContain("contraseña-segura");
+
+    const b = await bruno.call("GET", "/api/me/export");
+    expect(b.body.followers).toContain("ana_export");
+    expect(b.body.posts.length).toBe(0);
+  });
+
+  test("sin sesión no se puede descargar", async () => {
+    const anon = client();
+    const r = await anon.call("GET", "/api/me/export");
+    expect(r.status).toBe(401);
+  });
+});
