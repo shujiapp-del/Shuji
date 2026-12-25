@@ -229,7 +229,8 @@ def glitter(rng, c, cx, hy, n, spread):
 
 
 def spruces(rng, c, base, n, hmin, hmax, top, bot, haze, haze_amt, width=0.22):
-    """Abetos: siluetas con pisos escalonados, sobre la línea base."""
+    """Abetos: cuatro pisos triangulares que se solapan. Su unión deja las ramas escalonadas por dentro,
+    sin salientes sueltos, sobre la línea base."""
     m = np.zeros((H, W), np.uint8)
     tiers = 4
     for _ in range(n):
@@ -237,18 +238,12 @@ def spruces(rng, c, base, n, hmin, hmax, top, bot, haze, haze_amt, width=0.22):
         hh = (hmin + rng.random() * (hmax - hmin)) * H
         yb = (base + rng.normal(0, 0.005)) * H
         w = hh * width * (0.75 + 0.5 * rng.random())
-        steps = []  # (punta derecha, base derecha, base izquierda, punta izquierda) por piso, de arriba abajo
-        for k in range(1, tiers + 1):
-            f = k / tiers
-            y_tip = yb - hh * (1 - 0.80 * f)
-            w_tip = w * (0.30 + 0.70 * f) * (0.9 + 0.2 * rng.random())
-            y_low = yb if k == tiers else y_tip + (yb - y_tip) * 0.22
-            w_low = w_tip * 0.78
-            steps.append(((x + w_tip, y_tip), (x + w_low, y_low), (x - w_low, y_low), (x - w_tip, y_tip)))
-        right = [p for s in steps for p in (s[0], s[1])]               # de arriba abajo
-        left = [p for s in reversed(steps) for p in (s[2], s[3])]      # de abajo arriba
-        poly = np.array([(x, yb - hh)] + right + left, np.float32)
-        cv2.fillPoly(m, [np.round(poly * 16).astype(np.int32)], 255, lineType=cv2.LINE_AA, shift=4)
+        for k in range(tiers):                                       # de arriba abajo, cada piso es un triángulo
+            apex = yb - hh * (1 - k / tiers)
+            bottom = yb if k == tiers - 1 else min(yb, apex + 0.5 * hh)
+            half = w * (0.42 + 0.58 * (k + 1) / tiers) * (0.92 + 0.16 * rng.random())
+            tri = np.array([(x, apex), (x + half, bottom), (x - half, bottom)], np.float32)
+            cv2.fillPoly(m, [np.round(tri * 16).astype(np.int32)], 255, lineType=cv2.LINE_AA, shift=4)
     col = apply_haze(color_field(top, bot, (base - hmax) * H), haze, haze_amt)
     return blend(c, col, m)
 
@@ -288,12 +283,11 @@ def scene_noche(rng):
     c = stars(rng, c, 2400, 0.80)
     c = moon(c, 0.74, 0.20, 0.03)
     c = layer(c, ridge(rng, 4, 4, 0.5, 1.9), 0.70, 0.19, "#2C3D72", "#18244B",
-              haze="#34477F", haze_amt=0.30, light=0.45, sun_x=0.74, snow=0.30, snow_col="#D2DEF2", rng=rng)
+              haze="#34477F", haze_amt=0.30, light=0.45, sun_x=0.74, rng=rng)
     c = layer(c, ridge(rng, 4, 5, 0.5, 1.8), 0.79, 0.10, "#172550", "#0D1734",
               haze="#1F2F5D", haze_amt=0.20, light=0.35, sun_x=0.74)
     hy = int(0.83 * H)
     c = lake(rng, c, hy, 0.80, 9, "#0E1A3E", "#050A1A")
-    c = glitter(rng, c, 0.74, hy, 260, 0.02)
     c = layer(c, ridge(rng, 3, 3, 0.5, 2.0), 0.90, 0.06, "#070B1A", "#050815", light=0.20, sun_x=0.74)
     return c
 
@@ -308,7 +302,7 @@ def scene_bosque(rng):
               haze="#CCDACD", haze_amt=0.35, light=0.50, sun_x=0.18)
     c = spruces(rng, c, 0.72, 110, 0.05, 0.10, "#3F6251", "#2F4F41", "#C5D6C8", 0.25, width=0.22)
     c = mist(c, 0.74, 0.05, "#E9F0E4", 0.40)
-    c = spruces(rng, c, 0.93, 26, 0.16, 0.30, "#1F3B2E", "#132A20", "#3A5A4B", 0.05, width=0.20)
+    c = spruces(rng, c, 0.965, 26, 0.16, 0.30, "#1F3B2E", "#132A20", "#3A5A4B", 0.05, width=0.20)
     c = layer(c, ridge(rng, 3, 3, 0.5, smooth=True), 0.96, 0.03, "#10251B", "#0A1812", light=0.30, sun_x=0.18)
     return c
 

@@ -1,4 +1,4 @@
-// Editor de historias: foto, vídeo o fondo de color, filtros gratis (solo fotos), texto con estilos, stickers (emojis y
+// Editor de historias: foto, vídeo o fondo de paisaje, filtros gratis (solo fotos), texto con estilos, stickers (emojis y
 // propios), @menciones, tarjeta de canción y audio original. Con foto o color todo se compone en un solo lienzo (lo que
 // ves es lo que se publica). Con vídeo, el vídeo se sube tal cual y lo que pongas encima (texto, stickers, dibujo,
 // menciones, hora, canción) se publica como una capa transparente aparte que el visor pone encima del vídeo.
@@ -189,7 +189,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
         h('button', { class: 'estart-btn', type: 'button', onClick: () => vidCamInput.click() }, icon('video', 22), h('small', null, 'Grabar')),
         h('button', { class: 'estart-btn', type: 'button', onClick: () => camInput.click() }, icon('image', 22), h('small', null, 'Foto')),
         h('button', { class: 'estart-btn', type: 'button', onClick: () => fileInput.click() }, icon('grid', 22), h('small', null, 'Galería'))),
-      h('p', { class: 'estart-note' }, 'O cierra esto y elige un fondo de color para una historia de solo texto, desde "Editar"')));
+      h('p', { class: 'estart-note' }, 'O cierra esto y elige un paisaje de fondo para una historia de solo texto, desde "Editar"')));
   const trash = h('div', { class: 'etrash', 'aria-hidden': 'true' }, icon('trash', 22));
   // el vídeo de fondo va debajo del lienzo, que con vídeo queda transparente y solo pinta lo de encima
   const bgVideo = h('video', { class: 'evideo', loop: true, playsinline: true, preload: 'auto', hidden: true, 'aria-hidden': 'true' });

@@ -290,3 +290,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .arc-bg.sbg-amanecer, .arc-bg.sbg-noche, .arc-bg.sbg-bosque, .arc-bg.sbg-costa, .arc-bg.sbg-dunas, .arc-bg.sbg-nieve {
   background: linear-gradient(rgba(0,0,0,.24), rgba(0,0,0,.24)), var(--miniatura) center / cover no-repeat, #0A0A0F;
 }
+
+/* Hojas en escritorio: columna de 600 px centrada, no a todo el ancho. Con 560 px de contenido, las siete
+   herramientas del editor caben en una sola fila. En móvil no cambia nada (la hoja ya ocupa todo el ancho). */
+.sheet { width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; }
