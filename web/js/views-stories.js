@@ -5,7 +5,7 @@ import { openReport } from './safety.js';
 import { avatar, groupIcon, h, icon, shortTime, toast } from './dom.js';
 import { sharedPostEl } from './views-feed.js';
 import { openSheet, sendToGroupChannel } from './views-groups.js';
-import { openExternal } from './views-links.js';
+import { openExternal } from './external-link.js';
 
 const SECONDS = { text: 6, image: 7, post: 8, video: 7 }; // el vídeo dura lo que dure (esto es solo si no carga)
 /** Una historia en vídeo nunca se reproduce más de esto, aunque el archivo sea más largo (lo comprueba la app al subirlo). */

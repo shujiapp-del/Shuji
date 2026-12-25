@@ -422,7 +422,6 @@ export function openDb(path: string): Database {
   if (!petCols.includes("held")) db.exec("ALTER TABLE pair_pets ADD COLUMN held TEXT NOT NULL DEFAULT 'none'");
   if (!cols.includes("ghost")) db.exec("ALTER TABLE users ADD COLUMN ghost INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("profile_visibility")) db.exec("ALTER TABLE users ADD COLUMN profile_visibility TEXT NOT NULL DEFAULT 'everyone'");
-  if (!cols.includes("links")) db.exec("ALTER TABLE users ADD COLUMN links TEXT NOT NULL DEFAULT '[]'");
   if (!cols.includes("terms_accepted_at")) db.exec("ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("vitrina_pins")) db.exec("ALTER TABLE users ADD COLUMN vitrina_pins TEXT NOT NULL DEFAULT '[]'");
   if (!cols.includes("is_admin")) db.exec("ALTER TABLE users ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0");
@@ -739,30 +738,8 @@ export function createApp(opts: AppOptions) {
     return { id, image: ver ? `/api/frame-image/${u.username}?v=${ver}` : null };
   }
 
-  // ---------- conexiones del perfil (enlaces a otras apps, como en Discord) ----------
-  const LINK_SITES: [RegExp, string][] = [
-    [/(^|\.)instagram\.com$/, "Instagram"], [/(^|\.)tiktok\.com$/, "TikTok"],
-    [/(^|\.)(youtube\.com|youtu\.be)$/, "YouTube"], [/(^|\.)(x\.com|twitter\.com)$/, "X"],
-    [/(^|\.)twitch\.tv$/, "Twitch"], [/(^|\.)spotify\.com$/, "Spotify"],
-    [/(^|\.)(discord\.gg|discord\.com)$/, "Discord"], [/(^|\.)github\.com$/, "GitHub"],
-    [/(^|\.)(steampowered\.com|steamcommunity\.com)$/, "Steam"], [/(^|\.)(t\.me|telegram\.me)$/, "Telegram"],
-    [/(^|\.)facebook\.com$/, "Facebook"], [/(^|\.)reddit\.com$/, "Reddit"],
-    [/(^|\.)pinterest\.com$/, "Pinterest"], [/(^|\.)(wa\.me|whatsapp\.com)$/, "WhatsApp"],
-    [/(^|\.)soundcloud\.com$/, "SoundCloud"], [/(^|\.)roblox\.com$/, "Roblox"],
-  ];
-  const MAX_LINKS = 8;
-  const linksOf = (u: Row): Row[] => {
-    try {
-      const a = JSON.parse((u.links as string) ?? "[]");
-      return Array.isArray(a) ? a : [];
-    } catch {
-      return [];
-    }
-  };
-
   /** Datos propios del propósito de cuenta, ya filtrados por lo que ese propósito realmente define
-   *  (si cambió de propósito, los campos viejos no se arrastran) y con el enlace principal solo si
-   *  sigue entre sus conexiones (si lo quitó, el botón cae de vuelta a mostrar la tarjeta de info). */
+   *  (si cambió de propósito, los campos viejos no se arrastran). */
   function purposeDataOf(u: Row): Row {
     const p = byPurpose(u.purpose);
     if (!p) return {};
@@ -779,24 +756,7 @@ export function createApp(opts: AppOptions) {
     } else {
       for (const f of p.fields) if (typeof raw[f.key] === "string" && raw[f.key]) out[f.key] = raw[f.key];
     }
-    if (typeof raw.linkUrl === "string" && linksOf(u).some((l) => l.url === raw.linkUrl)) out.linkUrl = raw.linkUrl;
     return out;
-  }
-  function parseLink(raw: Row): Row {
-    const urlText = typeof raw?.url === "string" ? raw.url.trim() : "";
-    let u: URL;
-    try {
-      u = new URL(/^[a-z]+:\/\//i.test(urlText) ? urlText : "https://" + urlText);
-    } catch {
-      throw new HttpError(400, "Revisa el enlace: no parece una dirección válida");
-    }
-    if (u.protocol !== "https:" && u.protocol !== "http:") throw new HttpError(400, "Solo se pueden enlazar direcciones web (https)");
-    if (u.username || u.password) throw new HttpError(400, "El enlace no puede llevar usuario ni contraseña");
-    if (!u.hostname.includes(".")) throw new HttpError(400, "Revisa el enlace: no parece una dirección válida");
-    if (u.toString().length > 300) throw new HttpError(400, "Ese enlace es demasiado largo");
-    const site = LINK_SITES.find(([re]) => re.test(u.hostname))?.[1] ?? null;
-    const label = text(raw?.label, 24) || site || u.hostname.replace(/^www\./, "");
-    return { label, url: u.toString(), site: site ?? "web" };
   }
 
   /** Check azul: por ahora solo lo da la administración a mano a personas reconocidas. Más adelante, cuando la
@@ -841,7 +801,6 @@ export function createApp(opts: AppOptions) {
       photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
       ...(full ? profileDecor(u, db) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
       limited: !full,
-      links: full ? linksOf(u) : [],
       presenceHidden: !showPresence,
       online: showPresence && online(u.id),
       lastSeen: showPresence && !online(u.id) ? u.last_seen : null,
@@ -1262,16 +1221,6 @@ export function createApp(opts: AppOptions) {
     return json({ user: me ? selfUser(me) : null });
   });
 
-  /** Conexiones del perfil: cada persona decide qué enlaza, sin lista fija. */
-  route("PUT", "/api/me/links", true, async ({ req, me }) => {
-    const b = await body(req);
-    if (!Array.isArray(b.links)) throw new HttpError(400, "Enlaces no válidos");
-    if (b.links.length > MAX_LINKS) throw new HttpError(400, `Puedes enlazar hasta ${MAX_LINKS} sitios`);
-    const out = (b.links as Row[]).map(parseLink);
-    db.query("UPDATE users SET links = ? WHERE id = ?").run(JSON.stringify(out), me.id);
-    return json({ links: out });
-  });
-
   route("PATCH", "/api/me", true, async ({ req, me }) => {
     const b = await body(req);
     const name = b.name === undefined ? me.name : text(b.name, 40);
@@ -1373,10 +1322,6 @@ export function createApp(opts: AppOptions) {
           const v = text(raw[f.key], f.max);
           if (v) out[f.key] = v;
         }
-      }
-      if (raw.linkUrl !== undefined && raw.linkUrl !== null && raw.linkUrl !== "") {
-        if (!linksOf(me).some((l) => l.url === raw.linkUrl)) throw new HttpError(400, "Ese enlace no está entre tus conexiones");
-        out.linkUrl = raw.linkUrl;
       }
       purposeData = JSON.stringify(out);
     }

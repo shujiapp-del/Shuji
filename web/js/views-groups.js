@@ -8,7 +8,7 @@ import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
-import { openExternal } from './views-links.js';
+import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openOverlayEditor } from './overlay-editor.js';

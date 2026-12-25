@@ -16,7 +16,6 @@ import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { archiveRow } from './views-archive.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
 import { highlightsRow } from './views-stories.js';
-import { linksChips, linksRow, openExternal } from './views-links.js';
 
 // Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
 // persona), y luego un dúo vivo (violeta) de entrada que seguía sin convencer ("los colores la
@@ -117,8 +116,8 @@ function purposeCard(root, user, purposes) {
       ? filled.map((f) => h('div', { class: 'row', style: { cursor: 'default' } }, h('div', { class: 'body' }, h('div', { class: 'name' }, f.label), h('div', { class: 'sub' }, f.value))))
       : h('p', { class: 'hint' }, 'Esta persona todavía no completó los datos.'),
   ));
-  const btn = h('button', { class: 'btn primary block purpose-cta', type: 'button', onClick: () => (data.linkUrl ? openExternal(root, { url: data.linkUrl, label: p.label }) : openInfo()) },
-    h('span', { 'aria-hidden': 'true' }, p.emoji), data.linkUrl ? p.ctaWithLink : p.ctaInfo);
+  const btn = h('button', { class: 'btn primary block purpose-cta', type: 'button', onClick: () => openInfo() },
+    h('span', { 'aria-hidden': 'true' }, p.emoji), p.ctaInfo);
   return h('div', { class: 'purpose-block' }, strip, btn);
 }
 
@@ -379,7 +378,6 @@ export async function profileView(root, username) {
     self && anonRow(),
     // Conexiones: otras apps y sitios en tu perfil. Se quitó sin querer en el rediseño del 17-dic
     // (y dejaba el selector de "Propósito" sin enlaces que elegir); vuelve a Ajustes.
-    self && linksRow(root, () => {}),
     self && navRow('theme', 'Tema', 'Oscuro, claro y color de acento', '#/perfil/tema'),
     self && navRow('lock', 'Privacidad', 'En línea, última vez, lectura y quién ve tu perfil', '#/perfil/privacidad'),
     self && store.me.isAdmin && navRow('shield', 'Administración', 'Ver y resolver denuncias', '#/perfil/admin'),
@@ -395,9 +393,7 @@ export async function profileView(root, username) {
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
-  // Conexiones del perfil (enlaces a otras apps y sitios): se ven bajo la cabecera, como antes del rediseño.
-  const conns = linksChips(user, root);
-  root.append(head, card, conns.el, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
+  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {
@@ -861,15 +857,6 @@ export function editView(root) {
     );
     const p = (catalog.purposes ?? []).find((x) => x.id === draft.purpose);
     if (!p) { purposeFields.replaceChildren(); return; }
-    const myLinks = store.me.links ?? [];
-    const linkField = myLinks.length
-      ? h('label', { class: 'field' }, h('span', null, 'Enlace principal (lo abre el botón)'),
-          h('div', { class: 'sel-wrap' },
-            h('select', { class: 'input', onChange: (e) => { draft.purposeData = { ...draft.purposeData, linkUrl: e.target.value || undefined }; } },
-              h('option', { value: '', selected: !draft.purposeData.linkUrl }, 'Ninguno — el botón muestra una tarjeta con tus datos'),
-              ...myLinks.map((l) => h('option', { value: l.url, selected: draft.purposeData.linkUrl === l.url }, l.label))),
-            icon('down', 18)))
-      : h('p', { class: 'hint' }, 'Si enlazas una de tus "Conexiones" (más abajo), puedes elegirla aquí para que el botón de tu perfil abra justo eso.');
     if (p.custom) {
       // Propósito "Otro": sin campos fijos, la persona escribe sus propias etiquetas y valores (hasta 4).
       const items = Array.isArray(draft.purposeData.items) ? draft.purposeData.items.map((it) => ({ key: it.key ?? '', value: it.value ?? '' })) : [];
@@ -881,7 +868,6 @@ export function editView(root) {
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar este dato', onClick: () => { items.splice(i, 1); paintPurpose(); } }, icon('close', 16)),
         )),
         items.length < 4 ? h('button', { class: 'chip', type: 'button', onClick: () => { items.push({ key: '', value: '' }); paintPurpose(); } }, '+ Añadir dato') : null,
-        linkField,
         h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Escribe tus propias etiquetas (ej. "Horario", "Idiomas") y sus valores — hasta 4 datos.'),
       );
       return;
@@ -889,7 +875,6 @@ export function editView(root) {
     purposeFields.replaceChildren(
       ...p.fields.map((f) => h('label', { class: 'field' }, h('span', null, f.label),
         h('input', { class: 'input', maxlength: String(f.max), placeholder: f.placeholder, value: draft.purposeData[f.key] ?? '', onInput: (e) => { draft.purposeData = { ...draft.purposeData, [f.key]: e.target.value }; } }))),
-      linkField,
     );
   }
   paintPurpose();

@@ -384,7 +384,6 @@ export interface Purpose {
   label: string;
   emoji: string;
   /** Texto del botón protagonista cuando hay un enlace principal elegido. */
-  ctaWithLink: string;
   /** Texto del botón cuando no hay enlace (abre la tarjeta con los datos). */
   ctaInfo: string;
   fields: PurposeField[];
@@ -395,7 +394,7 @@ export interface Purpose {
 export const PURPOSES: Purpose[] = [
   {
     id: "business", label: "Negocios / profesional", emoji: "💼",
-    ctaWithLink: "Ver catálogo / contactar", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "category", label: "Rubro", placeholder: "Panadería, abogada, diseño...", max: 40 },
       { key: "hours", label: "Horario de atención", placeholder: "Lun-Sáb 9:00-18:00", max: 60 },
@@ -404,7 +403,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "music", label: "Música / creador", emoji: "🎵",
-    ctaWithLink: "Escuchar ahora", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "genre", label: "Género / qué haces", placeholder: "Reggaetón, covers, podcast...", max: 40 },
       { key: "release", label: "Último lanzamiento", placeholder: "Nombre de tu última canción o video", max: 60 },
@@ -412,7 +411,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "gaming", label: "Gaming / streaming", emoji: "🎮",
-    ctaWithLink: "Ver en vivo / seguir", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "game", label: "Juego principal", placeholder: "Valorant, Free Fire, variado...", max: 40 },
       { key: "schedule", label: "Horario de stream", placeholder: "Mar y jue, 8pm", max: 60 },
@@ -420,7 +419,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "sports", label: "Deportes / club", emoji: "⚽",
-    ctaWithLink: "Unirme / contactar", ctaInfo: "Ver horario",
+    ctaInfo: "Ver horario",
     fields: [
       { key: "sport", label: "Deporte", placeholder: "Fútbol, básquet, running...", max: 40 },
       { key: "schedule", label: "Horario de entreno", placeholder: "Mié y vie, 6pm", max: 60 },
@@ -431,7 +430,7 @@ export const PURPOSES: Purpose[] = [
   // "cualquier persona, no solo para los 4 propósitos de hoy" (negocios/música/gaming/deportes).
   {
     id: "studies", label: "Estudios / educación", emoji: "📚",
-    ctaWithLink: "Ver más", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "subject", label: "Qué estudias o enseñas", placeholder: "Medicina, inglés, repostería...", max: 40 },
       { key: "institution", label: "Institución", placeholder: "Universidad, academia, autodidacta...", max: 60 },
@@ -439,7 +438,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "art", label: "Arte / creatividad", emoji: "🎨",
-    ctaWithLink: "Ver portafolio", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "discipline", label: "Disciplina", placeholder: "Pintura, fotografía, escritura...", max: 40 },
       { key: "latest", label: "Último trabajo", placeholder: "Nombre de tu última obra o proyecto", max: 60 },
@@ -447,7 +446,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "wellness", label: "Salud / bienestar", emoji: "🧘",
-    ctaWithLink: "Agendar / contactar", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "specialty", label: "Especialidad", placeholder: "Nutrición, yoga, psicología...", max: 40 },
       { key: "hours", label: "Horario de atención", placeholder: "Lun-Vie 9:00-17:00", max: 60 },
@@ -455,7 +454,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "ngo", label: "ONG / causa social", emoji: "🤝",
-    ctaWithLink: "Sumarme / donar", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "cause", label: "Causa", placeholder: "Medioambiente, educación, animales...", max: 40 },
       { key: "howtohelp", label: "Cómo ayudar", placeholder: "Voluntariado, donaciones, difusión...", max: 60 },
@@ -463,7 +462,7 @@ export const PURPOSES: Purpose[] = [
   },
   {
     id: "events", label: "Eventos", emoji: "🎉",
-    ctaWithLink: "Ver entradas / inscribirme", ctaInfo: "Ver información",
+    ctaInfo: "Ver información",
     fields: [
       { key: "eventname", label: "Próximo evento", placeholder: "Nombre del evento", max: 60 },
       { key: "when", label: "Cuándo y dónde", placeholder: "Sáb 14, Centro Cultural", max: 80 },
@@ -477,7 +476,7 @@ export const CUSTOM_KEY_MAX = 30;
 export const CUSTOM_VALUE_MAX = 80;
 export const CUSTOM_PURPOSE: Purpose = {
   id: "custom", label: "Otro (tú decides)", emoji: "✨",
-  ctaWithLink: "Ver más", ctaInfo: "Ver información",
+  ctaInfo: "Ver información",
   fields: [], custom: true,
 };
 export const PURPOSE_IDS = [...PURPOSES.map((p) => p.id), CUSTOM_PURPOSE.id];

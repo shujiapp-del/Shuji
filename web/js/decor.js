@@ -5,7 +5,7 @@ import { h, icon } from './dom.js';
 import { getDecor, store } from './core.js';
 import { toast } from './dom.js';
 import { buddy } from './buddies.js';
-import { openExternal } from './views-links.js';
+import { openExternal } from './external-link.js';
 
 const mount = () => document.getElementById('app') ?? document.body;
 

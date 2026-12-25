@@ -1737,24 +1737,6 @@ describe("estilo del perfil: efectos, stickers y notas", () => {
     expect(changed.body.user.purposeData).toEqual({});
   });
 
-  test("propósito de cuenta: el enlace principal tiene que ser una de tus conexiones, y si la quitas, el botón vuelve a la tarjeta de info", async () => {
-    const a = await register("purp.link");
-    await a.call("PATCH", "/api/me", { purpose: "music" });
-    expect((await a.call("PATCH", "/api/me", { purposeData: { linkUrl: "https://spotify.com/x" } })).status).toBe(400);
-    const { links } = (await a.call("PUT", "/api/me/links", { links: [{ url: "spotify.com/artista" }] })).body;
-    const ok = await a.call("PATCH", "/api/me", { purposeData: { genre: "Pop", linkUrl: links[0].url } });
-    expect(ok.body.user.purposeData.linkUrl).toBe(links[0].url);
-    const b = await register("purp.viewer");
-    const seen = (await b.call("GET", `/api/users/purp.link`)).body.user;
-    expect(seen.purposeData.linkUrl).toBe(links[0].url);
-    expect(seen.purposeData.genre).toBe("Pop");
-    // si quita la conexión, el enlace guardado deja de verse (cae a la tarjeta de info)
-    await a.call("PUT", "/api/me/links", { links: [] });
-    const seen2 = (await b.call("GET", `/api/users/purp.link`)).body.user;
-    expect(seen2.purposeData.linkUrl).toBeUndefined();
-    expect(seen2.purposeData.genre).toBe("Pop");
-  });
-
   test("propósito 'Otro': campos libres de etiqueta/valor, hasta 4, recortados y sin pares vacíos", async () => {
     const a = await register("purp.custom");
     await a.call("PATCH", "/api/me", { purpose: "custom" });
@@ -4090,45 +4072,6 @@ describe("roles de grupo", () => {
     await a.call("POST", `/api/groups/${g.id}/messages`, { body: "de vuelta al dorado" });
     msgs = (await a.call("GET", `/api/groups/${g.id}/messages`)).body.messages;
     expect(msgs.find((x: any) => x.body === "de vuelta al dorado").sender.roleColor).toBe("#FFD166");
-  });
-});
-
-describe("conexiones del perfil", () => {
-  test("se enlazan sitios, se reconocen y se normalizan", async () => {
-    const a = await register("lnk.a");
-    const b = await register("lnk.b");
-    const r = await a.call("PUT", "/api/me/links", { links: [
-      { url: "instagram.com/lucia" },
-      { url: "https://www.youtube.com/@lucia", label: "Mi canal" },
-      { url: "ejemplo.com/web" },
-    ] });
-    expect(r.status).toBe(200);
-    expect(r.body.links).toEqual([
-      { label: "Instagram", url: "https://instagram.com/lucia", site: "Instagram" },
-      { label: "Mi canal", url: "https://www.youtube.com/@lucia", site: "YouTube" },
-      { label: "ejemplo.com", url: "https://ejemplo.com/web", site: "web" },
-    ]);
-    const seen = (await b.call("GET", "/api/users/lnk.a")).body.user;
-    expect(seen.links).toHaveLength(3);
-    // vaciar
-    expect((await a.call("PUT", "/api/me/links", { links: [] })).body.links).toEqual([]);
-  });
-
-  test("se rechazan enlaces peligrosos o de más", async () => {
-    const a = await register("lnk.c");
-    expect((await a.call("PUT", "/api/me/links", { links: [{ url: "javascript:alert(1)" }] })).status).toBe(400);
-    expect((await a.call("PUT", "/api/me/links", { links: [{ url: "localhost" }] })).status).toBe(400);
-    expect((await a.call("PUT", "/api/me/links", { links: [{ url: "https://usuario:clave@mal.com" }] })).status).toBe(400);
-    expect((await a.call("PUT", "/api/me/links", { links: Array.from({ length: 9 }, () => ({ url: "ejemplo.com" })) })).status).toBe(400);
-    expect((await a.call("PUT", "/api/me/links", { links: "no" })).status).toBe(400);
-  });
-
-  test("con el perfil privado, quien no tiene chat contigo no ve las conexiones", async () => {
-    const a = await register("lnk.d");
-    const b = await register("lnk.e");
-    await a.call("PUT", "/api/me/links", { links: [{ url: "instagram.com/priv" }] });
-    await a.call("PATCH", "/api/me", { privacy: { profile: "contacts" } });
-    expect((await b.call("GET", "/api/users/lnk.d")).body.user.links).toEqual([]);
   });
 });
 

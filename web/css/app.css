@@ -2403,32 +2403,11 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .role-demo { font-weight: 700; font-size: 15px; }
 
 /* ---------- conexiones del perfil ---------- */
-.conns { display: flex; align-items: center; gap: 12px; padding: 0 16px 8px; }
-.conns[hidden] { display: none; }
-.conns-h { font-size: 13px; font-weight: 700; margin: 0; color: var(--text); }
-/* Cuadrícula de "cuadritos" (como las Connections de Discord): un casillero propio y chico por
- * cada app enlazada. La primera versión los hizo demasiado grandes y con el color a toda pantalla
- * del cuadrito — se ve mejor con el color solo en el ícono (más discreto, sin competir con la
- * portada) y cuadritos más chicos y apretados, como insignias, no como tarjetas. */
-.conns-grid { display: flex; gap: 10px; overflow-x: auto; scrollbar-width: none; min-width: 0; }
-.conns-grid::-webkit-scrollbar { display: none; }
-.conn-tile { position: relative; flex: none; width: 36px; height: 36px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.conn-tile .conn-ic { width: 36px; height: 36px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--c); font-weight: 700; font-size: 14px; }
-.conn-tile:active .conn-ic { opacity: .75; }
-.conn-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 50%; }
-.conn-tile .conn-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
 /* Molde hexagonal compartido: insignia con aro y brillo, mismo lenguaje visual en Conexiones,
    Logros del perfil y (más adelante) roles/insignias de grupo. Tamaño y color por variable. */
 .hexbadge { position: relative; width: var(--s, 40px); height: var(--s, 40px); flex: none; display: flex; align-items: center; justify-content: center;
   clip-path: polygon(50% 2%, 95% 25%, 95% 75%, 50% 98%, 5% 75%, 5% 25%); background: var(--c); color: var(--t); font-weight: 700; }
 .hexbadge::after { content: ''; position: absolute; inset: 0; clip-path: inherit; background: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,0) 45%); pointer-events: none; }
-.conn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 14px; border-radius: 18px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--text); font-size: 13.5px; font-weight: 600; max-width: 100%; }
-.conn i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); flex: none; }
-.conn svg { color: var(--muted); flex: none; }
-button.conn:hover { background: var(--surface-2); }
-.conn-list { display: flex; flex-direction: column; }
-.conn-list .conn { flex: none; max-width: 46%; }
-.conn-list .conn span, .conn { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub.ellip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* ---------- logo de la pantalla de entrada ---------- */
