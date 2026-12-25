@@ -334,6 +334,7 @@ export async function chatView(root, username) {
         item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
         !blocked && item('Mensajes programados', 'clock', openScheduledList),
         item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
+        item('Buscar en el chat', 'search', openSearch),
         item('Vaciar chat', 'trash', clearChat),
         !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
         item('Denunciar', 'flag', () => openReport(root, other)),
@@ -847,6 +848,37 @@ export async function chatView(root, username) {
     );
   }
 
+  // Buscar en el chat (26-dic): solo texto normal. Al tocar un resultado, se carga lo necesario y se va a él.
+  function openSearch() {
+    let timer = null;
+    const input = h('input', { class: 'input', type: 'search', placeholder: 'Buscar en esta conversación', 'aria-label': 'Buscar en esta conversación', autocomplete: 'off', enterkeyhint: 'search' });
+    const results = h('div', { class: 'search-results' }, h('p', { class: 'hint' }, 'Escribe al menos 2 letras.'));
+    const closeSheet = openSheet(root, 'Buscar en el chat', h('div', { class: 'stack' }, input, results));
+    const run = async () => {
+      const q = input.value.trim();
+      if (q.length < 2) { results.replaceChildren(h('p', { class: 'hint' }, 'Escribe al menos 2 letras.')); return; }
+      try {
+        const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/search?q=${encodeURIComponent(q)}`);
+        if (input.value.trim() !== q) return; // llegó tarde: ya hay otra búsqueda en marcha
+        if (!d.messages.length) { results.replaceChildren(h('p', { class: 'hint' }, 'No hay mensajes con eso.')); return; }
+        results.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); revealMessage(m.id); } },
+          h('b', null, m.mine ? 'Tú' : other.name),
+          h('span', null, m.body),
+          h('time', { datetime: new Date(m.at).toISOString() }, `${dayLabel(m.at)} · ${hour(m.at)}`))));
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
+    setTimeout(() => input.focus(), 50);
+  }
+  // Lleva la vista a un mensaje; si es más antiguo que lo cargado, pide páginas anteriores (como mucho 20).
+  async function revealMessage(id) {
+    for (let i = 0; i < 20 && !list.querySelector(`.msg[data-id="${id}"]`) && more; i += 1) {
+      await loadOlder();
+    }
+    jumpTo(id);
+  }
   // Silenciar los avisos de esta conversación (26-dic): solo deja de sonar el aviso; el chat sigue igual.
   async function toggleMute() {
     try {

@@ -590,6 +590,31 @@ describe("silenciar avisos y vaciar un chat (solo de mi lado)", () => {
   });
 });
 
+// 26-dic: buscar dentro de un chat. Solo texto normal; nunca lo borrado ni lo oculto para mí.
+describe("buscar en el chat", () => {
+  test("encuentra texto, ignora lo borrado y lo oculto para mí, y no busca tokens de stickers", async () => {
+    const a = await register("srch.a");
+    const b = await register("srch.b");
+    await a.call("POST", "/api/chats/srch.b/messages", { body: "Nos vemos en el Mundo 100%" });
+    const borrado = (await a.call("POST", "/api/chats/srch.b/messages", { body: "mundo secreto" })).body.message;
+    const oculto = (await a.call("POST", "/api/chats/srch.b/messages", { body: "mundo oculto" })).body.message;
+    await a.call("POST", "/api/chats/srch.b/messages", { body: ":stk:wave:" });
+    await a.call("DELETE", `/api/chats/srch.b/messages/${borrado.id}?scope=all`);
+    await b.call("DELETE", `/api/chats/srch.a/messages/${oculto.id}?scope=me`);
+    // quien busca siempre busca en el chat con la otra persona (a → srch.b, b → srch.a)
+    const q = async (who: any, text: string) => (await who.call("GET", `/api/chats/${who === a ? "srch.b" : "srch.a"}/search?q=${encodeURIComponent(text)}`)).body.messages;
+    // la búsqueda de b no encuentra lo que ocultó para sí
+    const enB = await q(b, "mundo");
+    expect(enB.map((m: any) => m.body)).toEqual(["Nos vemos en el Mundo 100%"]);
+    // y no hay tokens ni borrados en ninguna de las dos (más reciente primero)
+    expect((await q(a, "mundo")).map((m: any) => m.body)).toEqual(["mundo oculto", "Nos vemos en el Mundo 100%"]);
+    expect((await q(a, "stk")).length).toBe(0);
+    // el símbolo % se busca literal, no como comodín
+    expect((await q(a, "100%")).map((m: any) => m.body)).toEqual(["Nos vemos en el Mundo 100%"]);
+    expect((await q(a, "z")).length).toBe(0);
+  });
+});
+
 // 26-dic: canal de solo anuncios. Si está encendido, solo quien puede gestionar mensajes escribe ahí.
 describe("canal de solo anuncios", () => {
   test("quien no gestiona mensajes no puede escribir; al quitar el bloqueo vuelve a poder", async () => {

@@ -2643,6 +2643,21 @@ export function createApp(opts: AppOptions) {
     return json({ ok: true });
   });
 
+  /** Buscar dentro de una conversación (26-dic). Solo busca texto normal: nunca mensajes borrados,
+   *  ocultos para mí, ni stickers, notas de voz o contenido compartido (sus tokens no son texto). */
+  route("GET", "/api/chats/:username/search", true, ({ url, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
+    if (q.length < 2) return json({ messages: [] });
+    const [a, b] = pair(me.id, other.id);
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = db
+      .query("SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND body NOT LIKE ':%' AND LOWER(body) LIKE LOWER(?) ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40")
+      .all(a, b, like, me.id) as Row[];
+    return json({ messages: rows.map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
+  });
+
   /** Silenciar o volver a activar los avisos de una conversación (26-dic). Solo afecta al aviso push
    *  de quien silencia: los mensajes siguen llegando al chat, y la otra persona no se entera. */
   route("PUT", "/api/chats/:username/mute", true, async ({ req, me, params }) => {

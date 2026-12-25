@@ -2940,6 +2940,12 @@ a.soc:hover span { color: var(--text); }
 /* Canal de solo anuncios (26-dic): aviso en lugar del cuadro de escribir, mismo lenguaje de línea fina */
 .chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
 .chan-locked[hidden] { display: none; }
+/* Buscar en el chat (26-dic): filas de resultado en el mismo lenguaje de línea fina de las demás hojas */
+.search-results { display: grid; gap: 8px; max-height: 56vh; overflow-y: auto; }
+.search-row { display: grid; gap: 4px; width: 100%; padding: 12px 14px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.search-row b { font-size: 13px; color: var(--muted); font-weight: 600; }
+.search-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.search-row time { font-size: 11px; color: var(--muted); }
 .msg.sticker time, .msg.voice-msg time { float: none; margin: 0; }
 .msg.sticker time { display: block; text-align: right; }
 /* Entre grupos de mensajes (cuando cambia quién escribe, o el último de una racha propia) el hueco
