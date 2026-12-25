@@ -826,7 +826,9 @@ export function registerStories(c: StoriesContext) {
   route("GET", "/api/stories/archive", true, ({ me }) => {
     sweep();
     const rows = db.query("SELECT * FROM stories WHERE user_id = ? ORDER BY id DESC LIMIT 200").all(me.id) as Row[];
-    return json({ on: archiveOn(me.id), days: ARCHIVE_DAYS, stories: rows.map((r) => view(r, me)) });
+    // 25-dic: cada historia con foto dice si ya tiene miniatura; el archivo sube la que falte (historias antiguas).
+    const withThumb = db.query("SELECT 1 FROM story_images WHERE story_id = ? AND thumb IS NOT NULL");
+    return json({ on: archiveOn(me.id), days: ARCHIVE_DAYS, stories: rows.map((r) => ({ ...view(r, me), hasThumb: r.kind === "image" && !!withThumb.get(r.id) })) });
   });
   route("PUT", "/api/stories/archive/settings", true, async ({ req, me }) => {
     const b = await body(req);

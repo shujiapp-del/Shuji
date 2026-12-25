@@ -1,8 +1,24 @@
 // Archivo de historias (solo lo ves tú) y creación de destacadas, como en Instagram.
-import { api, store } from './core.js';
+import { api, store, upload } from './core.js';
 import { h, icon, navRow, shortTime, toast } from './dom.js';
 import { openSheet } from './sheet.js';
 import { openViewer, videoThumb } from './views-stories.js';
+import { makeJpeg } from './resize.js';
+
+// Historias con foto guardadas antes de que existieran las miniaturas: el archivo genera la que falta,
+// como mucho 6 a la vez y una sola vez por historia en esta sesión (igual que las publicaciones del perfil).
+const thumbBackfill = new Set();
+function backfillStoryThumbs(list) {
+  const todo = list.filter((s) => s.image && !s.hasThumb && !thumbBackfill.has(s.id)).slice(0, 6);
+  for (const s of todo) {
+    thumbBackfill.add(s.id);
+    fetch(s.image, { credentials: 'include' })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => (b ? makeJpeg(b, 480, 0.82) : null))
+      .then((t) => (t ? upload('PUT', `/api/stories/${s.id}/thumb`, t) : null))
+      .catch(() => {});
+  }
+}
 
 export async function archiveView(root) {
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Archivo de historias')));
@@ -52,6 +68,7 @@ export async function archiveView(root) {
           h('button', { class: 'btn primary', type: 'button', disabled: !chosen.size, onClick: () => nameSheet() }, `Siguiente (${chosen.size})`))
       : data.stories.length ? h('div', { class: 'arc-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => { selecting = true; paint(); } }, 'Crear destacada')) : null);
     grid.replaceChildren(...(data.stories.length ? data.stories.map(tile) : [h('div', { class: 'empty' }, h('h2', null, 'Tu archivo está vacío'), h('p', null, data.on ? 'Cuando pase un día, tus historias aparecerán aquí.' : 'Activa el archivo para guardar tus historias cuando venzan.'))]));
+    backfillStoryThumbs(data.stories);
   }
 
   function nameSheet() {

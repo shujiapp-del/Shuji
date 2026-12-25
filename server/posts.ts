@@ -695,8 +695,9 @@ export function registerPosts(c: PostsContext) {
     const info = c.imageInfo(bytes);
     if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
     if (info.w < 1 || info.h < 1 || info.w > IMAGE_MAX_PX || info.h > IMAGE_MAX_PX) throw new HttpError(400, "La foto es demasiado grande");
+    // thumb_v sube siempre al menos en 1 (no solo con la hora): dos cambios en el mismo milisegundo no deben dejar la misma URL
     // la miniatura vieja ya no corresponde a la foto nueva: se quita (la cuadrícula usa la completa hasta que se suba otra)
-    db.query("UPDATE post_images SET data = ?, thumb = NULL, thumb_v = ? WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
+    db.query("UPDATE post_images SET data = ?, thumb = NULL, thumb_v = MAX(thumb_v + 1, ?) WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
     db.query("UPDATE posts SET mime = ?, w = ?, h = ? WHERE id = ?").run(info.mime, info.w, info.h, p.id);
     return json({ post: view(postById(p.id)!, me) });
   });
@@ -714,7 +715,7 @@ export function registerPosts(c: PostsContext) {
     const bytes = new Uint8Array(await req.arrayBuffer());
     if (bytes.length > THUMB_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
     if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) throw new HttpError(400, "La miniatura debe ser JPEG");
-    db.query("UPDATE post_images SET thumb = ?, thumb_v = ? WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
+    db.query("UPDATE post_images SET thumb = ?, thumb_v = MAX(thumb_v + 1, ?) WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
     return json({ ok: true });
   });
 

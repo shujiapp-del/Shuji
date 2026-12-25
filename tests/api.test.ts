@@ -2709,7 +2709,10 @@ describe("historias en vídeo", () => {
     expect((await put(a, PNG1)).status).toBe(400);
     expect((await put(a, new Uint8Array(0))).status).toBe(411);
     expect((await put(a, new Uint8Array(300 * 1024).fill(0xff))).status).toBe(413);
+    const hasThumb = async () => ((((await a.call("GET", "/api/stories/archive")).body as any).stories as any[]).find((x) => x.id === s.id)).hasThumb;
+    expect(await hasThumb()).toBe(false); // el archivo le dice al cliente que falta la miniatura
     expect((await put(a, JPG)).status).toBe(200);
+    expect(await hasThumb()).toBe(true);
     expect((await get("?thumb=1")).headers.get("content-type")).toBe("image/jpeg");
     expect((await get()).headers.get("content-type")).toBe("image/png");
   });
