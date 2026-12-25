@@ -1697,6 +1697,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .rail::-webkit-scrollbar { display: none; }
 .rail .stories-row, .rail .notes-row { display: contents; }
 .rail .nitem .av { display: block; }
+.gm-list[data-announce]:empty::before { content: "Aún no hay anuncios en este canal."; }
 .messages:empty::before { content: "Aún no hay mensajes. Escribe el primero 👋"; display: block; margin: auto; padding: 40px 24px; color: var(--muted); text-align: center; font-size: 15px; }
 /* foto de perfil por defecto: muñeco gris */
 .avatar .face { background: #2B2D38; }
@@ -2941,8 +2942,11 @@ a.soc:hover span { color: var(--text); }
 .chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
 .chan-locked[hidden] { display: none; }
 /* Buscar en el chat (26-dic): filas de resultado en el mismo lenguaje de línea fina de las demás hojas */
-.search-results { display: grid; gap: 8px; max-height: 56vh; overflow-y: auto; }
-.search-row { display: grid; gap: 4px; width: 100%; padding: 12px 14px; text-align: left; border: 1px solid var(--line); border-radius: 16px; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+/* Resultados en lista limpia: una línea fina entre filas, sin cajas (como las listas de Instagram). */
+.search-results { display: flex; flex-direction: column; max-height: 56vh; overflow-y: auto; }
+.search-row { display: grid; gap: 2px; width: 100%; padding: 12px 4px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.search-row:last-child { border-bottom: 0; }
+.search-row:hover, .search-row:focus-visible { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
 .search-row b { font-size: 13px; color: var(--muted); font-weight: 600; }
 .search-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .search-row time { font-size: 11px; color: var(--muted); }

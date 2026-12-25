@@ -857,7 +857,7 @@ export async function chatView(root, username) {
     let timer = null;
     const input = h('input', { class: 'input', type: 'search', placeholder: 'Buscar en esta conversación', 'aria-label': 'Buscar en esta conversación', autocomplete: 'off', enterkeyhint: 'search' });
     const results = h('div', { class: 'search-results' }, h('p', { class: 'hint' }, 'Escribe al menos 2 letras.'));
-    const closeSheet = openSheet(root, 'Buscar en el chat', h('div', { class: 'stack' }, input, results));
+    const closeSheet = openSheet(root, 'Buscar en el chat', h('div', { class: 'stack' }, h('div', { class: 'search-field' }, input), results));
     const run = async () => {
       const q = input.value.trim();
       if (q.length < 2) { results.replaceChildren(h('p', { class: 'hint' }, 'Escribe al menos 2 letras.')); return; }

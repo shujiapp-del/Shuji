@@ -996,6 +996,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     // Un canal de foro no tiene cuadro de escribir normal: se escribe creando una publicación nueva.
     composer.hidden = ch?.kind === 'forum' || cantWrite(ch);
     lockNote.hidden = !cantWrite(ch);
+    // Un canal de anuncios vacío dice que es de anuncios (la regla CSS .gm-list[data-announce] lo pinta).
+    if (ch?.locked) list.dataset.announce = ''; else delete list.dataset.announce;
     messages = [];
     more = false;
     seenLen = null;
