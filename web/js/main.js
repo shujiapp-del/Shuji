@@ -3,7 +3,8 @@ import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refres
 import { h, icon, toast } from './dom.js';
 import { authView, chatsView, requestsView, searchView } from './views-basic.js';
 import { chatView } from './views-chat.js';
-import { communitiesView, groupChatView, groupInfoView, groupsView, joinView, startGroupAlerts } from './views-groups.js';
+import { startGroupAlerts } from './group-alerts.js';
+const groupsMod = () => import('./views-groups.js');
 import { startCallAlerts } from './calls.js';
 import { createPostView, feedView, hashtagView, informationView, peopleView, postView } from './views-feed.js';
 import { blockedView, editView, hiddenStoriesView, noteView, privacyView, profileView, themeView, visitsView } from './views-profile.js';
@@ -131,14 +132,14 @@ function resolve(hash) {
     return { tab: null, nav: false, mount: (root) => authView(root, a === 'registro' ? 'registro' : 'entrar'), guest: true, ok: a === 'entrar' || a === 'registro' };
   }
   if (!a) return { tab: 'chats', nav: true, mount: wideQuery.matches ? placeholderView : chatsView };
-  if (a === 'grupos' && b === 'unirse' && parts[2]) return { tab: 'grupos', nav: false, mount: (root) => joinView(root, parts[2]) };
-  if (a === 'comunidades') return { tab: 'grupos', nav: true, mount: communitiesView };
-  if (a === 'grupos') return { tab: 'grupos', nav: true, mount: groupsView };
-  if (a === 'grupo' && b && parts[2] === 'info') return { tab: 'grupos', nav: false, mount: (root) => groupInfoView(root, b) };
+  if (a === 'grupos' && b === 'unirse' && parts[2]) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.joinView(root, parts[2])) };
+  if (a === 'comunidades') return { tab: 'grupos', nav: true, mount: (root) => groupsMod().then((m) => m.communitiesView(root)) };
+  if (a === 'grupos') return { tab: 'grupos', nav: true, mount: (root) => groupsMod().then((m) => m.groupsView(root)) };
+  if (a === 'grupo' && b && parts[2] === 'info') return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupInfoView(root, b)) };
   // 24-dic: enlace directo a un mensaje concreto (desde el panel de denuncias) — mismo groupChatView
   // de siempre, pero le pasa qué mensaje enfocar en cuanto cargue.
-  if (a === 'grupo' && b && parts[2] === 'mensaje' && parts[3]) return { tab: 'grupos', nav: false, mount: (root) => groupChatView(root, b, { focusMessageId: Number(parts[3]) }) };
-  if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupChatView(root, b) };
+  if (a === 'grupo' && b && parts[2] === 'mensaje' && parts[3]) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupChatView(root, b, { focusMessageId: Number(parts[3]) })) };
+  if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupChatView(root, b)) };
   if (a === 'inicio') return { tab: 'inicio', nav: true, mount: feedView };
   if (a === 'informacion') return { tab: 'inicio', nav: false, mount: informationView };
   if (a === 'actividad') return { tab: 'inicio', nav: false, mount: (root) => import('./views-notifications.js').then((m) => m.notificationsView(root)) };

@@ -2,8 +2,8 @@
 // Desde el 11-dic, también recibe y muestra los avisos push de verdad (ver web/js/push.js y
 // server/push.ts) — esta es la única parte que de verdad necesita que el service worker exista
 // mientras la pestaña está cerrada; el resto de este archivo es solo caché para no depender de red.
-const CACHE = "app-v23";
-const SHELL = ["/", "/css/app.css", "/js/main.js", "/js/core.js", "/js/dom.js", "/js/views-basic.js", "/js/views-chat.js", "/js/views-profile.js", "/js/pet.js", "/js/safety.js", "/js/fx.js", "/js/views-premium.js", "/js/views-groups.js", "/js/decor.js", "/js/buddies.js", "/js/covers.js", "/js/covers2.js", "/js/views-stories.js", "/js/story-editor.js", "/js/story-filters.js", "/js/cropper.js", "/js/mystickers.js", "/js/views-anon.js", "/js/views-archive.js", "/js/views-feed.js", "/js/external-link.js", "/js/push.js", "/icon.svg", "/logo.svg", "/manifest.webmanifest"];
+const CACHE = "app-v24";
+const SHELL = ["/", "/css/app.css", "/js/main.js", "/js/core.js", "/js/dom.js", "/js/views-basic.js", "/js/views-chat.js", "/js/views-profile.js", "/js/pet.js", "/js/safety.js", "/js/fx.js", "/js/views-premium.js", "/js/views-groups.js", "/js/sheet.js", "/js/group-alerts.js", "/js/decor.js", "/js/buddies.js", "/js/covers.js", "/js/covers2.js", "/js/views-stories.js", "/js/story-editor.js", "/js/story-filters.js", "/js/cropper.js", "/js/mystickers.js", "/js/views-anon.js", "/js/views-archive.js", "/js/views-feed.js", "/js/external-link.js", "/js/push.js", "/icon.svg", "/logo.svg", "/manifest.webmanifest"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));

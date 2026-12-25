@@ -1,5 +1,5 @@
 // Aviso claro antes de abrir un enlace que sale de la app (lo usan historias, notas, grupos y propósitos).
-import { confirmSheet } from './views-groups.js';
+import { confirmSheet } from './sheet.js';
 
 /** Aviso claro antes de abrir un enlace que sale de la app. */
 export function openExternal(root, link) {

@@ -1,7 +1,7 @@
 // Archivo de historias (solo lo ves tú) y creación de destacadas, como en Instagram.
 import { api, store } from './core.js';
 import { h, icon, navRow, shortTime, toast } from './dom.js';
-import { openSheet } from './views-groups.js';
+import { openSheet } from './sheet.js';
 import { openViewer, videoThumb } from './views-stories.js';
 
 export async function archiveView(root) {

@@ -9,7 +9,7 @@ import { avatar, businessMark, awardChip, cover, darken, dayLabel, h, hexBadge, 
 import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-limit.js';
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
-import { confirmSheet, openSheet } from './views-groups.js';
+import { confirmSheet, openSheet } from './sheet.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';

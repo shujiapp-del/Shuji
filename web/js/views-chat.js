@@ -6,7 +6,7 @@ import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
-import { openSheet, sendToGroupChannel } from './views-groups.js';
+import { openSheet, sendToGroupChannel } from './sheet.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';

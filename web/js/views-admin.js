@@ -1,7 +1,7 @@
 // Panel de administración: solo lo ve quien administra la app entera (store.me.isAdmin).
 import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
-import { confirmSheet } from './views-groups.js';
+import { confirmSheet } from './sheet.js';
 
 // Mismo formato compacto ya usado en el perfil (views-feed.js) para "1 mil"/"10 mil" — duplicado
 // aquí para no importar entre módulos de vista que no se importan entre sí.

@@ -2,7 +2,7 @@
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
 import { avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
-import { confirmSheet, openSheet, sendToGroupChannel } from './views-groups.js';
+import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';

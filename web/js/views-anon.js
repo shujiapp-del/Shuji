@@ -1,7 +1,7 @@
 // Mensajes anónimos a un perfil, al estilo de la caja de preguntas de Instagram.
 import { api, bus, store } from './core.js';
 import { h, icon, navRow, shortTime, toast } from './dom.js';
-import { openSheet } from './views-groups.js';
+import { openSheet } from './sheet.js';
 
 /** Hoja para escribir un mensaje anónimo a otra persona. */
 export function openAnonSend(root, user) {
