@@ -617,7 +617,10 @@ export function registerStories(c: StoriesContext) {
   const reportLimit = c.makeLimiter(10, 3_600_000);
   route("POST", "/api/stories/:id/report", true, async ({ req, params, me }) => {
     if (!reportLimit(String(me.id))) throw new HttpError(429, "Has enviado muchas denuncias seguidas, espera un poco");
-    const s = storyById(Number(params[0]));
+    // `storyAny` (no `storyById`, que descarta las vencidas): el botón de denunciar también se ve
+    // viendo una destacada de un perfil ajeno (`openHighlight`), que por definición enseña historias
+    // de hace más de 24 horas — con `storyById` esa denuncia habría fallado siempre con un 404.
+    const s = storyAny(Number(params[0]));
     if (!s || !canSee(s, me)) throw new HttpError(404, "No encontramos esa historia");
     if (s.user_id === me.id) throw new HttpError(400, "Es tu propia historia");
     const b = await body(req);
