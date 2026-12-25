@@ -3155,6 +3155,8 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect((await sendThumb(a, new Uint8Array(0))).status).toBe(411); // sin archivo
     expect((await sendThumb(a, new Uint8Array(300 * 1024))).status).toBe(413); // más de 256 KB
     expect((await sendThumb(a, jpg)).status).toBe(200);
+    const v1 = ((await a.call("GET", `/api/posts/${img.id}`)).body as any).post.thumbV;
+    expect(v1).toBeGreaterThan(0);
     const after = await fetch(base + img.media + "?thumb=1", { headers: { cookie: a.cookie() } });
     expect(after.headers.get("content-type")).toBe("image/jpeg");
     expect(new Uint8Array(await after.arrayBuffer())).toEqual(jpg);
@@ -3163,6 +3165,8 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     // reeditar la foto quita la miniatura vieja
     const edit = await fetch(base + `/api/posts/${img.id}/media`, { method: "PUT", headers: { "Content-Type": "image/png", cookie: a.cookie() }, body: PNG });
     expect(edit.status).toBe(200);
+    const v2 = ((await a.call("GET", `/api/posts/${img.id}`)).body as any).post.thumbV;
+    expect(v2).toBeGreaterThan(v1); // la URL de la cuadrícula cambia: no se sirve la miniatura vieja de la caché
     expect((await fetch(base + img.media + "?thumb=1", { headers: { cookie: a.cookie() } })).headers.get("content-type")).toBe("image/png");
     // una publicación de texto no admite miniatura
     const txt = ((await (await fetch(base + "/api/posts?kind=text&caption=x", { method: "PUT", headers: { cookie: a.cookie() } })).json()) as any).post;

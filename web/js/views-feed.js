@@ -1266,6 +1266,21 @@ async function uploadThumb(postId, blob) {
   await putWithProgress(`/api/posts/${postId}/thumb`, blob, () => {});
 }
 
+// Publicaciones propias antiguas (anteriores a las miniaturas): al abrir el perfil, se genera su miniatura
+// en segundo plano, como mucho 6 a la vez y solo una vez por publicación en esta sesión.
+const thumbBackfill = new Set();
+function backfillThumbs(list) {
+  const todo = list.filter((p) => p.mine && p.kind === 'image' && !p.thumbV && !thumbBackfill.has(p.id)).slice(0, 6);
+  for (const p of todo) {
+    thumbBackfill.add(p.id);
+    fetch(p.media, { credentials: 'include' })
+      .then((r) => (r.ok ? r.blob() : null))
+      .then((b) => (b ? makeThumb(b) : null))
+      .then((t) => uploadThumb(p.id, t))
+      .catch(() => {});
+  }
+}
+
 function thumb(p) {
   const isVideo = p.kind === 'video';
   // Un único badge en la esquina superior derecha, como en Instagram: solo iconos (nunca texto),
@@ -1280,7 +1295,7 @@ function thumb(p) {
   const badge = icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null;
   const media = isVideo
     ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
-    : h('img', { src: p.kind === 'image' ? `${p.media}?thumb=1` : p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
+    : h('img', { src: p.kind === 'image' ? `${p.media}?thumb=1&v=${p.thumbV ?? 0}` : p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
   if (isVideo) media.muted = true;
   return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, badge);
 }
@@ -1378,6 +1393,7 @@ export function postsSection(user, self) {
     const media = tab === 'texts' ? [] : items.filter((p) => p.kind !== 'text');
     const texts = tab === 'posts' ? [] : items.filter((p) => p.kind === 'text');
     grid.replaceChildren(...media.map(thumb));
+    backfillThumbs(media);
     grid.hidden = media.length === 0;
     textRow.replaceChildren(...texts.map(textCard));
     textRow.hidden = texts.length === 0;

@@ -229,7 +229,11 @@ export function createPostsSchema(db: Database) {
       DROP TABLE post_images_old;
     `);
   }
-  if (!(db.query("PRAGMA table_info(post_images)").all() as Row[]).some((c) => c.name === "thumb")) db.exec("ALTER TABLE post_images ADD COLUMN thumb BLOB");
+  const piCols = (db.query("PRAGMA table_info(post_images)").all() as Row[]).map((c) => c.name);
+  if (!piCols.includes("thumb")) db.exec("ALTER TABLE post_images ADD COLUMN thumb BLOB");
+  // thumb_v: marca de tiempo de la última miniatura o foto de la portada; cambia la URL de la cuadrícula
+  // cada vez, para que el navegador no siga mostrando la miniatura vieja tras reeditar.
+  if (!piCols.includes("thumb_v")) db.exec("ALTER TABLE post_images ADD COLUMN thumb_v INTEGER NOT NULL DEFAULT 0");
   db.exec("CREATE INDEX IF NOT EXISTS idx_post_images_post ON post_images (post_id, position);");
 }
 
@@ -429,6 +433,7 @@ export function registerPosts(c: PostsContext) {
       kind: p.kind,
       media: p.kind === "text" ? null : `/api/posts/${p.id}/media`,
       imageCount: p.kind === "image" ? num("SELECT COUNT(*) AS n FROM post_images WHERE post_id = ?", p.id) : 0,
+      thumbV: p.kind === "image" ? num("SELECT COALESCE(MAX(thumb_v), 0) AS n FROM post_images WHERE post_id = ? AND position = 0", p.id) : 0,
       w: p.w,
       h: p.h,
       caption: p.caption,
@@ -691,7 +696,7 @@ export function registerPosts(c: PostsContext) {
     if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
     if (info.w < 1 || info.h < 1 || info.w > IMAGE_MAX_PX || info.h > IMAGE_MAX_PX) throw new HttpError(400, "La foto es demasiado grande");
     // la miniatura vieja ya no corresponde a la foto nueva: se quita (la cuadrícula usa la completa hasta que se suba otra)
-    db.query("UPDATE post_images SET data = ?, thumb = NULL WHERE post_id = ? AND position = 0").run(bytes, p.id);
+    db.query("UPDATE post_images SET data = ?, thumb = NULL, thumb_v = ? WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
     db.query("UPDATE posts SET mime = ?, w = ?, h = ? WHERE id = ?").run(info.mime, info.w, info.h, p.id);
     return json({ post: view(postById(p.id)!, me) });
   });
@@ -709,7 +714,7 @@ export function registerPosts(c: PostsContext) {
     const bytes = new Uint8Array(await req.arrayBuffer());
     if (bytes.length > THUMB_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
     if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) throw new HttpError(400, "La miniatura debe ser JPEG");
-    db.query("UPDATE post_images SET thumb = ? WHERE post_id = ? AND position = 0").run(bytes, p.id);
+    db.query("UPDATE post_images SET thumb = ?, thumb_v = ? WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
     return json({ ok: true });
   });
 
