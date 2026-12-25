@@ -180,3 +180,39 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Ilustración de los vacíos: círculo fino con un icono (26-dic). */
 .empty .art.art-icon { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--text); }
 .empty .art.art-icon i, .empty .art.art-icon b { display: none; }
+
+/* Editor de historias (26-dic): sin caja blanca. "Empieza tu historia" va directo sobre el
+   fondo de color, con tres botones de cristal (translúcidos, borde de 1px) y texto con una
+   sombra suave para leerse sobre cualquier color. */
+.estart-card { background: none; box-shadow: none; border-radius: 0; padding: 0; gap: 18px; max-width: 300px; }
+.estart-card b { color: #fff; font-size: 17px; font-weight: 600; text-shadow: 0 1px 12px rgba(0,0,0,.28); }
+.estart-btn { color: #fff; gap: 8px; }
+.estart-btn .icon { width: 56px; height: 56px; padding: 16px; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.32); box-shadow: none; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.estart-btn small { font-size: 12px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.28); }
+.estart-note { color: rgba(255,255,255,.86); font-size: 13px; line-height: 1.45; text-shadow: 0 1px 8px rgba(0,0,0,.28); }
+/* "Editar": cristal oscuro con borde de 1px. El anillo que pulsaba en la primera vez se quita. */
+.efab { background: rgba(10,10,15,.36); border-color: rgba(255,255,255,.26); font-weight: 600; }
+.efab.hint { animation: none; box-shadow: none; }
+/* la pista de la primera vez: una píldora compacta de cristal, no una caja ancha */
+.efab-row .efab-wrap { min-width: 0; flex: 0 1 auto; }
+.efab-row .btn.primary.block { flex: none; width: auto; min-width: 116px; padding: 0 24px; }
+/* El menú "Editar" es una hoja (.sv-sheet) y en claro es blanca: sus herramientas y filtros
+   usaban el blanco pensado para el lienzo oscuro y desaparecían. Dentro de la hoja toman los
+   colores del tema en los dos modos; el estado activo lleva el icono en el color de fondo. */
+.sv-sheet .etool { color: var(--text); }
+.sv-sheet .etool .ti { background: var(--surface-2); color: var(--text); }
+.sv-sheet .etool.on .ti { background: var(--accent); color: var(--bg); }
+.sv-sheet .efilter { color: var(--text); }
+.sv-sheet .efilter small { color: var(--muted); }
+.sv-sheet .efilter[aria-pressed="true"] small { color: var(--text); }
+.sv-sheet .pack { padding: 0 2px; }
+/* la cabecera de la hoja: la flecha también tomaba el blanco de ".editor .icon-btn" y en claro
+   no se veía; ahora toma el color del texto del tema, igual que en el resto de hojas */
+.sv-sheet .sheet-head .icon-btn { color: var(--text); }
+.sv-sheet .sheet-head .icon-btn:hover { background: var(--surface-2); }
+/* chips de estilo del texto (sobre el lienzo, con fondo de color): cristal con texto blanco y borde
+   de 1px; el estilo elegido, en blanco con texto oscuro. Antes se leían apagados sobre el color. */
+.editor .estyles .chip { background: rgba(10,10,15,.3); color: #fff; border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-weight: 600; opacity: 1; }
+.editor .estyles .chip[aria-pressed="true"] { background: #fff; color: #111113; border-color: #fff; }
+.editor .etext::placeholder { color: rgba(255,255,255,.66); }
+.ehint-bubble { width: max-content; max-width: 100%; padding: 9px 16px; border-radius: 18px; background: rgba(10,10,15,.36); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
