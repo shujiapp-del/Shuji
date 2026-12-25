@@ -228,11 +228,16 @@ export function cover({ style = 'aurora', color = '#9AA3C4', color2 = '#17151F',
 
 const fmtHour = new Intl.DateTimeFormat('es', { hour: '2-digit', minute: '2-digit' });
 const fmtDay = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' });
+// 25-dic: "25 dic" solo no dice de qué AÑO es — con "Recuerdos" (publicaciones propias de hace
+// un año o más) esa misma fecha se repite cada 25 de diciembre, así que una publicación de hace
+// un año y otra de este año se veían con el mismo texto, sin forma de distinguirlas de un vistazo.
+const fmtDayYear = new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short', year: 'numeric' });
 const fmtWeekday = new Intl.DateTimeFormat('es', { weekday: 'short' });
 const fmtFull = new Intl.DateTimeFormat('es', { weekday: 'long', day: 'numeric', month: 'long' });
 
 const startOfDay = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
 const daysAgo = (ts) => Math.round((startOfDay(new Date()) - startOfDay(new Date(ts))) / 86_400_000);
+const dayFmt = (ts) => (new Date(ts).getFullYear() === new Date().getFullYear() ? fmtDay : fmtDayYear).format(ts);
 
 export const hour = (ts) => fmtHour.format(ts);
 export function shortTime(ts) {
@@ -240,7 +245,7 @@ export function shortTime(ts) {
   if (d <= 0) return fmtHour.format(ts);
   if (d === 1) return 'Ayer';
   if (d < 7) return fmtWeekday.format(ts);
-  return fmtDay.format(ts);
+  return dayFmt(ts);
 }
 export function dayLabel(ts) {
   const d = daysAgo(ts);
@@ -255,7 +260,7 @@ export function lastSeenText(user) {
   const d = daysAgo(user.lastSeen);
   if (d <= 0) return `Última vez hoy a las ${fmtHour.format(user.lastSeen)}`;
   if (d === 1) return `Última vez ayer a las ${fmtHour.format(user.lastSeen)}`;
-  return `Última vez el ${fmtDay.format(user.lastSeen)}`;
+  return `Última vez el ${dayFmt(user.lastSeen)}`;
 }
 
 export function toast(message, bad = false) {
