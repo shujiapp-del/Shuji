@@ -2752,7 +2752,12 @@ export function createApp(opts: AppOptions) {
   }
 
   // ---------- archivos estáticos ----------
-  async function serveStatic(pathname: string): Promise<Response> {
+  // Caché en memoria de los estáticos ya leídos/comprimidos, con su huella (tamaño + fecha de cambio).
+  // Así un archivo no se vuelve a leer ni a comprimir en cada petición, y el navegador puede
+  // preguntar "¿sigue igual?" (ETag → 304 sin cuerpo) en vez de descargarlo otra vez.
+  const staticCache = new Map<string, { etag: string; type: string; raw: Uint8Array; gz: Uint8Array | null }>();
+  const COMPRESSIBLE = /^(text\/|application\/(javascript|json|xml)|image\/svg\+xml)/;
+  async function serveStatic(pathname: string, req: Request): Promise<Response> {
     if (pathname === "/favicon.ico") pathname = "/icons/icon-192.png";
     const hasExt = extname(pathname) !== "";
     const rel = pathname === "/" || !hasExt ? "/index.html" : pathname;
@@ -2760,7 +2765,18 @@ export function createApp(opts: AppOptions) {
     if (full !== webDir && !full.startsWith(webDir + sep)) return new Response("No encontrado", { status: 404 });
     const file = Bun.file(full);
     if (!(await file.exists())) return new Response("No encontrado", { status: 404 });
-    return new Response(file, { headers: { "Cache-Control": "no-cache", ...SECURITY_HEADERS } });
+    const etag = `W/"${file.size}-${Math.floor(file.lastModified)}"`;
+    let hit = staticCache.get(full);
+    if (!hit || hit.etag !== etag) {
+      const raw = new Uint8Array(await file.arrayBuffer());
+      hit = { etag, type: file.type, raw, gz: COMPRESSIBLE.test(file.type) ? Bun.gzipSync(raw, { level: 6 }) : null };
+      staticCache.set(full, hit);
+    }
+    const base = { "Cache-Control": "no-cache", ETag: hit.etag, Vary: "Accept-Encoding", ...SECURITY_HEADERS };
+    if (req.headers.get("if-none-match") === hit.etag) return new Response(null, { status: 304, headers: base });
+    const gzipOk = !!hit.gz && /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "");
+    const body = gzipOk ? hit.gz! : hit.raw;
+    return new Response(req.method === "HEAD" ? null : body, { headers: { ...base, "Content-Type": hit.type, ...(gzipOk ? { "Content-Encoding": "gzip" } : {}), "Content-Length": String(body.byteLength) } });
   }
 
   // Mensajes programados: barrido cada 15s (mucho más frecuente que el de archivos/historias
@@ -2837,7 +2853,7 @@ export function createApp(opts: AppOptions) {
           throw new HttpError(404, "No existe");
         }
         if (req.method !== "GET" && req.method !== "HEAD") return new Response("No permitido", { status: 405 });
-        return await serveStatic(url.pathname);
+        return await serveStatic(url.pathname, req);
       } catch (e) {
         if (e instanceof HttpError) return json({ error: e.message }, e.status);
         console.error(e);
