@@ -3,16 +3,10 @@ import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refres
 import { h, icon, toast } from './dom.js';
 import { authView, chatsView, requestsView, searchView } from './views-basic.js';
 import { chatView } from './views-chat.js';
-import { premiumView } from './views-premium.js';
-import { promotionView } from './views-promotion.js';
 import { communitiesView, groupChatView, groupInfoView, groupsView, joinView, startGroupAlerts } from './views-groups.js';
 import { startCallAlerts } from './calls.js';
-import { anonInboxView } from './views-anon.js';
-import { archiveView } from './views-archive.js';
-import { notificationsView } from './views-notifications.js';
 import { createPostView, feedView, hashtagView, informationView, peopleView, postView } from './views-feed.js';
 import { blockedView, editView, hiddenStoriesView, noteView, privacyView, profileView, themeView, visitsView } from './views-profile.js';
-import { adminReportsView } from './views-admin.js';
 import { initTheme } from './theme.js';
 import { startTimeLimit } from './time-limit.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
@@ -147,7 +141,7 @@ function resolve(hash) {
   if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupChatView(root, b) };
   if (a === 'inicio') return { tab: 'inicio', nav: true, mount: feedView };
   if (a === 'informacion') return { tab: 'inicio', nav: false, mount: informationView };
-  if (a === 'actividad') return { tab: 'inicio', nav: false, mount: notificationsView };
+  if (a === 'actividad') return { tab: 'inicio', nav: false, mount: (root) => import('./views-notifications.js').then((m) => m.notificationsView(root)) };
   if (a === 'crear') return { tab: 'inicio', nav: false, mount: createPostView };
   // 24-dic: enlace directo a un comentario concreto (desde el panel de denuncias) — mismo postView
   // de siempre, pero le pasa qué comentario abrir y enfocar en cuanto cargue.
@@ -156,16 +150,16 @@ function resolve(hash) {
   if (a === 'tag' && b) return { tab: 'inicio', nav: false, mount: (root) => hashtagView(root, decodeURIComponent(b)) };
   if (a === 'u' && b && (parts[2] === 'seguidores' || parts[2] === 'siguiendo')) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: false, mount: (root) => peopleView(root, b, parts[2]) };
   if (a === 'buscar') return { tab: 'buscar', nav: true, mount: searchView };
-  if (a === 'perfil' && b === 'archivo') return { tab: 'perfil', nav: false, mount: archiveView };
-  if (a === 'perfil' && b === 'anonimos') return { tab: 'perfil', nav: false, mount: anonInboxView };
+  if (a === 'perfil' && b === 'archivo') return { tab: 'perfil', nav: false, mount: (root) => import('./views-archive.js').then((m) => m.archiveView(root)) };
+  if (a === 'perfil' && b === 'anonimos') return { tab: 'perfil', nav: false, mount: (root) => import('./views-anon.js').then((m) => m.anonInboxView(root)) };
   if (a === 'perfil' && b === 'bloqueados') return { tab: 'perfil', nav: false, mount: blockedView };
   if (a === 'perfil' && b === 'historia-oculta') return { tab: 'perfil', nav: false, mount: hiddenStoriesView };
   if (a === 'perfil' && b === 'visitas') return { tab: 'perfil', nav: false, mount: visitsView };
   if (a === 'perfil' && b === 'privacidad') return { tab: 'perfil', nav: false, mount: privacyView };
   if (a === 'perfil' && b === 'tema') return { tab: 'perfil', nav: false, mount: themeView };
-  if (a === 'perfil' && b === 'admin') return { tab: 'perfil', nav: false, mount: (root) => (store.me.isAdmin ? adminReportsView(root) : profileView(root)) };
-  if (a === 'perfil' && b === 'premium') return { tab: 'perfil', nav: false, mount: premiumView };
-  if (a === 'perfil' && b === 'promocion') return { tab: 'perfil', nav: false, mount: promotionView };
+  if (a === 'perfil' && b === 'admin') return { tab: 'perfil', nav: false, mount: (root) => (store.me.isAdmin ? import('./views-admin.js').then((m) => m.adminReportsView(root)) : profileView(root)) };
+  if (a === 'perfil' && b === 'premium') return { tab: 'perfil', nav: false, mount: (root) => import('./views-premium.js').then((m) => m.premiumView(root)) };
+  if (a === 'perfil' && b === 'promocion') return { tab: 'perfil', nav: false, mount: (root) => import('./views-promotion.js').then((m) => m.promotionView(root)) };
   if (a === 'perfil' && b === 'nota') return { tab: 'perfil', nav: false, mount: noteView };
   if (a === 'perfil' && b === 'editar') return { tab: 'perfil', nav: false, mount: editView };
   if (a === 'perfil') return { tab: 'perfil', nav: true, mount: (root) => profileView(root) };

@@ -584,7 +584,7 @@ export function registerPosts(c: PostsContext) {
   route("GET", "/api/posts/:id/media", true, ({ req, url, params, me }) => {
     const p = postById(Number(params[0]));
     if (!p || p.kind === "text" || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
-    const base = { "Content-Type": p.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
+    const base = { "Content-Type": p.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
     if (p.kind === "image") {
       // ?i=N pide la foto N del carrusel (0 = la primera / portada); sin ?i, la primera, igual que antes.
       const idx = Math.max(0, Math.floor(Number(url.searchParams.get("i") ?? 0)) || 0);
