@@ -1369,6 +1369,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const studyCheck = h('input', { type: 'checkbox', id: 'chan-study' });
     const studyField = h('label', { class: 'field row-check', for: 'chan-study' }, studyCheck, h('span', null, 'Sala de estudiar juntos (temporizador de enfoque/descanso compartido)'));
     studyField.hidden = true;
+    // El campo "Categoría" solo tiene sentido si ya existe alguna: antes se decidía UNA SOLA VEZ
+    // al abrir esta ventana (`categories.length > 0 && …`), así que si creabas tu primera
+    // categoría sin cerrar y reabrir "Gestionar canales", el selector nunca aparecía — no había
+    // forma de poner el canal nuevo dentro de ella hasta reabrir la ventana. Con `hidden`, igual
+    // que `studyField`, se puede actualizar cada vez que cambian las categorías.
+    const catField = h('label', { class: 'field' }, h('span', null, 'Categoría'), h('div', { class: 'sel-wrap' }, catSelect, icon('down', 18)));
     const addBtn = h('button', { class: 'btn primary block', type: 'button' }, 'Crear canal');
     const formTitle = h('div', { class: 'section-label tight chan-form-title' });
     const cancelEdit = h('button', { class: 'btn plain block', type: 'button', hidden: true, onClick: () => { editing = null; nameIn.value = ''; paintForm(); } }, 'Cancelar');
@@ -1383,7 +1389,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Renombrar ${name}`, onClick: onEdit }, icon('edit', 16)),
         onDelete && h('button', { class: 'icon-btn del', type: 'button', 'aria-label': `Borrar ${name}`, onClick: onDelete }, icon('trash', 16))));
 
-    const paintSelect = () => { catSelect.replaceChildren(h('option', { value: '' }, 'Sin categoría'), ...categories.map((c) => h('option', { value: String(c.id) }, c.name))); };
+    const paintSelect = () => { catSelect.replaceChildren(h('option', { value: '' }, 'Sin categoría'), ...categories.map((c) => h('option', { value: String(c.id) }, c.name))); catField.hidden = categories.length === 0; };
     const paintForm = () => {
       addBtn.textContent = editing ? 'Guardar cambios' : 'Crear canal';
       formTitle.textContent = editing ? `Editar #${editing.name}` : 'Nuevo canal';
@@ -1480,7 +1486,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       h('label', { class: 'field', for: 'chan-name' }, h('span', null, 'Nombre'), nameIn, h('p', { class: 'hint' }, 'En minúsculas; los espacios se vuelven guiones, como en Discord.')),
       h('label', { class: 'field' }, h('span', null, 'Tipo de canal'), h('div', { class: 'sel-wrap' }, kindSelect, icon('down', 18)), h('p', { class: 'hint' }, 'No se puede cambiar después de crear el canal.')),
       studyField,
-      categories.length > 0 && h('label', { class: 'field' }, h('span', null, 'Categoría'), h('div', { class: 'sel-wrap' }, catSelect, icon('down', 18))),
+      catField,
       error, addBtn, cancelEdit));
     paintSelect();
     paintCatList();
