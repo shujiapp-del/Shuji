@@ -892,10 +892,11 @@ export function registerStories(c: StoriesContext) {
     }
     return { title, ids };
   }
-  const setItems = (hid: number, ids: number[]) => {
+  // Una transacción: si algo falla a mitad, la destacada conserva sus historias de antes (no queda vacía).
+  const setItems = db.transaction((hid: number, ids: number[]) => {
     db.query("DELETE FROM highlight_items WHERE highlight_id = ?").run(hid);
     ids.forEach((id, i) => db.query("INSERT INTO highlight_items (highlight_id, story_id, position) VALUES (?, ?, ?)").run(hid, id, i));
-  };
+  });
   route("POST", "/api/highlights", true, async ({ req, me }) => {
     const n = (db.query("SELECT COUNT(*) AS n FROM highlights WHERE user_id = ?").get(me.id) as Row).n as number;
     if (n >= MAX_HIGHLIGHTS) throw new HttpError(400, `Puedes tener hasta ${MAX_HIGHLIGHTS} destacadas`);
