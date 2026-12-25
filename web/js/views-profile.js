@@ -8,12 +8,10 @@ import { coverThumb } from './covers2.js';
 import { avatar, businessMark, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
 import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-limit.js';
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
-import { openGiftSheet } from './views-premium.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
 import { confirmSheet, openSheet } from './views-groups.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
-import { archiveRow } from './views-archive.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
 import { highlightsRow } from './views-stories.js';
 
@@ -298,7 +296,7 @@ export async function profileView(root, username) {
       const item = (ic, label, run, danger = false) => h('button', { class: `menu-item${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); run(); } }, icon(ic, 20), label);
       close = openSheet(root, user.name, h('div', { class: 'prof-more' },
         !user.blocked && anonOpen && item('lock', 'Mensaje anónimo', () => openAnonSend(root, user)),
-        !user.blocked && item('gift', 'Regalar Premium', () => openGiftSheet(root, user)),
+        !user.blocked && item('gift', 'Regalar Premium', () => import('./views-premium.js').then((m) => m.openGiftSheet(root, user))),
         !user.blocked && item('eyeoff', storyHidden ? 'Dejar de ocultar tu historia' : 'Ocultar tu historia a esta persona', toggleStoryHide),
         item('flag', 'Denunciar', () => openReport(root, user)),
         item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked),
@@ -373,7 +371,7 @@ export async function profileView(root, username) {
     self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
     self && navRow('boost', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
     self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
-    self && archiveRow(),
+    self && navRow('archive', 'Archivo y destacadas', 'Tus historias pasadas y las que quieres conservar', '#/perfil/archivo'),
     self && anonRow(),
     // Conexiones: otras apps y sitios en tu perfil. Se quitó sin querer en el rediseño del 17-dic
     // (y dejaba el selector de "Propósito" sin enlaces que elegir); vuelve a Ajustes.
