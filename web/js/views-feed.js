@@ -330,7 +330,9 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     }, { passive: true });
     media = h('div', { class: 'fmain fcarousel' }, track, dots);
   } else if (!isText) {
-    media = h('img', { class: 'fmain', src: post.media, alt: post.caption || `Foto de ${post.user.name}`, decoding: 'async', draggable: 'false' });
+    // carga diferida: en el feed casi todas las fotos están bajo el pliegue; sin esto, el feed
+    // baja cada foto completa (hasta 1,5 MB) al abrirse
+    media = h('img', { class: 'fmain', src: post.media, alt: post.caption || `Foto de ${post.user.name}`, decoding: 'async', draggable: 'false', loading: 'lazy' });
   }
   const bar = h('i');
   const paused = h('div', { class: 'fpaused', 'aria-hidden': 'true' }, icon('play', 44));
