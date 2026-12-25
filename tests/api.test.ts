@@ -1193,6 +1193,34 @@ describe("foto de perfil", () => {
     fetch(base + "/api/me/avatar", { method: "PUT", headers: { "Content-Type": type, cookie: c.cookie() }, body: bytes });
   const photoOf = async (c: ReturnType<typeof client>, user: string) => (await c.call("GET", `/api/users/${user}`)).body.user.photo as string | null;
 
+  test("foto pequeña del avatar: solo la dueña, solo JPEG, y sin ella se sirve la original", async () => {
+    const a = await register("foto.p");
+    const b = await register("foto.q");
+    // sin foto todavía no hay versión pequeña
+    expect((await fetch(base + "/api/me/avatar/small", { method: "PUT", headers: { "Content-Type": "image/jpeg", cookie: a.cookie() }, body: jpeg(256, 256) })).status).toBe(409);
+    await upload(a, PNG);
+    expect(await photoOf(a, "foto.p")).toBe("/api/avatar/foto.p?v=1");
+    const small = (body: Uint8Array, type = "image/jpeg", who = a) =>
+      fetch(base + "/api/me/avatar/small", { method: "PUT", headers: { "Content-Type": type, cookie: who.cookie() }, body });
+    expect((await small(new Uint8Array(0))).status).toBe(400);
+    expect((await small(PNG, "image/png")).status).toBe(400);
+    expect((await small(new Uint8Array(100 * 1024).fill(0xff))).status).toBe(413);
+    const ok = await small(jpeg(256, 256));
+    expect(ok.status).toBe(200);
+    const after = ((await ok.json()) as any).user.photo as string;
+    expect(after).toBe("/api/avatar/foto.p?v=2&s=1");
+    // quien mira recibe la versión pequeña con &s=1 y la original sin el parámetro
+    const tiny = await fetch(base + after, { headers: { cookie: b.cookie() } });
+    expect(tiny.headers.get("content-type")).toBe("image/jpeg");
+    const orig = await fetch(base + "/api/avatar/foto.p?v=2", { headers: { cookie: b.cookie() } });
+    expect(orig.headers.get("content-type")).toBe("image/png");
+    // subir una foto nueva tira la versión pequeña vieja
+    const r = (await (await upload(a, PNG)).json()) as any;
+    expect(r.user.photo).toBe("/api/avatar/foto.p?v=3");
+    expect(((await (await fetch(base + r.user.photo, { headers: { cookie: b.cookie() } })).headers.get("content-type")))).toBe("image/png");
+    expect((await fetch(base + "/api/avatar/foto.p?v=3&s=1", { headers: { cookie: b.cookie() } })).headers.get("content-type")).toBe("image/png");
+  });
+
   test("sube una foto válida y se ve en el perfil; se puede quitar", async () => {
     const a = await register("foto.a");
     const b = await register("foto.b");

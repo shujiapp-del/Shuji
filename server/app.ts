@@ -106,6 +106,7 @@ const SESSION_DAYS = 30;
 /** Foto de perfil: tamaño máximo en bytes y en píxeles (el navegador la reduce antes de subirla). */
 const AVATAR_MAX_BYTES = 512 * 1024;
 const AVATAR_MAX_PX = 1024;
+const AVATAR_SMALL_MAX_BYTES = 96 * 1024; // la versión de 256 px pesa unos 20-30 KB
 const JSON_MAX_BYTES = 64 * 1024;
 
 /** Reconoce PNG, JPEG y WebP por sus primeros bytes (no por lo que diga el nombre o la cabecera) y lee sus dimensiones. */
@@ -707,7 +708,14 @@ export function createApp(opts: AppOptions) {
   const canSeeProfile = (u: Row, viewer: Row | null) => !!viewer && (viewer.id === u.id || u.profile_visibility === "everyone" || hasChat(u.id, viewer.id));
 
   const coverVersion = (id: number): number | null => (db.query("SELECT ver FROM cover_images WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
-  const photoVersion = (id: number): number | null => (db.query("SELECT ver FROM avatars WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
+  // Foto pequeña (256 px) junto a la original: se usa en avatares de listas, chats y notificaciones.
+  const avCols = (db.query("PRAGMA table_info(avatars)").all() as Row[]).map((c) => c.name);
+  if (!avCols.includes("small")) db.exec("ALTER TABLE avatars ADD COLUMN small BLOB");
+  // Dirección de la foto de una persona; &s=1 solo si ya existe la versión pequeña.
+  const photoUrl = (id: number, username: string): string | null => {
+    const r = db.query("SELECT ver, small IS NOT NULL AS hs FROM avatars WHERE user_id = ?").get(id) as Row | null;
+    return r ? `/api/avatar/${username}?v=${r.ver}${r.hs ? "&s=1" : ""}` : null;
+  };
   const frameVersion = (id: number): number | null => (db.query("SELECT ver FROM frame_images WHERE user_id = ?").get(id) as Row | null)?.ver ?? null;
 
   /** Portada de una persona; «photo» es su propia imagen de la galería (si la quitó, vuelve a Aurora).
@@ -798,7 +806,7 @@ export function createApp(opts: AppOptions) {
       frame: frameInfo.id,
       frameImage: frameInfo.image,
       cover: full ? coverOf(u) : { style: "aurora", color: "#9AA3C4", color2: "#17151F" },
-      photo: full && photoVersion(u.id) ? `/api/avatar/${u.username}?v=${photoVersion(u.id)}` : null,
+      photo: full ? photoUrl(u.id, u.username) : null,
       ...(full ? profileDecor(u, db) : { effect: "none", stickers: [], nameStyle: "none", nameColor: null }),
       limited: !full,
       presenceHidden: !showPresence,
@@ -1399,7 +1407,20 @@ export function createApp(opts: AppOptions) {
     const info = imageInfo(bytes);
     if (!info) throw new HttpError(415, "Usa una imagen PNG, JPG o WebP");
     if (!info.w || !info.h || info.w > AVATAR_MAX_PX || info.h > AVATAR_MAX_PX) throw new HttpError(400, `La foto no puede pasar de ${AVATAR_MAX_PX} píxeles de lado`);
-    db.query("INSERT INTO avatars (user_id, mime, data, ver) VALUES (?1, ?2, ?3, 1) ON CONFLICT(user_id) DO UPDATE SET mime = ?2, data = ?3, ver = avatars.ver + 1").run(me.id, info.mime, bytes);
+    db.query("INSERT INTO avatars (user_id, mime, data, ver) VALUES (?1, ?2, ?3, 1) ON CONFLICT(user_id) DO UPDATE SET mime = ?2, data = ?3, small = NULL, ver = avatars.ver + 1").run(me.id, info.mime, bytes);
+    return json({ user: selfUser(userById(me.id)!) });
+  });
+
+  // Versión pequeña de la propia foto (JPEG, 256 px): la sube el cliente justo después de la original.
+  // Sin el límite de cambios de foto: es un derivado de la foto ya subida, solo sustituye su propia copia (y tiene tamaño máximo).
+  route("PUT", "/api/me/avatar/small", true, async ({ req, me }) => {
+    if (!db.query("SELECT 1 FROM avatars WHERE user_id = ?").get(me.id)) throw new HttpError(409, "Primero sube tu foto");
+    if (Number(req.headers.get("content-length") ?? 0) > AVATAR_SMALL_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length === 0) throw new HttpError(400, "No se recibió ninguna foto");
+    if (bytes.length > AVATAR_SMALL_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
+    if (bytes[0] !== 0xff || bytes[1] !== 0xd8 || bytes[2] !== 0xff) throw new HttpError(400, "La miniatura tiene que ser JPEG");
+    db.query("UPDATE avatars SET small = ?, ver = ver + 1 WHERE user_id = ?").run(bytes, me.id);
     return json({ user: selfUser(userById(me.id)!) });
   });
 
@@ -1492,11 +1513,14 @@ export function createApp(opts: AppOptions) {
     return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
   });
 
-  route("GET", "/api/avatar/:username", true, ({ params, me }) => {
+  route("GET", "/api/avatar/:username", true, ({ params, me, url }) => {
     const u = userByName(params[0]);
     if (!u || (u.id !== me.id && (blockedEither(u.id, me.id) || !canSeeProfile(u, me)))) throw new HttpError(404, "No existe");
-    const row = db.query("SELECT mime, data FROM avatars WHERE user_id = ?").get(u.id) as Row | null;
+    const row = db.query("SELECT mime, data, small FROM avatars WHERE user_id = ?").get(u.id) as Row | null;
     if (!row) throw new HttpError(404, "No existe");
+    if (url.searchParams.get("s") === "1" && row.small) {
+      return new Response(row.small, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
+    }
     return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
   });
 
@@ -2525,7 +2549,7 @@ export function createApp(opts: AppOptions) {
     const [a, bb] = pair(me.id, other.id);
     const info = db.query("INSERT INTO dm_calls (a, b, caller, video, status, created_at) VALUES (?, ?, ?, ?, 'ringing', ?)").run(a, bb, me.id, video, Date.now());
     const callId = Number(info.lastInsertRowid);
-    push(other.id, { t: "call", event: "ring", callId, from: me.username, name: me.name, photo: photoVersion(me.id) ? `/api/avatar/${me.username}?v=${photoVersion(me.id)}` : null, video: video === 1 });
+    push(other.id, { t: "call", event: "ring", callId, from: me.username, name: me.name, photo: photoUrl(me.id, me.username), video: video === 1 });
     return json({ callId, status: "ringing" }, 201);
   });
   /** Quien recibe la llamada la acepta: a partir de aquí, quien llamó manda la oferta WebRTC por «signal». */

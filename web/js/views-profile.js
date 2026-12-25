@@ -11,6 +11,7 @@ import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './dec
 import { disablePush, enablePush, pushStatus } from './push.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
+import { makeJpeg } from './resize.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
 import { highlightsRow } from './views-stories.js';
@@ -195,8 +196,32 @@ function vitrinaSection(user, self) {
   return box;
 }
 
+// Versión pequeña (256 px) de tu foto: es la que se pinta en listas, chats y notificaciones.
+// Si falla, no pasa nada: la foto original sigue funcionando.
+async function sendSmallAvatar(blob) {
+  try {
+    const small = await makeJpeg(blob, 256, 0.85);
+    if (!small) return;
+    const { user } = await upload('PUT', '/api/me/avatar/small', small);
+    store.me = user;
+  } catch {}
+}
+
+// Fotos subidas antes de existir la versión pequeña: se genera una vez por sesión al abrir tu perfil.
+const avatarBackfilled = new Set();
+async function backfillAvatar() {
+  const me = store.me;
+  if (!me.photo || me.photo.includes('&s=1') || avatarBackfilled.has(me.username)) return;
+  avatarBackfilled.add(me.username);
+  try {
+    const blob = await fetch(me.photo, { credentials: 'include' }).then((r) => (r.ok ? r.blob() : null));
+    if (blob) await sendSmallAvatar(blob);
+  } catch {}
+}
+
 export async function profileView(root, username) {
   const self = !username || username === store.me.username;
+  if (self) backfillAvatar();
   let user = store.me;
   if (!self) {
     try {
@@ -544,6 +569,7 @@ export function editView(root) {
       const { user } = await upload('PUT', '/api/me/avatar', blob);
       store.me = user;
       toast('Foto actualizada');
+      await sendSmallAvatar(blob);
     } catch (err) {
       toast(err.message, true);
     } finally {
