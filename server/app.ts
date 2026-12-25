@@ -315,6 +315,13 @@ export function openDb(path: string): Database {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (message_id, user_id)
     );
+    -- Borrar "para mí" (26-dic): el mensaje sigue existiendo para la otra persona; solo se oculta
+    -- para quien lo borró. Borrar "para todos" no usa esta tabla (ver deleted_at en messages).
+    CREATE TABLE IF NOT EXISTS message_hides (
+      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      PRIMARY KEY (message_id, user_id)
+    );
     -- Mensajes programados (22-dic): se guardan aparte de "messages" hasta que les toca enviarse de
     -- verdad — solo quien los programó los ve mientras están pendientes (la otra persona no se entera
     -- de nada hasta que de verdad llega la hora). Un barrido periódico (ver scheduledMessagesSweep) los
@@ -463,6 +470,9 @@ export function openDb(path: string): Database {
   // la marca "Editado" — se reutiliza esa misma decisión de producto ya tomada y probada en la app,
   // en vez de inventar una nueva (¿se marca? ¿se guarda historial? ¿hasta cuándo?).
   if (!msgCols.includes("edited_at")) db.exec("ALTER TABLE messages ADD COLUMN edited_at INTEGER");
+  // Borrar "para todos" (26-dic): la fila se conserva con deleted_at y el texto vacío, para que las
+  // respuestas citadas y el orden de la conversación no se rompan. Ver DELETE de un mensaje más abajo.
+  if (!msgCols.includes("deleted_at")) db.exec("ALTER TABLE messages ADD COLUMN deleted_at INTEGER");
   // 24-dic, pedido directo ("si no sigues a alguien solo puedes mandarlo un mensaje o una solicitud
   // de mensaje, o depende de como lo tengan activado o quieran ponerlo las personas"): quien recibe
   // decide, en Privacidad, quién puede escribirle directo. Mismo valor por defecto ("everyone") que
@@ -1002,10 +1012,16 @@ export function createApp(opts: AppOptions) {
 
   function messageView(m: Row, viewer: Row, other: Row, pinnedIds: Set<number> = new Set()) {
     const mine = m.sender === viewer.id;
-    let replyTo: { id: number; mine: boolean; body: string } | { id: number; gone: true } | null = null;
+    // Borrado para todos (26-dic): nadie ve el contenido, solo el aviso "Mensaje eliminado".
+    if (m.deleted_at != null) return { id: m.id as number, mine, body: "", at: m.created_at as number, delivered: false, seen: false, deleted: true, replyTo: null, reactions: [], pinned: false, edited: false };
+    let replyTo: { id: number; mine: boolean; body: string; deleted?: boolean } | { id: number; gone: true } | null = null;
     if (m.reply_to != null) {
-      const p = db.query("SELECT id, sender, body FROM messages WHERE id = ? AND a = ? AND b = ?").get(m.reply_to, m.a, m.b) as Row | null;
-      replyTo = p ? { id: p.id as number, mine: p.sender === viewer.id, body: p.body as string } : { id: m.reply_to as number, gone: true };
+      const p = db.query("SELECT id, sender, body, deleted_at FROM messages WHERE id = ? AND a = ? AND b = ?").get(m.reply_to, m.a, m.b) as Row | null;
+      replyTo = p
+        ? p.deleted_at != null
+          ? { id: p.id as number, mine: p.sender === viewer.id, body: "", deleted: true }
+          : { id: p.id as number, mine: p.sender === viewer.id, body: p.body as string }
+        : { id: m.reply_to as number, gone: true };
     }
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
@@ -2115,12 +2131,12 @@ export function createApp(opts: AppOptions) {
     const last = db
       .query(
         `SELECT m.* FROM messages m
-         JOIN (SELECT a, b, MAX(id) AS mid FROM messages WHERE a = ?1 OR b = ?1 GROUP BY a, b) l ON m.id = l.mid
+         JOIN (SELECT a, b, MAX(id) AS mid FROM messages WHERE (a = ?1 OR b = ?1) AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) GROUP BY a, b) l ON m.id = l.mid
          ORDER BY m.id DESC`,
       )
       .all(me.id) as Row[];
     const unreadRows = db
-      .query("SELECT sender, COUNT(*) AS n FROM messages WHERE (a = ?1 OR b = ?1) AND sender != ?1 AND read_at IS NULL GROUP BY sender")
+      .query("SELECT sender, COUNT(*) AS n FROM messages WHERE (a = ?1 OR b = ?1) AND sender != ?1 AND read_at IS NULL AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) GROUP BY sender")
       .all(me.id) as Row[];
     const unread = new Map(unreadRows.map((r) => [r.sender as number, r.n as number]));
     const chats = last
@@ -2143,7 +2159,7 @@ export function createApp(opts: AppOptions) {
     const [a, b] = pair(me.id, other.id);
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
-    const rows = db.query("SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? ORDER BY id DESC LIMIT ?").all(a, b, before, limit) as Row[];
+    const rows = db.query("SELECT * FROM messages WHERE a = ? AND b = ? AND id < ? AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT ?").all(a, b, before, me.id, limit) as Row[];
     rows.reverse();
     const pinned = pinnedIdsOf(a, b);
     const req = requestRowOf(me.id, other.id);
@@ -2295,6 +2311,38 @@ export function createApp(opts: AppOptions) {
     return json({ message: messageView(row, me, other) });
   });
 
+  /** Borrar un mensaje del chat 1 a 1 (26-dic). Dos alcances, como WhatsApp:
+   *  - "me": solo se oculta de mi lado (message_hides); la otra persona lo sigue viendo.
+   *  - "all": solo quien lo escribió. Queda como "Mensaje eliminado" en las dos vistas: se vacía el
+   *    texto y se quitan fijado y reacciones; si era una nota de voz, se borra el audio. La fila se
+   *    conserva a propósito, para no romper las respuestas citadas ni el orden de la conversación. */
+  route("DELETE", "/api/chats/:username/messages/:id", true, ({ url, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    const scope = url.searchParams.get("scope");
+    if (scope === "me") {
+      db.query("INSERT OR IGNORE INTO message_hides (message_id, user_id) VALUES (?, ?)").run(m.id, me.id);
+      push(me.id, { t: "msghide", from: other.username, id: m.id });
+      return json({ ok: true, scope: "me" });
+    }
+    if (scope !== "all") throw new HttpError(400, "Elige si lo borras solo para ti o para todos");
+    if (m.sender !== me.id) throw new HttpError(403, "Solo quien lo escribió puede borrarlo para todos");
+    if (m.deleted_at != null) return json({ ok: true, scope: "all" });
+    const voice = VOICE_RE.exec(m.body as string);
+    db.transaction(() => {
+      db.query("UPDATE messages SET body = '', deleted_at = ? WHERE id = ?").run(Date.now(), m.id);
+      db.query("DELETE FROM message_pins WHERE message_id = ?").run(m.id);
+      db.query("DELETE FROM message_reactions WHERE message_id = ?").run(m.id);
+      if (voice) db.query("DELETE FROM voice_notes WHERE token = ?").run(voice[1]);
+    })();
+    push(other.id, { t: "msgdel", from: me.username, id: m.id });
+    push(me.id, { t: "msgdel", from: other.username, id: m.id, echo: true });
+    return json({ ok: true, scope: "all" });
+  });
+
   /** Reaccionar a un mensaje (de cualquiera de los dos): el mismo emoji otra vez lo quita, otro lo cambia. */
   route("POST", "/api/chats/:username/messages/:id/react", true, async ({ req, me, params }) => {
     if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
@@ -2303,7 +2351,7 @@ export function createApp(opts: AppOptions) {
     if (hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id)) throw new HttpError(403, "No puedes reaccionar en este chat");
     const [a, bb] = pair(me.id, other.id);
     const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
-    if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    if (!m || m.deleted_at != null) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
     const b = await body(req);
     const emoji = b.emoji == null ? null : String(b.emoji);
     // 23-dic: antes solo aceptaba los 6 emojis fijos de MSG_REACTIONS (como el "+" que ya existía para
@@ -2331,6 +2379,7 @@ export function createApp(opts: AppOptions) {
     const [a, bb] = pair(me.id, other.id);
     const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
     if (!m) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    if (m.deleted_at != null) throw new HttpError(404, "Ese mensaje ya no está en la conversación");
     if (db.query("SELECT 1 FROM message_pins WHERE message_id = ?").get(m.id)) return json({ ok: true, pinned: true });
     if (pinnedIdsOf(a, bb).size >= MSG_MAX_PINS) throw new HttpError(400, `Una conversación admite hasta ${MSG_MAX_PINS} mensajes fijados`);
     db.query("INSERT INTO message_pins (message_id, a, b, pinned_by, created_at) VALUES (?, ?, ?, ?, ?)").run(m.id, a, bb, me.id, Date.now());

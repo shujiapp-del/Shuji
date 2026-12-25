@@ -204,6 +204,10 @@ function handle(ev) {
     // igual que un mensaje nuevo: si el editado era el último de la conversación, la vista previa
     // de la lista de chats debe reflejar el texto nuevo, no el viejo.
     refreshChats().catch(() => {});
+  } else if (ev.t === 'msgdel' || ev.t === 'msghide') {
+    // borrar un mensaje (para todos o solo para mí): la lista de chats recalcula la vista previa
+    bus.emit(ev.t, ev);
+    refreshChats().catch(() => {});
   } else if (ev.t === 'chatrequest') {
     // Me aceptaron una solicitud de mensaje que yo había mandado (24-dic): la conversación pasa a
     // verse como un chat normal, tanto si estoy mirándola (views-chat.js la escucha) como en la

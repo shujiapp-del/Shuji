@@ -304,7 +304,7 @@ export async function chatsView(root) {
     }
     for (const c of store.chats) {
       if (filter === 'unread' && !(c.unread > 0)) continue;
-      const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
+      const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : (c.last.mine ? 'Tú: ' : '') + (c.last.deleted ? 'Mensaje eliminado' : previewBody(c.last.body));
       list.append(
         h(
           'a',

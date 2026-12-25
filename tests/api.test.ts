@@ -569,6 +569,57 @@ describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
   });
 });
 
+// 26-dic: borrar un mensaje del chat 1 a 1 en dos alcances (como WhatsApp): "para mí" lo oculta solo
+// de quien lo borra; "para todos" solo lo puede hacer quien lo escribió y deja "Mensaje eliminado".
+describe("borrar un mensaje del chat 1 a 1 (para mí y para todos)", () => {
+  test("para mí: desaparece solo de quien lo borra; la otra persona lo sigue viendo", async () => {
+    const a = await register("dmdel.a");
+    const b = await register("dmdel.b");
+    const m = (await a.call("POST", "/api/chats/dmdel.b/messages", { body: "solo para mi" })).body.message;
+    expect((await b.call("DELETE", `/api/chats/dmdel.a/messages/${m.id}?scope=me`)).status).toBe(200);
+    expect((await b.call("GET", "/api/chats/dmdel.a/messages")).body.messages.find((x: any) => x.id === m.id)).toBeUndefined();
+    expect((await a.call("GET", "/api/chats/dmdel.b/messages")).body.messages.find((x: any) => x.id === m.id)).toMatchObject({ body: "solo para mi" });
+  });
+
+  test("para todos: solo quien lo escribió; queda como eliminado en las dos vistas y ya no admite reacciones, fijado ni edición", async () => {
+    const a = await register("dmdel.c");
+    const b = await register("dmdel.d");
+    const m = (await a.call("POST", "/api/chats/dmdel.d/messages", { body: "texto secreto" })).body.message;
+    // la otra persona no puede borrar para todos un mensaje que no escribió
+    expect((await b.call("DELETE", `/api/chats/dmdel.c/messages/${m.id}?scope=all`)).status).toBe(403);
+    expect((await a.call("DELETE", `/api/chats/dmdel.d/messages/${m.id}?scope=all`)).status).toBe(200);
+    const inA = (await a.call("GET", "/api/chats/dmdel.d/messages")).body.messages.find((x: any) => x.id === m.id);
+    const inB = (await b.call("GET", "/api/chats/dmdel.c/messages")).body.messages.find((x: any) => x.id === m.id);
+    expect(inA).toMatchObject({ body: "", deleted: true });
+    expect(inB).toMatchObject({ body: "", deleted: true });
+    // nada del contenido sobrevive: ni se puede reaccionar, fijar ni editar
+    expect((await b.call("POST", `/api/chats/dmdel.c/messages/${m.id}/react`, { emoji: "❤️" })).status).toBe(404);
+    expect((await a.call("POST", `/api/chats/dmdel.d/messages/${m.id}/pin`)).status).toBe(404);
+    expect((await a.call("PATCH", `/api/chats/dmdel.d/messages/${m.id}`, { body: "vuelvo" })).status).toBe(400);
+    // y borrarlo otra vez no falla
+    expect((await a.call("DELETE", `/api/chats/dmdel.d/messages/${m.id}?scope=all`)).status).toBe(200);
+  });
+
+  test("para todos en una nota de voz borra el audio; lo borrado no cuenta como no leído", async () => {
+    const a = await register("dmdel.e");
+    const b = await register("dmdel.f");
+    const audio = new Uint8Array([9, 8, 7, 6, 5]);
+    const put = await fetch(base + "/api/chats/dmdel.f/voice", { method: "PUT", headers: { "Content-Type": "audio/webm", "X-Voice-Duration-Ms": "1500", cookie: a.cookie() }, body: audio });
+    const voiceMsg = ((await put.json()) as any).message;
+    const token = /^:voice:([a-z0-9]{16}):/.exec(voiceMsg.body)![1];
+    expect((await b.call("GET", `/api/voice-note/${token}`)).status).toBe(200);
+    // un mensaje sin leer de a para b: cuenta como no leído...
+    const unread = (await a.call("POST", "/api/chats/dmdel.f/messages", { body: "sin leer" })).body.message;
+    const chatsOf = async () => (await b.call("GET", "/api/chats")).body.chats.find((c: any) => c.user.username === "dmdel.e");
+    expect((await chatsOf()).unread).toBe(2);
+    // ...y al borrarlo para todos deja de contar, y el audio desaparece
+    await a.call("DELETE", `/api/chats/dmdel.f/messages/${unread.id}?scope=all`);
+    expect((await chatsOf()).unread).toBe(1);
+    await a.call("DELETE", `/api/chats/dmdel.f/messages/${voiceMsg.id}?scope=all`);
+    expect((await b.call("GET", `/api/voice-note/${token}`)).status).toBe(404);
+  });
+});
+
 describe("editar un mensaje ya enviado en un canal de grupo", () => {
   test("quien lo escribió puede editarlo; queda marcado y llega en vivo a los miembros", async () => {
     const a = await register("gmedit.a");

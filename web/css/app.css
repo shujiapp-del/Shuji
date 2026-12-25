@@ -2933,6 +2933,10 @@ a.soc:hover span { color: var(--text); }
 .msg .medited { display: inline-block; float: right; margin: 8px 4px -6px 0; font-size: 11px; line-height: 1.3; opacity: .62; font-style: italic; }
 .msg.mine .medited { opacity: .78; }
 .msg.sticker .medited, .msg.voice-msg .medited { display: none; } /* un sticker/nota de voz no se puede editar, nunca llevará esta marca, pero por si acaso */
+/* Mensaje borrado para todos (26-dic): burbuja vacía y discreta, sin el color de la conversación */
+.msg.deleted { background: transparent !important; box-shadow: none; border: 1px solid var(--line, color-mix(in srgb, currentColor 18%, transparent)); color: var(--muted); }
+.msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-style: italic; }
+.msg.deleted time { display: block; margin-top: 4px; font-size: 11px; opacity: .6; }
 .msg.sticker time, .msg.voice-msg time { float: none; margin: 0; }
 .msg.sticker time { display: block; text-align: right; }
 /* Entre grupos de mensajes (cuando cambia quién escribe, o el último de una racha propia) el hueco

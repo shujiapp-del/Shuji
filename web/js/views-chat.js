@@ -412,6 +412,31 @@ export async function chatView(root, username) {
     paintSendIcon();
     input.focus();
   }
+  // Borrar un mensaje (26-dic): "para mí" lo oculta solo de mi lado; "para todos" solo si lo escribí yo.
+  function openDelete(m) {
+    const erase = async (scope) => {
+      try {
+        await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}?scope=${scope}`);
+        const i = messages.findIndex((x) => x.id === m.id);
+        if (i >= 0) {
+          if (scope === 'me') messages.splice(i, 1);
+          else messages[i] = { ...messages[i], body: '', deleted: true, reactions: [], pinned: false, edited: false, replyTo: null };
+        }
+        if (m.pinned) loadPins();
+        closeSheet();
+        paint();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    const closeSheet = openSheet(root, 'Eliminar mensaje', h('div', { class: 'stack' },
+      h('button', { class: 'btn line block', type: 'button', onClick: () => erase('me') }, 'Eliminar para mí'),
+      m.mine && h('button', { class: 'btn danger-solid block', type: 'button', onClick: () => erase('all') }, 'Eliminar para todos'),
+      h('p', { class: 'hint' }, m.mine
+        ? 'Para todos: la otra persona verá "Mensaje eliminado" y nadie podrá recuperar el texto.'
+        : 'Solo desaparece de tu lado. La otra persona lo seguirá viendo.'),
+    ));
+  }
   function cancelEdit() {
     if (!editingMessage) return;
     editingMessage = null;
@@ -690,6 +715,7 @@ export async function chatView(root, username) {
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
         isPlainText(m) && item('Reenviar', 'share', () => openForward(m)),
         m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
+        item('Eliminar', 'trash', () => openDelete(m), 'danger'),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
       ),
     );
@@ -826,6 +852,10 @@ export async function chatView(root, username) {
   }
 
   function msgEl(m, cls) {
+    // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
+    if (m.deleted) {
+      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}` }, h('span', { class: 'mdeleted' }, icon('trash', 14), 'Mensaje eliminado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
+    }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
     const reacts = m.reactions ?? [];
@@ -838,7 +868,7 @@ export async function chatView(root, username) {
         'button',
         { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } },
         h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.mine ? 'Tú' : other.name),
-        h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : previewOf(m.replyTo.body)),
+        h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewOf(m.replyTo.body)),
       ),
       voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
       m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 12)),
@@ -1125,6 +1155,18 @@ export async function chatView(root, username) {
       if (ev.from !== other.username) return;
       const i = messages.findIndex((x) => x.id === ev.message.id);
       if (i >= 0) { messages[i] = { ...messages[i], ...ev.message }; paint(); }
+    }),
+    // borrado para todos (26-dic): el mensaje pasa a "Mensaje eliminado" también en mis otras pestañas
+    bus.on('msgdel', (ev) => {
+      if (ev.from !== other.username) return;
+      const i = messages.findIndex((x) => x.id === ev.id);
+      if (i >= 0) { messages[i] = { ...messages[i], body: '', deleted: true, reactions: [], pinned: false, edited: false, replyTo: null }; paint(); loadPins(); }
+    }),
+    // borrado solo para mí (26-dic): desaparece también de mis otras pestañas
+    bus.on('msghide', (ev) => {
+      if (ev.from !== other.username) return;
+      const i = messages.findIndex((x) => x.id === ev.id);
+      if (i >= 0) { messages.splice(i, 1); paint(); }
     }),
     // 24-dic: la otra persona acepta una solicitud de mensaje que yo le mandé — mientras tengo esta
     // conversación abierta, la barra "Solicitud enviada" desaparece sola, sin recargar.
