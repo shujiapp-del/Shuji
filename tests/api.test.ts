@@ -6202,3 +6202,22 @@ describe("eliminar mensajes de grupo (26-dic: para mí y para todos, con línea 
     expect(seenByMod).toMatchObject({ deleted: true, deletedBy: "me" });
   });
 });
+
+describe("separador de mensajes sin leer en el chat 1 a 1 (26-dic)", () => {
+  test("al abrir el chat se dice cuántos de la otra persona seguían sin leer, y después ya no", async () => {
+    const a = await register("unr.a");
+    const b = await register("unr.b");
+    const first = (await a.call("POST", "/api/chats/unr.b/messages", { body: "uno" })).body.message;
+    await a.call("POST", "/api/chats/unr.b/messages", { body: "dos" });
+    await a.call("POST", "/api/chats/unr.b/messages", { body: "tres" });
+    // la primera vez que abre el chat, la otra persona ve cuántos le faltaban y desde cuál
+    const opened = (await b.call("GET", "/api/chats/unr.a/messages")).body;
+    expect(opened.unread).toMatchObject({ count: 3, firstId: first.id });
+    // después de leerlo, ya no hay nada sin leer al volver a abrirlo
+    await b.call("POST", "/api/chats/unr.a/read");
+    expect((await b.call("GET", "/api/chats/unr.a/messages")).body.unread).toMatchObject({ count: 0, firstId: null });
+    // quien escribió no tiene separador en su propia conversación
+    expect((await a.call("GET", "/api/chats/unr.b/messages")).body.unread.count).toBe(0);
+  });
+});
+

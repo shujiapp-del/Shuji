@@ -2937,15 +2937,6 @@ a.soc:hover span { color: var(--text); }
 /* Mensaje borrado para todos (26-dic): burbuja vacía y discreta, sin el color de la conversación */
 /* Mensaje eliminado (26-dic): una línea discreta, sin caja ni cursiva, como WhatsApp.
  * El texto dice quién lo borró; la hora va a la derecha, en la misma línea. */
-.msg.deleted { background: transparent !important; box-shadow: none; border: 0; padding: 4px 2px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
-.msg.deleted.mine { justify-content: flex-end; }
-.msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-style: normal; }
-.msg.deleted time { margin: 0; font-size: 11px; opacity: .7; white-space: nowrap; }
-/* Mensaje eliminado en grupos (26-dic): la misma línea discreta que en el chat 1 a 1, sin caja ni texto */
-.gm-deleted { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 16px; padding: 4px 16px; color: var(--muted); font-size: 13.5px; }
-.gm-deleted.cont { margin-top: 4px; }
-.gm-deleted .gm-del-text { display: inline-flex; align-items: center; gap: 6px; }
-.gm-deleted time { font-size: 11px; opacity: .7; white-space: nowrap; }
 /* Canal de solo anuncios (26-dic): aviso en lugar del cuadro de escribir, mismo lenguaje de línea fina */
 .chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
 .chan-locked[hidden] { display: none; }
@@ -3732,5 +3723,34 @@ a.soc:hover b { color: var(--accent-text); }
 
 /* Separación entre mensajes (26-dic): una línea de "eliminado" y una burbuja con reacciones tienen aire propio,
  * para que la chip de reacciones no se pegue a la burbuja siguiente. */
-.msg.deleted { margin-top: 12px; margin-bottom: 16px; }
 .msg.has-reacts { margin-bottom: 26px; }
+
+/* Burbujas al estilo WhatsApp (26-dic): los mensajes seguidos del mismo autor se juntan. Las esquinas
+   del lado del autor se cierran dentro del grupo, y el último mensaje lleva la "cola" en su esquina. */
+.msg.them { border-radius: 18px 18px 18px 4px; }
+.msg.mine { border-radius: 18px 18px 4px 18px; }
+.msg.them.cont { border-top-left-radius: 6px; }
+.msg.them.more { border-bottom-left-radius: 6px; }
+.msg.mine.cont { border-top-right-radius: 6px; }
+.msg.mine.more { border-bottom-right-radius: 6px; }
+.msg.more { margin-bottom: 2px; }
+
+/* Mensaje eliminado (26-dic): una burbuja más, del mismo lado y con la misma agrupación, con el aviso dentro. */
+.msg.deleted { background: transparent !important; box-shadow: none; border: 1px solid var(--line); color: var(--muted); }
+.msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-style: normal; vertical-align: -2px; }
+.msg.deleted time { opacity: .7; }
+
+/* Mensaje eliminado en grupos (26-dic): sigue en su fila (avatar, nombre, hora) y el aviso va en la caja de texto, apagado. */
+.gm.deleted .gm-text { display: inline-flex; align-items: center; gap: 6px; background: transparent !important; box-shadow: none; border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.gm.deleted .gm-text .mdeleted { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Separador de mensajes sin leer (26-dic): una píldora discreta con el acento, como el de WhatsApp */
+.unread-sep { align-self: center; margin: 14px 0 10px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 999px; }
+
+/* Separación entre mensajes (26-dic), como WhatsApp e Instagram: los del mismo autor casi pegados;
+   entre un autor y otro, aire de una cuadrícula de 8px; y una hora discreta cuando pasa un buen rato. */
+.msg.more { margin-bottom: 3px; }
+.msg:not(.more) { margin-bottom: 14px; }
+.msg.has-reacts { margin-bottom: 26px; }
+.time-gap { align-self: center; margin: 16px 0 10px; font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+

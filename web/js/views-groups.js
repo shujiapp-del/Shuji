@@ -1754,19 +1754,15 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       }
       const cont = before && before.sender.username === m.sender.username && m.at - before.at < 5 * 60 * 1000;
       before = m;
-      if (m.deleted) {
-        // 26-dic: línea discreta, como en el chat 1 a 1: quién lo borró, sin texto ni caja.
-        const who = m.deletedBy === 'me' ? 'Eliminaste este mensaje' : m.deletedBy === 'mod' ? 'Un moderador eliminó este mensaje' : 'Este mensaje fue eliminado';
-        list.append(h('div', { class: `gm-deleted${cont ? ' cont' : ''}${fresh}`, 'data-id': m.id }, h('span', { class: 'gm-del-text' }, icon('block', 14), who), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))));
-        continue;
-      }
+      // 26-dic: el eliminado conserva su fila (avatar, nombre, hora) y dentro lleva el aviso, como un mensaje más.
+      const deletedWho = m.deletedBy === 'me' ? 'Eliminaste este mensaje' : m.deletedBy === 'mod' ? 'Un moderador eliminó este mensaje' : 'Este mensaje fue eliminado';
       const gmEl = h(
         'div',
-        { class: `gm${cont ? ' cont' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}`, 'data-id': typeof m.id === 'number' ? m.id : null },
+        { class: `gm${cont ? ' cont' : ''}${m.deleted ? ' deleted' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}`, 'data-id': typeof m.id === 'number' ? m.id : null },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
         h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), m.edited && h('span', { class: 'medited' }, 'editado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))),
           m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewBody(m.replyTo.body))),
-          h('div', { class: 'gm-text' }, (m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
+          h('div', { class: 'gm-text' }, m.deleted ? h('span', { class: 'mdeleted' }, icon('block', 14), deletedWho) : ((m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions))), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
           (() => { const reacts = m.reactions ?? []; const total = reacts.reduce((n, r) => n + r.count, 0); const myReact = reacts.find((r) => r.mine); return total > 0 && h('button', { class: `gm-reacts${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.value, stickers)?.label ?? r.value} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) }, ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.value, stickers) ?? r.value)), total > 1 && h('span', { class: 'n' }, String(total))); })()),
       );
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
@@ -1775,7 +1771,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       // 23-dic: "Copiar" el texto — el chat 1 a 1 ya lo tenía, nunca había llegado a los grupos.
       // Solo para texto de verdad, nunca el token crudo de un sticker/encuesta/nota de voz/etc.
       const isPlainText = !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
-      if (typeof m.id === 'number') {
+      if (typeof m.id === 'number' && !m.deleted) {
         let pressTimer = null;
         // Eliminar para todos: queda la línea "eliminado" en el chat de todo el grupo.
         const askDelete = () => confirmSheet(root, { title: '¿Eliminar para todos?', text: m.mine ? 'Nadie verá el mensaje. En su lugar quedará una línea «eliminado».' : `Lo escribió ${m.sender.name}. Nadie verá el mensaje; quedará una línea «eliminado».`, action: 'Eliminar para todos', onYes: async () => {

@@ -2179,7 +2179,10 @@ export function createApp(opts: AppOptions) {
     // "pendingFromThem": la otra persona me escribió y espero mi decisión (aceptar/rechazar) antes de
     // poder responder normal. "pendingFromMe": yo le escribí sin seguirla y espero que ella decida.
     const request = req?.status === "pending" ? { pendingFromThem: req.requester_id !== me.id, pendingFromMe: req.requester_id === me.id } : null;
-    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), starred: starredIdsOf(me.id, a, b), request });
+    // Separador "N mensajes sin leer" (26-dic): cuántos de los suyos seguían sin leer antes de que se marquen.
+    const unreadRow = db.query("SELECT COUNT(*) AS n, MIN(id) AS first FROM messages WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?)").get(a, b, other.id, me.id) as Row;
+    const unread = { count: Number(unreadRow.n) || 0, firstId: (unreadRow.first as number | null) ?? null };
+    return json({ user: publicUser(other, me), unread, messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), starred: starredIdsOf(me.id, a, b), request });
   });
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta

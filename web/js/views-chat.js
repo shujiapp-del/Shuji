@@ -116,6 +116,7 @@ export async function chatView(root, username) {
   let messages = []; // {id, mine, body, at, seen, pending?, failed?}
   const gameStates = new Map(); // id del reto -> último estado de la partida ({board, yourTurn, status, winner, yourMark})
   let more = false;
+  let unreadSep = null; // { count, firstId } al abrir el chat: los mensajes de la otra persona que aún no había leído (26-dic)
   let link = null;
   let pet = null;
   let greeted = false;
@@ -141,6 +142,7 @@ export async function chatView(root, username) {
   other = data.user;
   messages = data.messages;
   more = data.more;
+  unreadSep = data.unread?.count > 0 ? data.unread : null;
   link = data.link;
   blocked = !!data.blocked;
   muted = !!data.muted;
@@ -966,7 +968,8 @@ export async function chatView(root, username) {
   function msgEl(m, cls) {
     // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
     if (m.deleted) {
-      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}` }, h('span', { class: 'mdeleted' }, icon('block', 14), m.mine ? 'Eliminaste este mensaje' : 'Este mensaje fue eliminado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
+      // 26-dic: el eliminado es una burbuja más (mismo lado, misma agrupación), con el aviso dentro.
+      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, h('span', { class: 'mdeleted' }, icon('block', 14), m.mine ? 'Eliminaste este mensaje' : 'Este mensaje fue eliminado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
@@ -1017,15 +1020,28 @@ export async function chatView(root, username) {
     seenLen = messages.length;
     let lastDay = '';
     let prev = null;
+    let sepEl = null;
+    // el separador va antes del primer no leído que se ve; si ese ya quedó fuera de la página, arriba del todo
+    const sepFirst = unreadSep && (messages.some((x) => x.id === unreadSep.firstId) ? unreadSep.firstId : messages[0]?.id);
     for (const [i, m] of messages.entries()) {
       const next = messages[i + 1];
       const near = (a, b) => a && b && a.mine === b.mine && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
-      const cls = `${near(prev, m) ? ' cont' : ''}${near(m, next) ? ' more' : ''}${i >= animFrom ? ' new' : ''}`;
+      const sepHere = !!unreadSep && m.id === sepFirst;
+      const sepNext = !!unreadSep && next?.id === sepFirst;
+      const cls = `${near(prev, m) && !sepHere ? ' cont' : ''}${near(m, next) && !sepNext ? ' more' : ''}${i >= animFrom ? ' new' : ''}`;
+      const before = prev;
       prev = m;
       const label = dayLabel(m.at);
       if (label !== lastDay) {
         list.append(h('div', { class: 'day' }, label));
         lastDay = label;
+      } else if (before && m.at - before.at > 15 * 60 * 1000) {
+        // como Instagram: si pasó un buen rato entre dos mensajes del mismo día, aparece la hora en medio
+        list.append(h('div', { class: 'time-gap' }, hour(m.at)));
+      }
+      if (sepHere) {
+        sepEl = h('div', { class: 'unread-sep', role: 'separator' }, unreadSep.count === 1 ? '1 mensaje sin leer' : `${unreadSep.count} mensajes sin leer`);
+        list.append(sepEl);
       }
       list.append(msgEl(m, cls));
     }
@@ -1040,6 +1056,7 @@ export async function chatView(root, username) {
     typingEl.hidden = !typingTimer;
     list.append(typingEl);
     if (mode === 'older') list.scrollTop = list.scrollHeight - prevHeight;
+    else if (firstPaint && sepEl) list.scrollTop += sepEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; // al abrir, se ve el primer no leído (como WhatsApp)
     else if (mode === 'bottom' || nearBottom) list.scrollTop = list.scrollHeight;
     firstPaint = false;
   }
