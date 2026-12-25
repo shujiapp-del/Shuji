@@ -246,3 +246,13 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .estart::before { content: ""; position: absolute; inset: -64px -24px; background: radial-gradient(ellipse 95% 55% at 50% 50%, rgba(0,0,0,.34), rgba(0,0,0,.24) 40%, rgba(0,0,0,.1) 72%, rgba(0,0,0,0)); pointer-events: none; }
 .estart > * { position: relative; z-index: 1; }
 .estart-note { color: rgba(255,255,255,.94); }
+
+/* Publicación abierta: la cabecera y la tarjeta comparten borde. El texto de la tarjeta va a 16 px,
+   así que el avatar pasa a 16 px también y la flecha de volver se alinea con ese mismo borde.
+   En escritorio la cabecera se limita a los 520 px de la columna de la publicación, no a los 720 de la vista. */
+.fhead { padding-left: 16px; }
+.view.feedv > header.top.has-back { padding-left: 0; }
+.view.feedv > header.top.has-back .icon-btn { margin-left: -3px; }
+@media (min-width: 900px) {
+  .view.feedv > header.top.has-back { max-width: 520px; margin: 0 auto; width: 100%; }
+}
