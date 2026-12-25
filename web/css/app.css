@@ -712,7 +712,11 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .ginfo-head .desc { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
 .ginfo { padding-bottom: 32px; }
 .gcard { margin-top: 18px; padding: 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
-.gcard-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.gcard-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; flex-wrap: wrap; }
+/* El botón de acción (p. ej. "+ Agregar producto o servicio" en el tablón de grupos con temática)
+   puede ser más largo que el habitual "+ Crear": en vez de partirse en dos líneas internamente
+   con el icono "+" despegado del título, que caiga entero a su propia línea cuando no quepa. */
+.gcard-row > .btn { white-space: nowrap; }
 .gcard-h { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .gcard > .gcard-h { margin-bottom: 12px; }
 .gcard-ic { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 11px; flex: none; color: var(--g, var(--accent-text)); background: color-mix(in srgb, var(--g, var(--accent)) 15%, transparent); }
