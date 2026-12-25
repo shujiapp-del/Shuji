@@ -10,7 +10,7 @@ import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-li
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
 import { openGiftSheet } from './views-premium.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
-import { openSheet } from './views-groups.js';
+import { confirmSheet, openSheet } from './views-groups.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { archiveRow } from './views-archive.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
@@ -420,6 +420,25 @@ export function editView(root) {
     purpose: store.me.purpose ?? '',
     purposeData: { ...(store.me.purposeData ?? {}) },
   };
+  // 25-dic: antes, tocar la flecha de volver con cambios sin guardar los perdía en silencio.
+  // Ahora se compara el borrador con cómo estaba al abrir y, si cambió, se pide confirmar antes de salir.
+  const savedSnapshot = JSON.stringify(draft);
+  const isDirty = () => JSON.stringify(draft) !== savedSnapshot;
+  const guardLeave = (e) => {
+    if (!root.isConnected) { document.removeEventListener('click', guardLeave, true); return; }
+    const a = e.target.closest?.('a[href="#/perfil"]');
+    if (!a || !isDirty()) return;
+    e.preventDefault();
+    e.stopPropagation();
+    confirmSheet(root, {
+      title: '¿Salir sin guardar?',
+      text: 'Los cambios que no has guardado se perderán.',
+      action: 'Salir sin guardar',
+      danger: false,
+      onYes: () => { document.removeEventListener('click', guardLeave, true); location.hash = '#/perfil'; },
+    });
+  };
+  document.addEventListener('click', guardLeave, true);
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
   const myTier = store.me.tier ?? 0;
   const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
