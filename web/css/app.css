@@ -2838,7 +2838,7 @@ a.soc:hover span { color: var(--text); }
 
 /* fila de acciones: iconos en gris, números al lado; cada estado con su color propio */
 .fbtn { gap: 5px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; transition: color .15s; }
-.fbtn svg { width: 20px; height: 20px; }
+.fbtn svg { width: 24px; height: 24px; }
 .fbtn:hover { color: var(--text); }
 .fbtn.on { color: var(--accent-text); }
 .fbtn.repost:hover, .fbtn.repost.on { color: var(--repost); }
@@ -3305,10 +3305,11 @@ a.soc:hover b { color: var(--accent-text); }
 .fedited[hidden] { display: none; }
 /* acciones: la reacción con sticker (lo propio de Shuji) va primero y como pastilla;
    comentar y compartir en tu feed después; enviar y guardar a la derecha */
-.facts { padding: 8px 8px 8px 10px; gap: 2px; }
+.facts { padding: 6px 8px 10px 6px; gap: 4px; }
 .fbtn { min-height: 44px; min-width: 44px; }
-.freact-wrap { position: relative; min-height: 40px; margin-right: 6px; padding: 0 2px; border-radius: 999px; background: var(--surface-2); transition: background .15s; }
-.freact-wrap:has(.fbtn.react.on) { background: var(--accent-soft); }
+/* Sin pastilla de fondo: los iconos de acción van sueltos, como en Instagram. */
+.freact-wrap { position: relative; min-height: 40px; margin-right: 0; padding: 0; border-radius: 0; background: none; }
+.freact-wrap:has(.fbtn.react.on) { background: none; }
 .freact-wrap .fbtn.react { min-height: 40px; min-width: 40px; padding: 0 8px; border-radius: 999px; }
 .freact-wrap .freact { min-height: 40px; padding: 0 12px 0 0; color: var(--text); }
 .freact-wrap:has(.fbtn.react.on) .freact { color: var(--accent-text); }
