@@ -256,3 +256,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 @media (min-width: 900px) {
   .view.feedv > header.top.has-back { max-width: 520px; margin: 0 auto; width: 100%; }
 }
+
+/* Visor de historias: el botón de enviar respuesta es un círculo de cristal como los de reacción,
+   con la flecha en blanco. La regla general .send lo pintaba con el color de fondo del tema (negro en oscuro). */
+.sfoot .react.send { color: #fff; }
