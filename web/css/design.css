@@ -260,3 +260,33 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Visor de historias: el botón de enviar respuesta es un círculo de cristal como los de reacción,
    con la flecha en blanco. La regla general .send lo pintaba con el color de fondo del tema (negro en oscuro). */
 .sfoot .react.send { color: #fff; }
+
+/* Fondos de paisaje de las historias: imágenes de web/img/historias (tools/gen-fondos-historias.py).
+   Cubren el marco como una foto. Las historias ya publicadas con degradados (sbg-indigo…, en app.css)
+   no cambian. En el visor, un velo suave arriba y abajo mantiene legible la barra y la respuesta; en el
+   archivo, un velo uniforme deja leer el texto de la historia; el selector de fondo y las destacadas
+   usan la miniatura de 216×384. */
+.sbg-amanecer { --paisaje: url('/img/historias/amanecer.jpg'); --miniatura: url('/img/historias/amanecer-thumb.jpg'); }
+.sbg-noche { --paisaje: url('/img/historias/noche.jpg'); --miniatura: url('/img/historias/noche-thumb.jpg'); }
+.sbg-bosque { --paisaje: url('/img/historias/bosque.jpg'); --miniatura: url('/img/historias/bosque-thumb.jpg'); }
+.sbg-costa { --paisaje: url('/img/historias/costa.jpg'); --miniatura: url('/img/historias/costa-thumb.jpg'); }
+.sbg-dunas { --paisaje: url('/img/historias/dunas.jpg'); --miniatura: url('/img/historias/dunas-thumb.jpg'); }
+.sbg-nieve { --paisaje: url('/img/historias/nieve.jpg'); --miniatura: url('/img/historias/nieve-thumb.jpg'); }
+.sstage.sbg-amanecer, .sstage.sbg-noche, .sstage.sbg-bosque, .sstage.sbg-costa, .sstage.sbg-dunas, .sstage.sbg-nieve {
+  background: linear-gradient(rgba(0,0,0,.14), rgba(0,0,0,.14)),
+    linear-gradient(180deg, rgba(0,0,0,.30), rgba(0,0,0,0) 24%, rgba(0,0,0,0) 72%, rgba(0,0,0,.38)),
+    var(--paisaje) center / cover no-repeat, #0A0A0F;
+}
+/* Texto sobre paisaje: el velo general va en el fondo y aquí una sombra más firme pegada a las letras,
+   para que se lea también sobre cielos claros y nieve, sin manchas. */
+.sstage.sbg-amanecer .stext, .sstage.sbg-noche .stext, .sstage.sbg-bosque .stext,
+.sstage.sbg-costa .stext, .sstage.sbg-dunas .stext, .sstage.sbg-nieve .stext {
+  text-shadow: 0 1px 3px rgba(0,0,0,.30), 0 2px 18px rgba(0,0,0,.42);
+}
+.bgs .sbg-amanecer, .bgs .sbg-noche, .bgs .sbg-bosque, .bgs .sbg-costa, .bgs .sbg-dunas, .bgs .sbg-nieve,
+.hl-bg.sbg-amanecer, .hl-bg.sbg-noche, .hl-bg.sbg-bosque, .hl-bg.sbg-costa, .hl-bg.sbg-dunas, .hl-bg.sbg-nieve {
+  background: var(--miniatura) center / cover no-repeat, #0A0A0F;
+}
+.arc-bg.sbg-amanecer, .arc-bg.sbg-noche, .arc-bg.sbg-bosque, .arc-bg.sbg-costa, .arc-bg.sbg-dunas, .arc-bg.sbg-nieve {
+  background: linear-gradient(rgba(0,0,0,.24), rgba(0,0,0,.24)), var(--miniatura) center / cover no-repeat, #0A0A0F;
+}

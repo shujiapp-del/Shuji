@@ -16,11 +16,30 @@ const LW = 360;
 const LH = 640;
 const PS = 2; // escala de la vista previa
 const ES = 3; // escala al publicar (1080×1920)
-const GRADS = {
-  indigo: ['#3B3FD1', '#7B5CFF', '#A58BFF'], sunset: ['#FF7A59', '#E5528B', '#7B4FD6'], ocean: ['#0E7FA6', '#2E8BFF', '#6A7BFF'],
-  forest: ['#0F6B4B', '#2FBF71', '#7AE582'], rose: ['#E0487E', '#FF8FB8', '#FFC2D8'], night: ['#0B0F2A', '#1B2A5A', '#3A2A7A'],
-};
-const GRAD_NAMES = { indigo: 'Índigo', sunset: 'Atardecer', ocean: 'Océano', forest: 'Bosque', rose: 'Rosa', night: 'Noche' };
+/** Fondos de paisaje de las historias: imágenes de 1080×1920 en web/img/historias, con miniaturas. */
+const BG_SCENES = [
+  { id: 'amanecer', name: 'Amanecer' }, { id: 'noche', name: 'Noche' }, { id: 'bosque', name: 'Bosque' },
+  { id: 'costa', name: 'Costa' }, { id: 'dunas', name: 'Dunas' }, { id: 'nieve', name: 'Nieve' },
+];
+const BG_READY = new Map(); // id -> imagen ya cargada (se guardan pocas, para no llenar la memoria)
+const BG_LOADING = new Map(); // id -> promesa de la carga en curso
+function bgImage(id) {
+  if (BG_READY.has(id)) return Promise.resolve(BG_READY.get(id));
+  if (!BG_LOADING.has(id)) {
+    BG_LOADING.set(id, new Promise((resolve) => {
+      const im = new Image();
+      im.onload = () => {
+        BG_LOADING.delete(id);
+        if (BG_READY.size >= 3) BG_READY.delete(BG_READY.keys().next().value);
+        BG_READY.set(id, im);
+        resolve(im);
+      };
+      im.onerror = () => { BG_LOADING.delete(id); resolve(null); };
+      im.src = `/img/historias/${id}.jpg`;
+    }));
+  }
+  return BG_LOADING.get(id);
+}
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const mount = () => document.getElementById('app') ?? document.body;
 
@@ -102,13 +121,26 @@ function drawItem(ctx, it, S) {
 }
 const WIDGETS = ['poll', 'question', 'countdown'];
 const isWidget = (it) => WIDGETS.includes(it.type);
-function gradCanvas(name, w, hh) {
+/** Pinta el paisaje cubriendo el marco (como object-fit: cover). Sin imagen, un fondo oscuro neutro. */
+function paintBg(ctx, im, w, hh) {
+  ctx.fillStyle = '#0A0A0F'; ctx.fillRect(0, 0, w, hh);
+  if (!im) return;
+  const s = Math.max(w / im.naturalWidth, hh / im.naturalHeight);
+  const dw = im.naturalWidth * s; const dh = im.naturalHeight * s;
+  ctx.drawImage(im, (w - dw) / 2, (hh - dh) / 2, dw, dh);
+}
+/** Lienzo del fondo para la vista previa. Si la imagen aún no ha llegado, se ve el fondo oscuro y `onReady` lo repinta al llegar. */
+function bgCanvas(name, w, hh, onReady) {
   const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
-  const ctx = cv.getContext('2d');
-  const g = ctx.createLinearGradient(w * 0.3, 0, w * 0.7, hh);
-  const [a, b, c] = GRADS[name] ?? GRADS.indigo;
-  g.addColorStop(0, a); g.addColorStop(0.55, b); g.addColorStop(1, c);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, hh);
+  paintBg(cv.getContext('2d'), BG_READY.get(name) ?? null, w, hh);
+  if (!BG_READY.has(name)) bgImage(name).then((im) => { if (im) onReady?.(); });
+  return cv;
+}
+/** Fondo a tamaño de publicación (1080×1920): espera la imagen si hace falta. */
+async function bgFull(name, w, hh) {
+  const im = await bgImage(name);
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+  paintBg(cv.getContext('2d'), im, w, hh);
   return cv;
 }
 
@@ -128,7 +160,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
     hintActive = false;
     try { localStorage.setItem(STORY_HINT_KEY, '1'); } catch { /* sin almacenamiento, no pasa nada */ }
   };
-  let gradName = 'indigo';
+  let bgName = 'amanecer';
   let photo = null; // ImageBitmap 1080×1920
   let video = null; // { file, url, secs } — vídeo de fondo (sin filtros: se publica tal cual)
   let filterId = 'none';
@@ -142,7 +174,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   let curStroke = null;
   let sel = null;
   const items = [];
-  let bgPrev = gradCanvas(gradName, LW * PS, LH * PS);
+  let bgPrev = bgCanvas(bgName, LW * PS, LH * PS, () => rebuildBg());
 
   const canvas = h('canvas', { class: 'ecanvas', width: String(LW * PS), height: String(LH * PS), tabindex: '0', role: 'img', 'aria-label': 'Tu historia. Arrastra los elementos para moverlos; con el teclado, flechas para mover, + y − para el tamaño y Suprimir para quitar.' });
   const ctx = canvas.getContext('2d');
@@ -182,7 +214,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   function rebuildBg() {
     const w = LW * PS; const hh = LH * PS;
     if (video) { redraw(); return; } // con vídeo, el lienzo no lleva fondo
-    bgPrev = photo ? filtered(photo, w, hh, filterId) : gradCanvas(gradName, w, hh);
+    bgPrev = photo ? filtered(photo, w, hh, filterId) : bgCanvas(bgName, w, hh, () => rebuildBg());
     redraw();
   }
 
@@ -403,7 +435,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
       } else if (photo) {
         fondoRow = h('div', { class: 'efilters', role: 'group', 'aria-label': 'Filtros' }, ...filterThumbs().map(({ f, cv }) => h('button', { class: 'efilter', type: 'button', 'aria-pressed': String(filterId === f.id), onClick: () => { filterId = f.id; rebuildBg(); paintContext(); repaint(); } }, h('span', { class: 'fcv' }, cv.cloneNode ? thumbCanvas(cv) : cv), h('small', null, f.name))));
       } else {
-        fondoRow = h('div', { class: 'efilters bgs', role: 'group', 'aria-label': 'Fondo' }, ...Object.keys(GRADS).map((g) => h('button', { class: 'efilter', type: 'button', 'aria-pressed': String(gradName === g), onClick: () => { gradName = g; rebuildBg(); paintContext(); repaint(); } }, h('span', { class: `fcv sbg-${g}` }), h('small', null, GRAD_NAMES[g]))));
+        fondoRow = h('div', { class: 'efilters bgs', role: 'group', 'aria-label': 'Fondo' }, ...BG_SCENES.map(({ id, name }) => h('button', { class: 'efilter', type: 'button', 'aria-pressed': String(bgName === id), onClick: () => { bgName = id; rebuildBg(); paintContext(); repaint(); } }, h('span', { class: `fcv sbg-${id}` }), h('small', null, name))));
       }
       body.replaceChildren(
         toolsGrid,
@@ -661,7 +693,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
       const w = LW * ES; const hh = LH * ES;
       const out = document.createElement('canvas'); out.width = w; out.height = hh;
       const octx = out.getContext('2d');
-      octx.drawImage(photo ? filtered(photo, w, hh, filterId) : gradCanvas(gradName, w, hh), 0, 0);
+      octx.drawImage(photo ? filtered(photo, w, hh, filterId) : await bgFull(bgName, w, hh), 0, 0);
       for (const it of items) if (!isWidget(it)) drawItem(octx, it, ES);
       drawStrokes(octx, strokes, ES);
       let blob = null;

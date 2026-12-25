@@ -9,7 +9,9 @@ import { lookupSong, parseSongUrl } from "./songlinks";
 type Row = Record<string, any>;
 const DAY = 86_400_000;
 export const STORY_LIFE = DAY;
-export const STORY_BACKGROUNDS = ["indigo", "sunset", "ocean", "forest", "rose", "night"];
+// Fondos de las historias de texto. Los paisajes (web/img/historias) son los de ahora; los de
+// colores planos se quedan válidos para las historias que ya existen.
+export const STORY_BACKGROUNDS = ["amanecer", "noche", "bosque", "costa", "dunas", "nieve", "indigo", "sunset", "ocean", "forest", "rose", "night"];
 export const STORY_REACTIONS = ["❤️", "🔥", "😂", "😮", "👏", "😢"];
 export const STORY_AUDIENCES = ["everyone", "contacts", "close"];
 const MAX_CLOSE = 200;

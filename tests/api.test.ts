@@ -2824,6 +2824,17 @@ describe("historias de 24 horas", () => {
     expect(s.expiresAt - s.at).toBe(86_400_000);
     expect((await b.call("GET", "/api/stories")).body.people).toHaveLength(1);
   });
+
+  test("los fondos de paisaje se aceptan, un fondo inventado sigue fuera y los antiguos siguen valiendo", async () => {
+    const a = await register("hist.bg1");
+    for (const bg of ["amanecer", "noche", "bosque", "costa", "dunas", "nieve"]) {
+      const r = await a.call("POST", "/api/stories", { text: `fondo ${bg}`, bg });
+      expect(r.status).toBe(201);
+      expect(r.body.story.bg).toBe(bg);
+    }
+    expect((await a.call("POST", "/api/stories", { text: "x", bg: "paisaje-inventado" })).status).toBe(400);
+    expect((await a.call("POST", "/api/stories", { text: "x", bg: "sunset" })).status).toBe(201);
+  });
 });
 
 describe("historias en vídeo", () => {
