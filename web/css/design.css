@@ -216,3 +216,10 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .editor .estyles .chip[aria-pressed="true"] { background: #fff; color: #111113; border-color: #fff; }
 .editor .etext::placeholder { color: rgba(255,255,255,.66); }
 .ehint-bubble { width: max-content; max-width: 100%; padding: 9px 16px; border-radius: 18px; background: rgba(10,10,15,.36); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+
+/* Formularios (26-dic): el foco de un campo es un borde fino en el color del texto y un halo
+   suave de 3 px, como el resto de la app moderna; antes el borde de acento y el halo gris se
+   sumaban en un anillo doble, grueso y antiguo. La vista previa de un grupo nuevo deja de ser
+   una caja con borde: es una fila más, con su línea fina debajo. */
+.input:focus { border-color: color-mix(in srgb, var(--text) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
+.gform-preview { padding: 12px 0; margin: 8px 0 4px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: transparent; }
