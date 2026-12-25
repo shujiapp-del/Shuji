@@ -335,11 +335,10 @@ export async function profileView(root, username) {
   const actions = self
     ? h(
         'div',
-        // Un botón protagonista ("Editar perfil", como en Instagram) en vez de dos mitades iguales
-        // peleando por la atención; Compartir queda chico, al lado, solo con el ícono.
-        { class: 'actions prof-actions' },
-        h('a', { class: 'btn primary block', href: '#/perfil/editar' }, icon('edit', 18), 'Editar perfil'),
-        h('button', { class: 'btn soft icon-only', type: 'button', 'aria-label': 'Compartir perfil', title: 'Compartir perfil', onClick: shareProfile }, icon('share', 18)),
+        // Dos botones iguales y suaves, uno al lado del otro, como en Instagram.
+        { class: 'actions prof-actions symmetric' },
+        h('a', { class: 'btn soft', href: '#/perfil/editar' }, 'Editar perfil'),
+        h('button', { class: 'btn soft', type: 'button', onClick: shareProfile }, 'Compartir perfil'),
       )
     : otherActions();
 
