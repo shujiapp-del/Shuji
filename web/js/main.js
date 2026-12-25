@@ -15,6 +15,7 @@ import { blockedView, editView, hiddenStoriesView, noteView, privacyView, profil
 import { adminReportsView } from './views-admin.js';
 import { initTheme } from './theme.js';
 import { startTimeLimit } from './time-limit.js';
+import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 
 initTheme();
 
@@ -197,6 +198,18 @@ function syncSide(show) {
 }
 
 async function render() {
+  // Vuelta automática tras cancelar una salida con cambios sin guardar: no se repinta nada.
+  if (leaveGuard.restoring) return void (leaveGuard.restoring = false);
+  // Pantalla con cambios sin guardar (Editar perfil): si la ruta se va de ella, pedir confirmación.
+  // Redimensionar la ventana no cuenta como salir (la ruta sigue siendo la misma).
+  if (leaveGuard.dirty && location.hash !== leaveGuard.hash && leaveGuard.dirty()) {
+    const back = leaveGuard.hash;
+    const target = location.hash; // adonde quería ir la persona: se va allí si confirma la salida
+    leaveGuard.ask?.(() => { clearLeaveGuard(); location.hash = target; });
+    if (back && location.hash !== back) { leaveGuard.restoring = true; location.hash = back; }
+    return;
+  }
+  if (location.hash !== leaveGuard.hash) clearLeaveGuard();
   const id = ++renderId;
   const route = resolve(location.hash);
   if (!store.me && route.ok === false) return void (location.hash = '#/entrar');

@@ -11,6 +11,7 @@ import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './dec
 import { openGiftSheet } from './views-premium.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
 import { confirmSheet, openSheet } from './views-groups.js';
+import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { archiveRow } from './views-archive.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
@@ -424,21 +425,16 @@ export function editView(root) {
   // Ahora se compara el borrador con cómo estaba al abrir y, si cambió, se pide confirmar antes de salir.
   const savedSnapshot = JSON.stringify(draft);
   const isDirty = () => JSON.stringify(draft) !== savedSnapshot;
-  const guardLeave = (e) => {
-    if (!root.isConnected) { document.removeEventListener('click', guardLeave, true); return; }
-    const a = e.target.closest?.('a[href="#/perfil"]');
-    if (!a || !isDirty()) return;
-    e.preventDefault();
-    e.stopPropagation();
-    confirmSheet(root, {
-      title: '¿Salir sin guardar?',
-      text: 'Los cambios que no has guardado se perderán.',
-      action: 'Salir sin guardar',
-      danger: false,
-      onYes: () => { document.removeEventListener('click', guardLeave, true); location.hash = '#/perfil'; },
-    });
-  };
-  document.addEventListener('click', guardLeave, true);
+  // La guardia la aplica main.js en cada cambio de ruta (incluye la flecha, los enlaces y el botón atrás).
+  leaveGuard.dirty = isDirty;
+  leaveGuard.hash = location.hash;
+  leaveGuard.ask = (onYes) => confirmSheet(root, {
+    title: '¿Salir sin guardar?',
+    text: 'Los cambios que no has guardado se perderán.',
+    action: 'Salir sin guardar',
+    danger: false,
+    onYes,
+  });
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
   const myTier = store.me.tier ?? 0;
   const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
@@ -601,6 +597,7 @@ export function editView(root) {
       if (profile.theme !== (store.me.theme ?? '')) invalidateDecor();
       store.me = user;
       toast('Perfil guardado');
+      clearLeaveGuard(); // guardado: salir ya no pide confirmar
       location.hash = '#/perfil';
     } catch (err) {
       error.textContent = err.message;
