@@ -14,6 +14,7 @@ import { createPostView, feedView, hashtagView, informationView, peopleView, pos
 import { blockedView, editView, hiddenStoriesView, noteView, privacyView, profileView, themeView, visitsView } from './views-profile.js';
 import { adminReportsView } from './views-admin.js';
 import { initTheme } from './theme.js';
+import { startTimeLimit } from './time-limit.js';
 
 initTheme();
 
@@ -256,6 +257,7 @@ function start() {
   bus.on('groups', () => {
     if (store.me) paintNav(currentTab);
   });
+  startTimeLimit();
   startGroupAlerts();
   startCallAlerts();
   bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Perfil → Premium`));

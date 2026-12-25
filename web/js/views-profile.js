@@ -6,6 +6,7 @@ import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers2.js';
 import { avatar, businessMark, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
+import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-limit.js';
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
 import { openGiftSheet } from './views-premium.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
@@ -1101,6 +1102,9 @@ export function privacyView(root) {
       h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién puede escribirte'),
       msgPolicy,
       h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Si eliges "Solicitud si no te sigue", quien no sigues puede escribirte igual, pero la conversación no se abre como un chat normal hasta que la aceptas. Seguir a alguien (o que te siga) siempre te deja escribirle directo, sin importar este ajuste.'),
+      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Tiempo en la app'),
+      timeLimitControl(),
+      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Opcional y solo en este dispositivo. Si llegas al límite del día, te avisamos una vez; no se bloquea nada.'),
       h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Tus datos'),
       h('div', { class: 'gsettings', style: { margin: '0 0 16px' } },
         navRow('info', 'Descargar mis datos', 'Un archivo con tu perfil, tus publicaciones, destacadas y conexiones', { href: '/api/me/export', rel: 'noopener' })),
@@ -1363,4 +1367,22 @@ export async function noteView(root) {
       h('p', { class: 'hint', style: { 'margin-top': '14px' } }, 'La nota la ve la gente con quien hablas y quien menciones, y desaparece sola a las 24 horas.'),
     ),
   );
+}
+
+/** Selector de recordatorio de tiempo de uso (Ajustes). Apagado por defecto. */
+function timeLimitControl() {
+  const box = h('div', { class: 'seg', role: 'group', 'aria-label': 'Recordatorio de tiempo de uso' });
+  const label = (m) => (m === 0 ? 'Apagado' : m >= 60 ? `${m / 60} h` : `${m} min`);
+  const paint = () => {
+    const current = getTimeLimit();
+    box.replaceChildren(...LIMIT_OPTIONS.map((m) => h('button', {
+      type: 'button', 'aria-pressed': String(current === m),
+      onClick: () => { setTimeLimit(m); paint(); toast(m === 0 ? 'Recordatorio apagado' : `Te avisaremos al llegar a ${label(m)} al día`); },
+    }, label(m))));
+  };
+  paint();
+  return h('div', { style: { margin: '0 0 8px' } },
+    h('div', { style: { display: 'flex', 'justify-content': 'space-between', 'align-items': 'baseline', 'margin-bottom': '10px' } },
+      h('span', { class: 'hint' }, 'Hoy llevas'), h('b', null, `${usageToday()} min`)),
+    box);
 }
