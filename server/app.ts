@@ -1,7 +1,7 @@
 // Servidor de la app: cuentas, perfil básico y chat 1 a 1 en tiempo real.
 // Sin dependencias externas: solo Bun (servidor, SQLite, WebSocket y hash de contraseñas).
 import { Database } from "bun:sqlite";
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
@@ -2702,6 +2702,30 @@ export function createApp(opts: AppOptions) {
   // preguntar "¿sigue igual?" (ETag → 304 sin cuerpo) en vez de descargarlo otra vez.
   const staticCache = new Map<string, { etag: string; type: string; raw: Uint8Array; gz: Uint8Array | null }>();
   const COMPRESSIBLE = /^(text\/|application\/(javascript|json|xml)|image\/svg\+xml)/;
+  // Precarga del arranque (dic-2026): el navegador descubre cada módulo al leer el anterior, así que
+  // el arranque es una cascada de ida y vuelta por archivo (~33 peticiones). El servidor recorre los
+  // import ESTÁTICOS desde main.js y los pone como <link rel="modulepreload"> en index.html, para que
+  // se pidan todos a la vez. Los import() dinámicos (pantallas poco usadas) no se precargan a propósito.
+  const STATIC_IMPORT_RE = /(?:^|\n)\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]|(?:^|\n)\s*import\s*['"](\.{1,2}\/[^'"]+)['"]/g;
+  function startupModules(): string[] {
+    const seen = new Set<string>();
+    const order: string[] = [];
+    const walk = (rel: string) => {
+      if (seen.has(rel)) return;
+      seen.add(rel);
+      let src = "";
+      try { src = readFileSync(join(webDir, rel), "utf8"); } catch { return; }
+      order.push(rel);
+      for (const m of src.matchAll(STATIC_IMPORT_RE)) walk(join(dirname(rel), m[1] ?? m[2]));
+    };
+    walk("js/main.js");
+    return order;
+  }
+  function indexWithPreloads(html: string): string {
+    const tags = startupModules().map((rel) => `<link rel="modulepreload" href="/${rel}">`).join("");
+    return html.replace('<script type="module" src="/js/main.js"></script>', `${tags}<script type="module" src="/js/main.js"></script>`);
+  }
+
   async function serveStatic(pathname: string, req: Request): Promise<Response> {
     if (pathname === "/favicon.ico") pathname = "/icons/icon-192.png";
     const hasExt = extname(pathname) !== "";
@@ -2718,6 +2742,17 @@ export function createApp(opts: AppOptions) {
       staticCache.set(full, hit);
     }
     const base = { "Cache-Control": "no-cache", ETag: hit.etag, Vary: "Accept-Encoding", ...SECURITY_HEADERS };
+    if (rel === "/index.html") {
+      // misma huella que index.html: la versión con precargas se calcula una vez y se guarda aparte
+      const pkey = full + "#preload";
+      let pre = staticCache.get(pkey);
+      if (!pre || pre.etag !== hit.etag) {
+        const raw = new TextEncoder().encode(indexWithPreloads(new TextDecoder().decode(hit.raw)));
+        pre = { etag: hit.etag, type: hit.type, raw, gz: COMPRESSIBLE.test(hit.type) ? Bun.gzipSync(raw, { level: 6 }) : null };
+        staticCache.set(pkey, pre);
+      }
+      hit = pre;
+    }
     if (req.headers.get("if-none-match") === hit.etag) return new Response(null, { status: 304, headers: base });
     const gzipOk = !!hit.gz && /\bgzip\b/.test(req.headers.get("accept-encoding") ?? "");
     const body = gzipOk ? hit.gz! : hit.raw;
