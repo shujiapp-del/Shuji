@@ -488,6 +488,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
         onDone: async (outBlob) => {
           try {
             await putWithProgress(`/api/posts/${post.id}/media`, outBlob, () => {});
+            await uploadThumb(post.id, await makeThumb(outBlob)).catch(() => {});
             // cache-bust: la URL de la foto es siempre la misma, así que sin esto el navegador
             // seguiría mostrando la versión vieja desde su caché
             media.src = `${post.media}?v=${Date.now()}`;
@@ -1123,6 +1124,8 @@ export function createPostView(root) {
         publish.textContent = `Subiendo foto ${i + 2} de ${extra.length + 1}`;
         result = await putWithProgress(`/api/posts/${result.post.id}/images`, extra[i].blob, () => {}, 'POST');
       }
+      // miniatura de la cuadrícula: si falla, la publicación ya está hecha y la cuadrícula usa la foto
+      if (media && media.kind === 'image') await uploadThumb(result.post.id, await makeThumb(media.blob)).catch(() => {});
       toast('Publicado');
       // ver la publicación recién hecha
       location.hash = `#/post/${result.post.id}`;
@@ -1240,6 +1243,29 @@ function outlineIcon(name, size) {
   return el;
 }
 
+// Miniatura para la cuadrícula (dic-2026): JPEG de 480 px como máximo, generado aquí en el navegador
+// (sin librerías en el servidor). Si no sale bien, devuelve null y la cuadrícula usa la foto completa.
+async function makeThumb(blob) {
+  try {
+    const bmp = await createImageBitmap(blob);
+    const k = Math.min(1, 480 / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(bmp.width * k));
+    c.height = Math.max(1, Math.round(bmp.height * k));
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    bmp.close?.();
+    const out = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.82));
+    return out && out.size <= 256 * 1024 ? out : null;
+  } catch { return null; }
+}
+async function uploadThumb(postId, blob) {
+  if (!blob) return;
+  await putWithProgress(`/api/posts/${postId}/thumb`, blob, () => {});
+}
+
 function thumb(p) {
   const isVideo = p.kind === 'video';
   // Un único badge en la esquina superior derecha, como en Instagram: solo iconos (nunca texto),
@@ -1254,7 +1280,7 @@ function thumb(p) {
   const badge = icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null;
   const media = isVideo
     ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
-    : h('img', { src: p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
+    : h('img', { src: p.kind === 'image' ? `${p.media}?thumb=1` : p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
   if (isVideo) media.muted = true;
   return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, badge);
 }

@@ -16,6 +16,8 @@ const REACH_TIERS = [100, 1_000, 10_000];
 export const POST_AUDIENCES = ["everyone", "followers", "close", "only_me"];
 export const SHARE_RE = /^:post:(\d{1,12}):$/;
 const IMAGE_MAX_BYTES = 1_500_000;
+// Miniatura JPEG de la cuadrícula: la genera el navegador al publicar (canvas), sin librerías aquí.
+const THUMB_MAX_BYTES = 256 * 1024;
 const IMAGE_MAX_PX = 4096;
 export const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
 const TEXT_MAX = 280;
@@ -227,6 +229,7 @@ export function createPostsSchema(db: Database) {
       DROP TABLE post_images_old;
     `);
   }
+  if (!(db.query("PRAGMA table_info(post_images)").all() as Row[]).some((c) => c.name === "thumb")) db.exec("ALTER TABLE post_images ADD COLUMN thumb BLOB");
   db.exec("CREATE INDEX IF NOT EXISTS idx_post_images_post ON post_images (post_id, position);");
 }
 
@@ -586,6 +589,11 @@ export function registerPosts(c: PostsContext) {
     if (!p || p.kind === "text" || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
     const base = { "Content-Type": p.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff", "Accept-Ranges": "bytes" };
     if (p.kind === "image") {
+      // ?thumb=1: miniatura de la cuadrícula; si la publicación no tiene (antiguas), la foto completa.
+      if (url.searchParams.get("thumb") === "1") {
+        const t = db.query("SELECT thumb FROM post_images WHERE post_id = ? AND position = 0").get(p.id) as Row | null;
+        if (t?.thumb) return new Response(t.thumb as Uint8Array, { headers: { ...base, "Content-Type": "image/jpeg" } });
+      }
       // ?i=N pide la foto N del carrusel (0 = la primera / portada); sin ?i, la primera, igual que antes.
       const idx = Math.max(0, Math.floor(Number(url.searchParams.get("i") ?? 0)) || 0);
       const row = db.query("SELECT data FROM post_images WHERE post_id = ? ORDER BY position LIMIT 1 OFFSET ?").get(p.id, idx) as Row | null;
@@ -682,9 +690,27 @@ export function registerPosts(c: PostsContext) {
     const info = c.imageInfo(bytes);
     if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
     if (info.w < 1 || info.h < 1 || info.w > IMAGE_MAX_PX || info.h > IMAGE_MAX_PX) throw new HttpError(400, "La foto es demasiado grande");
-    db.query("UPDATE post_images SET data = ? WHERE post_id = ? AND position = 0").run(bytes, p.id);
+    // la miniatura vieja ya no corresponde a la foto nueva: se quita (la cuadrícula usa la completa hasta que se suba otra)
+    db.query("UPDATE post_images SET data = ?, thumb = NULL WHERE post_id = ? AND position = 0").run(bytes, p.id);
     db.query("UPDATE posts SET mime = ?, w = ?, h = ? WHERE id = ?").run(info.mime, info.w, info.h, p.id);
     return json({ post: view(postById(p.id)!, me) });
+  });
+
+  /** Miniatura de la cuadrícula (dic-2026). El navegador la genera al publicar o reeditar la foto
+   *  y la sube aquí como JPEG pequeño. Solo la dueña puede subirla y solo JPEG, para no servir
+   *  otro tipo de contenido desde esta ruta. */
+  route("PUT", "/api/posts/:id/thumb", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
+    if (p.kind !== "image") throw new HttpError(400, "Solo las fotos llevan miniatura");
+    const len = Number(req.headers.get("content-length") ?? 0);
+    if (!len) throw new HttpError(411, "Falta la miniatura");
+    if (len > THUMB_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > THUMB_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
+    if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) throw new HttpError(400, "La miniatura debe ser JPEG");
+    db.query("UPDATE post_images SET thumb = ? WHERE post_id = ? AND position = 0").run(bytes, p.id);
+    return json({ ok: true });
   });
 
   /** Añadir otra foto al carrusel de una publicación de imagen propia (hasta MAX_POST_IMAGES en

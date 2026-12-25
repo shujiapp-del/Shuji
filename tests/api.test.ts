@@ -3140,6 +3140,35 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
   const publish = async (c: ReturnType<typeof client>, q = "kind=image&caption=hola") => ((await (await put(c, PNG, q)).json()) as any).post;
   const follow = (c: ReturnType<typeof client>, u: string, on = true) => c.call("POST", `/api/follow/${u}`, { on });
 
+  test("miniatura de la cuadrícula: solo la dueña, solo JPEG, y sin ella se sirve la foto", async () => {
+    const a = await register("pst.th1");
+    const b = await register("pst.th2");
+    const img = await publish(a, "kind=image&caption=thumb");
+    const jpg = Uint8Array.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]);
+    const sendThumb = (c: ReturnType<typeof client>, bytes: Uint8Array) =>
+      fetch(base + `/api/posts/${img.id}/thumb`, { method: "PUT", headers: { "Content-Type": "image/jpeg", cookie: c.cookie() }, body: bytes });
+    // antes de subirla, la cuadrícula recibe la foto completa (PNG)
+    const before = await fetch(base + img.media + "?thumb=1", { headers: { cookie: a.cookie() } });
+    expect(before.headers.get("content-type")).toBe("image/png");
+    expect((await sendThumb(b, jpg)).status).toBe(404); // no es suya
+    expect((await sendThumb(a, PNG)).status).toBe(400); // no es JPEG
+    expect((await sendThumb(a, new Uint8Array(0))).status).toBe(411); // sin archivo
+    expect((await sendThumb(a, new Uint8Array(300 * 1024))).status).toBe(413); // más de 256 KB
+    expect((await sendThumb(a, jpg)).status).toBe(200);
+    const after = await fetch(base + img.media + "?thumb=1", { headers: { cookie: a.cookie() } });
+    expect(after.headers.get("content-type")).toBe("image/jpeg");
+    expect(new Uint8Array(await after.arrayBuffer())).toEqual(jpg);
+    // la foto completa sigue siendo la misma sin ?thumb
+    expect((await fetch(base + img.media, { headers: { cookie: a.cookie() } })).headers.get("content-type")).toBe("image/png");
+    // reeditar la foto quita la miniatura vieja
+    const edit = await fetch(base + `/api/posts/${img.id}/media`, { method: "PUT", headers: { "Content-Type": "image/png", cookie: a.cookie() }, body: PNG });
+    expect(edit.status).toBe(200);
+    expect((await fetch(base + img.media + "?thumb=1", { headers: { cookie: a.cookie() } })).headers.get("content-type")).toBe("image/png");
+    // una publicación de texto no admite miniatura
+    const txt = ((await (await fetch(base + "/api/posts?kind=text&caption=x", { method: "PUT", headers: { cookie: a.cookie() } })).json()) as any).post;
+    expect((await fetch(base + `/api/posts/${txt.id}/thumb`, { method: "PUT", headers: { "Content-Type": "image/jpeg", cookie: a.cookie() }, body: jpg })).status).toBe(400);
+  });
+
   test("seguir y dejar de seguir, con números y sin bloqueos", async () => {
     const a = await register("pst.a1");
     const b = await register("pst.b1");
