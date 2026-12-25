@@ -223,3 +223,14 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
    una caja con borde: es una fila más, con su línea fina debajo. */
 .input:focus { border-color: color-mix(in srgb, var(--text) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
 .gform-preview { padding: 12px 0; margin: 8px 0 4px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: transparent; }
+
+/* Página de grupo (26-dic). En escritorio la flecha flotante de volver se colocaba contra toda la
+   app y caía sobre la barra lateral; con el contenido centrado, ahora se coloca contra su columna.
+   En móvil no cambia: sigue fija sobre la portada. */
+@media (min-width: 900px) {
+  .view:has(> .top.float.has-back) { position: relative; }
+}
+/* El código de invitación usaba una fuente monoespaciada con borde discontinuo (un aire de
+   "código técnico"): ahora es la tipografía de la app, con un borde fino y continuo. */
+.code-box { border: 1px solid var(--line-soft); border-radius: 16px; }
+.code { font-family: inherit; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .16em; }
