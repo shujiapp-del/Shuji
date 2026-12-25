@@ -298,6 +298,7 @@ export async function profileView(root, username) {
       const item = (ic, label, run, danger = false) => h('button', { class: `menu-item${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); run(); } }, icon(ic, 20), label);
       close = openSheet(root, user.name, h('div', { class: 'prof-more' },
         !user.blocked && anonOpen && item('lock', 'Mensaje anónimo', () => openAnonSend(root, user)),
+        !user.blocked && item('gift', 'Regalar Premium', () => openGiftSheet(root, user)),
         !user.blocked && item('eyeoff', storyHidden ? 'Dejar de ocultar tu historia' : 'Ocultar tu historia a esta persona', toggleStoryHide),
         item('flag', 'Denunciar', () => openReport(root, user)),
         item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked),
@@ -308,7 +309,6 @@ export async function profileView(root, username) {
         h('div', { class: 'actions prof-actions' },
           user.blocked ? h('button', { class: 'btn primary', type: 'button', onClick: toggleBlock }, icon('block', 18), 'Desbloquear') : social.followBtn,
           h('a', { class: 'btn soft', href: `#/chat/${encodeURIComponent(user.username)}` }, icon('chat', 18), user.blocked ? 'Ver chat' : 'Mensaje'),
-          !user.blocked && h('button', { class: 'btn soft icon-only gift', type: 'button', 'aria-label': 'Regalar Premium', title: 'Regalar Premium', onClick: () => openGiftSheet(root, user) }, icon('gift', 20)),
           h('button', { class: 'btn soft icon-only', type: 'button', 'aria-label': 'Más opciones', title: 'Más opciones', onClick: openMore }, icon('more', 20)),
         ),
       );
