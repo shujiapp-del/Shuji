@@ -1537,9 +1537,25 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const tid = rootMsg.thread.id;
     openThreadId = tid;
     let replies = [];
+    const canCloseThread = rootMsg.sender.username === store.me.username || myPerms.has('channels');
     const listEl = h('div', { class: 'thread-list' });
     const replyIn = h('textarea', { rows: '1', maxlength: '2000', placeholder: 'Responder en el hilo', 'aria-label': 'Responder en el hilo' });
     const replySend = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar' }, icon('send', 20));
+    const composerEl = h('div', { class: 'composer thread-composer' }, replyIn, replySend);
+    const setComposerState = () => {
+      const closed = !!rootMsg.thread.closed;
+      replyIn.disabled = closed;
+      replySend.disabled = closed;
+      replyIn.placeholder = closed ? 'Este hilo está cerrado' : 'Responder en el hilo';
+    };
+    const toggleThread = async () => {
+      try {
+        const { thread } = await api('PATCH', `/api/groups/${id}/threads/${tid}`, { closed: !rootMsg.thread.closed });
+        rootMsg.thread = { ...rootMsg.thread, closed: thread.closed };
+        setComposerState();
+        renderList();
+      } catch (err) { toast(err.message, true); }
+    };
     const renderList = () => {
       listEl.replaceChildren(
         h('div', { class: 'thread-root' },
@@ -1547,7 +1563,13 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           h('div', { class: 'gm-body' },
             h('div', { class: 'gm-head' }, h('b', null, rootMsg.sender.name), h('time', null, hour(rootMsg.at))),
             h('div', { class: 'gm-text' }, stickerOf(rootMsg.body, stickers) ? stickerEl(stickerOf(rootMsg.body, stickers)) : customStickerEl(rootMsg.body) ?? sharedPostEl(rootMsg.body) ?? sharedStoryEl(rootMsg.body) ?? mentionBody(rootMsg.body, rootMsg.mentions)))),
-        h('div', { class: 'thread-sep' }, replies.length ? `${replies.length} ${replies.length === 1 ? 'respuesta' : 'respuestas'}` : 'Sé la primera persona en responder'),
+        h('div', { class: 'thread-sep' },
+          h('span', null, replies.length ? `${replies.length} ${replies.length === 1 ? 'respuesta' : 'respuestas'}` : 'Sé la primera persona en responder'),
+          h('div', { class: 'thread-actions' },
+            rootMsg.thread.closed && h('span', { class: 'thread-closed-tag' }, icon('lock', 11), 'Cerrado'),
+            canCloseThread && h('button', { class: 'thread-close-btn', type: 'button', onClick: toggleThread }, rootMsg.thread.closed ? 'Reabrir hilo' : 'Cerrar hilo'),
+          ),
+        ),
         ...replies.map(threadMsgRow),
       );
       listEl.scrollTop = listEl.scrollHeight;
@@ -1558,6 +1580,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         const d = await api('GET', `/api/groups/${id}/threads/${tid}`);
         replies = d.messages;
         renderList();
+        setComposerState();
       } catch (err) {
         listEl.replaceChildren(h('p', { class: 'error' }, err.message));
       }
@@ -1574,7 +1597,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     reloadOpenThread = load;
     replySend.addEventListener('click', sendReply);
     replyIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendReply(); } });
-    openSheet(root, `Hilo · ${rootMsg.thread.name}`, h('div', { class: 'thread-sheet' }, listEl, h('div', { class: 'composer thread-composer' }, replyIn, replySend)), { onClose: () => { openThreadId = null; reloadOpenThread = null; } });
+    openSheet(root, `Hilo · ${rootMsg.thread.name}`, h('div', { class: 'thread-sheet' }, listEl, composerEl), { onClose: () => { openThreadId = null; reloadOpenThread = null; } });
+    setComposerState();
     load();
   }
 
