@@ -55,10 +55,19 @@ function hrefFor(n) {
   return `#/u/${enc(n.actor.username)}`;
 }
 
+// Una foto de publicación se pinta en 50 px: pide la miniatura (480 px), no la original.
+function mediaSrc(n) {
+  const media = n.post || n.story;
+  if (n.post && n.post.kind === 'image') return `${media.media}?thumb=1&v=${n.post.thumbV ?? 0}`;
+  if (n.post && n.post.kind === 'video') return `${media.media}#t=0.1`;
+  if (n.story && n.story.kind === 'video') return `${media.media}#t=0.1`;
+  return media.media;
+}
+
 function row(n) {
   const media = n.post || n.story;
   const thumb = media && media.media
-    ? h('img', { class: 'notif-thumb', src: (n.post ? n.post.kind : n.story.kind) === 'video' ? `${media.media}#t=0.1` : media.media, alt: '', loading: 'lazy' })
+    ? h('img', { class: 'notif-thumb', src: mediaSrc(n), alt: '', loading: 'lazy' })
     : null;
   return h('a', { class: `row notif-row${n.read ? '' : ' unread'}`, href: hrefFor(n) },
     avatar(n.actor, { size: 44 }),

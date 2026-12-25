@@ -1139,10 +1139,14 @@ export function createApp(opts: AppOptions) {
         const actor = userById(n.actor_id as number);
         if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
         const type = n.type as string;
-        let post: { id: number; kind: string; media: string | null } | null = null;
+        let post: { id: number; kind: string; media: string | null; thumbV?: number } | null = null;
         if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost" || type === "tag")) {
           const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
-          if (p && !p.hidden && !p.archived) post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
+          if (p && !p.hidden && !p.archived) {
+            post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
+            // versión de la miniatura: la notificación la usa para una foto de 50 px, no la original
+            if (p.kind === "image") post.thumbV = num("SELECT COALESCE(MAX(thumb_v), 0) AS n FROM post_images WHERE post_id = ? AND position = 0", p.id as number);
+          }
         }
         let story: { id: number; kind: string; media: string | null } | null = null;
         if (n.post_id != null && (type === "storymention" || type === "storyreact" || type === "storyvote" || type === "storyrepost")) {

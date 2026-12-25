@@ -767,7 +767,7 @@ export function feedView(root) {
         h('div', { class: 'memories' },
           h('div', { class: 'memories-head' }, h('b', null, 'Recuerdos'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar recuerdos de hoy', onClick: close }, icon('close', 16))),
           h('div', { class: 'memories-row' }, ...memories.map((m) => h('a', { class: 'mem-card', href: `#/post/${m.id}` },
-            m.media ? h('img', { src: m.media, alt: '' }) : h('div', { class: 'mem-text' }, m.caption.slice(0, 80)),
+            m.media ? h('img', { src: m.kind === 'image' ? `${m.media}?thumb=1&v=${m.thumbV ?? 0}` : m.media, alt: '', loading: 'lazy', decoding: 'async' }) : h('div', { class: 'mem-text' }, m.caption.slice(0, 80)),
             h('span', { class: 'mem-tag' }, m.weekly ? 'Hace 1 semana' : `Hace ${m.yearsAgo} ${m.yearsAgo === 1 ? 'año' : 'años'}`)))),
         ),
       );
@@ -1470,7 +1470,7 @@ export function sharedPostEl(body) {
   shareCache.get(id).then((p) => {
     if (!p) { el.classList.add('gone'); el.removeAttribute('href'); el.replaceChildren(h('span', { class: 'sc-body' }, h('b', null, 'Publicación'), h('small', null, 'Ya no está disponible'))); return; }
     if (p.kind === 'text') { el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('chat', 20)), h('span', { class: 'sc-body' }, h('b', null, p.user.name), h('small', null, p.caption))); return; }
-    const thumbEl = p.kind === 'video' ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' }) : h('img', { src: p.media, alt: '', loading: 'lazy' });
+    const thumbEl = p.kind === 'video' ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' }) : h('img', { src: p.kind === 'image' ? `${p.media}?thumb=1&v=${p.thumbV ?? 0}` : p.media, alt: '', loading: 'lazy', decoding: 'async' });
     if (p.kind === 'video') thumbEl.muted = true;
     el.replaceChildren(h('span', { class: 'sc-thumb' }, thumbEl, p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 14)) : null), h('span', { class: 'sc-body' }, h('b', null, p.user.name), h('small', null, p.caption || (p.kind === 'video' ? 'Vídeo' : 'Foto'))));
   });
