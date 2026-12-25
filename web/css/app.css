@@ -2819,7 +2819,7 @@ a.soc:hover span { color: var(--text); }
 .view.feedv, .feedv .feed-tabbar { background: var(--feed-bg); }
 .feedv .feed-tabs button { background: var(--card); border-color: var(--card-line); }
 .feedv .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
-.feed { padding: 2px 10px 28px; }
+.feed { padding: 2px 0 28px; }
 .fpost { background: var(--card); }
 .fuser b { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
 .fuser small { font-size: 13px; margin-top: 1px; }
@@ -2834,7 +2834,7 @@ a.soc:hover span { color: var(--text); }
 /* texto primero, foto debajo dentro de la tarjeta */
 .fpost > .fcap { padding: 0 16px 12px; font-size: 15.5px; line-height: 1.45; }
 .fpost > .ftext { padding: 0 16px 8px; font-size: 16.5px; line-height: 1.5; }
-.fmediabox { margin: 0 12px; border-radius: 14px; background: color-mix(in srgb, var(--text) 6%, transparent); }
+.fmediabox { margin: 0; border-radius: 0; background: #000; }
 
 /* fila de acciones: iconos en gris, números al lado; cada estado con su color propio */
 .fbtn { gap: 5px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; transition: color .15s; }
@@ -3289,8 +3289,11 @@ a.soc:hover b { color: var(--accent-text); }
 .view > .row.setting + .row.setting { border-top: 0; }
 
 /* ---------- Tarjeta de publicación ---------- */
-.feed { gap: 10px; }
-.fpost { border: 0; border-radius: 20px; box-shadow: none; }
+.feed { gap: 0; }
+/* Entre publicaciones, una línea fina (como Instagram), no un hueco ni una caja. */
+.fpost + .fpost { border-top: 1px solid var(--line-soft); }
+/* Publicaciones sin caja, como en Instagram: la foto va a todo el ancho sobre el fondo de la app. */
+.fpost { border: 0; border-radius: 0; box-shadow: none; background: none; margin: 0; }
 :root[data-theme="light"] .fpost { box-shadow: none; }
 .fhead { padding: 14px 8px 8px 14px; gap: 10px; }
 .fuser > span { display: flex; flex-direction: column; min-width: 0; }
