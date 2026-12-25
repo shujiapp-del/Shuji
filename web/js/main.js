@@ -173,7 +173,7 @@ function resolve(hash) {
 
 function placeholderView(root) {
   root.classList.add('fixed');
-  root.append(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Elige una conversación'), h('p', null, 'Tus chats están a la izquierda. También puedes buscar a alguien nuevo.'), h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien')));
+  root.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('chat', 28)), h('h2', null, 'Elige una conversación'), h('p', null, 'Tus chats están a la izquierda. También puedes buscar a alguien nuevo.'), h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien')));
 }
 
 // En pantallas anchas la lista de chats se queda a un lado (como WhatsApp Web o Discord).
