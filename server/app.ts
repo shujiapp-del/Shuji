@@ -1809,6 +1809,11 @@ export function createApp(opts: AppOptions) {
           // el texto en el momento (ver /api/stories/:id/report), para que sirvan de prueba aunque la
           // historia ya haya vencido (24 horas) o se haya borrado. Solo hace falta saber si sigue viva.
           contentExists = !!db.query("SELECT 1 FROM stories WHERE id = ? AND expires_at > ?").get(contentId, Date.now());
+        } else if (targetKind === "sticker" && contentId != null) {
+          // "sigue existiendo" aquí quiere decir "sigue visible" (no oculto ya, a mano o solo por
+          // acumular denuncias) — la imagen de prueba se guardó aparte al denunciar, así que no hace
+          // falta más que esto para decidir si todavía tiene sentido actuar sobre el sticker en sí.
+          contentExists = !!db.query("SELECT 1 FROM user_stickers WHERE id = ? AND hidden = 0").get(contentId);
         }
         return {
           kind: "user" as const,
@@ -1883,6 +1888,7 @@ export function createApp(opts: AppOptions) {
           if (r.content_group_id != null) db.query("DELETE FROM group_messages WHERE id = ? AND group_id = ?").run(r.content_id, r.content_group_id);
           else db.query("DELETE FROM messages WHERE id = ?").run(r.content_id);
         } else if (r.target_kind === "story" && r.content_id != null) db.query("DELETE FROM stories WHERE id = ?").run(r.content_id);
+        else if (r.target_kind === "sticker" && r.content_id != null) db.query("UPDATE user_stickers SET hidden = 1 WHERE id = ?").run(r.content_id);
       }
       db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
     } else if (kind === "group") {

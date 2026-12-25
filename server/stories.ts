@@ -777,7 +777,16 @@ export function registerStories(c: StoriesContext) {
     if (!s) throw new HttpError(404, "No encontramos ese sticker");
     if (s.user_id === me.id) throw new HttpError(400, "Es tu propio sticker");
     db.query("INSERT OR IGNORE INTO sticker_reports (sticker_id, reporter_id, created_at) VALUES (?, ?, ?)").run(s.id, me.id, Date.now());
-    db.query("INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at) VALUES (?, ?, ?, 'contenido', 'Sticker propio', ?)").run(me.id, s.user_id, `[sticker ${s.token}]`, Date.now());
+    // 25-dic: antes esto no guardaba la propia imagen como prueba (mismo hueco que se encontró y
+    // arregló para "Denunciar historia") — quien administra veía solo un texto "[sticker abc123…]",
+    // sin la imagen real delante para decidir. `target_kind: 'sticker'` sigue el mismo patrón que
+    // publicaciones e historias: imagen y token guardados en el momento, no un enlace que se rompe
+    // si el sticker se oculta o se denuncia tanto que se auto-oculta solo.
+    db
+      .query(
+        "INSERT INTO reports (reporter_id, target_id, message_body, reason, detail, created_at, target_kind, content_id, evidence_mime, evidence_image) VALUES (?, ?, ?, 'contenido', 'Sticker propio', ?, 'sticker', ?, ?, ?)",
+      )
+      .run(me.id, s.user_id, `[sticker ${s.token}]`, Date.now(), s.id, s.mime, s.data);
     const n = (db.query("SELECT COUNT(*) AS n FROM sticker_reports WHERE sticker_id = ?").get(s.id) as Row).n as number;
     if (n >= HIDE_AT) db.query("UPDATE user_stickers SET hidden = 1 WHERE id = ?").run(s.id);
     return json({ ok: true, hidden: n >= HIDE_AT }, 201);

@@ -28,7 +28,7 @@ function reasonText(r) {
   return REASON_LABELS[r.reason] ?? r.reason;
 }
 
-const TARGET_KIND_LABELS = { account: 'La cuenta', message: 'Un mensaje', post: 'Una publicación', comment: 'Un comentario', group: 'El grupo', story: 'Una historia' };
+const TARGET_KIND_LABELS = { account: 'La cuenta', message: 'Un mensaje', post: 'Una publicación', comment: 'Un comentario', group: 'El grupo', story: 'Una historia', sticker: 'Un sticker' };
 
 // 21-dic, ampliación pedida directamente ("tienen que haber pruebas y cosas... se tiene que ver a
 // fondo y resolver a fondo"): cada tarjeta ahora muestra la prueba real (la foto guardada en el
@@ -46,10 +46,13 @@ function reportCard(r, onResolved, root) {
       toast(err.message, true);
     }
   };
+  // Un sticker no se borra: se oculta (igual que cuando se acumulan denuncias solo, sin que
+  // nadie de administración intervenga) — quien ya lo tiene guardado o lo mandó en un chat lo
+  // sigue viendo donde esté, solo deja de poder usarse o guardarse de nuevo.
   const removeContent = () => confirmSheet(root, {
-    title: r.targetKind === 'group' ? '¿Eliminar el grupo entero?' : `¿Eliminar ${TARGET_KIND_LABELS[r.targetKind]?.toLowerCase() ?? 'el contenido'}?`,
-    text: 'Se borra para siempre, para toda la gente que lo vería. La denuncia se marca como resuelta.',
-    action: 'Eliminar y resolver',
+    title: r.targetKind === 'group' ? '¿Eliminar el grupo entero?' : r.targetKind === 'sticker' ? '¿Ocultar este sticker?' : `¿Eliminar ${TARGET_KIND_LABELS[r.targetKind]?.toLowerCase() ?? 'el contenido'}?`,
+    text: r.targetKind === 'sticker' ? 'Deja de poder usarse o guardarse. La denuncia se marca como resuelta.' : 'Se borra para siempre, para toda la gente que lo vería. La denuncia se marca como resuelta.',
+    action: r.targetKind === 'sticker' ? 'Ocultar y resolver' : 'Eliminar y resolver',
     onYes: () => act('resolved', { removeContent: true }),
   });
   const doSuspend = async () => {
@@ -94,8 +97,8 @@ function reportCard(r, onResolved, root) {
       h('button', { class: 'btn line', type: 'button', onClick: () => act('dismissed') }, icon('close', 16), 'Descartar'),
       h('button', { class: 'btn primary', type: 'button', onClick: () => act('resolved') }, icon('check', 16), 'Resolver'),
     ),
-    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group' || r.targetKind === 'message' || r.targetKind === 'story') && r.contentExists &&
-      h('button', { class: 'btn line danger', type: 'button', onClick: removeContent, style: { 'margin-top': '8px' } }, icon('trash', 16), r.targetKind === 'group' ? 'Eliminar el grupo' : 'Eliminar contenido'),
+    (r.targetKind === 'post' || r.targetKind === 'comment' || r.targetKind === 'group' || r.targetKind === 'message' || r.targetKind === 'story' || r.targetKind === 'sticker') && r.contentExists &&
+      h('button', { class: 'btn line danger', type: 'button', onClick: removeContent, style: { 'margin-top': '8px' } }, icon(r.targetKind === 'sticker' ? 'eye-off' : 'trash', 16), r.targetKind === 'group' ? 'Eliminar el grupo' : r.targetKind === 'sticker' ? 'Ocultar sticker' : 'Eliminar contenido'),
     r.kind === 'user' && r.target !== '(cuenta borrada)' &&
       h('button', { class: `btn line${r.targetSuspended ? '' : ' danger'}`, type: 'button', onClick: suspend, style: { 'margin-top': '8px' } }, icon('shield', 16), r.targetSuspended ? 'Reactivar cuenta' : 'Suspender cuenta'),
   );
