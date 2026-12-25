@@ -564,7 +564,7 @@ export function editView(root) {
       const bmp = await createImageBitmap(blob);
       photoBtn.disabled = false;
       openOverlayEditor(bmp, {
-        title: 'Edita tu foto de perfil', doneLabel: 'Usar foto', imageMaxKb: 480,
+        title: 'Edita tu foto de perfil', doneLabel: 'Usar foto', imageMaxKb: 480, round: true,
         onDone: (outBlob) => { photoBtn.disabled = true; uploadAvatarBlob(outBlob); },
         onCancel: () => { photoBtn.disabled = true; uploadAvatarBlob(blob); },
       });

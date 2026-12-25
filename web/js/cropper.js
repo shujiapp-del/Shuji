@@ -63,7 +63,9 @@ async function encode(bmp, sx, sy, sw, sh, outW, outH, maxBytes) {
 // pellizca con dos para acercar — usado solo para la foto de perfil y el icono de grupo.
 function openMoveCropper(bmp, { aspect, outW, outH, round, title, maxBytes }) {
   return new Promise((resolve) => {
-    const frameW = Math.max(120, Math.min(window.innerWidth, Math.floor((window.innerHeight - 170) * aspect)));
+    // El recorte redondo (foto de perfil) deja aire a los lados: si no, el círculo tocaba los bordes de la pantalla.
+    const sideGap = round ? 48 : 0;
+    const frameW = Math.max(120, Math.min(window.innerWidth - sideGap, Math.floor((window.innerHeight - 170) * aspect)));
     const frameH = Math.round(frameW / aspect);
     const dpr = Math.min(2, window.devicePixelRatio || 1);
     const canvas = h('canvas', { class: 'crop-canvas', width: String(Math.round(frameW * dpr)), height: String(Math.round(frameH * dpr)), role: 'img', 'aria-label': 'Vista previa: arrastra para mover la imagen', tabindex: '0' });

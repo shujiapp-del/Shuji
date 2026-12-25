@@ -177,7 +177,7 @@ export function drawStrokes(ctx, strokes, S) {
  * todo compuesto, igual que "lo que ves es lo que se publica" en historias. `onCancel` se llama si cierra sin
  * aplicar nada.
  */
-export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'Listo', filters = true, imageMaxKb = 1400, onDone, onCancel } = {}) {
+export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'Listo', filters = true, imageMaxKb = 1400, round = false, onDone, onCancel } = {}) {
   const previous = document.activeElement;
   const LW = 360;
   const LH = Math.round((LW * photo.height) / photo.width);
@@ -249,6 +249,8 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   }
 
   const canvas = h('canvas', { class: 'ecanvas', width: String(LW * PS), height: String(LH * PS), tabindex: '0', role: 'img', 'aria-label': 'Tu foto. Arrastra los elementos para moverlos; con el teclado, flechas para mover, + y − para el tamaño y Suprimir para quitar.' });
+  // Foto de perfil: la vista previa se ve circular, igual que se verá al final (antes se veía un rectángulo).
+  if (round) canvas.classList.add('round');
   const ctx = canvas.getContext('2d');
   const trash = h('div', { class: 'etrash', 'aria-hidden': 'true' }, icon('trash', 22));
   // la caja de .estage trae una altura fija en CSS (pensada para el 9:16 de las historias), así que aquí se
@@ -534,7 +536,7 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     } catch (e) { toast(e.message, true); doneBtn.disabled = false; }
   });
 
-  const close = () => { clearTimeout(hintTimer); document.removeEventListener('keydown', onKey); layer.remove(); previous?.focus?.(); };
+  const close = () => { clearTimeout(hintTimer); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onRoute); layer.remove(); previous?.focus?.(); };
   // Deshacer/rehacer: solo tienen sentido con el panel principal a la vista (no mientras se edita
   // texto, donde Ctrl+Z debe deshacer el propio texto escrito, el comportamiento nativo del
   // navegador) y nunca mientras hay una hoja (stickers) abierta encima.
@@ -551,6 +553,10 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   const layer = h('div', { class: 'sview editor', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     h('div', { class: 'ctop' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: () => { close(); onCancel?.(); } }, icon('close')), h('h2', null, title), h('div', { class: 'etop-actions' }, undoBtn, redoBtn)),
     stage, ctl);
+  // Al cambiar de pantalla (flecha del móvil, enlace...) el editor no puede quedarse encima de la
+  // nueva: se cierra como con la X, y así se conserva la foto tal como estaba (onCancel), sin perderla.
+  const onRoute = () => { if (!layer.isConnected) return; close(); onCancel?.(); };
+  window.addEventListener('hashchange', onRoute);
   document.addEventListener('keydown', onKey);
   (document.getElementById('app') ?? document.body).append(layer);
   paintContext(); redraw();
