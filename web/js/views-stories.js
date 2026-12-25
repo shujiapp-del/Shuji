@@ -351,9 +351,14 @@ export function openViewer(groups, startGroup, onClose) {
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendBtn.click(); } e.stopPropagation(); });
       row = h('div', { class: 'sreply-row' }, input, sendBtn);
     }
-    const repost = s.mentionedMe ? h('button', { class: 'chip repost', type: 'button', onClick: async (ev) => {
+    // 25-dic: `paintFoot` se vuelve a llamar entera al reaccionar con un emoji (más abajo) — antes,
+    // tras usar "Añadir a tu historia", solo se quitaba ESE botón del DOM con `btn.remove()`, así que
+    // al reaccionar después el pie se reconstruía desde cero y el botón "ya usado" volvía a aparecer,
+    // como si nunca se hubiera pulsado. Se guarda `s.reposted` en la propia historia (sobrevive a los
+    // repintados de este visor) para que, una vez añadida, el botón no vuelva a mostrarse.
+    const repost = s.mentionedMe && !s.reposted ? h('button', { class: 'chip repost', type: 'button', onClick: async (ev) => {
       const btn = ev.currentTarget; btn.disabled = true;
-      try { await api('POST', `/api/stories/${s.id}/repost`, { audience: 'contacts' }); toast('Añadida a tu historia'); btn.remove(); } catch (err) { toast(err.message, true); btn.disabled = false; }
+      try { await api('POST', `/api/stories/${s.id}/repost`, { audience: 'contacts' }); s.reposted = true; toast('Añadida a tu historia'); btn.remove(); } catch (err) { toast(err.message, true); btn.disabled = false; }
     } }, '↻ Añadir a tu historia') : null;
     if (s.expired) { foot.replaceChildren(row); return; }
     foot.replaceChildren(repost, row, h('div', { class: 'sreacts' }, ...emojis.map((e) => h('button', { class: 'react', type: 'button', 'aria-label': `Reaccionar ${e}`, 'aria-pressed': String(s.reaction === e), onClick: async (ev) => {
