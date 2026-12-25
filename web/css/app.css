@@ -2304,6 +2304,9 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ptext-row .name { -webkit-line-clamp: 3; }
 .pt-counts { display: inline-flex; gap: 8px; color: var(--muted); font-size: 12px; }
 .pt-count { display: inline-flex; align-items: center; gap: 3px; }
+/* Publicaciones de texto: se leen como texto (peso medio, sin aire de titular) y van separadas por una línea fina. */
+.ptext-row, .list > .row.ptext-row { border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; box-shadow: none; }
+.ptext-row .name { font-weight: 500; font-size: 15px; line-height: 1.45; color: var(--text); }
 
 /* ---------- perfil: números y cuadrícula ---------- */
 /* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla
