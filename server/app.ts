@@ -1349,6 +1349,9 @@ export function createApp(opts: AppOptions) {
       if (b.purpose !== null && b.purpose !== "" && !PURPOSE_IDS.includes(b.purpose)) throw new HttpError(400, "Propósito no válido");
       purpose = b.purpose || "";
       if (!purpose) purposeData = "{}"; // sin propósito, no se arrastran datos sueltos
+      // Cambiar a otro propósito sin mandar sus datos: no se arrastran los campos del anterior
+      // (si no, la tarjeta del perfil mostraría datos de un propósito que ya no es el tuyo).
+      else if (purpose !== me.purpose && b.purposeData === undefined) purposeData = "{}";
     }
     if (b.purposeData !== undefined) {
       const p = byPurpose(purpose);
