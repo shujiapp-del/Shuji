@@ -124,6 +124,15 @@ export function drawText(ctx, it) {
   }
   if (it.style === 'neon') {
     const glow = c === '#FFFFFF' ? '#8FB8FF' : c;
+    // Halo oscuro fino debajo del resplandor: el neón blanco se perdía en cielos, sol y nieve claros.
+    // Va antes del resplandor y de las letras, que cubren su parte interior: solo queda el borde exterior.
+    ctx.save();
+    ctx.shadowBlur = 0;
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = L.size * 0.18;
+    ctx.strokeStyle = 'rgba(0,0,0,.5)';
+    L.lines.forEach((l, i) => ctx.strokeText(l, 0, y0 + i * L.lh));
+    ctx.restore();
     ctx.shadowColor = glow;
     for (const b of [30, 16, 8]) { ctx.shadowBlur = b; ctx.fillStyle = '#fff'; L.lines.forEach((l, i) => ctx.fillText(l, 0, y0 + i * L.lh)); }
     ctx.shadowBlur = 0;
