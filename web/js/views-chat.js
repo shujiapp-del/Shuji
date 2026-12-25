@@ -120,6 +120,7 @@ export async function chatView(root, username) {
   let greeted = false;
   let blocked = false;
   let muted = false; // avisos de esta conversación silenciados (26-dic)
+  let starred = new Set(); // ids de mis mensajes destacados aquí (26-dic)
   let closePanel = null;
   let typingTimer = null;
   let lastTypingSent = 0;
@@ -142,6 +143,7 @@ export async function chatView(root, username) {
   link = data.link;
   blocked = !!data.blocked;
   muted = !!data.muted;
+  starred = new Set(data.starred ?? []);
   // Solicitud de mensaje (24-dic, pedido directo): si `other` tiene activado "requests" o
   // "follows_only" en su Privacidad y no la seguía/seguías cuando escribió (o le escribiste), la
   // conversación queda pendiente de aceptar antes de tratarse como un chat normal.
@@ -335,6 +337,7 @@ export async function chatView(root, username) {
         !blocked && item('Mensajes programados', 'clock', openScheduledList),
         item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
         item('Buscar en el chat', 'search', openSearch),
+        item('Mensajes destacados', 'star', openStarred),
         item('Vaciar chat', 'trash', clearChat),
         !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
         item('Denunciar', 'flag', () => openReport(root, other)),
@@ -719,6 +722,7 @@ export async function chatView(root, username) {
         !blocked && item(m.pinned ? 'Quitar de fijados' : 'Fijar mensaje', m.pinned ? 'close' : 'pin', togglePin),
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
         isPlainText(m) && item('Reenviar', 'share', () => openForward(m)),
+        isPlainText(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
         m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
         item('Eliminar', 'trash', () => openDelete(m), 'danger'),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
@@ -880,6 +884,37 @@ export async function chatView(root, username) {
     jumpTo(id);
   }
   // Silenciar los avisos de esta conversación (26-dic): solo deja de sonar el aviso; el chat sigue igual.
+  // Destacar o quitar de destacados un mensaje de texto (26-dic). Solo lo ve quien lo destaca.
+  async function toggleStar(m) {
+    const on = !starred.has(m.id);
+    try {
+      await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/star`, { on });
+      if (on) starred.add(m.id);
+      else starred.delete(m.id);
+      toast(on ? 'Mensaje destacado' : 'Quitado de destacados');
+    } catch (err) {
+      toast(err.message, true);
+    }
+  }
+  // Lista de mis mensajes destacados aquí; al tocar uno, se va a él.
+  async function openStarred() {
+    const body2 = h('div', { class: 'search-results' }, h('p', { class: 'hint' }, 'Cargando…'));
+    const closeSheet = openSheet(root, 'Mensajes destacados', body2);
+    try {
+      const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/starred`);
+      if (!d.messages.length) {
+        body2.replaceChildren(h('p', { class: 'hint' }, 'Aún no hay mensajes destacados aquí. Abre el menú de un mensaje y elige Destacar.'));
+        return;
+      }
+      body2.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); revealMessage(m.id); } },
+        h('b', null, m.mine ? 'Tú' : other.name),
+        h('span', null, m.body),
+        h('time', { datetime: new Date(m.at).toISOString() }, `${dayLabel(m.at)} · ${hour(m.at)}`))));
+    } catch (err) {
+      closeSheet();
+      toast(err.message, true);
+    }
+  }
   async function toggleMute() {
     try {
       const r = await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on: !muted });

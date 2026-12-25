@@ -590,6 +590,30 @@ describe("silenciar avisos y vaciar un chat (solo de mi lado)", () => {
   });
 });
 
+// 26-dic: mensajes destacados. Cada persona destaca los suyos; solo texto normal; nada borrado ni oculto.
+describe("mensajes destacados", () => {
+  test("destacar solo texto, verlo solo quien lo destaca, y quitarlo", async () => {
+    const a = await register("star.a");
+    const b = await register("star.b");
+    const m = (await a.call("POST", "/api/chats/star.b/messages", { body: "importante: la cita es el jueves" })).body.message;
+    const stk = (await a.call("POST", "/api/chats/star.b/messages", { body: ":stk:wave:" })).body.message;
+    // un sticker no se destaca
+    expect((await a.call("PUT", `/api/chats/star.b/messages/${stk.id}/star`, { on: true })).status).toBe(400);
+    expect((await a.call("PUT", `/api/chats/star.b/messages/${m.id}/star`, { on: true })).body).toEqual({ starred: true });
+    // la lista y el estado al abrir el chat son de quien lo destacó
+    expect((await a.call("GET", "/api/chats/star.b/starred")).body.messages.map((x: any) => x.id)).toEqual([m.id]);
+    expect((await a.call("GET", "/api/chats/star.b/messages")).body.starred).toEqual([m.id]);
+    expect((await b.call("GET", "/api/chats/star.a/starred")).body.messages).toEqual([]);
+    expect((await b.call("GET", "/api/chats/star.a/messages")).body.starred).toEqual([]);
+    // quitarlo
+    expect((await a.call("PUT", `/api/chats/star.b/messages/${m.id}/star`, { on: false })).body).toEqual({ starred: false });
+    expect((await a.call("GET", "/api/chats/star.b/starred")).body.messages).toEqual([]);
+    // un mensaje borrado para todos ya no se puede destacar
+    await a.call("DELETE", `/api/chats/star.b/messages/${m.id}?scope=all`);
+    expect((await a.call("PUT", `/api/chats/star.b/messages/${m.id}/star`, { on: true })).status).toBe(404);
+  });
+});
+
 // 26-dic: buscar dentro de un chat. Solo texto normal; nunca lo borrado ni lo oculto para mí.
 describe("buscar en el chat", () => {
   test("encuentra texto, ignora lo borrado y lo oculto para mí, y no busca tokens de stickers", async () => {

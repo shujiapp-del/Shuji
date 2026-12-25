@@ -322,6 +322,13 @@ export function openDb(path: string): Database {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY (message_id, user_id)
     );
+    -- Mensajes destacados (26-dic): cada persona guarda los suyos; solo texto normal, y se ven solo en su lado.
+    CREATE TABLE IF NOT EXISTS message_stars (
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      message_id INTEGER NOT NULL REFERENCES messages(id) ON DELETE CASCADE,
+      created_at INTEGER NOT NULL,
+      PRIMARY KEY (user_id, message_id)
+    );
     -- Silenciar una conversación (26-dic): solo quita el aviso push de esa persona para quien la silencia.
     CREATE TABLE IF NOT EXISTS chat_mutes (
       owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -2172,11 +2179,14 @@ export function createApp(opts: AppOptions) {
     // "pendingFromThem": la otra persona me escribió y espero mi decisión (aceptar/rechazar) antes de
     // poder responder normal. "pendingFromMe": yo le escribí sin seguirla y espero que ella decida.
     const request = req?.status === "pending" ? { pendingFromThem: req.requester_id !== me.id, pendingFromMe: req.requester_id === me.id } : null;
-    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), request });
+    return json({ user: publicUser(other, me), messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), starred: starredIdsOf(me.id, a, b), request });
   });
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
    *  a una historia (que no pasa por checkSticker, porque no es un sticker/compartido, es texto libre). */
+  /** Ids de mis mensajes destacados en esta conversación (26-dic). */
+  const starredIdsOf = (uid: number, a: number, b: number): number[] =>
+    (db.query("SELECT s.message_id AS id FROM message_stars s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND m.a = ? AND m.b = ?").all(uid, a, b) as Row[]).map((r) => r.id as number);
   /** ¿Silenció `owner` esta conversación con `other`? (26-dic) */
   const isMuted = (owner: number, other: number) => !!db.query("SELECT 1 FROM chat_mutes WHERE owner_id = ? AND other_id = ?").get(owner, other);
   function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null) {
@@ -2641,6 +2651,37 @@ export function createApp(opts: AppOptions) {
     const b = await body(req);
     push(otherOfCall(call, me), { t: "callsignal", callId: call.id, from: me.id, data: b.data });
     return json({ ok: true });
+  });
+
+  /** Destacar o quitar de destacados (26-dic). Solo texto normal: un sticker, nota de voz o contenido
+   *  compartido no se destaca (sus tokens no se leen como texto en la lista). Solo lo ve quien lo destaca. */
+  route("PUT", "/api/chats/:username/messages/:id/star", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const m = db.query("SELECT * FROM messages WHERE id = ? AND a = ? AND b = ?").get(Number(params[1]) || 0, a, bb) as Row | null;
+    if (!m || m.deleted_at != null || db.query("SELECT 1 FROM message_hides WHERE message_id = ? AND user_id = ?").get(m.id, me.id)) {
+      throw new HttpError(404, "Ese mensaje ya no está en la conversación");
+    }
+    const on = (await body(req)).on === true;
+    if (on) {
+      if (!isEditableMessageBody(m.body as string)) throw new HttpError(400, "Solo se pueden destacar mensajes de texto");
+      db.query("INSERT OR IGNORE INTO message_stars (user_id, message_id, created_at) VALUES (?, ?, ?)").run(me.id, m.id, Date.now());
+    } else {
+      db.query("DELETE FROM message_stars WHERE user_id = ? AND message_id = ?").run(me.id, m.id);
+    }
+    return json({ starred: on });
+  });
+
+  /** Mis mensajes destacados de esta conversación, del más reciente al más antiguo (26-dic). */
+  route("GET", "/api/chats/:username/starred", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const rows = db
+      .query("SELECT m.* FROM messages m JOIN message_stars s ON s.message_id = m.id AND s.user_id = ? WHERE m.a = ? AND m.b = ? AND m.deleted_at IS NULL AND m.id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY m.id DESC LIMIT 100")
+      .all(me.id, a, bb, me.id) as Row[];
+    return json({ messages: rows.map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });
 
   /** Buscar dentro de una conversación (26-dic). Solo busca texto normal: nunca mensajes borrados,
