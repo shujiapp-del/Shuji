@@ -338,6 +338,10 @@ export function createGroupsSchema(db: Database) {
   `);
   const grcols = (db.query("PRAGMA table_info(group_reports)").all() as Row[]).map((c) => c.name);
   if (!grcols.includes("status")) db.exec("ALTER TABLE group_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
+  // Canal de solo anuncios (26-dic): si está encendido, solo quien tiene el permiso de gestionar
+  // mensajes (o es dueño/admin) puede escribir en él. Los demás lo leen y reaccionan.
+  const gccols = (db.query("PRAGMA table_info(group_channels)").all() as Row[]).map((x) => x.name);
+  if (!gccols.includes("locked")) db.exec("ALTER TABLE group_channels ADD COLUMN locked INTEGER NOT NULL DEFAULT 0");
   // 21-dic: antes una denuncia de grupo solo llevaba el motivo en una sola palabra, sin nada que
   // contara qué pasó ni cómo era el grupo en ese momento (si se renombra o se borra después, no
   // quedaba ningún rastro). Ahora lleva detalle libre, igual que denunciar a una persona, y una foto
@@ -561,10 +565,10 @@ export function registerGroups(c: GroupsContext) {
   const channelRows = (gid: number) =>
     db
       .query(
-        "SELECT id, name, pos, kind, category_id as categoryId, study_mode as studyMode, timer_phase as timerPhase, timer_ends_at as timerEndsAt, (SELECT COUNT(*) FROM group_pins WHERE channel_id = group_channels.id) as pinCount, (SELECT COUNT(*) FROM group_voice_members WHERE channel_id = group_channels.id) as voiceCount, (SELECT COUNT(*) FROM group_threads WHERE channel_id = group_channels.id) as postCount FROM group_channels WHERE group_id = ? ORDER BY pos, id",
+        "SELECT id, name, pos, kind, locked, category_id as categoryId, study_mode as studyMode, timer_phase as timerPhase, timer_ends_at as timerEndsAt, (SELECT COUNT(*) FROM group_pins WHERE channel_id = group_channels.id) as pinCount, (SELECT COUNT(*) FROM group_voice_members WHERE channel_id = group_channels.id) as voiceCount, (SELECT COUNT(*) FROM group_threads WHERE channel_id = group_channels.id) as postCount FROM group_channels WHERE group_id = ? ORDER BY pos, id",
       )
       .all(gid)
-      .map((r: any) => ({ ...r, studyMode: r.studyMode === 1 })) as Row[];
+      .map((r: any) => ({ ...r, studyMode: r.studyMode === 1, locked: r.locked === 1 })) as Row[];
   const categoryRows = (gid: number) => db.query("SELECT id, name, pos FROM group_categories WHERE group_id = ? ORDER BY pos, id").all(gid) as Row[];
   const pinnedIdsOf = (cid: number): Set<number> => new Set((db.query("SELECT message_id FROM group_pins WHERE channel_id = ?").all(cid) as Row[]).map((r) => r.message_id as number));
   /** Menciones @usuario dentro de un mensaje de canal: solo cuentan quienes son miembros del grupo. */
@@ -637,6 +641,10 @@ export function registerGroups(c: GroupsContext) {
   }
   const channelOf = (gid: number, cid: number) => db.query("SELECT * FROM group_channels WHERE id = ? AND group_id = ?").get(cid, gid) as Row | null;
   const categoryOf = (gid: number, catid: number) => db.query("SELECT * FROM group_categories WHERE id = ? AND group_id = ?").get(catid, gid) as Row | null;
+  /** Canal de solo anuncios (26-dic): solo quien puede gestionar mensajes escribe en él. */
+  const assertCanPost = (g: Row, ch: Row, uid: number) => {
+    if (ch.locked && !hasPerm(g, uid, "messages")) throw new HttpError(403, "Solo quienes gestionan mensajes pueden escribir en este canal de anuncios");
+  };
 
   // ---------- roles del grupo (como en Discord: nombre y color; los pone quien administra) ----------
   const roleRows = (gid: number) => (db.query("SELECT id, name, color, perms FROM group_roles WHERE group_id = ? ORDER BY pos, id").all(gid) as Row[]).map((r) => ({ id: r.id, name: r.name, color: r.color, perms: parsePermissions(JSON.parse((r.perms as string) || "[]")) }));
@@ -1336,6 +1344,7 @@ export function registerGroups(c: GroupsContext) {
     const ch0 = channelOf(g.id, cid);
     if (!ch0) throw new HttpError(404, "Ese canal no existe");
     if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    assertCanPost(g, ch0, me.id);
     c.checkSticker(msg, me);
     const replyTo = replyIdOf(b.replyTo);
     if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, cid)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
@@ -1353,6 +1362,7 @@ export function registerGroups(c: GroupsContext) {
     const ch = channelOf(g.id, Number(params[1]) || 0);
     if (!ch) throw new HttpError(404, "Ese canal no existe");
     if (ch.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    assertCanPost(g, ch, me.id);
     const b = await body(req);
     const msg = text(b.body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
@@ -1394,6 +1404,7 @@ export function registerGroups(c: GroupsContext) {
     const ch0 = channelOf(g.id, cid);
     if (!ch0) throw new HttpError(404, "Ese canal no existe");
     if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    assertCanPost(g, ch0, me.id);
     const ctype = (req.headers.get("content-type") ?? "").toLowerCase();
     if (!ctype.startsWith("audio/")) throw new HttpError(415, "Debe ser un audio");
     if (Number(req.headers.get("content-length") ?? 0) > c.voice.maxBytes) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(c.voice.maxBytes / 1024)} KB)`);
@@ -1783,7 +1794,8 @@ export function registerGroups(c: GroupsContext) {
     const kind = b.kind === "voice" ? "voice" : b.kind === "forum" ? "forum" : "text";
     // "Estudiar juntos" es una sala de voz con el modo de estudio encendido, no un cuarto tipo de canal.
     const studyMode = kind === "voice" && b.studyMode ? 1 : 0;
-    db.query("INSERT INTO group_channels (group_id, name, pos, category_id, kind, study_mode, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(g.id, name, siblings.length, categoryId, kind, studyMode, Date.now());
+    const locked = kind === "text" && b.locked === true ? 1 : 0;
+    db.query("INSERT INTO group_channels (group_id, name, pos, category_id, kind, study_mode, created_at, locked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(g.id, name, siblings.length, categoryId, kind, studyMode, Date.now(), locked);
     broadcast(g.id, { t: "group", event: "channels", group: g.id });
     return json({ channels: channelRows(g.id) }, 201);
   });
@@ -1794,6 +1806,10 @@ export function registerGroups(c: GroupsContext) {
     const ch = channelOf(g.id, Number(params[1]));
     if (!ch) throw new HttpError(404, "Ese canal no existe");
     const b = await body(req);
+    if (b.locked !== undefined) {
+      if (ch.kind !== "text") throw new HttpError(400, "Solo un canal de texto puede ser de anuncios");
+      db.query("UPDATE group_channels SET locked = ? WHERE id = ?").run(b.locked === true ? 1 : 0, ch.id);
+    }
     if (b.name !== undefined) {
       const name = text(b.name, 24).toLowerCase().replace(/\s+/g, "-");
       if (name.length < 2) throw new HttpError(400, "El nombre del canal debe tener al menos 2 letras");

@@ -569,6 +569,27 @@ describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
   });
 });
 
+// 26-dic: canal de solo anuncios. Si está encendido, solo quien puede gestionar mensajes escribe ahí.
+describe("canal de solo anuncios", () => {
+  test("quien no gestiona mensajes no puede escribir; al quitar el bloqueo vuelve a poder", async () => {
+    const a = await register("lockch.a");
+    const b = await register("lockch.b");
+    const { group } = (await a.call("POST", "/api/groups", { name: "Anuncios de prueba" })).body;
+    await b.call("POST", "/api/groups/join", { code: group.code });
+    const created = await a.call("POST", `/api/groups/${group.id}/channels`, { name: "anuncios", kind: "text", locked: true });
+    expect(created.status).toBe(201);
+    const ch = created.body.channels.find((c: any) => c.name === "anuncios");
+    expect(ch).toMatchObject({ locked: true });
+    // el dueño sí escribe; el miembro sin permisos no
+    expect((await a.call("POST", `/api/groups/${group.id}/messages`, { body: "novedad", channel: ch.id })).status).toBe(201);
+    expect((await b.call("POST", `/api/groups/${group.id}/messages`, { body: "yo también", channel: ch.id })).status).toBe(403);
+    // quitar el bloqueo: ya puede escribir
+    const patched = await a.call("PATCH", `/api/groups/${group.id}/channels/${ch.id}`, { locked: false });
+    expect(patched.status).toBe(200);
+    expect((await b.call("POST", `/api/groups/${group.id}/messages`, { body: "ya puedo", channel: ch.id })).status).toBe(201);
+  });
+});
+
 // 26-dic: borrar un mensaje del chat 1 a 1 en dos alcances (como WhatsApp): "para mí" lo oculta solo
 // de quien lo borra; "para todos" solo lo puede hacer quien lo escribió y deja "Mensaje eliminado".
 describe("borrar un mensaje del chat 1 a 1 (para mí y para todos)", () => {

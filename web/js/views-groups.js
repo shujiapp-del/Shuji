@@ -917,6 +917,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
   const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
   const composer = h('div', { class: 'composer voice-composer' });
+  // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
+  const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
+  const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
   composer.append(stickerButton(composer, (st) => send(stickerBody(st))), h('button', { class: 'icon-btn poll-btn', type: 'button', 'aria-label': 'Crear una encuesta', onClick: () => openPollComposer() }, icon('poll', 20)), input, micBtn, sendBtn);
   wireHoldToRecord(micBtn);
   const voicePanel = h('div', { class: 'voice-bar' });
@@ -991,7 +994,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (ch?.kind === 'voice') paintVoicePanel();
     else stopStudyTick();
     // Un canal de foro no tiene cuadro de escribir normal: se escribe creando una publicación nueva.
-    composer.hidden = ch?.kind === 'forum';
+    composer.hidden = ch?.kind === 'forum' || cantWrite(ch);
+    lockNote.hidden = !cantWrite(ch);
     messages = [];
     more = false;
     seenLen = null;
@@ -1297,6 +1301,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const studyCheck = h('input', { type: 'checkbox', id: 'chan-study' });
     const studyField = h('label', { class: 'field row-check', for: 'chan-study' }, studyCheck, h('span', null, 'Sala de estudiar juntos (temporizador de enfoque/descanso compartido)'));
     studyField.hidden = true;
+    const lockCheck = h('input', { type: 'checkbox', id: 'chan-lock' });
+    const lockField = h('label', { class: 'field row-check', for: 'chan-lock' }, lockCheck, h('span', null, 'Solo anuncios: solo quienes gestionan mensajes pueden escribir'));
+    lockField.hidden = true;
     // El campo "Categoría" solo tiene sentido si ya existe alguna: antes se decidía UNA SOLA VEZ
     // al abrir esta ventana (`categories.length > 0 && …`), así que si creabas tu primera
     // categoría sin cerrar y reabrir "Gestionar canales", el selector nunca aparecía — no había
@@ -1328,8 +1335,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       studyCheck.checked = editing ? !!editing.studyMode : false;
       studyCheck.disabled = !!editing;
       studyField.hidden = kindSelect.value !== 'voice';
+      lockCheck.checked = editing ? !!editing.locked : false;
+      lockField.hidden = kindSelect.value !== 'text';
     };
-    kindSelect.addEventListener('change', () => { studyField.hidden = kindSelect.value !== 'voice'; });
+    kindSelect.addEventListener('change', () => { studyField.hidden = kindSelect.value !== 'voice'; lockField.hidden = kindSelect.value !== 'text'; });
     const paintCatForm = () => { addCatBtn.textContent = editingCat ? 'Guardar' : 'Crear'; catNameIn.placeholder = editingCat ? `Nuevo nombre para ${editingCat.name}` : 'Nueva categoría'; };
     async function refreshMeta() {
       try {
@@ -1371,7 +1380,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       }
       addCatBtn.disabled = false;
     });
-    const chanLead = (c) => (c.kind === 'voice' ? icon(c.studyMode ? 'clock' : 'volume', 16) : c.kind === 'forum' ? icon('thread', 16) : h('b', null, '#'));
+    const chanLead = (c) => (c.kind === 'voice' ? icon(c.studyMode ? 'clock' : 'volume', 16) : c.kind === 'forum' ? icon('thread', 16) : c.locked ? icon('lock', 16) : h('b', null, '#'));
     const paintList = () => chanListEl.replaceChildren(...channels.map((c) => {
       const siblings = channels.filter((x) => (x.categoryId ?? null) === (c.categoryId ?? null));
       const si = siblings.findIndex((x) => x.id === c.id);
@@ -1391,7 +1400,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       error.textContent = '';
       try {
         const categoryId = catSelect.value || null;
-        const r = editing ? await api('PATCH', `/api/groups/${id}/channels/${editing.id}`, { name, categoryId }) : await api('POST', `/api/groups/${id}/channels`, { name, categoryId, kind: kindSelect.value, studyMode: studyCheck.checked });
+        const r = editing
+          ? await api('PATCH', `/api/groups/${id}/channels/${editing.id}`, { name, categoryId, ...(editing.kind === 'text' ? { locked: lockCheck.checked } : {}) })
+          : await api('POST', `/api/groups/${id}/channels`, { name, categoryId, kind: kindSelect.value, studyMode: studyCheck.checked, locked: lockCheck.checked });
         channels = r.channels;
         toast(editing ? 'Canal actualizado' : 'Canal creado');
         editing = null;
@@ -1414,6 +1425,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       h('label', { class: 'field', for: 'chan-name' }, h('span', null, 'Nombre'), nameIn, h('p', { class: 'hint' }, 'En minúsculas; los espacios se vuelven guiones, como en Discord.')),
       h('label', { class: 'field' }, h('span', null, 'Tipo de canal'), h('div', { class: 'sel-wrap' }, kindSelect, icon('down', 18)), h('p', { class: 'hint' }, 'No se puede cambiar después de crear el canal.')),
       studyField,
+      lockField,
       catField,
       error, addBtn, cancelEdit));
     paintSelect();
@@ -1548,7 +1560,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
-      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, replyBar, editBar, composer),
+      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, replyBar, editBar, lockNote, composer),
     ),
   );
 

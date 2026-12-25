@@ -2937,6 +2937,9 @@ a.soc:hover span { color: var(--text); }
 .msg.deleted { background: transparent !important; box-shadow: none; border: 1px solid var(--line, color-mix(in srgb, currentColor 18%, transparent)); color: var(--muted); }
 .msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-style: italic; }
 .msg.deleted time { display: block; margin-top: 4px; font-size: 11px; opacity: .6; }
+/* Canal de solo anuncios (26-dic): aviso en lugar del cuadro de escribir, mismo lenguaje de línea fina */
+.chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
+.chan-locked[hidden] { display: none; }
 .msg.sticker time, .msg.voice-msg time { float: none; margin: 0; }
 .msg.sticker time { display: block; text-align: right; }
 /* Entre grupos de mensajes (cuando cambia quién escribe, o el último de una racha propia) el hueco
