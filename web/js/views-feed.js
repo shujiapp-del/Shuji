@@ -1352,6 +1352,20 @@ export function postsSection(user, self) {
         : (self ? 'Comparte tu primera foto o vídeo.' : 'Cuando publique algo, lo verás aquí.');
       empty.replaceChildren(icon(ic, 34), h('b', null, title), h('span', null, sub),
         self && tab !== 'saved' ? h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar') : null);
+      // Pestaña de fotos vacía pero con textos publicados (antes el perfil decía "Aún no has publicado"
+      // aunque el contador marcara 2): se mira si hay textos y se ofrece ir a su pestaña.
+      if (tab === 'posts') {
+        try {
+          const t = await api('GET', `/api/users/${enc(user.username)}/posts?kind=text`);
+          if (tab === 'posts' && t.posts?.length) {
+            const n = t.posts.length;
+            empty.replaceChildren(icon('chat', 34),
+              h('b', null, self ? 'Tus publicaciones son de texto' : 'Solo tiene publicaciones de texto'),
+              h('span', null, `${n === 1 ? 'Hay 1 texto publicado' : `Hay ${n} textos publicados`}. Están en la pestaña Textos.`),
+              h('button', { class: 'btn primary', type: 'button', onClick: () => { tab = 'texts'; paintTabs(); load(false); } }, 'Ver textos'));
+          }
+        } catch { /* si falla, queda el mensaje general */ }
+      }
     }
   }
   paintTabs();
