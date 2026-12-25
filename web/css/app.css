@@ -2933,6 +2933,10 @@ a.soc:hover span { color: var(--text); }
  * de abajo ya lleva su propio icono de lupa, así que repetirla aquí dentro era redundante. */
 .search-field .input { min-height: 46px; padding-left: 18px; border-radius: 23px; border-color: transparent; background: var(--surface-2); }
 .search-field .input:focus { background: var(--bg); border-color: var(--accent-line); }
+/* Campo de búsqueda: un solo borde fino, sin el contorno doble del navegador (type=search). */
+.search-field .input { -webkit-appearance: none; appearance: none; border: 1px solid transparent; box-shadow: none; outline: none; }
+.search-field .input::-webkit-search-cancel-button, .search-field .input::-webkit-search-decoration { -webkit-appearance: none; }
+.search-field .input:focus { box-shadow: 0 0 0 1px var(--accent-line); }
 .list-title { padding: 18px 16px 6px; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.008em; }
 /* 21-dic: cabecera de la sección "Recientes" — mismo título de siempre, más un "Borrar todo" a la
  * derecha en la misma fila. Ojo: `.bio-more` (el patrón de "Ver más"/"Ver menos" de la bio) NO sirve
