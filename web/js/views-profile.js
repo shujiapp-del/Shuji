@@ -4,7 +4,7 @@ import { ApiError, api, bus, disconnect, getDecor, invalidateDecor, store, uploa
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
-import { coverThumb } from './covers2.js';
+import { coverThumb } from './covers-ambient.js';
 import { avatar, businessMark, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
 import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-limit.js';
 import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';

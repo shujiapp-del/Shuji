@@ -9,7 +9,7 @@ moderno en el navegador, sin paso de compilación.
 
 - `iniciar.bat`: instala Bun si falta, crea personas de ejemplo la primera vez y arranca la app. Abre `http://localhost:3000`.
 - Desde el móvil o la tablet (misma wifi): usa la dirección "En tu móvil o tablet" que sale en la ventana.
-- `probar.bat`: ejecuta las pruebas automáticas (246 a día de hoy).
+- `probar.bat`: ejecuta las pruebas automáticas del servidor.
 - `errores.bat`: muestra el registro de errores de la app. `metrics.bat`: muestra sus métricas.
 - Usuarios de ejemplo: `marcos.vidal`, `ana.lopez`, `daniel.r`, contraseña `demo-password-1`.
 
@@ -41,9 +41,12 @@ Variables opcionales: `PORT` (3000 por defecto) y `DB_PATH` (donde se guarda la 
 
 ## Qué falta (lo iremos sumando poco a poco)
 
-Responder y reaccionar a mensajes dentro de los grupos, eventos de grupo y mensajes programados, buscador de GIF (necesita una clave externa), cobro real de
-Premium (Google Play Billing), compresión de vídeo. Ver `claude/plan-y-pendientes.md` (documentos del
-Proyecto Shuji) para la lista completa y el orden previsto.
+- Cobro real de Premium (Google Play Billing): hoy Premium está en modo prueba, sin cobro.
+- Recuperación de contraseña por correo y verificación en dos pasos.
+- Cifrado de extremo a extremo de los mensajes.
+- Servidor TURN para que las llamadas funcionen con redes muy restrictivas.
+
+Ver `claude/plan-y-pendientes.md` (documentos del Proyecto Shuji) para el orden previsto y el historial.
 
 ## Estructura
 
@@ -61,7 +64,7 @@ server/metrics.ts   métricas  ·  server/errores.ts  registro de errores
 server/index.ts     arranque  ·  server/seed.ts  datos de ejemplo
 web/                la app (index.html, css/app.css, js/*.js, manifest, iconos)
 tests/api.test.ts   pruebas automáticas del servidor
-data/                base de datos y medios subidos (no se sube a git)
+data/                base de datos y medios subidos (no se sube a git; se crea al arrancar)
 ```
 
 ## Notas de seguridad

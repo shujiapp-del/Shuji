@@ -6,3 +6,6 @@ node_modules/
 .env
 .DS_Store
 /tmp/
+
+# Datos de ejecución (base de datos y medios subidos): no van a git
+/data/

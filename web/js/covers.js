@@ -1,6 +1,6 @@
 // Portadas animadas del perfil con escena propia (ninja, ciudad neón, tormenta, acuario…).
 // Todo se dibuja con SVG y CSS escritos aquí; ningún dato de personas entra en estas escenas.
-import { ambient } from './covers2.js';
+import { ambient } from './covers-ambient.js';
 const rnd = (a, b) => a + Math.random() * (b - a);
 const px = (n) => `${n.toFixed(1)}px`;
 
