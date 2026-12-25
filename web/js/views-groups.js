@@ -1821,9 +1821,17 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           toast('Mensaje borrado');
         } });
         const togglePin = async () => {
+          // 25-dic: bug real encontrado auditando fijar/editar mensajes — el aviso de group
+          // ("pin"/"unpin") que el servidor difunde a todo el grupo, incluida esta misma pestaña,
+          // podía llegar DURANTE el `await` de abajo y ya dejaba `m.pinned` en su valor correcto;
+          // al terminar el await, `m.pinned = !m.pinned` volvía a invertirlo sobre ese valor ya
+          // actualizado, así que a veces fijaba el mensaje de verdad pero el aviso decía "desfijado"
+          // (o al revés). Se guarda el valor de ANTES en una variable aparte y se fija el resultado
+          // de forma absoluta, no relativa a `m.pinned` en el momento en que responde el servidor.
+          const wasPinned = !!m.pinned;
           try {
-            await api(m.pinned ? 'DELETE' : 'POST', `/api/groups/${id}/messages/${m.id}/pin`);
-            m.pinned = !m.pinned;
+            await api(wasPinned ? 'DELETE' : 'POST', `/api/groups/${id}/messages/${m.id}/pin`);
+            m.pinned = !wasPinned;
             paint();
             loadPins();
             toast(m.pinned ? 'Mensaje fijado' : 'Mensaje desfijado');
