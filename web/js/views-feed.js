@@ -1365,8 +1365,9 @@ export function postsSection(user, self) {
       const sub = tab === 'saved' ? 'Toca el marcador en una publicación para verla después aquí.'
         : tab === 'texts' ? (self ? 'Comparte una reflexión o una idea en texto.' : 'Cuando publique un texto, lo verás aquí.')
         : (self ? 'Comparte tu primera foto o vídeo.' : 'Cuando publique algo, lo verás aquí.');
-      empty.replaceChildren(icon(ic, 34), h('b', null, title), h('span', null, sub),
-        self && tab !== 'saved' ? h('a', { class: 'btn primary', href: '#/crear' }, 'Publicar') : null);
+      // Como Instagram: el icono va en un círculo de borde fino y la acción es un enlace de texto, no un botón grande.
+      empty.replaceChildren(h('span', { class: 'pempty-ic', 'aria-hidden': 'true' }, icon(ic, 26)), h('b', null, title), h('span', null, sub),
+        self && tab !== 'saved' ? h('a', { class: 'pempty-cta', href: '#/crear' }, 'Publicar ahora') : null);
       // Pestaña de fotos vacía pero con textos publicados (antes el perfil decía "Aún no has publicado"
       // aunque el contador marcara 2): se mira si hay textos y se ofrece ir a su pestaña.
       if (tab === 'posts') {
