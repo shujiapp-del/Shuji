@@ -2403,20 +2403,19 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .role-demo { font-weight: 700; font-size: 15px; }
 
 /* ---------- conexiones del perfil ---------- */
-.conns { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--line-soft); border-radius: 16px; background: var(--surface); margin-top: 10px; }
+.conns { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px 6px; }
 .conns[hidden] { display: none; }
 .conns-h { font-size: 13px; font-weight: 700; margin: 0; color: var(--text); }
 /* Cuadrícula de "cuadritos" (como las Connections de Discord): un casillero propio y chico por
  * cada app enlazada. La primera versión los hizo demasiado grandes y con el color a toda pantalla
  * del cuadrito — se ve mejor con el color solo en el ícono (más discreto, sin competir con la
  * portada) y cuadritos más chicos y apretados, como insignias, no como tarjetas. */
-.conns-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
-.conn-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 4px; border: 0; border-radius: 14px; background: var(--surface-2); cursor: pointer; text-align: center; transition: background .15s, transform .1s; }
-.conn-tile:hover { background: color-mix(in srgb, var(--c) 14%, var(--surface-2)); }
-.conn-tile:active { transform: scale(.95); }
-.conn-tile .conn-ic { width: 32px; height: 32px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--c); font-weight: 700; font-size: 13.5px; flex: none; }
-.conn-tile .conn-name { font-size: 11px; font-weight: 600; color: var(--text); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-@media (min-width: 460px) { .conns-grid { grid-template-columns: repeat(6, 1fr); } }
+.conns-grid { display: flex; flex-wrap: wrap; gap: 16px; padding: 0; }
+.conn-tile { flex: none; width: 80px; display: grid; justify-items: center; gap: 6px; padding: 0; border: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.conn-tile .conn-ic { width: 72px; height: 72px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: var(--c); font-weight: 700; font-size: 22px; }
+.conn-tile:active .conn-ic { opacity: .75; }
+.conn-tile:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 36px; }
+.conn-tile .conn-name { font-size: 12px; font-weight: 400; color: var(--muted); max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* Molde hexagonal compartido: insignia con aro y brillo, mismo lenguaje visual en Conexiones,
    Logros del perfil y (más adelante) roles/insignias de grupo. Tamaño y color por variable. */
 .hexbadge { position: relative; width: var(--s, 40px); height: var(--s, 40px); flex: none; display: flex; align-items: center; justify-content: center;

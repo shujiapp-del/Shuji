@@ -16,7 +16,7 @@ import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { archiveRow } from './views-archive.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
 import { highlightsRow } from './views-stories.js';
-import { openExternal } from './views-links.js';
+import { linksChips, linksRow, openExternal } from './views-links.js';
 
 // Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
 // persona), y luego un dúo vivo (violeta) de entrada que seguía sin convencer ("los colores la
@@ -377,6 +377,9 @@ export async function profileView(root, username) {
     self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
     self && archiveRow(),
     self && anonRow(),
+    // Conexiones: otras apps y sitios en tu perfil. Se quitó sin querer en el rediseño del 17-dic
+    // (y dejaba el selector de "Propósito" sin enlaces que elegir); vuelve a Ajustes.
+    self && linksRow(root, () => {}),
     self && navRow('theme', 'Tema', 'Oscuro, claro y color de acento', '#/perfil/tema'),
     self && navRow('lock', 'Privacidad', 'En línea, última vez, lectura y quién ve tu perfil', '#/perfil/privacidad'),
     self && store.me.isAdmin && navRow('shield', 'Administración', 'Ver y resolver denuncias', '#/perfil/admin'),
@@ -392,7 +395,9 @@ export async function profileView(root, username) {
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
-  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
+  // Conexiones del perfil (enlaces a otras apps y sitios): se ven bajo la cabecera, como antes del rediseño.
+  const conns = linksChips(user, root);
+  root.append(head, card, conns.el, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {

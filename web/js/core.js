@@ -112,52 +112,6 @@ export function putWithProgress(path, body, onProgress, method = 'PUT') {
 }
 
 /** Recorta la imagen elegida a un cuadrado de 512 px y la comprime (JPEG) antes de subirla. */
-export async function prepareAvatar(file) {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Usa una imagen PNG, JPG o WebP');
-  let bmp;
-  try {
-    bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  } catch {
-    throw new Error('No se pudo leer esa imagen');
-  }
-  const side = Math.min(bmp.width, bmp.height);
-  const out = Math.min(512, side);
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = out;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#16161D';
-  ctx.fillRect(0, 0, out, out);
-  ctx.drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, out, out);
-  bmp.close?.();
-  const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', 0.86));
-  if (!blob) throw new Error('No se pudo preparar la foto');
-  return blob;
-}
-
-/** Recorta la imagen de la galería a formato panorámico (1200×500), la comprime y comprueba que quepa en el límite del servidor. */
-export async function prepareCover(file, maxBytes = 650 * 1024) {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Usa una imagen PNG, JPG o WebP');
-  let bmp;
-  try {
-    bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  } catch {
-    throw new Error('No se pudo leer esa imagen');
-  }
-  const W = 1200, H = 500;
-  const k = Math.max(W / bmp.width, H / bmp.height);
-  const sw = W / k, sh = H / k;
-  const canvas = document.createElement('canvas');
-  canvas.width = W;
-  canvas.height = H;
-  canvas.getContext('2d').drawImage(bmp, (bmp.width - sw) / 2, (bmp.height - sh) / 2, sw, sh, 0, 0, W, H);
-  bmp.close?.();
-  for (const q of [0.86, 0.75, 0.64, 0.52]) {
-    const blob = await new Promise((ok) => canvas.toBlob(ok, 'image/jpeg', q));
-    if (blob && blob.size <= maxBytes) return blob;
-  }
-  throw new Error('La imagen es demasiado pesada, prueba con otra');
-}
-
 export async function refreshChats() {
   const [{ chats }] = await Promise.all([api('GET', '/api/chats'), refreshChatRequests()]);
   store.chats = chats;
