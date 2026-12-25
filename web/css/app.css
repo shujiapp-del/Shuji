@@ -562,6 +562,10 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .netbar { flex: none; padding: calc(env(safe-area-inset-top, 0px) + 6px) 12px 6px; text-align: center; font-size: 13px; font-weight: 600; animation: netIn .3s ease-out; }
 .netbar.bad { background: #3A2A12; color: #FFD18A; }
 .netbar.good { background: #12301F; color: #7BE8A9; }
+/* En claro, el aviso de error y las barras de estado usan tonos claros con texto oscuro (la paleta oscura se perdía sobre el fondo blanco). */
+:root[data-theme="light"] .toast.bad { border-color: #F2B8BA; color: #A4262C; }
+:root[data-theme="light"] .netbar.bad { background: #FFF1DB; color: #8A4B00; }
+:root[data-theme="light"] .netbar.good { background: #E4F6EC; color: #13703F; }
 .error-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 60vh; }
 .err-art { position: relative; width: 96px; height: 96px; margin: 0 auto 20px; display: grid; place-items: center; }
 .err-art i { position: absolute; inset: 0; border-radius: 50%; border: 2px solid #5A2A2D; animation: ping 3s ease-out infinite; }
