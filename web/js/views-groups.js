@@ -376,7 +376,7 @@ export async function groupsView(root) {
       // 23-dic: mismo hueco que ya se cerró en la lista de chats 1 a 1 — el último mensaje de un
       // grupo nunca pasaba por previewBody(), así que un sticker/encuesta/reto/historia/nota de
       // voz se veía aquí como su texto crudo («:poll:3:») en vez de un resumen legible.
-      const last = g.last ? `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}` : 'Aún no hay mensajes';
+      const last = g.last ? (g.last.deleted ? (g.last.mine ? 'Eliminaste este mensaje' : 'Mensaje eliminado') : `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}`) : 'Aún no hay mensajes';
       list.append(
         h(
           'a',
@@ -1713,6 +1713,20 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   let firstPaint = true;
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos
+  // Convierte un mensaje en línea "eliminado" en la vista (26-dic). `by` es 'me' (lo borré yo),
+  // 'mod' (lo borró alguien que gestiona mensajes) o 'sender' (lo borró quien lo escribió).
+  function markDeletedHere(m, by) {
+    const wasPinned = !!m.pinned;
+    m.deleted = true;
+    m.deletedBy = by;
+    m.body = '';
+    m.reactions = [];
+    m.pinned = false;
+    m.edited = false;
+    paint();
+    if (wasPinned) loadPins();
+  }
+
   function paint(mode) {
     const curCh = channels.find((c) => c.id === currentChannel);
     if (curCh?.kind === 'forum') return paintForum();
@@ -1740,12 +1754,18 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       }
       const cont = before && before.sender.username === m.sender.username && m.at - before.at < 5 * 60 * 1000;
       before = m;
+      if (m.deleted) {
+        // 26-dic: línea discreta, como en el chat 1 a 1: quién lo borró, sin texto ni caja.
+        const who = m.deletedBy === 'me' ? 'Eliminaste este mensaje' : m.deletedBy === 'mod' ? 'Un moderador eliminó este mensaje' : 'Este mensaje fue eliminado';
+        list.append(h('div', { class: `gm-deleted${cont ? ' cont' : ''}${fresh}`, 'data-id': m.id }, h('span', { class: 'gm-del-text' }, icon('block', 14), who), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))));
+        continue;
+      }
       const gmEl = h(
         'div',
         { class: `gm${cont ? ' cont' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}`, 'data-id': typeof m.id === 'number' ? m.id : null },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
         h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), m.edited && h('span', { class: 'medited' }, 'editado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))),
-          m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : previewBody(m.replyTo.body))),
+          m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewBody(m.replyTo.body))),
           h('div', { class: 'gm-text' }, (m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
           (() => { const reacts = m.reactions ?? []; const total = reacts.reduce((n, r) => n + r.count, 0); const myReact = reacts.find((r) => r.mine); return total > 0 && h('button', { class: `gm-reacts${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.value, stickers)?.label ?? r.value} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) }, ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.value, stickers) ?? r.value)), total > 1 && h('span', { class: 'n' }, String(total))); })()),
       );
@@ -1757,12 +1777,19 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       const isPlainText = !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
       if (typeof m.id === 'number') {
         let pressTimer = null;
-        const askDelete = () => confirmSheet(root, { title: '¿Borrar este mensaje?', text: m.mine ? 'Se borra para todo el mundo.' : `Lo escribió ${m.sender.name}. Se borra para todo el mundo.`, action: 'Borrar mensaje', onYes: async () => {
-          await api('DELETE', `/api/groups/${id}/messages/${m.id}`);
-          const i2 = messages.findIndex((x) => x.id === m.id);
-          if (i2 >= 0) { messages.splice(i2, 1); seenLen = messages.length; paint(); }
-          toast('Mensaje borrado');
+        // Eliminar para todos: queda la línea "eliminado" en el chat de todo el grupo.
+        const askDelete = () => confirmSheet(root, { title: '¿Eliminar para todos?', text: m.mine ? 'Nadie verá el mensaje. En su lugar quedará una línea «eliminado».' : `Lo escribió ${m.sender.name}. Nadie verá el mensaje; quedará una línea «eliminado».`, action: 'Eliminar para todos', onYes: async () => {
+          await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=all`);
+          markDeletedHere(m, m.mine ? 'me' : 'mod');
+          toast('Mensaje eliminado');
         } });
+        // Eliminar para mí: desaparece solo de mi lista; el resto del grupo no se entera.
+        const askDeleteMe = async () => {
+          await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=me`);
+          const i3 = messages.findIndex((x) => x.id === m.id);
+          if (i3 >= 0) { messages.splice(i3, 1); seenLen = messages.length; paint(); }
+          toast('Quitado solo para ti');
+        };
         const togglePin = async () => {
           // 25-dic: bug real encontrado auditando fijar/editar mensajes — el aviso de group
           // ("pin"/"unpin") que el servidor difunde a todo el grupo, incluida esta misma pestaña,
@@ -1807,7 +1834,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
           // entero, pero nunca un mensaje concreto de alguien (el chat 1 a 1 sí podía).
           if (!m.mine) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 18), 'Denunciar mensaje'));
-          if (canDelete) buttons.push(h('button', { class: 'btn danger-solid block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => { close(); askDelete(); } }, 'Borrar mensaje'));
+          buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); askDeleteMe(); } }, icon('trash', 18), 'Eliminar para mí'));
+          if (canDelete) buttons.push(h('button', { class: 'btn danger-solid block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => { close(); askDelete(); } }, icon('trash', 18), 'Eliminar para todos'));
           const close = openSheet(root, 'Mensaje', h('div', { class: 'stack' }, ...buttons));
         };
         gmEl.addEventListener('contextmenu', (e) => { e.preventDefault(); openActions(); });
@@ -2268,8 +2296,13 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (ev.event === 'kicked' || ev.event === 'deleted') return void (location.hash = '#/grupos');
       if (ev.event === 'typing') { setTyping(ev.channel, ev.username, ev.name); return; }
       if (ev.event === 'msgdel') {
-        const i = messages.findIndex((x) => x.id === ev.id);
-        if (i >= 0) { messages.splice(i, 1); seenLen = messages.length; paint(); }
+        if (ev.gone) { // raíz de un hilo: el hilo entero se fue, así que el mensaje desaparece
+          const i = messages.findIndex((x) => x.id === ev.id);
+          if (i >= 0) { messages.splice(i, 1); seenLen = messages.length; paint(); }
+        } else {
+          const m = messages.find((x) => x.id === ev.id);
+          if (m) markDeletedHere(m, ev.deletedBy === store.me.id ? 'me' : ev.deletedBy !== ev.sender ? 'mod' : 'sender');
+        }
         return;
       }
       if (ev.event === 'pin' || ev.event === 'unpin') {

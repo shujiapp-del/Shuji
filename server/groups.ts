@@ -383,6 +383,12 @@ export function createGroupsSchema(db: Database) {
   // (ver messages.edited_at en server/app.ts), misma decisión de producto: sin límite de tiempo,
   // sin historial, solo la marca "Editado".
   if (gmcols.length && !gmcols.includes("edited_at")) db.exec("ALTER TABLE group_messages ADD COLUMN edited_at INTEGER");
+  // Eliminar (26-dic): un mensaje borrado para todos se queda como línea "eliminado" (sin texto, sin reacciones);
+  // "deleted_by" dice quién lo borró (la propia persona, o un moderador si no era suyo).
+  if (gmcols.length && !gmcols.includes("deleted_at")) db.exec("ALTER TABLE group_messages ADD COLUMN deleted_at INTEGER");
+  if (gmcols.length && !gmcols.includes("deleted_by")) db.exec("ALTER TABLE group_messages ADD COLUMN deleted_by INTEGER");
+  // Eliminar para mí: cada persona oculta el mensaje solo para sí.
+  db.exec("CREATE TABLE IF NOT EXISTS group_message_hides (message_id INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (message_id, user_id))");
   if (chcols.length && !chcols.includes("kind")) db.exec("ALTER TABLE group_channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
   // Salas de "estudiar juntos": un canal de voz con el modo de estudio encendido lleva un temporizador
   // compartido (enfoque/descanso) que cualquiera conectada puede ver y controlar.
@@ -420,7 +426,7 @@ export function registerGroups(c: GroupsContext) {
   const countMembers = (gid: number) => (db.query("SELECT COUNT(*) AS n FROM group_members WHERE group_id = ?").get(gid) as Row).n as number;
 
   function activity(gid: number) {
-    const rows = db.query("SELECT sender, created_at / 86400000 AS d, COUNT(*) AS n FROM group_messages WHERE group_id = ? AND kind = 'text' GROUP BY sender, d").all(gid) as Row[];
+    const rows = db.query("SELECT sender, created_at / 86400000 AS d, COUNT(*) AS n FROM group_messages WHERE group_id = ? AND kind = 'text' AND deleted_at IS NULL GROUP BY sender, d").all(gid) as Row[];
     const per = new Map<number, number>();
     let total = 0;
     for (const r of rows) {
@@ -587,8 +593,8 @@ export function registerGroups(c: GroupsContext) {
   // ---------- hilos dentro de un canal (como en Discord) ----------
   const threadById = (gid: number, tid: number): Row | null => db.query("SELECT * FROM group_threads WHERE id = ? AND group_id = ?").get(tid, gid) as Row | null;
   const threadByRoot = (mid: number): Row | null => db.query("SELECT * FROM group_threads WHERE root_message_id = ?").get(mid) as Row | null;
-  const threadReplyCount = (tid: number): number => (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE thread_id = ?").get(tid) as Row).n as number;
-  const threadLastAt = (tid: number): number | null => (db.query("SELECT MAX(created_at) AS a FROM group_messages WHERE thread_id = ?").get(tid) as Row)?.a ?? null;
+  const threadReplyCount = (tid: number): number => (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE thread_id = ? AND deleted_at IS NULL").get(tid) as Row).n as number;
+  const threadLastAt = (tid: number): number | null => (db.query("SELECT MAX(created_at) AS a FROM group_messages WHERE thread_id = ? AND deleted_at IS NULL").get(tid) as Row)?.a ?? null;
   /** Forma pública de un hilo (nunca el 0/1 crudo de SQLite para "cerrado"). */
   function threadView(t: Row) {
     const replies = threadReplyCount(t.id);
@@ -756,14 +762,23 @@ export function registerGroups(c: GroupsContext) {
   ) {
     const u = userById(m.sender)!;
     const rc = roleColors.get(u.id);
+    if (m.deleted_at != null) {
+      const deletedBy = m.deleted_by === me.id ? "me" : m.deleted_by !== m.sender ? "mod" : "sender";
+      return {
+        id: m.id, kind: m.kind, body: "", at: m.created_at, mine: m.sender === me.id, channel: m.channel_id,
+        pinned: false, mentions: [], mentionsMe: false, thread: null, replyTo: null, reactions: [], edited: false,
+        deleted: true, deletedBy,
+        sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
+      };
+    }
     const mentions = m.kind === "text" ? extractMentions(m.group_id, m.body) : [];
     // "Responder a un mensaje" (23-dic): a diferencia del chat 1 a 1 (solo dos personas, "mine" ya
     // dice quién es), en un grupo hace falta además el NOMBRE de quien escribió el citado.
     let replyTo: { id: number; mine: boolean; senderName: string; body: string } | { id: number; gone: true } | null = null;
     if (m.reply_to != null) {
-      const p = db.query("SELECT id, sender, body FROM group_messages WHERE id = ? AND group_id = ?").get(m.reply_to, m.group_id) as Row | null;
+      const p = db.query("SELECT id, sender, body, deleted_at FROM group_messages WHERE id = ? AND group_id = ?").get(m.reply_to, m.group_id) as Row | null;
       const pu = p ? userById(p.sender as number) : null;
-      replyTo = p && pu ? { id: p.id as number, mine: p.sender === me.id, senderName: p.sender === me.id ? "Tú" : pu.name, body: p.body as string } : { id: m.reply_to as number, gone: true };
+      replyTo = p && pu ? { id: p.id as number, mine: p.sender === me.id, senderName: p.sender === me.id ? "Tú" : pu.name, body: p.deleted_at != null ? "" : (p.body as string), deleted: p.deleted_at != null } : { id: m.reply_to as number, gone: true };
     }
     return {
       id: m.id,
@@ -780,6 +795,7 @@ export function registerGroups(c: GroupsContext) {
       reactions: groupReactionsOf(m.id as number, me.id),
       sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
       edited: m.edited_at != null,
+      deleted: false,
     };
   }
 
@@ -889,9 +905,9 @@ export function registerGroups(c: GroupsContext) {
   route("GET", "/api/groups", true, ({ me }) => {
     const rows = db.query("SELECT g.*, gm.last_read_id FROM groups g JOIN group_members gm ON gm.group_id = g.id WHERE gm.user_id = ? ORDER BY COALESCE((SELECT MAX(id) FROM group_messages WHERE group_id = g.id), 0) DESC").all(me.id) as Row[];
     const groups = rows.map((g) => {
-      const last = db.query("SELECT * FROM group_messages WHERE group_id = ? AND kind = 'text' ORDER BY id DESC LIMIT 1").get(g.id) as Row | null;
-      const unread = (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE group_id = ? AND id > ? AND kind = 'text' AND sender != ?").get(g.id, g.last_read_id, me.id) as Row).n as number;
-      return { ...groupView(g, me), unread, last: last ? { body: last.body, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
+      const last = db.query("SELECT * FROM group_messages WHERE group_id = ? AND kind = 'text' AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 1").get(g.id, me.id) as Row | null;
+      const unread = (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE group_id = ? AND id > ? AND kind = 'text' AND sender != ? AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?)").get(g.id, g.last_read_id, me.id, me.id) as Row).n as number;
+      return { ...groupView(g, me), unread, last: last ? { body: last.deleted_at != null ? "" : last.body, deleted: last.deleted_at != null, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
     });
     return json({ groups });
   });
@@ -1274,7 +1290,7 @@ export function registerGroups(c: GroupsContext) {
     if (!channelOf(g.id, cid)) throw new HttpError(404, "Ese canal no existe");
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
-    const rows = db.query("SELECT * FROM group_messages WHERE group_id = ? AND channel_id = ? AND id < ? AND thread_id IS NULL ORDER BY id DESC LIMIT ?").all(g.id, cid, before, limit) as Row[];
+    const rows = db.query("SELECT * FROM group_messages WHERE group_id = ? AND channel_id = ? AND id < ? AND thread_id IS NULL AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT ?").all(g.id, cid, before, me.id, limit) as Row[];
     rows.reverse();
     const visible = rows.filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender));
     const rc = roleColorMap(g);
@@ -1442,7 +1458,7 @@ export function registerGroups(c: GroupsContext) {
     const g = mustBeMember(params[0], me);
     if (!hasPerm(g, me.id, "messages")) throw new HttpError(403, "No tienes permiso para fijar mensajes en este grupo");
     const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
-    if (!m || m.kind !== "text") throw new HttpError(404, "No encontramos ese mensaje");
+    if (!m || m.kind !== "text" || m.deleted_at != null) throw new HttpError(404, "No encontramos ese mensaje");
     if (db.query("SELECT 1 FROM group_pins WHERE message_id = ?").get(m.id)) return json({ ok: true, pinned: true });
     if (pinnedIdsOf(m.channel_id).size >= MAX_PINS) throw new HttpError(400, `Un canal admite hasta ${MAX_PINS} mensajes fijados`);
     db.query("INSERT INTO group_pins (message_id, group_id, channel_id, pinned_by, created_at) VALUES (?, ?, ?, ?, ?)").run(m.id, g.id, m.channel_id, me.id, Date.now());
@@ -1466,7 +1482,7 @@ export function registerGroups(c: GroupsContext) {
   route("PATCH", "/api/groups/:id/messages/:mid", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
-    if (!m || m.sender !== me.id) throw new HttpError(404, "No encontramos ese mensaje");
+    if (!m || m.sender !== me.id || m.deleted_at != null) throw new HttpError(404, "No encontramos ese mensaje");
     if (m.kind !== "text" || !isEditableMessageBody(m.body as string)) throw new HttpError(400, "Ese mensaje no se puede editar");
     const b = await body(req);
     const msg = text(b.body, 2000);
@@ -1500,7 +1516,7 @@ export function registerGroups(c: GroupsContext) {
   route("POST", "/api/groups/:id/messages/:mid/react", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
-    if (!m || m.kind !== "text") throw new HttpError(404, "No encontramos ese mensaje");
+    if (!m || m.kind !== "text" || m.deleted_at != null) throw new HttpError(404, "No encontramos ese mensaje");
     const b = await body(req);
     const value = b.value == null ? null : String(b.value);
     const prev = db.query("SELECT value FROM group_message_reactions WHERE message_id = ? AND user_id = ?").get(m.id, me.id) as Row | null;
@@ -1579,7 +1595,7 @@ export function registerGroups(c: GroupsContext) {
   route("POST", "/api/groups/:id/messages/:mid/thread", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
-    if (!m || m.kind !== "text") throw new HttpError(404, "No encontramos ese mensaje");
+    if (!m || m.kind !== "text" || m.deleted_at != null) throw new HttpError(404, "No encontramos ese mensaje");
     if (m.thread_id) throw new HttpError(400, "Un mensaje dentro de un hilo no puede abrir otro hilo");
     const existing = threadByRoot(m.id);
     if (existing) return json({ thread: threadView(existing) });
@@ -1599,7 +1615,7 @@ export function registerGroups(c: GroupsContext) {
     const root = db.query("SELECT * FROM group_messages WHERE id = ?").get(t.root_message_id) as Row | null;
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
     const limit = Math.min(Math.max(Number(url.searchParams.get("limit")) || 50, 1), 100);
-    const rows = db.query("SELECT * FROM group_messages WHERE thread_id = ? AND id < ? ORDER BY id DESC LIMIT ?").all(t.id, before, limit) as Row[];
+    const rows = db.query("SELECT * FROM group_messages WHERE thread_id = ? AND id < ? AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT ?").all(t.id, before, me.id, limit) as Row[];
     rows.reverse();
     const rc = roleColorMap(g);
     const visible = rows.filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender));
@@ -1929,18 +1945,39 @@ export function registerGroups(c: GroupsContext) {
   });
 
   /** Borrar un mensaje: el propio siempre; los ajenos, con el permiso de moderación. */
-  route("DELETE", "/api/groups/:id/messages/:mid", true, ({ params, me }) => {
+  /** Eliminar un mensaje (26-dic). Dos formas, como en el chat 1 a 1:
+   *  - scope=me: solo para mí; el mensaje desaparece de mi lista y nada más cambia.
+   *  - scope=all (por defecto): para todos. Quien lo escribió, o quien gestiona mensajes. El mensaje queda
+   *    como línea "eliminado" (sin texto ni reacciones), salvo que sea la raíz de un hilo: entonces el hilo
+   *    entero se borra, como antes. */
+  route("DELETE", "/api/groups/:id/messages/:mid", true, ({ params, me, url }) => {
     const g = mustBeMember(params[0], me);
+    const scope = url.searchParams.get("scope") ?? "all";
+    if (scope !== "me" && scope !== "all") throw new HttpError(400, "Elige si lo quitas solo para ti o para todos");
     const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;
     if (!m) throw new HttpError(404, "Ese mensaje ya no está");
+    if (scope === "me") {
+      db.query("INSERT OR IGNORE INTO group_message_hides (message_id, user_id) VALUES (?, ?)").run(m.id, me.id);
+      return json({ ok: true, scope: "me" });
+    }
+    if (m.deleted_at != null) throw new HttpError(404, "Ese mensaje ya no está");
     if (m.sender !== me.id && !hasPerm(g, me.id, "messages")) throw new HttpError(403, "No tienes permiso para borrar mensajes de otras personas");
     const thread = m.thread_id as number | null;
     const ownThread = threadByRoot(m.id); // si el mensaje borrado era la raíz de un hilo, el hilo entero se borra en cascada
-    db.query("DELETE FROM group_messages WHERE id = ?").run(m.id);
-    broadcast(g.id, { t: "group", event: "msgdel", group: g.id, id: m.id, channel: m.channel_id, thread });
+    if (ownThread) {
+      db.query("DELETE FROM group_messages WHERE id = ?").run(m.id);
+      broadcast(g.id, { t: "group", event: "msgdel", group: g.id, id: m.id, channel: m.channel_id, thread, gone: true });
+      broadcast(g.id, { t: "group", event: "threadgone", group: g.id, channel: m.channel_id, threadId: ownThread.id });
+    } else {
+      db.transaction(() => {
+        db.query("UPDATE group_messages SET body = '', deleted_at = ?, deleted_by = ? WHERE id = ?").run(Date.now(), me.id, m.id);
+        db.query("DELETE FROM group_message_reactions WHERE message_id = ?").run(m.id);
+        db.query("DELETE FROM group_pins WHERE message_id = ?").run(m.id);
+      })();
+      broadcast(g.id, { t: "group", event: "msgdel", group: g.id, id: m.id, channel: m.channel_id, thread, gone: false, deletedBy: me.id, sender: m.sender });
+    }
     if (thread) broadcast(g.id, { t: "group", event: "threadupdate", group: g.id, channel: m.channel_id, threadId: thread, replies: threadReplyCount(thread) });
-    if (ownThread) broadcast(g.id, { t: "group", event: "threadgone", group: g.id, channel: m.channel_id, threadId: ownThread.id });
-    return json({ ok: true });
+    return json({ ok: true, scope: "all" });
   });
 
   /** Subir o bajar un rol en la lista: el primero manda en el color del nombre. */

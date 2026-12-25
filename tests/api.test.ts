@@ -4459,7 +4459,8 @@ describe("canales de texto en los grupos", () => {
     const role = (await a.call("POST", `/api/groups/${g.id}/roles`, { name: "Moderación", color: "#3DDC84", perms: ["messages"] })).body.role;
     await a.call("POST", `/api/groups/${g.id}/roles/${role.id}/assign`, { username: "chn.f", on: true });
     expect((await b.call("DELETE", `/api/groups/${g.id}/messages/${other.id}`)).status).toBe(200);
-    const texts = (await a.call("GET", `/api/groups/${g.id}/messages`)).body.messages.filter((m: any) => m.kind === "text");
+    // el mensaje borrado para todos queda como línea «eliminado», no como texto visible
+    const texts = (await a.call("GET", `/api/groups/${g.id}/messages`)).body.messages.filter((m: any) => m.kind === "text" && !m.deleted);
     expect(texts).toHaveLength(0);
   });
 
@@ -4782,10 +4783,10 @@ describe("responder a un mensaje en un canal de grupo (23-dic: faltaba, solo exi
     expect((await a.call("POST", `/api/groups/${g.id}/messages`, { body: "x", channel: ch2.id, replyTo: first.id })).status).toBe(400);
     expect((await a.call("POST", `/api/groups/${g.id}/messages`, { body: "x", channel: cid, replyTo: 999999 })).status).toBe(400);
 
-    // si el mensaje citado se borra después, queda marcado como "gone" para quien ya lo había citado
-    await a.call("DELETE", `/api/groups/${g.id}/messages/${first.id}`);
+    // si el mensaje citado se borra después para todos, la cita dice que fue eliminado (26-dic: sin texto)
+    await a.call("DELETE", `/api/groups/${g.id}/messages/${first.id}?scope=all`);
     const viewAfterDelete = (await b.call("GET", `/api/groups/${g.id}/messages?channel=${cid}`)).body.messages.find((m: any) => m.id === r.body.message.id);
-    expect(viewAfterDelete.replyTo).toMatchObject({ id: first.id, gone: true });
+    expect(viewAfterDelete.replyTo).toMatchObject({ id: first.id, deleted: true, body: "" });
   });
 });
 
@@ -6143,5 +6144,61 @@ describe("descargar mis datos", () => {
     const anon = client();
     const r = await anon.call("GET", "/api/me/export");
     expect(r.status).toBe(401);
+  });
+});
+
+describe("eliminar mensajes de grupo (26-dic: para mí y para todos, con línea de eliminado)", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("para todos deja una línea sin texto ni reacciones; para mí solo se oculta a quien lo pide", async () => {
+    const a = await register("gdel.a");
+    const b = await register("gdel.b");
+    const g = await mk(a, "Borrar en grupo");
+    await join(b, g.code);
+    const m1 = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "texto que se borra" })).body.message;
+    const m2 = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "solo para mí" })).body.message;
+    await b.call("POST", `/api/groups/${g.id}/messages/${m1.id}/react`, { value: "🔥" });
+    // para todos: el autor lo borra y queda la línea
+    expect((await a.call("DELETE", `/api/groups/${g.id}/messages/${m1.id}?scope=all`)).body).toMatchObject({ ok: true, scope: "all" });
+    const seenByB = (await b.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m1.id);
+    expect(seenByB).toMatchObject({ deleted: true, deletedBy: "sender", body: "", reactions: [] });
+    const seenByA = (await a.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m1.id);
+    expect(seenByA).toMatchObject({ deleted: true, deletedBy: "me", body: "" });
+    // para mí: solo desaparece de la lista de quien lo pide
+    expect((await b.call("DELETE", `/api/groups/${g.id}/messages/${m2.id}?scope=me`)).body).toMatchObject({ ok: true, scope: "me" });
+    expect((await b.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m2.id)).toBeUndefined();
+    const aStill = (await a.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m2.id);
+    expect(aStill).toMatchObject({ deleted: false, body: "solo para mí" });
+    // un alcance que no existe se rechaza
+    expect((await a.call("DELETE", `/api/groups/${g.id}/messages/${m2.id}?scope=nada`)).status).toBe(400);
+  });
+
+  test("un eliminado no admite reacciones ni ediciones", async () => {
+    const a = await register("gdel.c");
+    const g = await mk(a, "Sin tocar eliminados");
+    const m = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "se va" })).body.message;
+    await a.call("DELETE", `/api/groups/${g.id}/messages/${m.id}?scope=all`);
+    expect((await a.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: "🔥" })).status).toBe(404);
+    expect((await a.call("PATCH", `/api/groups/${g.id}/messages/${m.id}`, { body: "nuevo" })).status).toBe(404);
+    // borrar otra vez es un 404, no un segundo borrado
+    expect((await a.call("DELETE", `/api/groups/${g.id}/messages/${m.id}?scope=all`)).status).toBe(404);
+  });
+
+  test("quien modera borra un mensaje ajeno: el autor ve que lo borró un moderador", async () => {
+    const a = await register("gdel.d");
+    const b = await register("gdel.e");
+    const mod = await register("gdel.f");
+    const g = await mk(a, "Moderación visible");
+    await join(b, g.code);
+    await join(mod, g.code);
+    const role = (await a.call("POST", `/api/groups/${g.id}/roles`, { name: "Moderación", color: "#3DDC84", perms: ["messages"] })).body.role;
+    await a.call("POST", `/api/groups/${g.id}/roles/${role.id}/assign`, { username: "gdel.f", on: true });
+    const m = (await b.call("POST", `/api/groups/${g.id}/messages`, { body: "fuera" })).body.message;
+    expect((await mod.call("DELETE", `/api/groups/${g.id}/messages/${m.id}?scope=all`)).status).toBe(200);
+    const seenByB = (await b.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m.id);
+    expect(seenByB).toMatchObject({ deleted: true, deletedBy: "mod" });
+    const seenByMod = (await mod.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m.id);
+    expect(seenByMod).toMatchObject({ deleted: true, deletedBy: "me" });
   });
 });

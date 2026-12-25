@@ -2941,6 +2941,11 @@ a.soc:hover span { color: var(--text); }
 .msg.deleted.mine { justify-content: flex-end; }
 .msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-style: normal; }
 .msg.deleted time { margin: 0; font-size: 11px; opacity: .7; white-space: nowrap; }
+/* Mensaje eliminado en grupos (26-dic): la misma línea discreta que en el chat 1 a 1, sin caja ni texto */
+.gm-deleted { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 12px 0 16px; padding: 4px 16px; color: var(--muted); font-size: 13.5px; }
+.gm-deleted.cont { margin-top: 4px; }
+.gm-deleted .gm-del-text { display: inline-flex; align-items: center; gap: 6px; }
+.gm-deleted time { font-size: 11px; opacity: .7; white-space: nowrap; }
 /* Canal de solo anuncios (26-dic): aviso en lugar del cuadro de escribir, mismo lenguaje de línea fina */
 .chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
 .chan-locked[hidden] { display: none; }
