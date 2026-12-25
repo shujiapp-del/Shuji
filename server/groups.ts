@@ -1480,6 +1480,23 @@ export function registerGroups(c: GroupsContext) {
   });
 
   // ---------- reaccionar a un mensaje de grupo (23-dic: "un + donde se pueda colocar cualquier sticker") ----------
+  /** Quién reaccionó a un mensaje de texto del grupo, agrupado por emoji o sticker (26-dic). Solo miembros. */
+  route("GET", "/api/groups/:id/messages/:mid/reactions", true, ({ params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const m = db.query("SELECT id FROM group_messages WHERE id = ? AND group_id = ? AND kind = 'text'").get(Number(params[1]), g.id) as Row | null;
+    if (!m) throw new HttpError(404, "No encontramos ese mensaje");
+    const rows = db.query("SELECT r.value, r.user_id, u.* FROM group_message_reactions r JOIN users u ON u.id = r.user_id WHERE r.message_id = ? ORDER BY r.created_at, r.user_id").all(m.id) as Row[];
+    const byValue = new Map<string, { emoji: string; users: { username: string; name: string; photo: string | null; mine: boolean }[] }>();
+    for (const r of rows) {
+      const value = r.value as string;
+      let entry = byValue.get(value);
+      if (!entry) byValue.set(value, (entry = { emoji: value, users: [] }));
+      const pub = publicUser(r, me);
+      entry.users.push({ username: r.username as string, name: r.name as string, photo: pub.photo ?? null, mine: r.user_id === me.id });
+    }
+    return json({ reactions: [...byValue.values()] });
+  });
+
   route("POST", "/api/groups/:id/messages/:mid/react", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ?").get(Number(params[1]), g.id) as Row | null;

@@ -13,6 +13,7 @@ import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet, confirmSheet, sendToGroupChannel } from './sheet.js';
+import { openReactionSheet } from './reaction-list.js';
 
 export const GROUP_ICONS = ['💬', '🎮', '🎵', '📚', '🌍', '⚽', '🎨', '🍕', '🚀', '🌙', '🔥', '🐾'];
 // Paleta de "color de comunidad" ya aprobada para el resto de la identidad de la app (tonos
@@ -1796,6 +1797,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         const openActions = () => {
           const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openGroupReactPicker(m); } }, icon('smile', 18), 'Reaccionar')];
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
+          if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 18), 'Ver reacciones'));
           if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
           if (isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 18), 'Reenviar'));
           // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".

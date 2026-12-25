@@ -10,6 +10,7 @@ import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
+import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast } from './dom.js';
@@ -209,6 +210,16 @@ export async function chatView(root, username) {
   }
 
   const list = h('div', { class: 'messages', role: 'log', 'aria-label': `Conversación con ${other.name}` });
+  // Mensajes nuevos mientras estás más arriba (26-dic): un aviso para no perderlos, que lleva abajo.
+  let awayCount = 0;
+  const isNearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+  const jumpNew = h('button', { class: 'jump-new', type: 'button', hidden: true, onClick: () => { list.scrollTop = list.scrollHeight; setAway(0); } });
+  function setAway(n) {
+    awayCount = n;
+    jumpNew.hidden = n === 0;
+    jumpNew.replaceChildren(icon('down', 16), n === 1 ? '1 mensaje nuevo' : `${n} mensajes nuevos`);
+  }
+  list.addEventListener('scroll', () => { if (awayCount && isNearBottom()) setAway(0); }, { passive: true });
   const input = h('textarea', { id: 'msg', rows: '1', maxlength: '2000', placeholder: 'Escribe un mensaje', 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
 
@@ -306,6 +317,7 @@ export async function chatView(root, username) {
     h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
     pinBanner,
     list,
+    jumpNew,
     requestBar,
     replyBar,
     editBar,
@@ -885,33 +897,8 @@ export async function chatView(root, username) {
     jumpTo(id);
   }
   // Silenciar los avisos de esta conversación (26-dic): solo deja de sonar el aviso; el chat sigue igual.
-  // Quién reaccionó a un mensaje y con qué emoji (26-dic). Filtro por emoji arriba y la lista de personas abajo.
-  async function openReactionList(m) {
-    const filters = h('div', { class: 'react-filters', role: 'tablist', 'aria-label': 'Filtrar por emoji' });
-    const list = h('div', { class: 'react-list' }, h('p', { class: 'hint' }, 'Cargando…'));
-    const closeSheet = openSheet(root, 'Reacciones', h('div', { class: 'stack' }, filters, list));
-    let groups;
-    try {
-      ({ reactions: groups } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/reactions`));
-    } catch (err) {
-      closeSheet();
-      toast(err.message, true);
-      return;
-    }
-    const everyone = groups.flatMap((g) => g.users.map((u) => ({ ...u, emoji: g.emoji })));
-    const show = (key) => {
-      const rows = key === 'all' ? everyone : everyone.filter((u) => u.emoji === key);
-      [...filters.children].forEach((b) => b.setAttribute('aria-selected', String(b.dataset.key === key)));
-      list.replaceChildren(...rows.map((u) => h('div', { class: 'react-row' },
-        avatar(u, { size: 40 }),
-        h('div', { class: 'react-who' }, h('b', null, u.mine ? 'Tú' : u.name), h('span', null, `@${u.username}`)),
-        h('span', { class: 'react-emoji' }, reactionThumb(u.emoji, stickers) ?? u.emoji))));
-    };
-    const pill = (key, label, count) => h('button', { class: 'react-filter', type: 'button', role: 'tab', 'data-key': key, onClick: () => show(key) },
-      label, h('b', null, String(count)));
-    filters.replaceChildren(pill('all', 'Todas', everyone.length), ...groups.map((g) => pill(g.emoji, reactionThumb(g.emoji, stickers) ?? g.emoji, g.users.length)));
-    show('all');
-  }
+  // Quién reaccionó a un mensaje y con qué emoji (26-dic): hoja compartida con los grupos.
+  const openReactionList = (m) => openReactionSheet(root, () => api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/reactions`), stickers);
 
   // Destacar o quitar de destacados un mensaje de texto (26-dic). Solo lo ve quien lo destaca.
   async function toggleStar(m) {
@@ -979,7 +966,7 @@ export async function chatView(root, username) {
   function msgEl(m, cls) {
     // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
     if (m.deleted) {
-      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}` }, h('span', { class: 'mdeleted' }, icon('trash', 14), 'Mensaje eliminado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
+      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}` }, h('span', { class: 'mdeleted' }, icon('block', 14), m.mine ? 'Eliminaste este mensaje' : 'Este mensaje fue eliminado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
@@ -1259,6 +1246,7 @@ export async function chatView(root, username) {
       if (ev.from !== other.username) return;
       const m = ev.message;
       if (messages.some((x) => x.id === m.id)) return;
+      const wasNear = isNearBottom();
       if (m.mine) {
         // mensaje mío escrito desde otra pestaña o dispositivo
         const pending = messages.find((x) => x.pending && x.body === m.body);
@@ -1271,6 +1259,7 @@ export async function chatView(root, username) {
         markRead();
       }
       paint();
+      if (!m.mine) setAway(wasNear ? 0 : awayCount + 1);
       paintHead();
     }),
     // 24-dic: editar un mensaje ya enviado, en vivo (p.ej. editado desde otra pestaña/aparato, o

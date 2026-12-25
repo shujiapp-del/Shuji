@@ -4812,6 +4812,32 @@ describe("denunciar un mensaje suelto de un canal de grupo (23-dic: antes solo s
   });
 });
 
+// 26-dic: quién reaccionó a un mensaje de grupo, agrupado por emoji o sticker (misma hoja que el chat 1 a 1).
+describe("lista de reacciones de un mensaje de grupo", () => {
+  test("agrupa por valor, marca las mías, solo para miembros y mensajes de texto", async () => {
+    const a = await register("glist.a");
+    const b = await register("glist.b");
+    const c = await register("glist.c");
+    const g = (await a.call("POST", "/api/groups", { name: "Lista de reacciones" })).body.group;
+    await b.call("POST", "/api/groups/join", { code: g.code });
+    const m = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "reunión mañana" })).body.message;
+    await b.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: "🔥" });
+    await a.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: "🔥" });
+    await a.call("POST", `/api/groups/${g.id}/messages/${m.id}/react`, { value: ":stk:joy:" });
+    const fromA = await a.call("GET", `/api/groups/${g.id}/messages/${m.id}/reactions`);
+    expect(fromA.status).toBe(200);
+    const byValue = Object.fromEntries(fromA.body.reactions.map((x: any) => [x.emoji, x.users.map((u: any) => u.username).sort()]));
+    // una persona tiene una sola reacción por mensaje: el sticker de A sustituye a su 🔥
+    expect(byValue).toEqual({ "🔥": ["glist.b"], ":stk:joy:": ["glist.a"] });
+    const mineA = fromA.body.reactions.find((x: any) => x.emoji === ":stk:joy:").users[0];
+    expect(mineA.mine).toBe(true);
+    const fromB = await b.call("GET", `/api/groups/${g.id}/messages/${m.id}/reactions`);
+    expect(fromB.body.reactions.find((x: any) => x.emoji === "🔥").users[0].mine).toBe(true);
+    // quien no es miembro no ve nada
+    expect((await c.call("GET", `/api/groups/${g.id}/messages/${m.id}/reactions`)).status).toBe(404);
+  });
+});
+
 describe("reaccionar a un mensaje de grupo (23-dic: quick taps + cualquier sticker, no solo 6 fijos)", () => {
   const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
   const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;

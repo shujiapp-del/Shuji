@@ -2935,9 +2935,12 @@ a.soc:hover span { color: var(--text); }
 .msg.mine .medited { opacity: .78; }
 .msg.sticker .medited, .msg.voice-msg .medited { display: none; } /* un sticker/nota de voz no se puede editar, nunca llevará esta marca, pero por si acaso */
 /* Mensaje borrado para todos (26-dic): burbuja vacía y discreta, sin el color de la conversación */
-.msg.deleted { background: transparent !important; box-shadow: none; border: 1px solid var(--line, color-mix(in srgb, currentColor 18%, transparent)); color: var(--muted); }
-.msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-style: italic; }
-.msg.deleted time { display: block; margin-top: 4px; font-size: 11px; opacity: .6; }
+/* Mensaje eliminado (26-dic): una línea discreta, sin caja ni cursiva, como WhatsApp.
+ * El texto dice quién lo borró; la hora va a la derecha, en la misma línea. */
+.msg.deleted { background: transparent !important; box-shadow: none; border: 0; padding: 4px 2px; color: var(--muted); display: flex; align-items: center; gap: 8px; }
+.msg.deleted.mine { justify-content: flex-end; }
+.msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 13.5px; font-style: normal; }
+.msg.deleted time { margin: 0; font-size: 11px; opacity: .7; white-space: nowrap; }
 /* Canal de solo anuncios (26-dic): aviso en lugar del cuadro de escribir, mismo lenguaje de línea fina */
 .chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
 .chan-locked[hidden] { display: none; }
@@ -3717,3 +3720,12 @@ a.soc:hover b { color: var(--accent-text); }
 /* Crear publicación: el redactor va sin caja (como el resto de la app) y las opciones de audiencia no se parten en dos líneas. */
 .cr-card { background: none; border: 0; border-radius: 0; padding: 0; }
 .cr-aud button { white-space: nowrap; font-size: 13px; padding: 0 6px; }
+
+/* Aviso de mensajes nuevos cuando estás más arriba en el chat (26-dic): píldora centrada sobre el cuadro de escribir. */
+.jump-new { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 auto 8px; min-height: 36px; padding: 0 16px; border: 1px solid var(--accent-line); border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
+.jump-new[hidden] { display: none; }
+
+/* Separación entre mensajes (26-dic): una línea de "eliminado" y una burbuja con reacciones tienen aire propio,
+ * para que la chip de reacciones no se pegue a la burbuja siguiente. */
+.msg.deleted { margin-top: 12px; margin-bottom: 16px; }
+.msg.has-reacts { margin-bottom: 26px; }
