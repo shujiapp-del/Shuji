@@ -1277,6 +1277,13 @@ function thumb(p) {
 // el mismo `.meta` donde ya viven los badges de fijada/privada — así ya no hay ningún
 // "remitente" simulado ni una segunda línea que imite la bandeja de mensajes.
 function textCard(p) {
+  // Recuento de reacciones y comentarios, solo si hay alguno (sin ruido en las publicaciones vacías).
+  // Viene ya en la respuesta del servidor, así que no supone ninguna petición extra.
+  const reacts = p.reactions?.total ?? 0;
+  const comments = p.comments ?? 0;
+  const counts = [];
+  if (reacts > 0) counts.push(h('span', { class: 'pt-count' }, outlineIcon('heart', 13), String(reacts)));
+  if (comments > 0) counts.push(h('span', { class: 'pt-count' }, outlineIcon('chat', 13), String(comments)));
   return h(
     'a',
     { class: 'row ptext-row', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
@@ -1286,6 +1293,7 @@ function textCard(p) {
       { class: 'meta' },
       p.pinned ? outlineIcon('pin', 15) : null,
       p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 15) : null,
+      counts.length ? h('span', { class: 'pt-counts' }, ...counts) : null,
       h('small', null, ago(p.at)),
     ),
   );

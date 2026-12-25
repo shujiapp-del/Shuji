@@ -2295,6 +2295,12 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * que hacía que una publicación se leyera como un mensaje recibido). */
 .ptext-row .meta { align-self: flex-start; margin-top: 2px; }
 .ptext-row .meta small { font-size: 12px; }
+/* 25-dic: el texto puede leerse en hasta tres líneas (antes dos cortaban ideas a medias), y los
+ * recuentos de reacciones y comentarios van en gris, pequeños, junto a la hora — sin cajas ni
+ * líneas nuevas bajo el texto, que es lo que la persona ya rechazó. */
+.ptext-row .name { -webkit-line-clamp: 3; }
+.pt-counts { display: inline-flex; gap: 8px; color: var(--muted); font-size: 12px; }
+.pt-count { display: inline-flex; align-items: center; gap: 3px; }
 
 /* ---------- perfil: números y cuadrícula ---------- */
 /* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla
