@@ -6221,3 +6221,59 @@ describe("separador de mensajes sin leer en el chat 1 a 1 (26-dic)", () => {
   });
 });
 
+describe("fijar, archivar y marcar como no leído un chat 1 a 1 (26-dic)", () => {
+  test("se pueden fijar hasta 3 chats, quitar uno libera el hueco, y la otra persona no se entera", async () => {
+    const b = await register("pref.b");
+    const senders = { a: await register("pref.a"), c: await register("pref.c"), d: await register("pref.d"), e: await register("pref.e") };
+    for (const s of Object.values(senders)) await s.call("POST", "/api/chats/pref.b/messages", { body: "hola" });
+    const chatOf = async (u: string) => (await b.call("GET", "/api/chats")).body.chats.find((c: any) => c.user.username === u);
+    expect((await chatOf("pref.a")).prefs).toEqual({ pinnedAt: null, archived: false, markedUnread: false });
+    for (const u of ["pref.a", "pref.c", "pref.d"]) expect((await b.call("POST", `/api/chats/${u}/prefs`, { pinned: true })).status).toBe(200);
+    expect((await chatOf("pref.c")).prefs.pinnedAt).toEqual(expect.any(Number));
+    // el cuarto no cabe: el límite es 3, como en WhatsApp e Instagram
+    const fourth = await b.call("POST", "/api/chats/pref.e/prefs", { pinned: true });
+    expect(fourth.status).toBe(400);
+    expect(fourth.body.error).toMatch(/3 chats/);
+    // quitar uno libera el hueco
+    expect((await b.call("POST", "/api/chats/pref.a/prefs", { pinned: false })).body.prefs.pinnedAt).toBeNull();
+    expect((await b.call("POST", "/api/chats/pref.e/prefs", { pinned: true })).status).toBe(200);
+    // volver a fijar uno ya fijado no ocupa otro hueco
+    expect((await b.call("POST", "/api/chats/pref.e/prefs", { pinned: true })).status).toBe(200);
+    // mis preferencias no se ven desde el otro lado
+    const fromA = (await senders.a.call("GET", "/api/chats")).body.chats.find((c: any) => c.user.username === "pref.b");
+    expect(fromA.prefs).toEqual({ pinnedAt: null, archived: false, markedUnread: false });
+  });
+
+  test("archivar saca el fijado; el chat vuelve a la lista cuando la otra persona escribe otra vez", async () => {
+    const b = await register("pref.f");
+    const c = await register("pref.g");
+    await c.call("POST", "/api/chats/pref.f/messages", { body: "hola" });
+    await b.call("POST", "/api/chats/pref.g/prefs", { pinned: true });
+    const archived = await b.call("POST", "/api/chats/pref.g/prefs", { archived: true });
+    expect(archived.body.prefs).toEqual({ pinnedAt: null, archived: true, markedUnread: false });
+    const chatOf = async () => (await b.call("GET", "/api/chats")).body.chats.find((x: any) => x.user.username === "pref.g");
+    expect((await chatOf()).prefs.archived).toBe(true);
+    await c.call("POST", "/api/chats/pref.f/messages", { body: "sigo aquí" });
+    expect((await chatOf()).prefs.archived).toBe(false);
+  });
+
+  test("marcar como no leído dura hasta abrir el chat; 'marcar como leído' desde la lista cuenta de verdad", async () => {
+    const b = await register("pref.h");
+    const d = await register("pref.i");
+    await d.call("POST", "/api/chats/pref.h/messages", { body: "uno" });
+    await b.call("POST", "/api/chats/pref.i/read");
+    const chatOf = async () => (await b.call("GET", "/api/chats")).body.chats.find((x: any) => x.user.username === "pref.i");
+    expect((await chatOf()).unread).toBe(0);
+    expect((await b.call("POST", "/api/chats/pref.i/prefs", { unread: true })).body.prefs.markedUnread).toBe(true);
+    expect((await chatOf()).prefs.markedUnread).toBe(true);
+    // abrir el chat quita la marca
+    await b.call("GET", "/api/chats/pref.i/messages");
+    expect((await chatOf()).prefs.markedUnread).toBe(false);
+    // un mensaje nuevo cuenta como no leído, y "marcar como leído" desde la lista lo quita de verdad
+    await d.call("POST", "/api/chats/pref.h/messages", { body: "dos" });
+    expect((await chatOf()).unread).toBe(1);
+    expect((await b.call("POST", "/api/chats/pref.i/prefs", { read: true })).body.prefs.markedUnread).toBe(false);
+    expect((await chatOf()).unread).toBe(0);
+  });
+});
+

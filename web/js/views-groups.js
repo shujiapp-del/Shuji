@@ -369,7 +369,7 @@ export async function groupsView(root) {
   const paint = () => {
     list.replaceChildren();
     if (store.groups.length === 0) {
-      list.append(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, 'Aún no estás en ningún grupo'), h('p', null, 'Crea uno para tus amigos o entra con un código de invitación.'), h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => openCreateSheet(root) }, icon('plus', 18), 'Crear un grupo'), h('button', { class: 'btn line', type: 'button', onClick: () => openJoinSheet(root) }, 'Tengo un código'), h('a', { class: 'btn plain', href: '#/comunidades' }, icon('compass', 18), 'Ver comunidades'))));
+      list.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('group', 28)), h('h2', null, 'Aún no estás en ningún grupo'), h('p', null, 'Un grupo sirve para hablar con varias personas a la vez, con canales y normas. Crea uno o entra con un código de invitación.'), h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => openCreateSheet(root) }, icon('plus', 18), 'Crear un grupo'), h('button', { class: 'btn line', type: 'button', onClick: () => openJoinSheet(root) }, 'Tengo un código'), h('a', { class: 'btn plain', href: '#/comunidades' }, icon('compass', 18), 'Ver comunidades'))));
       return;
     }
     for (const g of store.groups) {

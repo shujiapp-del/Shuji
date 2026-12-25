@@ -1,9 +1,13 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
 import { api, bus, store } from './core.js';
-import { openStoryEditor } from './story-editor.js';
 import { openReport } from './safety.js';
 import { avatar, groupIcon, h, icon, shortTime, toast } from './dom.js';
-import { sharedPostEl } from './views-feed.js';
+// La publicación compartida vive en views-feed.js, que pesa mucho: se carga solo cuando hace falta (26-dic).
+function lazySharedPost(body) {
+  const slot = h('div', { class: 'spost-slot' });
+  import('./views-feed.js').then((m) => slot.replaceChildren(m.sharedPostEl(body) ?? ''));
+  return slot;
+}
 import { openSheet, sendToGroupChannel } from './sheet.js';
 import { openExternal } from './external-link.js';
 
@@ -205,7 +209,7 @@ export function openViewer(groups, startGroup, onClose) {
     stage.className = `sstage ${s.kind === 'text' ? `sbg-${s.bg}` : s.kind === 'post' ? `sbg-${s.bg} spost` : 'photo'} enter`;
     stage.replaceChildren(
       s.kind === 'text' ? h('p', { class: 'stext' }, s.text)
-        : s.kind === 'post' ? h('div', { class: 'spost-wrap' }, h('p', { class: 'spost-label' }, icon('repost', 15), 'Publicación compartida'), sharedPostEl(`:post:${s.sharedPostId}:`))
+        : s.kind === 'post' ? h('div', { class: 'spost-wrap' }, h('p', { class: 'spost-label' }, icon('repost', 15), 'Publicación compartida'), lazySharedPost(`:post:${s.sharedPostId}:`))
         : s.kind === 'video' ? framedVideo(s)
         : s.widgets?.length ? framedWithWidgets(s)
         // antes esta foto (la más común: sin pegatinas) iba suelta dentro de .sstage con
@@ -413,7 +417,9 @@ async function openViewers(story, done) {
 }
 
 // ---------------- creador ----------------
-export function openCreator(onDone) {
+// El editor de historias (y sus filtros y pegatinas) se descarga al abrirlo, no al arrancar la app (26-dic).
+export async function openCreator(onDone) {
+  const { openStoryEditor } = await import('./story-editor.js');
   return openStoryEditor(onDone, { openCloseFriends });
 }
 

@@ -35,8 +35,9 @@ function goBack() {
 }
 
 /** El dibujo decorativo de los estados vacíos. */
-function emptyArt() {
-  return h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b'));
+/** Ilustración de los vacíos: un icono dentro de un círculo fino (sustituye al punto suelto de antes, 26-dic). */
+function emptyArt(name = 'image') {
+  return h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon(name, 28));
 }
 
 /** Fila de lista con avatar/icono, nombre, línea secundaria y un elemento a la derecha (no navegable). */
@@ -696,7 +697,7 @@ export async function informationView(root) {
   try {
     const { notices } = await api('GET', '/api/notices');
     if (!notices.length) {
-      list.replaceChildren(h('div', { class: 'empty' }, emptyArt(), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Cuando haya novedades de la app, aparecerán aquí.')));
+      list.replaceChildren(h('div', { class: 'empty' }, emptyArt('bell'), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Cuando haya novedades de la app, aparecerán aquí.')));
       return;
     }
     list.replaceChildren(...notices.map((n) => h(
@@ -832,7 +833,7 @@ export function feedView(root) {
   function showEmpty() {
     const [title, text, href, action] = tab === 'people'
       ? ['Aún no sigues a nadie', 'Aquí aparecerán las publicaciones de las personas que sigues.', '#/buscar', 'Buscar personas']
-      : ['Todavía no hay publicaciones', 'Sé la primera persona en compartir una foto o un vídeo.', '#/crear', 'Publicar'];
+      : ['Todavía no hay publicaciones', 'Aquí verás fotos y vídeos de la gente que sigues. Sé la primera persona en publicar algo.', '#/crear', 'Publicar'];
     feed.replaceChildren(h('div', { class: 'empty feed-empty' }, emptyArt(), h('h2', null, title), h('p', null, text), h('a', { class: 'btn primary', href }, action)));
   }
 

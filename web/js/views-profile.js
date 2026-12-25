@@ -279,15 +279,13 @@ export async function profileView(root, username) {
     } }, icon(visible ? 'eye' : 'eyeoff', 16), visible ? 'Visibles' : 'Ocultos');
     const header = h('h3', null, h('span', null, self ? 'Tus logros' : 'Logros en grupos que compartís'), toggle);
     if (!data.groups.length) {
-      // Vacío: no se muestra nada — ni a otras personas, ni a ti. Una caja explicando "cómo
-      // conseguir logros" en cada visita al perfil era una promoción molesta sin nada real que
-      // mostrar (Instagram tampoco tiene nada así), y el control de mostrar/ocultar ya vive en
-      // Ajustes → Privacidad, así que no hace falta duplicarlo aquí solo para tener algo que poner.
-      achBox.replaceChildren('');
+      // Sin logros todavía: tú ves una línea que explica de dónde salen (sin caja ni promoción);
+      // a otras personas no se les muestra nada, como antes.
+      achBox.replaceChildren(self ? h('div', { class: 'ach' }, h('h3', null, h('span', null, 'Tus logros')), h('p', { class: 'hint' }, 'Los logros salen dentro de los grupos: la administración de cada grupo puede darte insignias y un rol.')) : '');
       return;
     }
     const rows =data.groups.map((g) => h('div', { class: 'ach-g' }, h('span', { class: 'gicon', style: { '--s': '40px', '--g': g.group.color } }, h('span', null, g.group.icon)), h('div', { class: 'body' }, h('div', { class: 'gname' }, g.group.name, verifiedMark(g.group)), (g.awards.length || g.badges.length || g.role !== 'member') ? h('div', { class: 'tags' }, g.role === 'owner' && h('span', { class: 'gbadge' }, 'Creó el grupo'), g.role === 'admin' && h('span', { class: 'gbadge' }, 'Administrador'), ...g.awards.map((a) => awardChip(a)), ...g.badges.filter((b) => b !== 'founder').map((b) => h('span', { class: 'gbadge' }, BADGE_LABELS[b] ?? b))) : null)));
-    achBox.replaceChildren(h('div', { class: 'ach' }, header, rows.length ? rows : h('p', { class: 'hint' }, self ? 'Aún no tienes logros. Participa en grupos y la administración puede darte insignias.' : 'No hay logros en grupos que compartáis.'), self && !visible && h('p', { class: 'hint' }, 'Nadie más ve tus logros mientras estén ocultos.')));
+    achBox.replaceChildren(h('div', { class: 'ach' }, header, self && rows.length ? h('p', { class: 'hint' }, 'Insignias y roles que te dan los grupos donde participas.') : null, rows.length ? rows : h('p', { class: 'hint' }, self ? 'Aún no tienes logros. Participa en grupos y la administración puede darte insignias.' : 'No hay logros en grupos que compartáis.'), self && !visible && h('p', { class: 'hint' }, 'Nadie más ve tus logros mientras estén ocultos.')));
   }
 
   let anonOpen = false;

@@ -2,12 +2,13 @@
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal } from './core.js';
 import { h, icon, toast } from './dom.js';
 import { authView, chatsView, requestsView, searchView } from './views-basic.js';
-import { chatView } from './views-chat.js';
+// Las vistas pesadas se cargan al entrar en ellas, no al abrir la app (26-dic): el arranque baja mucho de peso.
+const chatMod = () => import('./views-chat.js');
 import { startGroupAlerts } from './group-alerts.js';
 const groupsMod = () => import('./views-groups.js');
 import { startCallAlerts } from './calls.js';
-import { createPostView, feedView, hashtagView, informationView, peopleView, postView } from './views-feed.js';
-import { blockedView, editView, hiddenStoriesView, noteView, privacyView, profileView, themeView, visitsView } from './views-profile.js';
+const feedMod = () => import('./views-feed.js');
+const profileMod = () => import('./views-profile.js');
 import { initTheme } from './theme.js';
 import { startTimeLimit } from './time-limit.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
@@ -140,32 +141,32 @@ function resolve(hash) {
   // de siempre, pero le pasa qué mensaje enfocar en cuanto cargue.
   if (a === 'grupo' && b && parts[2] === 'mensaje' && parts[3]) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupChatView(root, b, { focusMessageId: Number(parts[3]) })) };
   if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupChatView(root, b)) };
-  if (a === 'inicio') return { tab: 'inicio', nav: true, mount: feedView };
-  if (a === 'informacion') return { tab: 'inicio', nav: false, mount: informationView };
+  if (a === 'inicio') return { tab: 'inicio', nav: true, mount: (root) => feedMod().then((m) => m.feedView(root)) };
+  if (a === 'informacion') return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.informationView(root)) };
   if (a === 'actividad') return { tab: 'inicio', nav: false, mount: (root) => import('./views-notifications.js').then((m) => m.notificationsView(root)) };
-  if (a === 'crear') return { tab: 'inicio', nav: false, mount: createPostView };
+  if (a === 'crear') return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.createPostView(root)) };
   // 24-dic: enlace directo a un comentario concreto (desde el panel de denuncias) — mismo postView
   // de siempre, pero le pasa qué comentario abrir y enfocar en cuanto cargue.
-  if (a === 'post' && b && parts[2] === 'comentario' && parts[3]) return { tab: 'inicio', nav: false, mount: (root) => postView(root, b, { focusCommentId: Number(parts[3]) }) };
-  if (a === 'post' && b) return { tab: 'inicio', nav: false, mount: (root) => postView(root, b) };
-  if (a === 'tag' && b) return { tab: 'inicio', nav: false, mount: (root) => hashtagView(root, decodeURIComponent(b)) };
-  if (a === 'u' && b && (parts[2] === 'seguidores' || parts[2] === 'siguiendo')) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: false, mount: (root) => peopleView(root, b, parts[2]) };
+  if (a === 'post' && b && parts[2] === 'comentario' && parts[3]) return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.postView(root, b, { focusCommentId: Number(parts[3]) })) };
+  if (a === 'post' && b) return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.postView(root, b)) };
+  if (a === 'tag' && b) return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.hashtagView(root, decodeURIComponent(b))) };
+  if (a === 'u' && b && (parts[2] === 'seguidores' || parts[2] === 'siguiendo')) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: false, mount: (root) => feedMod().then((m) => m.peopleView(root, b, parts[2])) };
   if (a === 'buscar') return { tab: 'buscar', nav: true, mount: searchView };
   if (a === 'perfil' && b === 'archivo') return { tab: 'perfil', nav: false, mount: (root) => import('./views-archive.js').then((m) => m.archiveView(root)) };
   if (a === 'perfil' && b === 'anonimos') return { tab: 'perfil', nav: false, mount: (root) => import('./views-anon.js').then((m) => m.anonInboxView(root)) };
-  if (a === 'perfil' && b === 'bloqueados') return { tab: 'perfil', nav: false, mount: blockedView };
-  if (a === 'perfil' && b === 'historia-oculta') return { tab: 'perfil', nav: false, mount: hiddenStoriesView };
-  if (a === 'perfil' && b === 'visitas') return { tab: 'perfil', nav: false, mount: visitsView };
-  if (a === 'perfil' && b === 'privacidad') return { tab: 'perfil', nav: false, mount: privacyView };
-  if (a === 'perfil' && b === 'tema') return { tab: 'perfil', nav: false, mount: themeView };
-  if (a === 'perfil' && b === 'admin') return { tab: 'perfil', nav: false, mount: (root) => (store.me.isAdmin ? import('./views-admin.js').then((m) => m.adminReportsView(root)) : profileView(root)) };
+  if (a === 'perfil' && b === 'bloqueados') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.blockedView(root)) };
+  if (a === 'perfil' && b === 'historia-oculta') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.hiddenStoriesView(root)) };
+  if (a === 'perfil' && b === 'visitas') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.visitsView(root)) };
+  if (a === 'perfil' && b === 'privacidad') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.privacyView(root)) };
+  if (a === 'perfil' && b === 'tema') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.themeView(root)) };
+  if (a === 'perfil' && b === 'admin') return { tab: 'perfil', nav: false, mount: (root) => (store.me.isAdmin ? import('./views-admin.js').then((m) => m.adminReportsView(root)) : profileMod().then((m) => m.profileView(root))) };
   if (a === 'perfil' && b === 'premium') return { tab: 'perfil', nav: false, mount: (root) => import('./views-premium.js').then((m) => m.premiumView(root)) };
   if (a === 'perfil' && b === 'promocion') return { tab: 'perfil', nav: false, mount: (root) => import('./views-promotion.js').then((m) => m.promotionView(root)) };
-  if (a === 'perfil' && b === 'nota') return { tab: 'perfil', nav: false, mount: noteView };
-  if (a === 'perfil' && b === 'editar') return { tab: 'perfil', nav: false, mount: editView };
-  if (a === 'perfil') return { tab: 'perfil', nav: true, mount: (root) => profileView(root) };
-  if (a === 'u' && b) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: true, mount: (root) => profileView(root, b) };
-  if (a === 'chat' && b) return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatView(root, b) };
+  if (a === 'perfil' && b === 'nota') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.noteView(root)) };
+  if (a === 'perfil' && b === 'editar') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.editView(root)) };
+  if (a === 'perfil') return { tab: 'perfil', nav: true, mount: (root) => profileMod().then((m) => m.profileView(root)) };
+  if (a === 'u' && b) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: true, mount: (root) => profileMod().then((m) => m.profileView(root, b)) };
+  if (a === 'chat' && b) return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatMod().then((m) => m.chatView(root, b)) };
   if (a === 'solicitudes') return { tab: 'chats', nav: false, mount: requestsView };
   return { redirect: '#/' };
 }
@@ -230,7 +231,6 @@ async function render() {
   // en Inicio/Chats (se puede querer publicar o escribir en cualquier momento), pero no mientras se
   // busca a alguien: no tiene relación con lo que se está haciendo en esa pantalla, solo tapaba la
   // esquina sin ninguna razón ligada a buscar.
-  createFab.classList.toggle('is-hidden', ['inicio', 'perfil', 'grupos', 'buscar'].includes(currentTab) || !!route.hideFab);
   document.title = 'Shuji';
 
   let result;
@@ -253,7 +253,8 @@ async function render() {
 }
 
 function start() {
-  shell.append(netbar, createFab, nav);
+  // El botón flotante de "Publicar" se quitó (26-dic): en Chats no tenía sentido y Inicio y Perfil ya tienen su "+".
+  shell.append(netbar, nav);
   app.replaceChildren(shell);
   window.addEventListener('hashchange', render);
   wideQuery.addEventListener('change', render);

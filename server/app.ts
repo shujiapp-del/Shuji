@@ -335,6 +335,16 @@ export function openDb(path: string): Database {
       other_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY (owner_id, other_id)
     );
+    -- Fijar, archivar y marcar como no leído (26-dic): preferencias de cada persona sobre SU lista de
+    -- chats 1 a 1. La otra persona no se entera de nada. Sin fila = chat normal.
+    CREATE TABLE IF NOT EXISTS chat_prefs (
+      owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      other_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      pinned_at INTEGER,
+      archived INTEGER NOT NULL DEFAULT 0,
+      marked_unread INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (owner_id, other_id)
+    );
     -- Mensajes programados (22-dic): se guardan aparte de "messages" hasta que les toca enviarse de
     -- verdad — solo quien los programó los ve mientras están pendientes (la otra persona no se entera
     -- de nada hasta que de verdad llega la hora). Un barrido periódico (ver scheduledMessagesSweep) los
@@ -2140,6 +2150,11 @@ export function createApp(opts: AppOptions) {
     return db.query("SELECT * FROM chat_requests WHERE a = ? AND b = ?").get(a, bb) as Row | null;
   };
 
+  /** Cuántos chats 1 a 1 puede tener fijados cada persona arriba de su lista (como WhatsApp e Instagram). */
+  const MAX_PINNED_CHATS = 3;
+  /** Lo que una persona tiene decidido sobre un chat suyo (26-dic). Sin fila = nada de eso. */
+  const chatPrefView = (p: Row | null) => ({ pinnedAt: (p?.pinned_at as number | null) ?? null, archived: !!p?.archived, markedUnread: !!p?.marked_unread });
+
   route("GET", "/api/chats", true, ({ me }) => {
     const last = db
       .query(
@@ -2152,11 +2167,12 @@ export function createApp(opts: AppOptions) {
       .query("SELECT sender, COUNT(*) AS n FROM messages WHERE (a = ?1 OR b = ?1) AND sender != ?1 AND read_at IS NULL AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) GROUP BY sender")
       .all(me.id) as Row[];
     const unread = new Map(unreadRows.map((r) => [r.sender as number, r.n as number]));
+    const prefMap = new Map((db.query("SELECT * FROM chat_prefs WHERE owner_id = ?").all(me.id) as Row[]).map((p) => [p.other_id as number, p]));
     const chats = last
       .map((m) => {
         const other = userById(m.a === me.id ? m.b : m.a)!;
         const req = requestRowOf(me.id, other.id);
-        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, req };
+        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), req };
       })
       // Una solicitud pendiente que ME mandaron a MÍ no aparece en la lista normal de chats — vive
       // aparte, en "Solicitudes de mensaje", hasta que la acepto o la rechazo. La que yo mandé SÍ
@@ -2182,6 +2198,8 @@ export function createApp(opts: AppOptions) {
     // Separador "N mensajes sin leer" (26-dic): cuántos de los suyos seguían sin leer antes de que se marquen.
     const unreadRow = db.query("SELECT COUNT(*) AS n, MIN(id) AS first FROM messages WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?)").get(a, b, other.id, me.id) as Row;
     const unread = { count: Number(unreadRow.n) || 0, firstId: (unreadRow.first as number | null) ?? null };
+    // Abrir el chat quita la marca de "no leído" que se le puso a mano (26-dic).
+    db.query("UPDATE chat_prefs SET marked_unread = 0 WHERE owner_id = ? AND other_id = ? AND marked_unread = 1").run(me.id, other.id);
     return json({ user: publicUser(other, me), unread, messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), starred: starredIdsOf(me.id, a, b), request });
   });
 
@@ -2209,6 +2227,8 @@ export function createApp(opts: AppOptions) {
     if (!deliveredAt && !isMuted(other.id, me.id)) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
     const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo);
     const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
+    // Si la otra persona tenía este chat archivado, vuelve a su lista en cuanto le llega algo nuevo (26-dic).
+    db.query("UPDATE chat_prefs SET archived = 0 WHERE owner_id = ? AND other_id = ? AND archived = 1").run(other.id, me.id);
     push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
     push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
     const link = linkStats(me.id, other.id);
@@ -2742,9 +2762,9 @@ export function createApp(opts: AppOptions) {
     return json({ ok: true });
   });
 
-  route("POST", "/api/chats/:username/read", true, ({ me, params }) => {
-    const other = userByName(decodeURIComponent(params[0]));
-    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+  /** Marca como leído lo que me mandó `other` y, de paso, como entregado. Lo usan la ruta de leer y
+   *  "Marcar como leído" desde la lista de chats (26-dic). Devuelve cuántos mensajes cambiaron. */
+  const markChatRead = (me: Row, other: Row): number => {
     const [a, b] = pair(me.id, other.id);
     // leerlo implica que de verdad llegó a este aparato, así que de paso se marca "entregado" si por
     // lo que sea no se había marcado ya (p. ej. se leyó justo al conectar, antes del aviso de arriba)
@@ -2752,7 +2772,44 @@ export function createApp(opts: AppOptions) {
     db.query("UPDATE messages SET delivered_at = ? WHERE a = ? AND b = ? AND sender = ? AND delivered_at IS NULL").run(now, a, b, other.id);
     const res = db.query("UPDATE messages SET read_at = ? WHERE a = ? AND b = ? AND sender = ? AND read_at IS NULL").run(now, a, b, other.id);
     if (res.changes > 0 && receiptsVisible(me, other)) push(other.id, { t: "read", by: me.username });
-    return json({ read: res.changes });
+    return res.changes;
+  };
+
+  route("POST", "/api/chats/:username/read", true, ({ me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    return json({ read: markChatRead(me, other) });
+  });
+
+  /** Fijar (hasta 3), archivar o marcar como no leído un chat 1 a 1 (26-dic). Como WhatsApp e Instagram:
+   *  son preferencias de quien lo hace; la otra persona no se entera. Con `read: true` lo marca como leído. */
+  route("POST", "/api/chats/:username/prefs", true, async ({ req, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const input = await body(req);
+    const current = db.query("SELECT * FROM chat_prefs WHERE owner_id = ? AND other_id = ?").get(me.id, other.id) as Row | null;
+    let pinnedAt = (current?.pinned_at as number | null) ?? null;
+    let archived = Number(current?.archived ?? 0);
+    let markedUnread = Number(current?.marked_unread ?? 0);
+    if (typeof input?.pinned === "boolean") {
+      if (!input.pinned) pinnedAt = null;
+      else if (pinnedAt == null) {
+        const pinnedNow = Number((db.query("SELECT COUNT(*) AS n FROM chat_prefs WHERE owner_id = ? AND pinned_at IS NOT NULL").get(me.id) as Row).n);
+        if (pinnedNow >= MAX_PINNED_CHATS) throw new HttpError(400, `Solo puedes fijar ${MAX_PINNED_CHATS} chats`);
+        pinnedAt = Date.now();
+      }
+    }
+    if (typeof input?.archived === "boolean") {
+      archived = input.archived ? 1 : 0;
+      if (archived) pinnedAt = null; // un chat archivado no se queda fijado arriba
+    }
+    if (typeof input?.unread === "boolean") markedUnread = input.unread ? 1 : 0;
+    if (input?.read === true) {
+      markChatRead(me, other);
+      markedUnread = 0;
+    }
+    db.query("INSERT INTO chat_prefs (owner_id, other_id, pinned_at, archived, marked_unread) VALUES (?, ?, ?, ?, ?) ON CONFLICT(owner_id, other_id) DO UPDATE SET pinned_at = excluded.pinned_at, archived = excluded.archived, marked_unread = excluded.marked_unread").run(me.id, other.id, pinnedAt, archived, markedUnread);
+    return json({ prefs: chatPrefView(db.query("SELECT * FROM chat_prefs WHERE owner_id = ? AND other_id = ?").get(me.id, other.id) as Row) });
   });
 
   // ---------- fondos de chat (server/backgrounds.ts): mismos para 1 a 1 y grupos ----------

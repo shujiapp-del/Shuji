@@ -3,6 +3,7 @@ import { api, bus, refreshChats, store } from './core.js';
 import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
 import { noteBubble } from './decor.js';
 import { storiesRow } from './views-stories.js';
+import { openSheet } from './sheet.js';
 
 // ---------- acceso ----------
 export function authView(root, mode) {
@@ -167,7 +168,7 @@ export function authView(root, mode) {
         h('div', { class: 'logo-wrap' }, h('img', { class: 'logo', src: '/logo.svg', alt: '', width: '30', height: '30' })),
         h('h1', { class: 'word' }, h('span', { class: 'w1' }, w1), w2 && h('span', { class: 'w2' }, w2)),
         h('div', { class: 'word-underline' }),
-        h('p', { class: 'lead' }, registering ? 'Entra en segundos. Sin anuncios, sin vueltas.' : 'Tus chats, tus historias y tu gente.'),
+        h('p', { class: 'lead' }, registering ? 'Crea tu cuenta y empieza a hablar con tu gente.' : 'Habla con tus amigos, comparte fotos y vídeos y únete a grupos.'),
       ),
       h(
         'div',
@@ -195,28 +196,26 @@ export async function chatsView(root) {
   setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
   const notes = h('div', { class: 'notes-row', 'aria-label': 'Notas' });
   const stories = storiesRow();
-  // Filtro rápido como en WhatsApp: todos o solo los que tienen mensajes sin leer (se recuerda en la pestaña).
+  // Un solo control de segmentos, arriba de la lista: Todos · No leídos · Solicitudes. Así la lista
+  // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la
+  // última elección en la pestaña.
   let filter = 'all';
-  try { filter = sessionStorage.getItem('chatsFilter') === 'unread' ? 'unread' : 'all'; } catch {}
-  const filterBtn = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); } }, label);
-  const filters = h('div', { class: 'chat-filters', role: 'tablist', 'aria-label': 'Filtrar chats' });
-
-  // Mensajes/Solicitudes en pestañas, como el Primario/General de Instagram (24-dic, sexta pasada
-  // sobre esta misma función el mismo día — ver las notas de cada intento anterior en el
-  // historial de versiones de este archivo — tras "estaria mejor que se separaran en pestañas y
-  // no este eso feo arriba": nada de fila especial arriba de la lista, por bien integrada que
-  // estuviera — dos secciones de verdad, una pestaña para cada una, mismo componente `.feed-tabs`
-  // ya usado en Inicio (Para ti/Siguiendo) y en el panel de Administración — nada inventado de
-  // cero. "Solicitudes" se queda siempre visible (aunque esté en 0), igual que el "General" de
-  // Instagram nunca desaparece; solo lleva un contador cuando hay alguna pendiente.
-  let section = 'mensajes';
-  const sectionTabs = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Mensajes o solicitudes' });
-  const paintSectionTabs = () => {
-    const n = store.chatRequests.length;
-    sectionTabs.replaceChildren(
-      h('button', { type: 'button', role: 'tab', 'aria-selected': String(section === 'mensajes'), onClick: () => { section = 'mensajes'; paint(); } }, 'Mensajes'),
-      h('button', { type: 'button', role: 'tab', 'aria-selected': String(section === 'solicitudes'), onClick: () => { section = 'solicitudes'; paint(); } }, n > 0 ? `Solicitudes · ${n > 99 ? '99+' : n}` : 'Solicitudes'),
+  try { const saved = sessionStorage.getItem('chatsFilter'); if (['unread', 'requests', 'archived'].includes(saved)) filter = saved; } catch {}
+  const segments = h('div', { class: 'chat-segments', role: 'tablist', 'aria-label': 'Ver chats' });
+  // "No leído" es lo que tiene mensajes sin leer o lo que marcaste tú a mano. Los archivados salen de la lista normal (26-dic).
+  const isUnread = (c) => !c.prefs?.archived && (c.unread > 0 || !!c.prefs?.markedUnread);
+  const isArchived = (c) => !!c.prefs?.archived;
+  const count = (n) => (n > 99 ? '99+' : String(n));
+  const paintSegments = () => {
+    const unreadCount = store.chats.filter(isUnread).length;
+    const requests = store.chatRequests.length;
+    const seg = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); } }, label);
+    segments.replaceChildren(
+      seg('all', 'Todos'),
+      seg('unread', unreadCount ? `No leídos · ${count(unreadCount)}` : 'No leídos'),
+      seg('requests', requests ? `Solicitudes · ${count(requests)}` : 'Solicitudes'),
     );
+    segments.parentElement.hidden = filter === 'archived';
   };
 
   async function respondToRequest(username, accept) {
@@ -250,23 +249,20 @@ export async function chatsView(root) {
     }
   };
 
+  // Orden de la pantalla: título y acción principal, buscador, personas (historias y notas), filtro y lista.
+  const search = h('a', { class: 'chat-search', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('search', 18), h('span', null, 'Buscar'));
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('search'))),
+    h('header', { class: 'top chats-top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Nuevo mensaje' }, icon('edit'))),
+    h('div', { class: 'chats-search-wrap' }, search),
     h('div', { class: 'rail' }, stories.el, notes),
-    // Mismo envoltorio `.feed-tabbar` que ya usan Inicio y Administración para sus propias
-    // `.feed-tabs` — le da el margen de 16px a los lados que tiene el resto de la pantalla
-    // (cabecera, rail, filtros). Sin él, las pestañas quedaban pegadas al borde mientras todo
-    // lo demás no: corregido el mismo 24-dic tras "tiene que estar ordenado, geometrico y sin
-    // estar pegado a las cosas".
-    h('div', { class: 'feed-tabbar' }, sectionTabs),
-    filters,
+    h('div', { class: 'chat-segments-wrap' }, segments),
     list,
   );
 
   // Notas de la gente con quien hablas (duran 24 horas), como en Instagram.
   const paintNotes = (data) => {
     const mine = data?.mine ?? null;
-    const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine && noteBubble(mine, { compact: true }), h('span', { class: 'av' }, avatar(store.me, { size: 62 })), !mine && h('span', { class: 'plus' }, icon('plus', 14)), h('small', null, mine ? 'Tu nota' : 'Crear nota'));
+    const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine ? noteBubble(mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…'), h('span', { class: 'av' }, avatar(store.me, { size: 62 })), h('small', null, 'Tu nota'));
     notes.replaceChildren(me, ...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 62 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
   };
   paintNotes(null);
@@ -274,27 +270,94 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
+  // Mantener pulsada una fila (o clic derecho) abre sus acciones, como en WhatsApp (26-dic).
+  const attachRowActions = (row, c) => {
+    let timer = 0;
+    let opened = false;
+    const stop = () => clearTimeout(timer);
+    row.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      opened = false;
+      stop();
+      timer = setTimeout(() => { opened = true; navigator.vibrate?.(10); openRowActions(c); }, 450);
+    });
+    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) row.addEventListener(type, stop);
+    // Si la pulsación ya abrió las acciones, el clic que viene después no debe abrir el chat.
+    row.addEventListener('click', (e) => { if (opened) { e.preventDefault(); opened = false; } }, true);
+    row.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); openRowActions(c); });
+  };
+
+  // Acciones de un chat: fijar arriba, marcar como leído o no leído, y archivar.
+  const openRowActions = (c) => {
+    const pinned = c.prefs?.pinnedAt != null;
+    const archived = isArchived(c);
+    const marked = !!c.prefs?.markedUnread;
+    const send = async (body, okText) => {
+      try {
+        await api('POST', `/api/chats/${encodeURIComponent(c.user.username)}/prefs`, body);
+        await refreshChats();
+        if (okText) toast(okText);
+      } catch (err) {
+        toast(err.message, true);
+      }
+    };
+    let close = () => {};
+    const act = (label, ic, run) => h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 20), label);
+    const options = [
+      act(pinned ? 'Dejar de fijar' : 'Fijar arriba', 'pin', () => send({ pinned: !pinned }, pinned ? 'Chat desfijado' : 'Chat fijado arriba')),
+      c.unread > 0
+        ? act('Marcar como leído', 'check', () => send({ read: true }))
+        : act(marked ? 'Quitar la marca de no leído' : 'Marcar como no leído', 'chat', () => send({ unread: !marked })),
+      act(archived ? 'Desarchivar' : 'Archivar', 'archive', () => send({ archived: !archived }, archived ? 'Chat desarchivado' : 'Chat archivado')),
+    ];
+    close = openSheet(root, c.user.name, h('div', { class: 'row-actions' }, ...options));
+  };
+
+  const chatRow = (c) => {
+    const href = `#/chat/${encodeURIComponent(c.user.username)}`;
+    const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : (c.last.mine ? 'Tú: ' : '') + (c.last.deleted ? 'Mensaje eliminado' : previewBody(c.last.body));
+    const pinned = c.prefs?.pinnedAt != null;
+    const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
+    const row = h(
+      'a',
+      { class: `row chat-row${c.unread > 0 ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null },
+      avatar(c.user, { size: 52, presence: true }),
+      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user)), h('div', { class: `sub${c.unread ? ' strong' : ''}${c.requestSentByMe ? ' muted-italic' : ''}` }, lastText)),
+      h(
+        'div',
+        { class: 'meta' },
+        h('span', { class: 'time-line' }, pinned && h('span', { class: 'pin-mark', title: 'Fijado', 'aria-label': 'Fijado' }, icon('pin', 13)), h('span', null, shortTime(c.last.at))),
+        c.unread > 0 && h('span', { class: 'badge', 'aria-label': `${c.unread} sin leer` }, c.unread > 99 ? '99+' : c.unread),
+        markedOnly && h('span', { class: 'dot-unread', 'aria-label': 'Marcado como no leído' }),
+      ),
+    );
+    attachRowActions(row, c);
+    return row;
+  };
+
   const paint = () => {
     list.replaceChildren();
-    paintSectionTabs();
-    if (section === 'solicitudes') {
-      filters.hidden = true;
+    // Si ya no quedan archivados (los desarchivaste o te escribieron), la pestaña desaparece sola.
+    if (filter === 'archived' && !store.chats.some(isArchived)) filter = 'all';
+    paintSegments();
+    if (filter === 'requests') {
       paintRequestsList();
       return;
     }
-    const unreadCount = store.chats.filter((c) => c.unread > 0).length;
-    filters.hidden = store.chats.length === 0;
-    filters.replaceChildren(filterBtn('all', 'Todos'), filterBtn('unread', unreadCount ? `No leídos · ${unreadCount}` : 'No leídos'));
-    if (store.chats.length > 0 && filter === 'unread' && unreadCount === 0) {
-      list.append(h('div', { class: 'list-note' }, h('b', null, 'Estás al día'), h('span', null, 'No tienes mensajes sin leer.')));
-      return;
+    // Como WhatsApp: los archivados son una fila arriba de la lista, con su cuenta, no una pestaña más.
+    const archivedCount = store.chats.filter(isArchived).length;
+    const goTo = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); };
+    if (filter === 'archived') {
+      list.append(h('button', { class: 'archived-row', type: 'button', onClick: () => goTo('all') }, h('span', { class: 'ar-ic' }, icon('back', 20)), h('span', { class: 'ar-body' }, h('b', null, 'Chats'), h('small', null, 'Volver a la lista'))));
+    } else if (archivedCount > 0) {
+      list.append(h('button', { class: 'archived-row', type: 'button', onClick: () => goTo('archived') }, h('span', { class: 'ar-ic' }, icon('archive', 20)), h('span', { class: 'ar-body' }, h('b', null, 'Archivados'), h('small', null, archivedCount === 1 ? '1 chat' : `${count(archivedCount)} chats`))));
     }
     if (store.chats.length === 0) {
       list.append(
         h(
           'div',
           { class: 'empty' },
-          h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')),
+          h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('chat', 28)),
           h('h2', null, 'Aún no hay conversaciones'),
           h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
           h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
@@ -302,19 +365,19 @@ export async function chatsView(root) {
       );
       return;
     }
-    for (const c of store.chats) {
-      if (filter === 'unread' && !(c.unread > 0)) continue;
-      const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : (c.last.mine ? 'Tú: ' : '') + (c.last.deleted ? 'Mensaje eliminado' : previewBody(c.last.body));
+    const visible = store.chats.filter((c) => (filter === 'archived' ? isArchived(c) : !isArchived(c) && (filter !== 'unread' || isUnread(c))));
+    if (visible.length === 0) {
       list.append(
-        h(
-          'a',
-          { class: `row chat-row${c.unread > 0 ? ' unread' : ''}`, href: `#/chat/${encodeURIComponent(c.user.username)}`, 'aria-current': location.hash === `#/chat/${encodeURIComponent(c.user.username)}` ? 'page' : null },
-          avatar(c.user, { size: 52, presence: true }),
-          h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user)), h('div', { class: `sub${c.unread ? ' strong' : ''}${c.requestSentByMe ? ' muted-italic' : ''}` }, lastText)),
-          h('div', { class: 'meta' }, h('span', null, shortTime(c.last.at)), c.unread > 0 && h('span', { class: 'badge', 'aria-label': `${c.unread} sin leer` }, c.unread > 99 ? '99+' : c.unread)),
-        ),
+        filter === 'archived'
+          ? h('div', { class: 'list-note' }, h('b', null, 'Nada archivado'), h('span', null, 'Aquí aparecen los chats que archivas. Vuelven solos cuando te escriben.'))
+          : h('div', { class: 'list-note' }, h('b', null, 'Estás al día'), h('span', null, 'No tienes mensajes sin leer.')),
       );
+      return;
     }
+    // Fijados arriba, en el orden en que los fijaste; después, el resto por último mensaje.
+    const pinnedRows = visible.filter((c) => c.prefs?.pinnedAt != null).sort((x, y) => x.prefs.pinnedAt - y.prefs.pinnedAt);
+    const restRows = visible.filter((c) => c.prefs?.pinnedAt == null);
+    for (const c of [...pinnedRows, ...restRows]) list.append(chatRow(c));
   };
 
   paint();

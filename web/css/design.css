@@ -1,0 +1,182 @@
+/* Sistema de diseño de Shuji (26-dic, rediseño general).
+ *
+ * Esta es la capa final: se carga después de app.css y manda sobre ella. Su objetivo es que cada
+ * elemento de la app se entienda igual en todas las pantallas:
+ *   - Color: negro puro y blanco puro (sin tinte morado), grises neutros, y un solo acento: el texto.
+ *     El acento de color (rosa, verde…) sigue siendo una elección de la persona, no el valor por defecto.
+ *   - Líneas: un solo grosor, 1px, para separar; nada de bordes gruesos ni sombras de tarjeta.
+ *   - Forma: píldoras para controles (botones, chips, filtros), radio 16px para superficies.
+ *   - Acción principal: un solo botón relleno (texto invertido). Lo demás, contorno o texto.
+ *   - Escala de 8px en espaciados y alturas de control de 36/44px (área táctil cómoda).
+ */
+
+:root {
+  --bg: #000000;
+  --surface: #111113;
+  --surface-2: #1C1C1F;
+  --line: rgba(255, 255, 255, .14);
+  --line-soft: rgba(255, 255, 255, .08);
+  --text: #F5F5F7;
+  --muted: #98989F;
+  --card: #111113;
+  --card-line: rgba(255, 255, 255, .12);
+  --card-hi: transparent;
+  --feed-bg: var(--bg);
+  --radius: 16px;
+  --btn-h: 44px;
+  --chip-h: 36px;
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, .28);
+  --blur: saturate(180%) blur(20px);
+}
+
+:root[data-theme="light"] {
+  --bg: #FFFFFF;
+  --surface: #F5F5F7;
+  --surface-2: #EEEEF1;
+  --line: rgba(0, 0, 0, .12);
+  --line-soft: rgba(0, 0, 0, .07);
+  --text: #111113;
+  --muted: #6E6E76;
+  --card: #FFFFFF;
+  --card-line: rgba(0, 0, 0, .12);
+  --card-hi: transparent;
+  --feed-bg: var(--bg);
+  --shadow-float: 0 8px 24px rgba(0, 0, 0, .12);
+}
+
+/* Botones: uno primario relleno, uno secundario con contorno y el resto como texto. */
+.btn {
+  min-height: var(--btn-h);
+  padding: 0 20px;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  border: 1px solid var(--line);
+  box-shadow: none;
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+.btn:hover { background: var(--surface); }
+.btn:active { transform: scale(.98); }
+.btn.primary { background: var(--text); color: var(--bg); border-color: transparent; }
+.btn.primary:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+.btn.line { background: transparent; border: 1px solid var(--line); }
+.btn.line:hover { background: var(--surface); }
+.btn[disabled] { opacity: .45; }
+
+/* Chips y filtros: píldora con contorno; el seleccionado se invierte (como los controles de Apple). */
+.chip {
+  min-height: var(--chip-h);
+  padding: 0 14px;
+  border-radius: 999px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 600;
+}
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.chip:hover { color: var(--text); }
+
+/* Barra de navegación: un solo indicador (la píldora detrás del icono), con cristal translúcido. */
+.nav {
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  border-top: 1px solid var(--line-soft);
+}
+.nav a[aria-current="page"]::before { display: none; }
+.nav a .nicon { padding: 4px 18px; }
+.nav a[aria-current="page"] .nicon { background: var(--surface-2); }
+.nav a[aria-current="page"] { color: var(--text); }
+
+/* Botón flotante de crear: el mismo lenguaje que el botón primario. */
+.create-fab {
+  background: var(--text);
+  color: var(--bg);
+  box-shadow: var(--shadow-float);
+}
+.create-fab:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+
+/* Estados vacíos: el mismo símbolo en todas las pantallas (un círculo suave con un punto, sin anillo). */
+.empty .art {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 20px;
+  border: none;
+  border-radius: 50%;
+  background: var(--surface-2);
+}
+.empty .art b { inset: 28px; background: var(--muted); }
+.empty h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+.empty p { color: var(--muted); font-size: 15px; line-height: 1.45; }
+
+/* Campos de texto: contorno de 1px y el mismo radio que los controles. */
+input[type="text"], input[type="search"], input[type="email"], input[type="password"], textarea {
+  border-radius: 14px;
+}
+
+/* Chats (26-dic): cabecera, buscador, personas, segmentos y lista en un orden fijo y con aire.
+   Orden: título y acción de nuevo mensaje → buscador → historias y notas → Todos/No leídos/Solicitudes → lista. */
+.chats-top { padding: 16px 16px 8px; }
+.chats-top h1 { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+.chats-search-wrap { padding: 0 16px 8px; }
+.chat-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
+.chat-search .icon { color: var(--muted); flex: none; }
+.chat-segments-wrap { padding: 8px 16px 8px; }
+.chat-segments { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
+.chat-segments::-webkit-scrollbar { display: none; }
+.chat-segments [role="tab"] { flex: none; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 600 14px/1 var(--font); cursor: pointer; }
+.chat-segments [role="tab"][aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
+.rail { padding: 8px 16px 16px; }
+
+/* Aire general (26-dic): nada va pegado. Filas con respiro, bloques separados por 24px y textos con jerarquía. */
+.row, .chat-row { min-height: 72px; padding: 12px 16px; gap: 12px; }
+.chat-row + .chat-row { margin-top: 0; }
+.chat-row .name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
+.chat-row .sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.chat-row .meta { gap: 6px; }
+.chat-row .meta time, .chat-row .meta span:first-child { font-size: 12px; color: var(--muted); }
+.list { padding-bottom: 96px; }
+.empty { padding: 48px 24px; }
+.empty .art { margin-bottom: 24px; }
+.empty h2 { margin-bottom: 8px; }
+.empty p { margin-bottom: 24px; max-width: 280px; margin-left: auto; margin-right: auto; }
+.empty-actions { gap: 12px; }
+.top { padding-top: 16px; padding-bottom: 8px; }
+.chats-top { padding-bottom: 12px; }
+.chats-search-wrap { padding-bottom: 12px; }
+.chat-segments-wrap { padding-top: 4px; padding-bottom: 16px; }
+.rail { padding-top: 8px; padding-bottom: 24px; }
+
+
+/* Chats: fijar, marcar como no leído a mano y acciones con pulsación larga (26-dic). */
+.chat-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.chat-row .time-line { display: inline-flex; align-items: center; gap: 4px; }
+.chat-row .pin-mark { display: inline-grid; place-items: center; color: var(--muted); }
+.chat-row .dot-unread { width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+.row-actions { display: grid; gap: 4px; padding: 4px 0 8px; }
+.row-actions .menu-item { min-height: 52px; padding: 0 16px; border-radius: 16px; font-size: 16px; font-weight: 500; color: var(--text); }
+.archived-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 16px; border: 0; background: transparent; color: var(--text); text-align: left; }
+.archived-row:hover, .archived-row:focus-visible { background: var(--surface); }
+.archived-row .ar-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); flex: none; }
+.archived-row .ar-body { display: grid; gap: 2px; min-width: 0; }
+.archived-row .ar-body b { font-size: 16px; font-weight: 600; }
+.archived-row .ar-body small { font-size: 13px; color: var(--muted); }
+
+/* Notas: sin nota, un globo fantasma marca dónde irá la tuya (sin el «+» que repite las historias) (26-dic). */
+.nitem .note.ghost { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line-soft); box-shadow: none; }
+.nitem .note.ghost::before, .nitem .note.ghost::after { display: none; }
+
+/* Iconos de grupo: color plano, sin degradado ni brillo animado (26-dic). El color de cada comunidad se conserva. */
+.gicon { background: var(--g, var(--accent)); box-shadow: none; }
+.gicon.t3 { box-shadow: 0 0 0 2px var(--bg), 0 0 0 3px color-mix(in srgb, var(--g, var(--accent)) 70%, transparent); animation: none; }
+
+/* Logros: sin caja gris; una sección separada por una línea fina (26-dic). */
+.ach { margin: 0; padding: 24px 16px 8px; border: 0; border-top: 1px solid var(--line-soft); border-radius: 0; background: transparent; }
+.ach h3 { font-size: 17px; font-weight: 600; }
+
+/* Ilustración de los vacíos: círculo fino con un icono (26-dic). */
+.empty .art.art-icon { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--text); }
+.empty .art.art-icon i, .empty .art.art-icon b { display: none; }
