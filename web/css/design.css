@@ -195,7 +195,10 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .efab.hint { animation: none; box-shadow: none; }
 /* la pista de la primera vez: una píldora compacta de cristal, no una caja ancha */
 .efab-row .efab-wrap { min-width: 0; flex: 0 1 auto; }
-.efab-row .btn.primary.block { flex: none; width: auto; min-width: 116px; padding: 0 24px; }
+.efab-row .btn.primary.block { flex: none; width: auto; min-width: 116px; padding: 0 24px; background: #F5F5F7; color: #000000; }
+/* El marco del editor de historias es oscuro en los dos temas: el botón Publicar usa los colores del
+   modo oscuro también en claro (en claro quedaba casi negro sobre negro en escritorio). */
+.efab-row .btn.primary.block:hover { background: #E4E4EA; }
 /* El menú "Editar" es una hoja (.sv-sheet) y en claro es blanca: sus herramientas y filtros
    usaban el blanco pensado para el lienzo oscuro y desaparecían. Dentro de la hoja toman los
    colores del tema en los dos modos; el estado activo lleva el icono en el color de fondo. */
@@ -234,3 +237,12 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
    "código técnico"): ahora es la tipografía de la app, con un borde fino y continuo. */
 .code-box { border: 1px solid var(--line-soft); border-radius: 16px; }
 .code { font-family: inherit; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .16em; }
+
+/* Contraste (26-dic). El gris secundario del modo claro pasa de 4,4 a 4,9 sobre la superficie 2,
+   por encima de los 4,5 que pide WCAG AA para texto normal; sigue siendo más claro que el texto. */
+:root[data-theme="light"] { --muted: #66666E; }
+/* Velo elíptico detrás del bloque "Empieza tu historia": oscurece el morado que hay bajo el texto
+   blanco, incluida la nota de abajo, sin tocar el fondo de la historia. Los hijos van por encima. */
+.estart::before { content: ""; position: absolute; inset: -64px -24px; background: radial-gradient(ellipse 95% 55% at 50% 50%, rgba(0,0,0,.34), rgba(0,0,0,.24) 40%, rgba(0,0,0,.1) 72%, rgba(0,0,0,0)); pointer-events: none; }
+.estart > * { position: relative; z-index: 1; }
+.estart-note { color: rgba(255,255,255,.94); }
