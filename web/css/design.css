@@ -110,7 +110,7 @@
 .nav a[aria-current="page"] .nicon .icon { stroke-width: 2.6; }
 .nav a[aria-current="page"] .nicon .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 /* En el teléfono la barra es de cristal y el contenido pasa por debajo; solo iconos, con el nombre para lectores de pantalla. */
-@media (max-width: 899px) {
+@media (max-width: 767px) {
   .nav { position: absolute; inset: auto 0 0; z-index: 10; padding: 0 8px env(safe-area-inset-bottom, 0px); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); border-top: 1px solid var(--line-soft); }
   .nav a { min-height: 56px; }
   .nav .nlabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -221,7 +221,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Página de grupo (26-dic). En escritorio la flecha flotante de volver se colocaba contra toda la
    app y caía sobre la barra lateral; con el contenido centrado, ahora se coloca contra su columna.
    En móvil no cambia: sigue fija sobre la portada. */
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   .view:has(> .top.float.has-back) { position: relative; }
 }
 /* El código de invitación usaba una fuente monoespaciada con borde discontinuo (un aire de
@@ -239,7 +239,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .fhead { padding-left: 16px; }
 .view.feedv > header.top.has-back { padding-left: 0; }
 .view.feedv > header.top.has-back .icon-btn { margin-left: -3px; }
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   .view.feedv > header.top, .feedv > .feed-tabbar { max-width: 520px; margin: 0 auto; width: 100%; }
 
   .view.feedv > header.top.has-back { max-width: 520px; margin: 0 auto; width: 100%; }
@@ -329,4 +329,4 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 
 /* Historias en Inicio: aire antes de las pestañas. */
 .feedv > .stories-row { padding: 4px 16px 16px; }
-@media (min-width: 900px) { .feedv > .stories-row { max-width: 520px; width: 100%; margin: 0 auto; } }
+@media (min-width: 768px) { .feedv > .stories-row { max-width: 520px; width: 100%; margin: 0 auto; } }

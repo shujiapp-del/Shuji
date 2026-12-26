@@ -306,7 +306,16 @@ export async function compressVideo(bytes: Uint8Array, ext: string): Promise<{ b
     const out = readFileSync(outPath);
     // si "comprimir" no redujo nada de verdad (p. ej. un vídeo ya muy comprimido), mejor quedarse con el
     // original que con una recodificación que no ayuda y solo pierde un poco de calidad porque sí.
-    if (!out.length || out.length >= bytes.length) return null;
+    if (!out.length || out.length >= bytes.length) {
+      if (ext === "webm") return null;
+      // El original ya pesaba poco: se deja igual, pero sin el lugar ni el aparato con que se grabó.
+      const clean = join(dir, "clean.mp4");
+      const copy = Bun.spawn(["ffmpeg", "-y", "-i", inPath, "-map_metadata", "-1", "-c", "copy", "-movflags", "+faststart", clean], { stdout: "ignore", stderr: "ignore" });
+      const kill = setTimeout(() => copy.kill(), 10_000);
+      await copy.exited;
+      clearTimeout(kill);
+      return copy.exitCode === 0 && existsSync(clean) ? { bytes: new Uint8Array(readFileSync(clean)), mime: "video/mp4", ext: "mp4" } : null;
+    }
     return { bytes: new Uint8Array(out), mime: "video/mp4", ext: "mp4" };
   } catch {
     return null;

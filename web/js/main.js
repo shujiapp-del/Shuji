@@ -39,7 +39,7 @@ let renderId = 0;
 let currentTab = null;
 const side = h('aside', { class: 'side', 'aria-label': 'Conversaciones' });
 let sideCleanup = null;
-const wideQuery = matchMedia('(min-width: 900px)');
+const wideQuery = matchMedia('(min-width: 768px)');
 const netbar = h('div', { class: 'netbar', role: 'status', 'aria-live': 'polite', hidden: true });
 
 /** Pantalla amable cuando algo falla o no hay conexión. */

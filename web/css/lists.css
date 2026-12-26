@@ -61,3 +61,5 @@
 /* Seguir y dejar de seguir dentro de una lista */
 .follow-chip { flex: none; min-width: 92px; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--act); color: var(--on-act); font: 600 15px/1 var(--font); cursor: pointer; }
 .follow-chip.on { background: var(--surface-2); color: var(--text); }
+
+@media (max-width: 359px) { .follow-chip { min-width: 0; padding: 0 12px; } }

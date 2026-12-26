@@ -1,6 +1,7 @@
 // Fotos en los chats y grupos, y que la privacidad de «quién puede escribirme» valga para todo lo que se manda.
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import { createApp } from '../server/app';
+import { compressVideo } from '../server/posts';
 
 const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
 let app: any;
@@ -175,6 +176,39 @@ describe('vídeos en los mensajes', () => {
     await b.call('POST', `/api/groups/${group.id}/leave`);
     expect((await video(b, token)).status).toBe(404);
   });
+});
+
+describe('vídeo de verdad', () => {
+  test('se convierte después a MP4 sin los datos de la cámara, y el mensaje sigue siendo el mismo', async () => {
+    if (!Bun.which('ffmpeg')) return;
+    const out = `/tmp/shuji-prueba-${process.pid}.mp4`;
+    Bun.spawnSync(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'testsrc=size=640x360:rate=15', '-t', '1', '-c:v', 'libx264', '-crf', '5', '-metadata', 'title=casa de Ana', out]);
+    const clip = new Uint8Array(await Bun.file(out).arrayBuffer());
+    const [a, b] = [await person('vr.a'), await person('vr.b')];
+    const body = new Uint8Array(PNG.length + clip.length); body.set(PNG); body.set(clip, PNG.length);
+    const r = await a.image('/api/chats/vr.b/image', body, { 'X-Poster-Bytes': String(PNG.length), 'X-Video-Secs': '1' });
+    const token = /^:vid1:([a-z0-9]{16}):/.exec(r.body.message.body)![1];
+    const get = async () => Buffer.from(await (await fetch(`${base}/api/chat-video/${token}`, { headers: { cookie: b.cookie } })).arrayBuffer()).toString('latin1');
+    let now = await get();
+    expect(now).toContain('casa de Ana'); // recién llegado: tal cual
+    for (let i = 0; i < 100 && now.includes('casa de Ana'); i++) { await Bun.sleep(100); now = await get(); }
+    expect(now).not.toContain('casa de Ana');
+    expect(now.length).toBeGreaterThan(500);
+    expect(now.length).toBeLessThan(clip.length);
+  }, 20_000);
+});
+
+describe('vídeos que ya pesan poco', () => {
+  test('no se vuelven a comprimir, pero pierden igualmente los datos de la cámara', async () => {
+    if (!Bun.which('ffmpeg')) return;
+    const out = `/tmp/shuji-ligero-${process.pid}.mp4`;
+    Bun.spawnSync(['ffmpeg', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=blue:size=320x180:rate=10', '-t', '1', '-c:v', 'libx264', '-preset', 'veryslow', '-crf', '45', '-metadata', 'title=casa de Ana', out]);
+    const clip = new Uint8Array(await Bun.file(out).arrayBuffer());
+    expect(Buffer.from(clip).toString('latin1')).toContain('casa de Ana');
+    const done = await compressVideo(clip, 'mp4');
+    expect(done).not.toBeNull();
+    expect(Buffer.from(done!.bytes).toString('latin1')).not.toContain('casa de Ana');
+  }, 20_000);
 });
 
 describe('mensajes temporales', () => {

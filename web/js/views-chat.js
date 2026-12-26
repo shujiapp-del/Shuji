@@ -235,7 +235,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     jumpNew.replaceChildren(icon('down', 16), n === 1 ? '1 mensaje nuevo' : `${n} mensajes nuevos`);
   }
   list.addEventListener('scroll', () => { if (awayCount && isNearBottom()) setAway(0); }, { passive: true });
-  const input = h('textarea', { id: 'msg', rows: '1', maxlength: '2000', placeholder: 'Escribe un mensaje', 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
+  const input = h('textarea', { id: 'msg', rows: '1', maxlength: '2000', placeholder: 'Mensaje', 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
 
   let stickers = [];

@@ -112,9 +112,9 @@
 .chat-head .t .nm-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-head .st, .chat-head .gsub { display: block; font-size: 14px; line-height: 1.35; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .chat-head .st.on, .chat-head .typing-now { color: var(--act-text); }
-@media (max-width: 359px) { .chat-head .who { gap: 8px; } }
+@media (max-width: 359px) { .chat-head .who { gap: 8px; } .chat-head > .icon-btn { width: 38px; } .chat-head .who .avatar { --s: 36px !important; } }
 
-@media (min-width: 900px) {
+@media (min-width: 768px) {
   .messages { padding: 20px 24px 8px; }
   .msg { font-size: 16px; }
   .shell.has-side .chat-head { padding-left: 16px; }

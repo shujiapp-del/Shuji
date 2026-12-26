@@ -634,7 +634,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     el.classList.add('flash');
     setTimeout(() => el.classList.remove('flash'), 1400);
   }
-  const input = h('textarea', { id: 'gmsg', rows: '1', maxlength: '2000', placeholder: `Escribe en ${group.name}`, 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
+  const input = h('textarea', { id: 'gmsg', rows: '1', maxlength: '2000', placeholder: 'Mensaje', 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
   const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
   const composer = h('div', { class: 'composer voice-composer' });
@@ -695,7 +695,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     }
     chancats.replaceChildren(...body);
     const cur = channels.find((c) => c.id === currentChannel);
-    if (cur) setFittingPlaceholder(input, `Escribe en #${cur.name}`);
+    if (cur) setFittingPlaceholder(input, `Mensaje en #${cur.name}`);
     paintHeadSub();
   };
   chanside.append(

@@ -1,5 +1,5 @@
 import type { Database } from "bun:sqlite";
-import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { VIDEO_MAX_BYTES, compressVideo, videoFileResponse, videoKind } from "./posts";
 
@@ -77,7 +77,7 @@ export function createChatMedia(c: ChatMediaContext) {
     let tag = "img";
     if (clip && kind) {
       saveVideo(token, clip, kind);
-      shrinkLater(token, clip, kind.ext);
+      shrinkLater(token, kind.ext);
       tag = `vid${Math.min(9999, Math.max(1, Math.round(Number(req.headers.get("x-video-secs"))) || 1))}`;
     }
     return `:${tag}:${token}:${info.w}:${info.h}:${caption ? ` ${caption}` : ""}`;
@@ -91,12 +91,16 @@ export function createChatMedia(c: ChatMediaContext) {
     db.query("UPDATE chat_images SET video_file = ?, video_mime = ? WHERE token = ?").run(file, kind.mime, token);
   }
   /** El mensaje sale al momento; el vídeo se convierte después a un MP4 más ligero, que se ve en cualquier aparato. */
-  function shrinkLater(token: string, bytes: Uint8Array, ext: string) {
-    compressVideo(bytes, ext).then((out) => {
-      const row = out && (db.query("SELECT video_file FROM chat_images WHERE token = ?").get(token) as Row | null);
-      if (!row) return; // no hizo falta, o el mensaje ya se borró
+  let queue: Promise<unknown> = Promise.resolve(); // de uno en uno: convertir gasta mucho procesador
+  function shrinkLater(token: string, ext: string) {
+    const current = () => (db.query("SELECT video_file FROM chat_images WHERE token = ?").get(token) as Row | null)?.video_file as string | undefined;
+    queue = queue.then(async () => {
+      const file = current();
+      if (!file) return; // el mensaje ya se borró
+      const out = await compressVideo(new Uint8Array(readFileSync(join(c.dir(), file))), ext);
+      if (!out || current() !== file) return; // no hizo falta, o se borró mientras tanto
       saveVideo(token, out.bytes, out, "-m");
-      removeFile(row.video_file);
+      removeFile(file);
     }).catch(() => {});
   }
   /** Archivos de mensajes que ya no existen (cuentas o grupos borrados). */
