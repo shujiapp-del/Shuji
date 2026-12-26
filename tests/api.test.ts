@@ -6258,6 +6258,27 @@ describe("eliminar mensajes de grupo (26-dic: para mí y para todos, con línea 
     const seenByMod = (await mod.call("GET", `/api/groups/${g.id}/messages`)).body.messages.find((x: any) => x.id === m.id);
     expect(seenByMod).toMatchObject({ deleted: true, deletedBy: "me" });
   });
+
+  test("la lista de grupos dice quién borró el último mensaje, igual que la burbuja", async () => {
+    const a = await register("gdel.g");
+    const b = await register("gdel.h");
+    const mod = await register("gdel.i");
+    const g = await mk(a, "Último borrado");
+    await join(b, g.code);
+    await join(mod, g.code);
+    const role = (await a.call("POST", `/api/groups/${g.id}/roles`, { name: "Moderación", color: "#3DDC84", perms: ["messages"] })).body.role;
+    await a.call("POST", `/api/groups/${g.id}/roles/${role.id}/assign`, { username: "gdel.i", on: true });
+    const ultimo = async (c: ReturnType<typeof client>) => (await c.call("GET", "/api/groups")).body.groups.find((x: any) => x.id === g.id).last;
+    const deB = (await b.call("POST", `/api/groups/${g.id}/messages`, { body: "de b" })).body.message;
+    expect((await mod.call("DELETE", `/api/groups/${g.id}/messages/${deB.id}?scope=all`)).status).toBe(200);
+    expect(await ultimo(a)).toMatchObject({ deleted: true, deletedBy: "mod" });
+    expect(await ultimo(b)).toMatchObject({ deleted: true, deletedBy: "mod" });
+    expect(await ultimo(mod)).toMatchObject({ deleted: true, deletedBy: "me" });
+    const propio = (await b.call("POST", `/api/groups/${g.id}/messages`, { body: "otra de b" })).body.message;
+    await b.call("DELETE", `/api/groups/${g.id}/messages/${propio.id}?scope=all`);
+    expect(await ultimo(a)).toMatchObject({ deleted: true, deletedBy: "sender" });
+    expect(await ultimo(b)).toMatchObject({ deleted: true, deletedBy: "me" });
+  });
 });
 
 describe("separador de mensajes sin leer en el chat 1 a 1 (26-dic)", () => {

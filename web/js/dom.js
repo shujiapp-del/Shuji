@@ -143,6 +143,9 @@ export const foldText = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, ''
 const orderKey = (m) => (typeof m.id === 'number' ? m.id : Infinity);
 export const sortConversation = (list) => list.sort((a, b) => orderKey(a) - orderKey(b));
 
+/** Texto de un mensaje borrado para todos, igual en la burbuja y en la lista. «by»: "me", "mod" o "sender". */
+export const deletedLabel = (by) => (by === 'me' ? 'Eliminaste este mensaje' : by === 'mod' ? 'Un moderador eliminó este mensaje' : 'Este mensaje fue eliminado');
+
 /** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker».
  *  23-dic: se añaden historia compartida y nota de voz — faltaban, igual que le pasó antes al
  *  reto de 3 en raya, mostraban su texto crudo («:story:4:», «:voice:abc123...:15:») en la lista

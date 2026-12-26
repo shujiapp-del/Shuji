@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, refreshGroups, store } from './core.js';
-import { APP_NAME, avatar, businessMark, foldText, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { APP_NAME, avatar, businessMark, foldText, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { noteBubble } from './decor.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
@@ -329,7 +329,7 @@ export async function chatsView(root) {
 
   const chatRow = (c) => {
     const href = `#/chat/${encodeURIComponent(c.user.username)}`;
-    const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : (c.last.mine ? 'Tú: ' : '') + (c.last.deleted ? 'Mensaje eliminado' : previewBody(c.last.body));
+    const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
     const pinned = c.prefs?.pinnedAt != null;
     const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
     const row = h(

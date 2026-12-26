@@ -13,7 +13,7 @@ import { openReport, setBlocked } from './safety.js';
 import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
-import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast } from './dom.js';
+import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast, deletedLabel } from './dom.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -455,7 +455,7 @@ export async function chatView(root, username) {
       h('button', { class: 'btn line block', type: 'button', onClick: () => erase('me') }, 'Eliminar para mí'),
       m.mine && h('button', { class: 'btn danger-solid block', type: 'button', onClick: () => erase('all') }, 'Eliminar para todos'),
       h('p', { class: 'hint' }, m.mine
-        ? 'Para todos: la otra persona verá "Mensaje eliminado" y nadie podrá recuperar el texto.'
+        ? 'Para todos: la otra persona verá "Este mensaje fue eliminado" y nadie podrá recuperar el texto.'
         : 'Solo desaparece de tu lado. La otra persona lo seguirá viendo.'),
     ));
   }
@@ -969,7 +969,7 @@ export async function chatView(root, username) {
     // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
     if (m.deleted) {
       // 26-dic: el eliminado es una burbuja más (mismo lado, misma agrupación), con el aviso dentro.
-      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, h('span', { class: 'mdeleted' }, icon('block', 14), m.mine ? 'Eliminaste este mensaje' : 'Este mensaje fue eliminado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
+      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, h('span', { class: 'mdeleted' }, icon('block', 14), deletedLabel(m.mine ? 'me' : 'sender')), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;

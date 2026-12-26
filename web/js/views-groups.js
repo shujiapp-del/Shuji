@@ -5,7 +5,7 @@ import { createHoldRecorder, customStickerEl, customToken, stickerBody } from '.
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -376,7 +376,7 @@ export async function groupsView(root) {
       // 23-dic: mismo hueco que ya se cerró en la lista de chats 1 a 1 — el último mensaje de un
       // grupo nunca pasaba por previewBody(), así que un sticker/encuesta/reto/historia/nota de
       // voz se veía aquí como su texto crudo («:poll:3:») en vez de un resumen legible.
-      const last = g.last ? (g.last.deleted ? (g.last.mine ? 'Eliminaste este mensaje' : 'Mensaje eliminado') : `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}`) : 'Aún no hay mensajes';
+      const last = g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}`) : 'Aún no hay mensajes';
       list.append(
         h(
           'a',
@@ -1756,7 +1756,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       const cont = before && before.sender.username === m.sender.username && m.at - before.at < 5 * 60 * 1000;
       before = m;
       // 26-dic: el eliminado conserva su fila (avatar, nombre, hora) y dentro lleva el aviso, como un mensaje más.
-      const deletedWho = m.deletedBy === 'me' ? 'Eliminaste este mensaje' : m.deletedBy === 'mod' ? 'Un moderador eliminó este mensaje' : 'Este mensaje fue eliminado';
+      const deletedWho = deletedLabel(m.deletedBy);
       const gmEl = h(
         'div',
         { class: `gm${cont ? ' cont' : ''}${m.deleted ? ' deleted' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}`, 'data-id': typeof m.id === 'number' ? m.id : null },
@@ -1778,7 +1778,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         const askDelete = () => confirmSheet(root, { title: '¿Eliminar para todos?', text: m.mine ? 'Nadie verá el mensaje. En su lugar quedará una línea «eliminado».' : `Lo escribió ${m.sender.name}. Nadie verá el mensaje; quedará una línea «eliminado».`, action: 'Eliminar para todos', onYes: async () => {
           await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=all`);
           markDeletedHere(m, m.mine ? 'me' : 'mod');
-          toast('Mensaje eliminado');
+          toast('Eliminado para todos');
         } });
         // Eliminar para mí: desaparece solo de mi lista; el resto del grupo no se entera.
         const askDeleteMe = async () => {

@@ -594,6 +594,10 @@ export function registerGroups(c: GroupsContext) {
   // ---------- hilos dentro de un canal (como en Discord) ----------
   const threadById = (gid: number, tid: number): Row | null => db.query("SELECT * FROM group_threads WHERE id = ? AND group_id = ?").get(tid, gid) as Row | null;
   const threadByRoot = (mid: number): Row | null => db.query("SELECT * FROM group_threads WHERE root_message_id = ?").get(mid) as Row | null;
+  // Quién borró un mensaje, visto por quien mira: "me" (yo), "mod" (alguien con permiso de mensajes) o "sender" (su autor).
+  // La burbuja y la lista de grupos usan esta misma regla, para que nunca digan cosas distintas.
+  const deletedByFor = (viewerId: number, m: Row): "me" | "mod" | "sender" =>
+    m.deleted_by === viewerId ? "me" : m.deleted_by == null || m.deleted_by === m.sender ? "sender" : "mod";
   const threadReplyCount = (tid: number): number => (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE thread_id = ? AND deleted_at IS NULL").get(tid) as Row).n as number;
   const threadLastAt = (tid: number): number | null => (db.query("SELECT MAX(created_at) AS a FROM group_messages WHERE thread_id = ? AND deleted_at IS NULL").get(tid) as Row)?.a ?? null;
   /** Forma pública de un hilo (nunca el 0/1 crudo de SQLite para "cerrado"). */
@@ -764,7 +768,7 @@ export function registerGroups(c: GroupsContext) {
     const u = userById(m.sender)!;
     const rc = roleColors.get(u.id);
     if (m.deleted_at != null) {
-      const deletedBy = m.deleted_by === me.id ? "me" : m.deleted_by !== m.sender ? "mod" : "sender";
+      const deletedBy = deletedByFor(me.id, m);
       return {
         id: m.id, kind: m.kind, body: "", at: m.created_at, mine: m.sender === me.id, channel: m.channel_id,
         pinned: false, mentions: [], mentionsMe: false, thread: null, replyTo: null, reactions: [], edited: false,
@@ -908,7 +912,7 @@ export function registerGroups(c: GroupsContext) {
     const groups = rows.map((g) => {
       const last = db.query("SELECT * FROM group_messages WHERE group_id = ? AND kind = 'text' AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 1").get(g.id, me.id) as Row | null;
       const unread = (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE group_id = ? AND id > ? AND kind = 'text' AND sender != ? AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?)").get(g.id, g.last_read_id, me.id, me.id) as Row).n as number;
-      return { ...groupView(g, me), unread, last: last ? { body: last.deleted_at != null ? "" : last.body, deleted: last.deleted_at != null, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
+      return { ...groupView(g, me), unread, last: last ? { body: last.deleted_at != null ? "" : last.body, deleted: last.deleted_at != null, deletedBy: last.deleted_at != null ? deletedByFor(me.id, last) : null, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
     });
     return json({ groups });
   });
