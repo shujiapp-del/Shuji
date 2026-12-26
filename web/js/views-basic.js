@@ -1,6 +1,8 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, refreshGroups, store } from './core.js';
-import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { statusMark } from './bubble.js';
+import { previewEl } from './msg-kinds.js';
 import { noteBubble } from './decor.js';
 import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
@@ -62,7 +64,7 @@ export async function chatsView(root) {
           'div',
           { class: 'row req-item' },
           h('a', { class: 'av', href: `#/chat/${encodeURIComponent(r.user.username)}`, 'aria-label': `Ver la conversación con ${r.user.name}` }, avatar(r.user, { size: 52 })),
-          h('a', { class: 'body', href: `#/chat/${encodeURIComponent(r.user.username)}` }, h('div', { class: 'name with-marks' }, ...nameWithMarks(r.user.name, r.user)), h('div', { class: 'sub' }, previewBody(r.preview))),
+          h('a', { class: 'body', href: `#/chat/${encodeURIComponent(r.user.username)}` }, h('div', { class: 'name with-marks' }, ...nameWithMarks(r.user.name, r.user)), h('div', { class: 'sub' }, ...previewEl(r.preview))),
           h('div', { class: 'req-actions' },
             h('button', { class: 'btn line small', type: 'button', onClick: () => respondToRequest(r.user.username, false) }, 'Rechazar'),
             h('button', { class: 'btn primary small', type: 'button', onClick: () => respondToRequest(r.user.username, true) }, 'Aceptar')),
@@ -143,7 +145,7 @@ export async function chatsView(root) {
   const chatRow = (c) => {
     const href = `#/chat/${encodeURIComponent(c.user.username)}`;
     const draft = draftOf(`u:${c.user.username}`);
-    const lastText = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
+    const lastText = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : [c.last.mine && statusMark(c.last), ...previewEl(c.last.body)];
     const pinned = c.prefs?.pinnedAt != null;
     const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
     const row = h(
@@ -252,7 +254,7 @@ export async function requestsView(root) {
           'div',
           { class: 'row req-item' },
           h('a', { class: 'av', href: `#/chat/${encodeURIComponent(r.user.username)}`, 'aria-label': `Ver la conversación con ${r.user.name}` }, avatar(r.user, { size: 52 })),
-          h('a', { class: 'body', href: `#/chat/${encodeURIComponent(r.user.username)}` }, h('div', { class: 'name with-marks' }, ...nameWithMarks(r.user.name, r.user)), h('div', { class: 'sub' }, previewBody(r.preview))),
+          h('a', { class: 'body', href: `#/chat/${encodeURIComponent(r.user.username)}` }, h('div', { class: 'name with-marks' }, ...nameWithMarks(r.user.name, r.user)), h('div', { class: 'sub' }, ...previewEl(r.preview))),
           h('div', { class: 'req-actions' },
             h('button', { class: 'btn line small', type: 'button', onClick: () => respond(r.user.username, false) }, 'Rechazar'),
             h('button', { class: 'btn primary small', type: 'button', onClick: () => respond(r.user.username, true) }, 'Aceptar')),

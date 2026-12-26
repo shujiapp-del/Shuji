@@ -1,15 +1,15 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
 import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
-import { fmtVoiceDur, voiceNoteEl, voiceNoteOf } from './voice-note.js';
+import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
 import { voiceButton } from './voice-record.js';
-import { customStickerEl, customToken, stickerBody } from './mystickers.js';
-import { SHARE_RE, sharedPostEl } from './views-feed.js';
+import { customStickerEl, stickerBody } from './mystickers.js';
+import { sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
 import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
-import { USER_RE, pickPersonToSend, sharedUserEl } from './person-card.js';
-import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
+import { pickPersonToSend, sharedUserEl } from './person-card.js';
+import { sharedStoryEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
 import { confirmSheet, openSheet } from './sheet.js';
@@ -22,9 +22,11 @@ import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
-import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
+import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, stickToBottom } from './msg-motion.js';
 import { avatar, dayLabel, h, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
+import { fileEl, fileHeaders, showProgress } from './file-msg.js';
+import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
 import { optGroup } from './options.js';
 import { messageHover, openErase, openMessageMenu, wireMessage } from './msg-menu.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
@@ -171,7 +173,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     pinBanner.replaceChildren(
       h('button', { class: 'pin-banner-body', type: 'button', onClick: () => jumpTo(top.id) },
         icon('pin', 16),
-        h('div', { class: 't' }, h('b', null, top.mine ? 'Tú' : other.name), h('span', null, previewOf(top.body))),
+        h('div', { class: 't' }, h('b', null, top.mine ? 'Tú' : other.name), h('span', null, ...previewEl(top.body))),
         pins.length > 1 && h('span', { class: 'n' }, `+${pins.length - 1}`),
       ),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar de fijados', onClick: async () => {
@@ -203,11 +205,11 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     composerEl.replaceChildren(
       ...(blocked
         ? [h('p', { class: 'blocked-note' }, `Has bloqueado a ${other.name}.`), h('button', { class: 'btn line', type: 'button', onClick: toggleBlock }, 'Desbloquear')]
-        : [attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
+        : [attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos, onFile: sendFile }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
     );
   }
   paintComposer();
-  wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !blocked);
+  wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !blocked, sendFile);
 
   // Barra de solicitud de mensaje: se ve ARRIBA del cuadro de escribir, no en lugar de él — responder
   // directo también acepta la solicitud (como en Instagram), sin obligar a tocar "Aceptar" primero.
@@ -260,7 +262,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         optGroup(
           item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
           item('Buscar en el chat', 'search', openSearch),
-          item('Fotos, vídeos y enlaces', 'image', () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf, go: goTo }))),
+          item('Fotos, documentos y enlaces', 'image', () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf, go: goTo }))),
         optGroup(
           item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
           !blocked && item('Mensajes temporales', 'clock', openTimer),
@@ -295,20 +297,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   // Mantener pulsado (móvil) o clic derecho / botones al pasar el ratón (ordenador) abre el menú del
   // mensaje: reacciones rápidas arriba y, debajo, Responder · Copiar · Denunciar. En móvil, además,
   // deslizar la burbuja hacia la derecha responde, y doble toque pone ❤️.
-  const previewOf = (body) => {
-    const v = voiceNoteOf(body);
-    if (v) return `Nota de voz · ${fmtVoiceDur(v.ms)}`;
-    const p = photoOf(body);
-    if (p) return p.caption || (p.video ? 'Vídeo' : 'Foto');
-    if (stickerOf(body, stickers) || customToken(body)) return 'Sticker';
-    if (SHARE_RE.test(body ?? '')) return 'Publicación compartida';
-    if (STORY_SHARE_RE.test(body ?? '')) return 'Historia compartida';
-    if (USER_RE.test(body ?? '')) return `Perfil de @${USER_RE.exec(body)[1]}`;
-    if (TTT_RE.test(body ?? '')) return 'Reto: 3 en raya';
-    return body ?? '';
-  };
-  const canForward = (m) => isPlainText(m) || USER_RE.test(m.body) || !!photoOf(m.body) || !!voiceNoteOf(m.body);
-  const isPlainText = (m) => !photoOf(m.body) && !m.photoPreview && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !USER_RE.test(m.body) && !TTT_RE.test(m.body);
+  const canForward = (m) => canForwardBody(m.body);
+  const isPlainText = (m) => isPlain(m.body);
   const canAct = (m) => typeof m.id === 'number' && !m.pending && !m.failed;
 
   // Reenviar un mensaje (23-dic, "conectar lo que existe"): mismo alcance ya fijado para "Copiar"
@@ -412,7 +402,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     if (!replyingTo) { replyBar.replaceChildren(); return; }
     replyBar.replaceChildren(
       icon('reply', 20),
-      h('div', { class: 'rb-t' }, h('b', null, replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${other.name}`), h('span', null, previewOf(replyingTo.body))),
+      h('div', { class: 'rb-t' }, ...quoteBody(replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${other.name}`, replyingTo.body)),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar respuesta', onClick: () => { replyingTo = null; paintReplyBar(); input.focus(); } }, icon('close', 18)),
     );
   }
@@ -639,15 +629,16 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const photo = m.photoPreview ?? photoOf(m.body);
+    const file = m.filePreview ?? fileOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
     const reacts = m.reactions ?? [];
     const total = reacts.reduce((n, r) => n + r.count, 0);
     const myReact = reacts.find((r) => r.mine);
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || USER_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
-      m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, previewOf(m.replyTo.body), jumpTo),
-      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
+      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
       metaLine(m, { status: true }),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && messageHover({ menu: () => openMsgMenu(m, el), reply: !blocked && (() => startReply(m)) }),
@@ -793,6 +784,13 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     // De una en una: así llegan en el orden en que se eligieron.
     temps.reduce((before, t) => before.then(() => deliverPhoto(t)), Promise.resolve());
   }
+  function sendFile(f) {
+    const temp = { id: `t${++tempId}`, mine: true, body: '', filePreview: { name: f.name, size: f.size }, fileBlob: f, replyTo: takeReply(), at: Date.now(), seen: false, pending: true };
+    messages.push(temp);
+    paint('bottom');
+    deliverDoc(temp);
+  }
+  const deliverDoc = (temp) => deliverFile(temp, 'file', temp.fileBlob, fileHeaders(temp.fileBlob, temp.replyTo?.id));
   const deliverPhoto = (temp) => deliverFile(temp, 'image', temp.photoBlob, { ...photoHeaders(temp.photoPreview.caption, temp.replyTo?.id), ...temp.clip }, temp.photoPreview.src);
   const deliverVoice = (temp, blob, ms) => deliverFile(temp, 'voice', blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) }, temp.voicePreview.url);
   /** Abre la foto tocada y deja pasar por las demás de la conversación. */
@@ -802,14 +800,14 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   }
   async function deliverFile(temp, kind, blob, headers, localUrl) {
     try {
-      const { message, link: l, level, levelUp } = await upload('PUT', `/api/chats/${encodeURIComponent(other.username)}/${kind}`, blob, headers);
+      const { message, link: l, level, levelUp } = await upload('PUT', `/api/chats/${encodeURIComponent(other.username)}/${kind}`, blob, headers, (k) => showProgress(list.querySelector(`[data-temp="${temp.id}"]`), k));
       link = l;
       paintLink();
       loadPet();
       if (store.me && level) store.me.level = level;
       if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
       else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
-      URL.revokeObjectURL(localUrl);
+      if (localUrl) URL.revokeObjectURL(localUrl);
       const i = messages.indexOf(temp);
       if (messages.some((m) => m.id === message.id)) {
         if (i >= 0) messages.splice(i, 1);
@@ -830,6 +828,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     paint();
     if (m.voiceBlob) deliverVoice(m, m.voiceBlob, m.voicePreview.ms);
     else if (m.photoBlob) deliverPhoto(m);
+    else if (m.fileBlob) deliverDoc(m);
     else deliver(m);
   }
 

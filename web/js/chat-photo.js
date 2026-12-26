@@ -1,5 +1,6 @@
 // Fotos y vídeos en los mensajes: elegirlas, la pantalla previa con pie de foto, cómo se ven en la burbuja y el visor.
 import { dayLabel, h, hour, icon, toast } from './dom.js';
+import { sendable } from './file-msg.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet } from './sheet.js';
 
@@ -57,27 +58,35 @@ async function readVideo(file) {
 const isMedia = (f) => /^(image|video)\//.test(f.type);
 
 /** Botón «+» de la barra de escribir. `extra` son más filas: [icono, texto, acción]. `onSend(fotos, pie)`. */
-export function attachButton(root, { extra = [], onSend }) {
+export function attachButton(root, { extra = [], onSend, onFile }) {
   const input = (attrs) => {
     const el = h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: () => { const files = [...el.files]; el.value = ''; if (files.length) openPhotoSend(files, onSend); }, ...attrs });
     return el;
   };
   const gallery = input({ multiple: true, accept: 'image/*,video/*', 'aria-label': 'Elegir fotos o vídeos' });
   const camera = input({ capture: 'environment', 'aria-label': 'Hacer una foto' });
+  const docs = h('input', { type: 'file', multiple: true, hidden: true, 'aria-label': 'Elegir documentos', onChange: () => { const files = sendable(docs.files); docs.value = ''; files.forEach(onFile); } });
   const btn = h('button', { class: 'icon-btn plus-btn', type: 'button', 'aria-label': 'Adjuntar', onClick: () => {
     // Una bandeja de botones redondos, como la de WhatsApp: se ve de un vistazo todo lo que se puede mandar.
     const tile = ([ic, label, run]) => h('button', { type: 'button', onClick: () => { close(); run(); } }, h('i', { 'aria-hidden': 'true' }, icon(ic, 26)), h('span', null, label));
-    const close = openSheet(root, 'Enviar', h('div', { class: 'att-tray' }, ...[['image', 'Galería', () => gallery.click()], ['camera', 'Cámara', () => camera.click()], ...extra].map(tile)));
-  } }, icon('plus', 26), gallery, camera);
+    const close = openSheet(root, 'Enviar', h('div', { class: 'att-tray' }, ...[['image', 'Galería', () => gallery.click()], ['camera', 'Cámara', () => camera.click()], ['file', 'Documento', () => docs.click()], ...extra].map(tile)));
+  } }, icon('plus', 26), gallery, camera, docs);
   return btn;
 }
 
-/** Pegar una imagen en el cuadro de texto o soltarla sobre la conversación también la envía. */
-export function wirePasteAndDrop(input, area, onSend, allowed = () => true) {
+/** Pegar una imagen en el cuadro de texto o soltarla sobre la conversación también la envía; lo que no es foto ni vídeo, como documento. */
+export function wirePasteAndDrop(input, area, onSend, allowed = () => true, onFile = () => {}) {
   const images = (list) => [...(list ?? [])].filter(isMedia);
   input.addEventListener('paste', (e) => { const f = images(e.clipboardData?.files); if (f.length && allowed()) { e.preventDefault(); openPhotoSend(f, onSend); } });
   area.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
-  area.addEventListener('drop', (e) => { const f = images(e.dataTransfer?.files); if (f.length && allowed()) { e.preventDefault(); openPhotoSend(f, onSend); } });
+  area.addEventListener('drop', (e) => {
+    const all = [...(e.dataTransfer?.files ?? [])];
+    if (!all.length || !allowed()) return;
+    e.preventDefault();
+    const media = all.filter(isMedia);
+    if (media.length) openPhotoSend(media, onSend);
+    sendable(all.filter((f) => !isMedia(f))).forEach(onFile);
+  });
 }
 
 /** Pantalla previa: se ve cada foto, se puede decorar o quitar, y se escribe un pie antes de enviar. */
@@ -141,7 +150,7 @@ export function photoEl(photo, { onOpen } = {}) {
   const img = h('img', { src: photo.src, alt: photo.caption || 'Foto', loading: 'lazy', decoding: 'async', draggable: 'false' });
   const btn = h('button', { class: 'mphoto', type: 'button', 'aria-label': `${photo.secs ? 'Ver el vídeo' : 'Abrir la foto'}${photo.caption ? `: ${photo.caption}` : ''}`, style: { 'aspect-ratio': String(ratio), width: `${Math.round(ratio >= 1 ? 280 : Math.max(210, 330 * ratio))}px` }, onClick: (e) => { e.stopPropagation(); onOpen?.(); } }, img, photo.secs && h('span', { class: 'mplay', 'aria-hidden': 'true' }, icon('play', 26)), photo.secs && h('span', { class: 'mdur' }, icon('video', 16), clock(photo.secs)));
   img.addEventListener('error', () => btn.replaceChildren(h('span', { class: 'mphoto-gone' }, icon('image', 24), 'Esta foto ya no está')));
-  return h('div', { class: 'mphoto-wrap' }, btn, photo.caption && h('div', { class: 'mcap' }, photo.caption));
+  return h('div', { class: 'mphoto-wrap' }, btn, h('span', { class: 'up-bar', 'aria-hidden': 'true' }), photo.caption && h('div', { class: 'mcap' }, photo.caption));
 }
 
 /** Visor a pantalla completa. `list`: [{ photo, who, at }]; se pasa de una a otra deslizando o con las flechas. */

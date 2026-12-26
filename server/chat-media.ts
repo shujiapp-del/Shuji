@@ -9,12 +9,22 @@ type Row = Record<string, any>;
  *  «:vidSEGUNDOS:código:…». El código es el mismo para la portada del vídeo y para el vídeo. */
 /** Al buscar `q` (ya sin acentos): de una foto o un vídeo solo cuenta su pie, nunca su código. */
 export function searchHit<T extends Record<string, unknown>>(m: T, q: string): T[] {
+  const file = FILE_RE.exec(m.body as string);
+  if (file) return foldText(file[3]).includes(q) ? [m] : [];
   const img = IMG_RE.exec(m.body as string);
   if (!img) return [m];
   return img[4] && foldText(img[4]).includes(q) ? [{ ...m, body: img[4] }] : [];
 }
 
 export const IMG_RE = /^:(?:img|vid\d{1,4}):([a-z0-9]{16}):(\d{1,5}):(\d{1,5}):(?: ([\s\S]+))?$/;
+/** Un documento: «:file:código:bytes: nombre». */
+export const FILE_RE = /^:file:([a-z0-9]{16}):(\d{1,9}): (.+)$/;
+export const FILE_MAX_BYTES = 20 * 1024 * 1024;
+const FILE_DAY_BYTES = 200 * 1024 * 1024; // por persona cada 24 h, para que nadie llene el disco
+/** Lo que se ejecuta al abrirlo no viaja por el chat, como en el correo. */
+const RUNS_RE = /\.(exe|msi|msix|bat|cmd|com|scr|pif|cpl|ps1|vbs|vbe|js|jse|wsf|wsh|hta|lnk|reg|jar|apk|xapk|ipa|app|dmg|pkg|deb|rpm|sh|command|html?|xhtml|svg)$/i;
+/** Texto donde se puede buscar un mensaje: lo escrito, el pie de una foto o el nombre de un documento. */
+export const searchable = (col = "body") => `(${col} NOT LIKE ':%' OR ${col} LIKE ':img:%: %' OR ${col} LIKE ':vid%: %' OR ${col} LIKE ':file:%')`;
 const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
 const MAX_BYTES = 2 * 1024 * 1024; // el cliente la reduce antes a unos 300-500 KB
 const CAPTION_MAX = 1000;
@@ -35,13 +45,25 @@ export function createChatMediaSchema(db: Database) {
     video_file TEXT, -- si es un vídeo, su archivo; «data» es entonces la portada
     video_mime TEXT
   );`);
+  db.exec(`CREATE TABLE IF NOT EXISTS chat_files (
+    token TEXT PRIMARY KEY,
+    sender INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    a INTEGER NOT NULL DEFAULT 0,
+    b INTEGER NOT NULL DEFAULT 0,
+    group_id INTEGER,
+    name TEXT NOT NULL,
+    size INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS chat_files_sender ON chat_files(sender, created_at);`);
   if (!(db.query("PRAGMA table_info(chat_images)").all() as Row[]).some((r) => r.name === "video_file")) db.exec("ALTER TABLE chat_images ADD COLUMN video_file TEXT; ALTER TABLE chat_images ADD COLUMN video_mime TEXT;");
   // Si la fila de un mensaje desaparece (cuenta, grupo o hilo borrados), se va con ella su foto o su audio.
   for (const table of ["messages", "group_messages"]) {
     db.exec(`DROP TRIGGER IF EXISTS ${table}_media_gone`);
-    db.exec(`CREATE TRIGGER ${table}_media_gone AFTER DELETE ON ${table} WHEN OLD.body LIKE ':img:%' OR OLD.body LIKE ':vid%:%' OR OLD.body LIKE ':voice:%' BEGIN
+    db.exec(`CREATE TRIGGER ${table}_media_gone AFTER DELETE ON ${table} WHEN OLD.body LIKE ':img:%' OR OLD.body LIKE ':vid%:%' OR OLD.body LIKE ':voice:%' OR OLD.body LIKE ':file:%' BEGIN
       DELETE FROM chat_images WHERE token = substr(OLD.body, instr(substr(OLD.body, 2), ':') + 2, 16);
       DELETE FROM voice_notes WHERE token = substr(OLD.body, instr(substr(OLD.body, 2), ':') + 2, 16);
+      DELETE FROM chat_files WHERE token = substr(OLD.body, instr(substr(OLD.body, 2), ':') + 2, 16);
     END`);
   }
 }
@@ -91,6 +113,38 @@ export function createChatMedia(c: ChatMediaContext) {
     return `:${tag}:${token}:${info.w}:${info.h}:${caption ? ` ${caption}` : ""}`;
   }
 
+  /** Guarda el documento que llega en la petición y devuelve el cuerpo del mensaje. */
+  async function storeFile(req: Request, me: Row, target: MediaTarget): Promise<string> {
+    if (!c.limiter(String(me.id))) throw new HttpError(429, "Has mandado muchos archivos seguidos, espera un poco");
+    let name = "";
+    try { name = decodeURIComponent(req.headers.get("x-file-name") ?? ""); } catch { /* cabecera mal codificada */ }
+    // Solo el nombre (sin carpetas), sin saltos de línea ni marcas invisibles que disfracen la extensión.
+    name = name.replace(/[\u0000-\u001f\u007f-\u009f]+/g, " ").replace(/[\u200b-\u200f\u202a-\u202e\u2060-\u2069\ufeff]/g, "").split(/[\\/]/).pop()!.trim();
+    if (name.length > 120) { const ext = /\.[^.]{1,10}$/.exec(name)?.[0] ?? ""; name = name.slice(0, 120 - ext.length) + ext; }
+    if (!name || /^\.+$/.test(name)) throw new HttpError(400, "El archivo no tiene nombre");
+    if (RUNS_RE.test(name.replace(/[. ]+$/, ""))) throw new HttpError(415, "Por seguridad, no se pueden mandar programas ni páginas web");
+    const tooBig = () => new HttpError(413, `El archivo pesa demasiado (máximo ${FILE_MAX_BYTES / 1024 / 1024} MB)`);
+    if (Number(req.headers.get("content-length") ?? 0) > FILE_MAX_BYTES) throw tooBig();
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (!bytes.length) throw new HttpError(400, "El archivo está vacío");
+    if (bytes.length > FILE_MAX_BYTES) throw tooBig();
+    const day = (db.query("SELECT COALESCE(SUM(size), 0) n FROM chat_files WHERE sender = ? AND created_at > ?").get(me.id, Date.now() - 86_400_000) as Row).n as number;
+    if (day + bytes.length > FILE_DAY_BYTES) throw new HttpError(429, "Has llegado al límite de archivos de hoy");
+    const token = c.newToken();
+    mkdirSync(c.dir(), { recursive: true });
+    writeFileSync(join(c.dir(), `doc-${token}`), bytes);
+    db.query("INSERT INTO chat_files (token, a, b, group_id, sender, name, size, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(token, ...spread(target), me.id, name, bytes.length, Date.now());
+    return `:file:${token}:${bytes.length}: ${name}`;
+  }
+  /** Siempre como descarga y sin decir de qué tipo es: un documento ajeno nunca se abre dentro de la app. */
+  function serveFile(token: string, me: Row): Response {
+    const r = /^[a-z0-9]{16}$/.test(token) ? (db.query("SELECT a, b, group_id, name FROM chat_files WHERE token = ?").get(token) as Row | null) : null;
+    const path = join(c.dir(), `doc-${token}`);
+    if (!r || !sees(r, me.id) || !existsSync(path)) throw new HttpError(404, "Ese archivo ya no está disponible");
+    const name = encodeURIComponent(r.name as string).replace(/['()*]/g, (x) => `%${x.charCodeAt(0).toString(16).toUpperCase()}`);
+    return new Response(Bun.file(path), { headers: { "Content-Type": "application/octet-stream", "Content-Disposition": `attachment; filename*=UTF-8''${name}`, "Content-Security-Policy": "sandbox; default-src 'none'", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+  }
+
   const removeFile = (file: string | null | undefined) => { if (file) try { unlinkSync(join(c.dir(), file)); } catch { /* ya no estaba */ } };
   function saveVideo(token: string, bytes: Uint8Array, kind: { mime: string; ext: string }, suffix = "") {
     mkdirSync(c.dir(), { recursive: true });
@@ -115,6 +169,8 @@ export function createChatMedia(c: ChatMediaContext) {
   function sweep() {
     if (!existsSync(c.dir())) return;
     for (const f of readdirSync(c.dir())) {
+      const doc = /^doc-([a-z0-9]{16})$/.exec(f);
+      if (doc && !db.query("SELECT 1 FROM chat_files WHERE token = ?").get(doc[1])) removeFile(f);
       const m = /^chat-([a-z0-9]{16})(?:-m)?\.\w+$/.exec(f);
       if (m && !db.query("SELECT 1 FROM chat_images WHERE video_file = ?").get(f)) removeFile(f);
     }
@@ -125,18 +181,27 @@ export function createChatMedia(c: ChatMediaContext) {
   function rehome(body: string, me: Row, target: MediaTarget): string {
     const img = IMG_RE.exec(body);
     const voice = VOICE_RE.exec(body);
-    if (!img && !voice) return body;
-    const table = img ? "chat_images" : "voice_notes";
-    const old = (img ?? voice)![1];
+    const doc = FILE_RE.exec(body);
+    if (!img && !voice && !doc) return body;
+    const table = img ? "chat_images" : voice ? "voice_notes" : "chat_files";
+    const old = (img ?? voice ?? doc)![1];
     if (!sees(db.query(`SELECT a, b, group_id FROM ${table} WHERE token = ?`).get(old) as Row | null, me.id)) throw new HttpError(404, "Ese archivo ya no está disponible");
     const token = c.newToken();
-    const cols = img ? "mime, data" : "mime, data, duration_ms";
+    const cols = img ? "mime, data" : voice ? "mime, data, duration_ms" : "name, size";
+    if (doc) {
+      if (!existsSync(join(c.dir(), `doc-${old}`))) throw new HttpError(404, "Ese archivo ya no está disponible");
+      copyFileSync(join(c.dir(), `doc-${old}`), join(c.dir(), `doc-${token}`));
+    }
     db.query(`INSERT INTO ${table} (token, a, b, group_id, sender, created_at, ${cols}) SELECT ?, ?, ?, ?, ?, ?, ${cols} FROM ${table} WHERE token = ?`).run(token, ...spread(target), me.id, Date.now(), old);
     const src = img && (db.query("SELECT video_file, video_mime FROM chat_images WHERE token = ?").get(old) as Row);
     if (src && src.video_file) {
       const file = (src.video_file as string).replace(old, token);
       copyFileSync(join(c.dir(), src.video_file), join(c.dir(), file));
       db.query("UPDATE chat_images SET video_file = ?, video_mime = ? WHERE token = ?").run(file, src.video_mime, token);
+    }
+    if (doc) { // el nombre y el tamaño, de lo guardado y no de lo que diga quien reenvía
+      const r = db.query("SELECT name, size FROM chat_files WHERE token = ?").get(token) as Row;
+      return `:file:${token}:${r.size}: ${r.name}`;
     }
     return body.replace(old, token);
   }
@@ -147,6 +212,8 @@ export function createChatMedia(c: ChatMediaContext) {
     const voice = VOICE_RE.exec(body);
     if (img) removeFile((db.query("DELETE FROM chat_images WHERE token = ? RETURNING video_file").get(img[1]) as Row | null)?.video_file);
     if (voice) db.query("DELETE FROM voice_notes WHERE token = ?").run(voice[1]);
+    const doc = FILE_RE.exec(body);
+    if (doc && db.query("DELETE FROM chat_files WHERE token = ?").run(doc[1]).changes) removeFile(`doc-${doc[1]}`);
   }
 
   function serve(token: string, me: Row): Response {
@@ -162,6 +229,6 @@ export function createChatMedia(c: ChatMediaContext) {
     return videoFileResponse(req, path, { "Content-Type": r!.video_mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" });
   }
 
-  return { store, rehome, drop, serve, serveVideo, sweep };
+  return { store, storeFile, serveFile, rehome, drop, serve, serveVideo, sweep };
 }
 export type ChatMedia = ReturnType<typeof createChatMedia>;

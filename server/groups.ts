@@ -1,7 +1,7 @@
 // Grupos estilo Discord: se crean, se entra con un código de invitación, con insignias y
 // avisos de entrada y salida.
 import type { ChatMedia } from "./chat-media";
-import { IMG_RE, searchHit } from "./chat-media";
+import { FILE_RE, IMG_RE, searchHit, searchable } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldSql, foldText } from "./fold";
 import { mutedNow, muteUntil } from "./mute";
@@ -830,7 +830,7 @@ export function registerGroups(c: GroupsContext) {
     if (!msg) return false;
     if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
     if (/^:stk:[a-z0-9]{2,20}:$/.test(msg) || /^:cs:[a-z0-9]{16}:$/.test(msg)) return false;
-    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg)) return false;
+    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg) || FILE_RE.test(msg)) return false;
     if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
@@ -1352,15 +1352,15 @@ export function registerGroups(c: GroupsContext) {
     const q = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80));
     if (q.length < 2) return json({ messages: [] });
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const rows = db.query(`SELECT m.* FROM group_messages m WHERE ${readable} AND (m.body NOT LIKE ':%' OR m.body LIKE ':img:%: %' OR m.body LIKE ':vid%: %') AND ${foldSql("m.body")} LIKE ?3 ESCAPE '\\' ORDER BY m.id DESC LIMIT 60`).all(g.id, me.id, like) as Row[];
+    const rows = db.query(`SELECT m.* FROM group_messages m WHERE ${readable} AND ${searchable("m.body")} AND ${foldSql("m.body")} LIKE ?3 ESCAPE '\\' ORDER BY m.id DESC LIMIT 60`).all(g.id, me.id, like) as Row[];
     return json({ messages: seen(rows, me).flatMap((m) => searchHit(m, q)).map((m) => found(m, me)) });
   });
-  /** Las fotos y los vídeos del grupo, lo más nuevo primero. */
-  route("GET", "/api/groups/:id/images", true, ({ url, params, me }) => {
+  /** Lo compartido en el grupo, lo más nuevo primero: fotos y vídeos, o documentos. */
+  for (const [path, like, re] of [["images", "(m.body LIKE ':img:%' OR m.body LIKE ':vid%:%')", IMG_RE], ["files", "m.body LIKE ':file:%'", FILE_RE]] as const) route("GET", `/api/groups/:id/${path}`, true, ({ url, params, me }) => {
     const g = mustBeMember(params[0], me);
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
-    const rows = db.query(`SELECT m.* FROM group_messages m WHERE ${readable} AND (m.body LIKE ':img:%' OR m.body LIKE ':vid%:%') AND m.id < ?3 ORDER BY m.id DESC LIMIT 61`).all(g.id, me.id, before) as Row[];
-    return json({ images: seen(rows.slice(0, 60), me).filter((m) => IMG_RE.test(m.body as string)).map((m) => found(m, me)), more: rows.length > 60 });
+    const rows = db.query(`SELECT m.* FROM group_messages m WHERE ${readable} AND ${like} AND m.id < ?3 ORDER BY m.id DESC LIMIT 61`).all(g.id, me.id, before) as Row[];
+    return json({ [path]: seen(rows.slice(0, 60), me).filter((m) => re.test(m.body as string)).map((m) => found(m, me)), more: rows.length > 60 });
   });
 
   route("GET", "/api/groups/:id/messages", true, ({ url, params, me }) => {
@@ -1501,6 +1501,8 @@ export function registerGroups(c: GroupsContext) {
     if (!ch0) throw new HttpError(404, "Ese canal no existe");
     if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
     assertCanPost(g, ch0, me.id);
+    const replyTo = replyIdOf(req.headers.get("x-reply-to"));
+    if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, cid)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
     const ctype = (req.headers.get("content-type") ?? "").toLowerCase();
     if (!ctype.startsWith("audio/")) throw new HttpError(415, "Debe ser un audio");
     if (Number(req.headers.get("content-length") ?? 0) > c.voice.maxBytes) throw new HttpError(413, `La nota de voz pesa demasiado (máximo ${Math.round(c.voice.maxBytes / 1024)} KB)`);
@@ -1512,16 +1514,11 @@ export function registerGroups(c: GroupsContext) {
     const token = c.voice.newToken();
     db.query("INSERT INTO voice_notes (token, a, b, sender, mime, data, duration_ms, created_at, group_id, channel_id) VALUES (?, 0, 0, ?, ?, ?, ?, ?, ?, ?)").run(token, me.id, ctype, bytes, Math.round(dur), Date.now(), g.id, cid);
     const msgBody = `:voice:${token}:${Math.round(dur)}:`;
-    c.checkSticker(msgBody, me); // nunca bloquea una nota de voz (no es un sticker), pero mantiene la misma comprobación que el texto
-    const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, cid, Date.now());
-    const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
-    markRead(row.channel_id as number, me.id, row.id as number);
-    broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
-    notifyGroupMessage(g, me, ch0.name as string, new Set());
+    const row = postChannelMessage(g, me, cid, msgBody, replyTo);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 
-  route("PUT", "/api/groups/:id/channels/:cid/image", true, async ({ req, params, me }) => {
+  for (const kind of ["image", "file"] as const) route("PUT", `/api/groups/:id/channels/:cid/${kind}`, true, async ({ req, params, me }) => {
     if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
     const g = mustBeMember(params[0], me);
     const ch = channelOf(g.id, Number(params[1]));
@@ -1530,7 +1527,7 @@ export function registerGroups(c: GroupsContext) {
     assertCanPost(g, ch, me.id);
     const replyTo = replyIdOf(req.headers.get("x-reply-to"));
     if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, ch.id)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
-    const row = postChannelMessage(g, me, ch.id as number, await c.media.store(req, me, { groupId: g.id }), replyTo);
+    const row = postChannelMessage(g, me, ch.id as number, await (kind === "image" ? c.media.store : c.media.storeFile)(req, me, { groupId: g.id }), replyTo);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 

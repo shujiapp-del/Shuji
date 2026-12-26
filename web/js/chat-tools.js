@@ -3,7 +3,9 @@
 import { api } from './core.js';
 import { openPhotoViewer, photoOf } from './chat-photo.js';
 import { findLinks, openLink } from './decor.js';
-import { avatar, dayLabel, emptyArt, foldText, h, hour, icon, previewBody, shortTime, toast } from './dom.js';
+import { sizeText } from './file-msg.js';
+import { avatar, dayLabel, emptyArt, foldText, h, hour, icon, shortTime, toast } from './dom.js';
+import { fileOf, previewEl } from './msg-kinds.js';
 import { optGroup } from './options.js';
 import { openSheet } from './sheet.js';
 
@@ -49,7 +51,7 @@ export function openFind(root, { path, who, go }) {
 export async function openMessages(root, { title, art, none, load, who, go, remove, removeLabel }) {
   const box = h('div', { class: 'ct-list' });
   const close = openSheet(root, title, box);
-  const paint = (list) => box.replaceChildren(...(list.length ? list.map((m) => msgRow(m, { who, text: [previewBody(m.body)], onClick: () => { close(); go(m); },
+  const paint = (list) => box.replaceChildren(...(list.length ? list.map((m) => msgRow(m, { who, text: previewEl(m.body), onClick: () => { close(); go(m); },
     end: remove && h('button', { class: 'icon-btn', type: 'button', 'aria-label': removeLabel, onClick: async () => { try { await remove(m); paint(list.filter((x) => x !== m)); } catch (err) { toast(err.message, true); } } }, icon('close', 20)) })) : [empty(art, none[0], none[1])]));
   try { paint(await load()); } catch (err) { close(); toast(err.message, true); }
 }
@@ -83,27 +85,30 @@ export async function openGallery(root, { path, who, go }) {
   };
   box.append(end);
   const watch = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && next(), { rootMargin: '400px' });
-  const links = h('div', { class: 'ct-list', hidden: true });
-  let asked = false;
-  const loadLinks = async () => {
-    if (asked) return;
-    asked = true;
-    try {
-      const find = path.replace(/images$/, 'search');
-      const lists = await Promise.all(['http', 'www.'].map((q) => api('GET', `${find}?q=${q}`)));
-      const seen = new Map(lists.flatMap((l) => l.messages).map((m) => [m.id, m]));
-      const rows = [...seen.values()].sort((a, b) => b.id - a.id).flatMap((m) => findLinks(m.body).map(({ url }) => h('div', { class: 'ct-row' },
-        h('button', { type: 'button', onClick: () => openLink(url) }, h('span', { class: 'ct-ic' }, icon('link', 22)), h('span', { class: 'ct-t' }, h('span', { class: 'ct-top' }, h('b', null, url.hostname.replace(/^www\./, '')), h('time', { datetime: new Date(m.at).toISOString() }, shortTime(m.at))), h('span', { class: 'ct-body' }, `${who(m).name}: ${url.href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}`))),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Ver el mensaje', onClick: () => { close(); go(m); } }, icon('chat', 20)))));
-      links.replaceChildren(...(rows.length ? rows : [empty('link', 'Todavía no hay enlaces', 'Las direcciones web que os mandéis aparecerán aquí.')]));
-    } catch (err) { asked = false; toast(err.message, true); }
+  const line = (m, ic, title, sub, attrs) => h('div', { class: 'ct-row' },
+    h(attrs.href ? 'a' : 'button', { class: 'ct-item', type: attrs.href ? null : 'button', ...attrs }, h('span', { class: 'ct-ic' }, icon(ic, 22)), h('span', { class: 'ct-t' }, h('span', { class: 'ct-top' }, h('b', null, title), h('time', { datetime: new Date(m.at).toISOString() }, shortTime(m.at))), h('span', { class: 'ct-body' }, `${who(m).name}: ${sub}`))),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Ver el mensaje', onClick: () => { close(); go(m); } }, icon('chat', 20)));
+  const loadLinks = async (pane) => {
+    const find = path.replace(/images$/, 'search');
+    const lists = await Promise.all(['http', 'www.'].map((q) => api('GET', `${find}?q=${q}`)));
+    const seen = new Map(lists.flatMap((l) => l.messages).map((m) => [m.id, m]));
+    const rows = [...seen.values()].sort((a, b) => b.id - a.id).flatMap((m) => findLinks(m.body).map(({ url }) => line(m, 'link', url.hostname.replace(/^www\./, ''), url.href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, ''), { onClick: () => openLink(url) })));
+    pane.replaceChildren(...(rows.length ? rows : [empty('link', 'Todavía no hay enlaces', 'Las direcciones web que os mandéis aparecerán aquí.')]));
   };
-  const tabs = h('div', { class: 'txt-tabs', role: 'tablist' }, ...[['Fotos y vídeos', box], ['Enlaces', links]].map(([label, pane], i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === 0), onClick: (e) => {
+  const loadFiles = async (pane) => {
+    const { files } = await api('GET', path.replace(/images$/, 'files'));
+    pane.replaceChildren(...(files.length ? files.map((m) => { const f = fileOf(m.body); return line(m, 'file', f.name, sizeText(f.size), { href: f.href, download: f.name }); }) : [empty('file', 'Todavía no hay documentos', 'Los archivos que os mandéis aparecerán aquí.')]));
+  };
+  // Cada pestaña se pide la primera vez que se abre.
+  const panes = [['Fotos', box], ['Documentos', h('div', { class: 'ct-list', hidden: true }), loadFiles], ['Enlaces', h('div', { class: 'ct-list', hidden: true }), loadLinks]];
+  const tabs = h('div', { class: 'txt-tabs', role: 'tablist' }, ...panes.map((p, i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === 0), onClick: async (e) => {
     for (const t of tabs.children) t.setAttribute('aria-selected', String(t === e.currentTarget));
-    box.hidden = pane !== box; links.hidden = pane !== links;
-    if (pane === links) loadLinks();
-  } }, label)));
-  const close = openSheet(root, 'Compartido aquí', h('div', { class: 'ct-shared' }, tabs, box, links), { onClose: () => watch.disconnect() });
+    for (const [, pane] of panes) pane.hidden = pane !== p[1];
+    if (!p[2] || p.asked) return;
+    p.asked = true;
+    try { await p[2](p[1]); } catch (err) { p.asked = false; toast(err.message, true); }
+  } }, p[0])));
+  const close = openSheet(root, 'Compartido aquí', h('div', { class: 'ct-shared' }, tabs, ...panes.map((p) => p[1])), { onClose: () => watch.disconnect() });
   await next();
   watch.observe(end);
 }
@@ -142,7 +147,7 @@ export async function openScheduled(root, { load, drop }) {
   const box = h('div', { class: 'ct-list' });
   const close = openSheet(root, 'Mensajes programados', box);
   const paint = (list) => box.replaceChildren(...(list.length ? list.map((s) => h('div', { class: 'ct-row' },
-    h('div', { class: 'ct-item' }, h('span', { class: 'ct-ic' }, icon('clock', 22)), h('span', { class: 'ct-t' }, h('b', null, futureText(s.sendAt)), h('span', { class: 'ct-body' }, previewBody(s.body)))),
+    h('div', { class: 'ct-item' }, h('span', { class: 'ct-ic' }, icon('clock', 22)), h('span', { class: 'ct-t' }, h('b', null, futureText(s.sendAt)), h('span', { class: 'ct-body' }, ...previewEl(s.body)))),
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar este mensaje', onClick: async () => { try { await drop(s.id); paint(list.filter((x) => x !== s)); toast('Mensaje cancelado'); } catch (err) { toast(err.message, true); } } }, icon('trash', 20)))) : [empty('clock', 'Nada programado', 'Escribe un mensaje y mantén pulsado el botón de enviar para elegir cuándo sale.')]));
   try { paint(await load()); } catch (err) { close(); toast(err.message, true); }
 }

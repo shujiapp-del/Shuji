@@ -1,26 +1,36 @@
 // Las piezas de un mensaje que comparten el chat individual, los grupos y los hilos (ver css/messages.css).
+import { photoOf } from './chat-photo.js';
 import { h, hour, icon } from './dom.js';
+import { previewEl } from './msg-kinds.js';
+
+/** El estado de lo que envié a una persona: ✓ enviado, ✓✓ entregado, ✓✓ azul leído. */
+export function statusMark(m, { status = true } = {}) {
+  const state = m.pending ? ['clock', 'Enviando', '']
+    : !status ? null
+      : m.seen ? ['checks', 'Leído', ' read'] : m.delivered ? ['checks', 'Entregado', ''] : ['check', 'Enviado', ''];
+  if (!state) return null;
+  const mark = icon(state[0], 18);
+  mark.setAttribute('class', `icon mtick${state[2]}`);
+  return h('span', { class: 'mstate', title: state[1], role: 'img', 'aria-label': state[1] }, mark);
+}
 
 /** Fijado, editado, hora y, en lo que envías tú a una persona, el estado: ✓ enviado, ✓✓ entregado, ✓✓ azul leído. */
 export function metaLine(m, { status = false } = {}) {
-  const state = !m.mine || m.deleted || m.failed ? null
-    : m.pending ? ['clock', 'Enviando', '']
-      : !status ? null
-        : m.seen ? ['checks', 'Leído', ' read'] : m.delivered ? ['checks', 'Entregado', ''] : ['check', 'Enviado', ''];
-  const mark = state && icon(state[0], 18);
-  if (mark) mark.setAttribute('class', `icon mtick${state[2]}`);
   return h('span', { class: 'mmeta' },
     m.pinned && h('span', { class: 'mpin', title: 'Mensaje fijado' }, icon('pin', 13)),
     m.edited && 'Editado',
     h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
-    mark && h('span', { title: state[1], role: 'img', 'aria-label': state[1], style: { display: 'inline-flex' } }, mark));
+    m.mine && !m.deleted && !m.failed && statusMark(m, { status }));
 }
 
-/** Cita del mensaje al que se responde. `who` es el nombre que se enseña; `text`, lo que decía. */
-export function quoteEl(quote, who, text, onJump) {
-  return h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); onJump(quote.id); } },
-    h('b', null, quote.gone ? 'Mensaje' : who),
-    h('span', null, quote.gone ? 'Este mensaje ya no está disponible' : quote.deleted ? 'Mensaje eliminado' : text));
+/** Lo citado: quién, qué decía y, si era una foto o un vídeo, su miniatura. */
+export const quoteBody = (who, body) => [h('b', null, who), h('span', null, ...previewEl(body)), photoOf(body) && h('img', { class: 'mq-pic', src: photoOf(body).src, alt: '' })];
+
+/** Cita del mensaje al que se responde. `who` es el nombre que se enseña; `body`, lo que decía. */
+export function quoteEl(quote, who, body, onJump) {
+  const lost = quote.gone ? 'Este mensaje ya no está disponible' : quote.deleted ? 'Mensaje eliminado' : null;
+  return h('button', { class: `mquote${!lost && photoOf(body) ? ' with-pic' : ''}`, type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); onJump(quote.id); } },
+    ...(lost ? [h('b', null, quote.gone ? 'Mensaje' : who), h('span', null, lost)] : quoteBody(who, body)));
 }
 
 /** Aviso de mensaje eliminado, dentro de su burbuja. */

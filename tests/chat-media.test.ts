@@ -293,3 +293,13 @@ test('mensajes temporales en un grupo: los pone quien modera, vencen para todos 
   expect(nuevo.id).toBeGreaterThan(foto.id);
   expect((await a.call('GET', '/api/groups')).body.groups[0].unread).toBe(1);
 });
+
+describe('el tope general de 1 MB no corta las subidas que admiten más', () => {
+  test('cada ruta con archivo grande llega a su propia comprobación', async () => {
+    const [a] = [await person('gr.a'), await person('gr.b')];
+    const big = new Uint8Array(1.3 * 1024 * 1024);
+    for (const path of ['/api/chats/gr.b/image', '/api/chats/gr.b/file', '/api/chats/gr.b/voice', '/api/groups/1/channels/1/image', '/api/groups/1/channels/1/file', '/api/groups/1/channels/1/voice', '/api/me/cover/video', '/api/groups/1/fx/join/video', '/api/posts', '/api/stories/video'])
+      expect([path, (await a.image(path, big)).body.error]).not.toEqual([path, 'Datos demasiado grandes']);
+    expect((await a.image('/api/me', big)).body.error).toBe('Datos demasiado grandes');
+  });
+});

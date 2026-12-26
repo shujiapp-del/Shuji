@@ -2,17 +2,19 @@
 import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceButton } from './voice-record.js';
-import { customStickerEl, customToken, stickerBody } from './mystickers.js';
+import { customStickerEl, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
-import { SHARE_RE, sharedPostEl } from './views-feed.js';
+import { sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
-import { USER_RE, pickPersonToSend, sharedUserEl } from './person-card.js';
-import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
+import { pickPersonToSend, sharedUserEl } from './person-card.js';
+import { sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
-import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
+import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, stickToBottom } from './msg-motion.js';
-import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { fileEl, fileHeaders, showProgress } from './file-msg.js';
+import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -120,11 +122,8 @@ export async function groupsView(root) {
       return;
     }
     for (const g of store.groups) {
-      // 23-dic: mismo hueco que ya se cerró en la lista de chats 1 a 1 — el último mensaje de un
-      // grupo nunca pasaba por previewBody(), así que un sticker/encuesta/reto/historia/nota de
-      // voz se veía aquí como su texto crudo («:poll:3:») en vez de un resumen legible.
       const draft = draftOf(`g:${g.id}`);
-      const last = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}`) : 'Aún no hay mensajes';
+      const last = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : [`${g.last.mine ? 'Tú' : g.last.who}: `, ...previewEl(g.last.body)]) : 'Aún no hay mensajes';
       list.append(
         h(
           'a',
@@ -432,7 +431,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       optGroup(
         item('Información del grupo', 'info', () => { location.hash = `#/grupo/${id}/info`; }),
         item('Buscar en el grupo', 'search', () => openFind(root, { path: `/api/groups/${id}/search`, who: whoOf, go: goTo })),
-        item('Fotos, vídeos y enlaces', 'image', () => openGallery(root, { path: `/api/groups/${id}/images`, who: whoOf, go: goTo }))),
+        item('Fotos, documentos y enlaces', 'image', () => openGallery(root, { path: `/api/groups/${id}/images`, who: whoOf, go: goTo }))),
       optGroup(
         item(group.muted ? 'Activar avisos' : 'Silenciar avisos', group.muted ? 'bell' : 'bell-off', () => toggleMute(root, group.muted, async (on, hours) => { ({ group } = await api('PATCH', `/api/groups/${id}/mute`, { muted: on, hours })); refreshGroups().catch(() => {}); })),
         item(pinCount() ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', openPins),
@@ -549,7 +548,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (!replyingTo) { replyBar.replaceChildren(); return; }
     replyBar.replaceChildren(
       icon('reply', 20),
-      h('div', { class: 'rb-t' }, h('b', null, replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${replyingTo.sender.name}`), h('span', null, previewBody(replyingTo.body))),
+      h('div', { class: 'rb-t' }, ...quoteBody(replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${replyingTo.sender.name}`, replyingTo.body)),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar respuesta', onClick: () => { replyingTo = null; paintReplyBar(); input.focus(); } }, icon('close', 18)),
     );
   }
@@ -642,8 +641,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
   const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
   const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
-  composer.append(attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption) => sendPhotos(shots, caption) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
-  wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !composer.hidden && composer.isConnected);
+  composer.append(attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption) => sendPhotos(shots, caption), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
+  wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !composer.hidden && composer.isConnected, (f) => sendFile(f));
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
   // ---------- barra lateral de canales, agrupados en categorías (como en Discord) ----------
@@ -1286,6 +1285,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const photo = m.photoPreview ?? photoOf(m.body);
     if (photo) return photoEl(photo, { onOpen: () => openPhotos(m) });
+    const file = m.filePreview ?? fileOf(m.body);
+    if (file) return fileEl(file);
     return voice ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voice.token}`, voice.ms, !!m.voicePreview && m.pending)
       : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true })
         : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
@@ -1293,26 +1294,27 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   /** Una fila: lo tuyo a la derecha; lo de los demás a la izquierda, con su foto al lado y su nombre dentro. */
   function rowEl(m, { cont = false, more: hasNext = false, thread = true } = {}) {
     const mine = m.mine ?? m.sender.username === store.me.username;
-    const flat = !m.deleted && (stickerOf(m.body, stickers) || customToken(m.body) || POLL_RE.test(m.body ?? '') || SHARE_RE.test(m.body ?? '') || STORY_SHARE_RE.test(m.body ?? '') || USER_RE.test(m.body ?? ''));
+    const flat = !m.deleted && isCard(m.body);
+    const file = !m.deleted && (m.filePreview || fileOf(m.body));
     const voice = !m.deleted && (m.voicePreview || voiceNoteOf(m.body));
     const photo = !m.deleted && (m.photoPreview || photoOf(m.body));
     const reacts = m.deleted ? [] : m.reactions ?? [];
     const myReact = reacts.find((x) => x.mine);
     const role = m.sender.roleTier === 'owner' ? 'Creador' : m.sender.roleTier === 'admin' ? 'Admin' : m.sender.roleName;
     const openWho = () => openMiniProfile(m.sender.username);
-    return h('div', { class: `gm${mine ? ' mine' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null },
+    return h('div', { class: `gm${mine ? ' mine' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id },
       !mine && (cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: openWho }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 36 }))),
       h('div', { class: 'gm-col' },
-        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : flat ? ' sticker' : !m.deleted && onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => m.retry(), onKeydown: (e) => e.key === 'Enter' && m.retry() } : {}) },
+        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : flat ? ' sticker' : !m.deleted && onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => m.retry(), onKeydown: (e) => e.key === 'Enter' && m.retry() } : {}) },
           !mine && !cont && h('button', { class: 'gm-name-btn', type: 'button', style: { '--rc': m.sender.roleColor || toneFor(m.sender.username) }, onClick: openWho }, h('b', null, m.sender.name), role && h('span', { class: 'gm-role' }, role)),
-          m.replyTo && quoteEl(m.replyTo, m.replyTo.senderName, previewBody(m.replyTo.body), jumpTo),
+          m.replyTo && quoteEl(m.replyTo, m.replyTo.senderName, m.replyTo.body, jumpTo),
           m.deleted ? deletedNote(deletedLabel(m.deletedBy)) : contentOf(m),
           metaLine({ ...m, mine }),
           reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.value, stickers) ?? x.value, label: stickerOf(x.value, stickers)?.label ?? x.value, count: x.count, mine: x.mine })), { onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) })),
         thread && m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 18), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))));
   }
 
-  const plainText = (m) => !photoOf(m.body) && !voiceNoteOf(m.body) && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '') && !USER_RE.test(m.body ?? '');
+  const plainText = (m) => isPlain(m.body);
   const eraseMany = (ms, stop = () => {}) => {
     const forAll = ms.every((m) => m.mine) || myPerms.has('messages');
     openErase(root, { count: ms.length, all: forAll,
@@ -1334,7 +1336,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       } });
   };
   const select = messageSelect({ root, list, find: (mid) => messages.find((m) => m.id === mid), actions: [
-    { ic: 'share', label: 'Reenviar', can: (ms) => ms.every((m) => plainText(m) || photoOf(m.body) || voiceNoteOf(m.body)), run: (ms, stop) => openSendTo(root, 'Reenviar a…', ms.map((m) => m.body), { onSent: stop }) },
+    { ic: 'share', label: 'Reenviar', can: (ms) => ms.every((m) => canForwardBody(m.body)), run: (ms, stop) => openSendTo(root, 'Reenviar a…', ms.map((m) => m.body), { onSent: stop }) },
     { ic: 'copy', label: 'Copiar', can: (ms) => ms.some(plainText), run: (ms, stop) => navigator.clipboard.writeText(ms.filter(plainText).map((m) => m.body).join('\n')).then(() => { toast('Copiado'); stop(); }, () => toast('No se pudo copiar', true)) },
     { ic: 'trash', label: 'Eliminar', danger: true, run: eraseMany },
   ] });
@@ -1385,10 +1387,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       const gmEl = rowEl(m, { cont, more: near(m, messages[idx + 1]) });
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
       const canPin = myPerms.has('messages');
-      // 23-dic: "Copiar" el texto — el chat 1 a 1 ya lo tenía, nunca había llegado a los grupos.
-      // Solo para texto de verdad, nunca el token crudo de un sticker/encuesta/nota de voz/etc.
-      const isPhoto = !!photoOf(m.body);
-      const isPlainText = !isPhoto && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '') && !USER_RE.test(m.body ?? '');
+      const isPlainText = plainText(m);
       if (typeof m.id === 'number' && !m.deleted) {
         const togglePin = async () => {
           // 25-dic: bug real encontrado auditando fijar/editar mensajes — el aviso de group
@@ -1422,7 +1421,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
             { ic: 'reply', label: 'Responder', run: () => startReply(m) },
             { ic: 'thread', label: m.thread ? 'Ver el hilo' : 'Abrir un hilo', run: () => (m.thread ? openThread(m) : createThread(m)) },
             isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
-            (isPlainText || isPhoto || voiceNoteOf(m.body) || USER_RE.test(m.body)) && { ic: 'share', label: 'Reenviar', run: openForward },
+            canForwardBody(m.body) && { ic: 'share', label: 'Reenviar', run: openForward },
             canPin && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
             (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers) },
             m.mine && { ic: 'eye', label: 'Visto por', run: () => openSeen(m) },
@@ -1653,18 +1652,25 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // pulsado el micrófono graba, deslizar hacia la izquierda arma la cancelación ----------
   function sendVoiceBlob(blob, ms) {
     const url = URL.createObjectURL(blob);
-    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', voicePreview: { url, ms }, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
+    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', voicePreview: { url, ms }, replyTo: takeReply(), pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
     messages.push(temp);
     paint('bottom');
     deliverVoice(temp, blob, ms);
   }
   function sendPhotos(shots, caption) {
     const channel = currentChannel;
-    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, kind: 'text', mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs }, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } }));
+    const replyTo = takeReply();
+    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, kind: 'text', mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs }, replyTo: i === 0 ? replyTo : null, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } }));
     messages.push(...temps);
     paint('bottom');
     // De una en una: así llegan en el orden en que se eligieron.
-    temps.reduce((before, t, i) => before.then(() => deliverFile(t, `/api/groups/${id}/channels/${channel}/image`, photoBody(shots[i]), { ...photoHeaders(t.photoPreview.caption), ...clipHeaders(shots[i]) }, shots[i].url)), Promise.resolve());
+    temps.reduce((before, t, i) => before.then(() => deliverFile(t, `/api/groups/${id}/channels/${channel}/image`, photoBody(shots[i]), { ...photoHeaders(t.photoPreview.caption, t.replyTo?.id), ...clipHeaders(shots[i]) }, shots[i].url)), Promise.resolve());
+  }
+  function sendFile(f) {
+    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', filePreview: { name: f.name, size: f.size }, replyTo: takeReply(), pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
+    messages.push(temp);
+    paint('bottom');
+    deliverFile(temp, `/api/groups/${id}/channels/${currentChannel}/file`, f, fileHeaders(f, temp.replyTo?.id));
   }
   /** Abre la foto tocada y deja pasar por las demás del canal. */
   function openPhotos(m) {
@@ -1672,11 +1678,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const list = all.includes(m) ? all : [m]; // desde un hilo, solo esa
     openPhotoViewer(list.map((x) => ({ photo: x.photoPreview ?? photoOf(x.body), who: x.sender.username === store.me.username ? 'Tú' : x.sender.name, at: x.at })), list.indexOf(m));
   }
-  const deliverVoice = (temp, blob, ms) => deliverFile(temp, `/api/groups/${id}/channels/${currentChannel}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms) }, temp.voicePreview.url);
+  const deliverVoice = (temp, blob, ms) => deliverFile(temp, `/api/groups/${id}/channels/${currentChannel}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) }, temp.voicePreview.url);
   async function deliverFile(temp, path, blob, headers, localUrl) {
     try {
-      const res = await upload('PUT', path, blob, headers);
-      URL.revokeObjectURL(localUrl);
+      const res = await upload('PUT', path, blob, headers, (k) => showProgress(list.querySelector(`[data-temp="${temp.id}"]`), k));
+      if (localUrl) URL.revokeObjectURL(localUrl);
       settleTemp(temp, res.message);
       group = res.group;
       paintHead();

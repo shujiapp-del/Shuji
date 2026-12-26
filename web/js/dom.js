@@ -83,6 +83,7 @@ const ICONS = {
   share: '<path d="M21 4 10 14"/><path d="m21 4-6.5 17-4.5-7-7-4.5Z"/>',
   volume: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="M15.5 9a4 4 0 0 1 0 6"/><path d="M18 6.5a7.5 7.5 0 0 1 0 11"/>',
   mute: '<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4Z"/><path d="m16 9.5 5 5M21 9.5l-5 5"/>',
+  file: '<path d=\"M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z\"/><path d=\"M14 3v5h5\"/>',
   image: '<rect x="3.5" y="4.5" width="17" height="15" rx="3"/><circle cx="9" cy="10" r="1.6"/><path d="m4 17 5-4.5 3.5 3 3-2.5L20 16"/>',
   play: '<path d="M8 5.5v13l11-6.5Z"/>',
   grid: '<rect x="4" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5"/>',
@@ -162,16 +163,11 @@ export const sortConversation = (list) => list.sort((a, b) => orderKey(a) - orde
 /** Texto de un mensaje borrado para todos, igual en la burbuja y en la lista. «by»: "me", "mod" o "sender". */
 export const deletedLabel = (by) => (by === 'me' ? 'Eliminaste este mensaje' : by === 'mod' ? 'Un moderador eliminó este mensaje' : 'Este mensaje fue eliminado');
 
-/** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker».
- *  23-dic: se añaden historia compartida y nota de voz — faltaban, igual que le pasó antes al
- *  reto de 3 en raya, mostraban su texto crudo («:story:4:», «:voice:abc123...:15:») en la lista
- *  de chats aunque dentro del propio chat ya se pintaran como tarjeta. */
 /** Aviso de mensajes temporales dentro de un chat («:timer:segundos:»): en segundos, o null si es otra cosa. */
 export const timerOf = (body) => { const m = /^:timer:(\d{1,8}):$/.exec(body ?? ''); return m ? Number(m[1]) : null; };
 /** Opciones para elegir cuánto duran, iguales en chats y grupos. */
 export const timerOptions = () => [0, 86400, 604800, 7776000].map((s) => ({ id: s, label: timerText(s) }));
 export const timerText = (s) => (s === 86400 ? '24 horas' : s === 604800 ? '7 días' : s === 7776000 ? '90 días' : 'No');
-export const previewBody = (body) => (timerOf(body) != null ? (timerOf(body) ? `Mensajes temporales: ${timerText(timerOf(body))}` : 'Mensajes temporales desactivados') : /^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:user:[a-z0-9._]{3,20}:$/.test(body ?? '') ? `👤 @${body.slice(6, -1)}` : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : /^:story:\d{1,9}:$/.test(body ?? '') ? '✨ Historia' : /^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(body ?? '') ? '🎤 Nota de voz' : /^:img:[a-z0-9]{16}:/.test(body ?? '') ? `📷 ${body.split(': ').slice(1).join(': ') || 'Foto'}` : /^:vid\d{1,4}:[a-z0-9]{16}:/.test(body ?? '') ? `🎥 ${body.split(': ').slice(1).join(': ') || 'Vídeo'}` : body);
 
 // Iniciales del avatar sin foto: la primera letra del nombre y la del apellido (o solo la del nombre
 // si es una palabra). Salen del nombre que la app ya muestra, así que no añaden ningún dato nuevo.

@@ -80,7 +80,9 @@ export function reportError(err, kind = 'error') {
   console.error(err);
 }
 
-export async function upload(method, path, blob, extraHeaders = {}) {
+/** Con `onProgress` avisa de cuánto se ha subido (0 a 1). */
+export async function upload(method, path, blob, extraHeaders = {}, onProgress = null) {
+  if (onProgress) return putWithProgress(path, blob, onProgress, method, extraHeaders);
   let res;
   try {
     res = await fetch(path, { method, headers: { 'Content-Type': blob.type || 'application/octet-stream', ...extraHeaders }, body: blob });
@@ -95,11 +97,12 @@ export async function upload(method, path, blob, extraHeaders = {}) {
 /** PUT de un archivo grande (vídeo) mostrando el progreso de subida: `body` es un Blob (se manda tal cual) o un
  *  FormData (varias partes, el navegador pone el tipo multipart). `fetch` no informa del progreso de subida, por
  *  eso aquí se usa XMLHttpRequest. Lo usan las publicaciones y las historias en vídeo. */
-export function putWithProgress(path, body, onProgress, method = 'PUT') {
+export function putWithProgress(path, body, onProgress, method = 'PUT', headers = {}) {
   return new Promise((ok, no) => {
     const x = new XMLHttpRequest();
     x.open(method, path);
     if (!(body instanceof FormData)) x.setRequestHeader('Content-Type', body.type || 'application/octet-stream');
+    for (const [k, v] of Object.entries(headers)) x.setRequestHeader(k, v);
     x.upload.onprogress = (e) => { if (e.lengthComputable) onProgress(e.loaded / e.total); };
     x.onerror = x.ontimeout = () => no(new NetError('Sin conexión. Revisa tu internet e inténtalo otra vez.'));
     x.onload = () => {

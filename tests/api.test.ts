@@ -6874,3 +6874,70 @@ describe("mandar el perfil de alguien en un chat", () => {
     expect((await send(":user:tarj.d:")).status).toBe(404);
   });
 });
+
+describe("documentos en los mensajes", () => {
+  const PDF = new TextEncoder().encode("%PDF-1.4 prueba");
+  const put = (c: ReturnType<typeof client>, path: string, name: string, data: Uint8Array = PDF, extra: Record<string, string> = {}) =>
+    fetch(base + path, { method: "PUT", headers: { "Content-Type": "application/octet-stream", "X-File-Name": encodeURIComponent(name), cookie: c.cookie(), ...extra }, body: data });
+  const get = (c: ReturnType<typeof client>, body: string) => fetch(`${base}/api/chat-file/${body.split(":")[2]}`, { headers: { cookie: c.cookie() } });
+
+  test("se manda, se descarga solo desde la conversación y se borra con el mensaje", async () => {
+    const [a, b, d] = [await register("docs.a"), await register("docs.b"), await register("docs.d")];
+    await b.call("POST", "/api/follow/docs.a", { on: true });
+    const res = await put(a, "/api/chats/docs.b/file", "Presupuesto final ñ.pdf");
+    expect(res.status).toBe(201);
+    const { message } = (await res.json()) as any;
+    expect(message.body).toMatch(/^:file:[a-z0-9]{16}:15: Presupuesto final ñ\.pdf$/);
+
+    const down = await get(b, message.body);
+    expect(down.status).toBe(200);
+    expect(new Uint8Array(await down.arrayBuffer())).toEqual(PDF);
+    // Nunca se abre dentro de la app: podría traer código.
+    expect(down.headers.get("content-disposition")).toBe("attachment; filename*=UTF-8''Presupuesto%20final%20%C3%B1.pdf");
+    expect(down.headers.get("content-type")).toBe("application/octet-stream");
+    expect((await get(d, message.body)).status).toBe(404);
+
+    expect((await b.call("GET", "/api/chats/docs.a/search?q=presupuesto")).body.messages.map((m: any) => m.id)).toEqual([message.id]);
+    expect((await b.call("GET", "/api/chats/docs.a/files")).body.files.map((m: any) => m.id)).toEqual([message.id]);
+    expect((await a.call("PATCH", `/api/chats/docs.b/messages/${message.id}`, { body: "otro" })).status).toBe(400);
+
+    // Reenviado a otra persona es una copia: borrar el primero no la rompe.
+    await d.call("POST", "/api/follow/docs.b", { on: true });
+    const copy = await b.call("POST", "/api/chats/docs.d/messages", { body: message.body });
+    expect(copy.status).toBe(201);
+    await a.call("DELETE", `/api/chats/docs.b/messages/${message.id}?scope=all`);
+    expect((await get(b, message.body)).status).toBe(404);
+    expect((await get(d, copy.body.message.body)).status).toBe(200);
+    expect((await get(a, copy.body.message.body)).status).toBe(404);
+  });
+
+  test("rechaza programas, vacíos y nombres con trampa", async () => {
+    const [a, b] = [await register("docs.e"), await register("docs.f")];
+    await b.call("POST", "/api/follow/docs.e", { on: true });
+    for (const bad of ["virus.exe", "factura.pdf.scr", "app.APK", "script.ps1"]) expect((await put(a, "/api/chats/docs.f/file", bad)).status).toBe(415);
+    expect((await put(a, "/api/chats/docs.f/file", "vacio.pdf", new Uint8Array())).status).toBe(400);
+    expect((await put(a, "/api/chats/docs.f/file", "")).status).toBe(400);
+    const { message } = (await (await put(a, "/api/chats/docs.f/file", "../../etc/pass\nwd.txt")).json()) as any;
+    expect(message.body.split(": ")[1]).toBe("pass wd.txt");
+    // La marca que invierte el texto disfraza la extensión: fuera.
+    const rtl = (await (await put(a, "/api/chats/docs.f/file", "foto\u202Egnp.txt")).json()) as any;
+    expect(rtl.message.body.split(": ")[1]).toBe("fotognp.txt");
+  });
+
+  test("en un grupo, con respuesta citada", async () => {
+    const [a, b, d] = [await register("docs.g"), await register("docs.h"), await register("docs.i")];
+    const g = (await a.call("POST", "/api/groups", { name: "Con papeles" })).body.group;
+    const code = (await a.call("GET", `/api/groups/${g.id}`)).body.group.code ?? g.code;
+    await b.call("POST", "/api/groups/join", { code });
+    const detail = (await a.call("GET", `/api/groups/${g.id}`)).body;
+    const cid = (detail.channels ?? detail.group.channels)[0].id;
+    const first = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "¿el acta?", channel: cid })).body.message;
+    const res = await put(b, `/api/groups/${g.id}/channels/${cid}/file`, "acta.docx", PDF, { "X-Reply-To": String(first.id) });
+    expect(res.status).toBe(201);
+    const { message } = (await res.json()) as any;
+    expect(message.replyTo.id).toBe(first.id);
+    expect((await get(a, message.body)).status).toBe(200);
+    expect((await get(d, message.body)).status).toBe(404);
+    expect((await a.call("GET", `/api/groups/${g.id}/files`)).body.files).toHaveLength(1);
+  });
+});

@@ -2554,7 +2554,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .swipe-armed .swipe-ic { opacity: 1; transform: scale(1); }
 
 .mhover { display: none; }
-@media (hover: hover) and (pointer: fine) {
+@media (hover: hover) and (pointer: fine) and (min-width: 768px) {
   .mhover { position: absolute; top: 50%; display: flex; gap: 0; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity .12s; white-space: nowrap; }
   .msg.mine .mhover { right: 100%; padding-right: 6px; flex-direction: row-reverse; }
   .msg.them .mhover { left: 100%; padding-left: 6px; }

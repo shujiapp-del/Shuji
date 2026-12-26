@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
-import { searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
+import { FILE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -1107,7 +1107,7 @@ export function createApp(opts: AppOptions) {
     if (!msg) return false;
     if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
-    if (VOICE_RE.test(msg) || IMG_RE.test(msg)) return false;
+    if (VOICE_RE.test(msg) || IMG_RE.test(msg) || FILE_RE.test(msg)) return false;
     if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
@@ -2707,31 +2707,32 @@ export function createApp(opts: AppOptions) {
     return json({ ...sendDirectMessage(me, other, msg, replyTo), requestPending: gate.pending }, 201);
   });
 
-  /** Una foto, con pie opcional. Pasa por las mismas puertas que un mensaje escrito. */
-  route("PUT", "/api/chats/:username/image", true, async ({ req, me, params }) => {
+  /** Una foto o un vídeo (con pie opcional) o un documento. Pasan por las mismas puertas que un mensaje escrito. */
+  for (const kind of ["image", "file"] as const) route("PUT", `/api/chats/:username/${kind}`, true, async ({ req, me, params }) => {
     if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
     const other = userByName(decodeURIComponent(params[0]));
     if (!other) throw new HttpError(404, "No encontramos a esa persona");
     if (other.id === me.id) throw new HttpError(400, "No puedes escribirte a ti mismo");
     if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
-    if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar la foto");
+    if (hasBlocked(other.id, me.id)) throw new HttpError(403, kind === "image" ? "No se pudo enviar la foto" : "No se pudo enviar el archivo");
     const [a, bb] = pair(me.id, other.id);
     const replyTo = replyIdOf(req.headers.get("x-reply-to"));
     if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
     const gate = messageGate(me, other);
-    const msg = await media.store(req, me, { a, b: bb });
+    const msg = await (kind === "image" ? media.store : media.storeFile)(req, me, { a, b: bb });
     return json({ ...sendDirectMessage(me, other, msg, replyTo), requestPending: gate.pending }, 201);
   });
+  route("GET", "/api/chat-file/:token", true, ({ params, me }) => media.serveFile(params[0], me));
   route("GET", "/api/chat-image/:token", true, ({ params, me }) => media.serve(params[0], me));
   route("GET", "/api/chat-video/:token", true, ({ params, req, me }) => media.serveVideo(params[0], me, req));
-  /** Las fotos de esta conversación, de la más nueva a la más antigua. */
-  route("GET", "/api/chats/:username/images", true, ({ url, me, params }) => {
+  /** Lo compartido en esta conversación, de lo más nuevo a lo más antiguo: fotos y vídeos, o documentos. */
+  for (const [path, like, re] of [["images", "(body LIKE ':img:%' OR body LIKE ':vid%:%')", IMG_RE], ["files", "body LIKE ':file:%'", FILE_RE]] as const) route("GET", `/api/chats/:username/${path}`, true, ({ url, me, params }) => {
     const other = userByName(decodeURIComponent(params[0]));
     if (!other) throw new HttpError(404, "No encontramos a esa persona");
     const [a, bb] = pair(me.id, other.id);
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
-    const rows = db.query("SELECT id, body, sender, created_at FROM messages WHERE a = ? AND b = ? AND id < ? AND deleted_at IS NULL AND (body LIKE ':img:%' OR body LIKE ':vid%:%') AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 61").all(a, bb, before, me.id) as Row[];
-    return json({ images: rows.slice(0, 60).filter((r) => IMG_RE.test(r.body as string)).map((r) => ({ id: r.id, body: r.body, mine: r.sender === me.id, at: r.created_at })), more: rows.length > 60 });
+    const rows = db.query(`SELECT id, body, sender, created_at FROM messages WHERE a = ? AND b = ? AND id < ? AND deleted_at IS NULL AND ${like} AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 61`).all(a, bb, before, me.id) as Row[];
+    return json({ [path]: rows.slice(0, 60).filter((r) => re.test(r.body as string)).map((r) => ({ id: r.id, body: r.body, mine: r.sender === me.id, at: r.created_at })), more: rows.length > 60 });
   });
   /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación
    *  (o, si es de un grupo, quien siga siendo miembro de ese grupo). */
@@ -2838,7 +2839,7 @@ export function createApp(opts: AppOptions) {
     const [a, b] = pair(me.id, other.id);
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const rows = db
-      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %' OR body LIKE ':vid%: %') AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
+      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND ${searchable()} AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
       .all(a, b, like, me.id) as Row[];
     return json({ messages: rows.flatMap((m) => searchHit(m, q)).map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });
@@ -2849,7 +2850,7 @@ export function createApp(opts: AppOptions) {
     const q = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80));
     if (q.length < 2) return json({ messages: [] });
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const dms = (db.query(`SELECT * FROM messages WHERE (a = ?1 OR b = ?1) AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %' OR body LIKE ':vid%: %') AND ${foldSql("body")} LIKE ?2 ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) ORDER BY id DESC LIMIT 60`).all(me.id, like) as Row[])
+    const dms = (db.query(`SELECT * FROM messages WHERE (a = ?1 OR b = ?1) AND deleted_at IS NULL AND ${searchable()} AND ${foldSql("body")} LIKE ?2 ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) ORDER BY id DESC LIMIT 60`).all(me.id, like) as Row[])
       .flatMap((m) => searchHit(m, q))
       .flatMap((m) => {
         const other = userById(m.a === me.id ? m.b : m.a);
@@ -2858,7 +2859,7 @@ export function createApp(opts: AppOptions) {
         return [{ kind: "dm", id: m.id, user: publicUser(other, me), mine: m.sender === me.id, body: m.body, at: m.created_at }];
       });
     const inGroups = (db.query(`SELECT m.*, g.name AS group_name FROM group_messages m JOIN group_members gm ON gm.group_id = m.group_id AND gm.user_id = ?1 JOIN groups g ON g.id = m.group_id
-      WHERE m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND (m.body NOT LIKE ':%' OR m.body LIKE ':img:%: %' OR m.body LIKE ':vid%: %') AND ${foldSql("m.body")} LIKE ?2 ESCAPE '\\' AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?1) ORDER BY m.id DESC LIMIT 60`).all(me.id, like) as Row[])
+      WHERE m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND ${searchable("m.body")} AND ${foldSql("m.body")} LIKE ?2 ESCAPE '\\' AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?1) ORDER BY m.id DESC LIMIT 60`).all(me.id, like) as Row[])
       .flatMap((m) => searchHit(m, q))
       .filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender))
       .map((m) => ({ kind: "group", id: m.id, group: { id: m.group_id, name: m.group_name }, who: userById(m.sender)?.name ?? "", mine: m.sender === me.id, body: m.body, at: m.created_at }));
@@ -3185,6 +3186,11 @@ export function createApp(opts: AppOptions) {
   const BIG_UPLOADS: [string, RegExp][] = [
     ["PUT", /^\/api\/posts$/],
     ["PUT", /^\/api\/stories\/video$/],
+    ["POST", /^\/api\/posts\/[^/]+\/images$/],
+    ["PUT", /^\/api\/chats\/[^/]+\/(image|file|voice)$/],
+    ["PUT", /^\/api\/groups\/[^/]+\/channels\/[^/]+\/(image|file|voice)$/],
+    ["PUT", /^\/api\/groups\/[^/]+\/fx\/[^/]+\/video$/],
+    ["PUT", /^\/api\/me\/cover\/video$/],
     ["POST", /^\/api\/chats\/[^/]+\/background\/upload$/],
     ["POST", /^\/api\/groups\/[^/]+\/background\/upload$/],
   ];
@@ -3204,10 +3210,8 @@ export function createApp(opts: AppOptions) {
         if (url.pathname.startsWith("/api/")) {
           const method = req.method;
           if (method !== "GET" && method !== "HEAD" && !sameOrigin(req)) throw new HttpError(403, "Origen no permitido");
-          // Solo las subidas de vídeo/imagen grande admiten cuerpos de más de 1 MB (cada ruta aplica luego su propio
-          // tope: publicaciones 30 MB, historias en vídeo 30 MB, fondos de chat 3 MB imagen / 20 MB vídeo); el resto,
-          // 1 MB como máximo y siempre con tamaño declarado. Antes solo estaba "/api/posts", así que los fondos de
-          // chat de más de 1 MB se rechazaban aquí aunque su propio límite fuera mayor.
+          // Solo las rutas de BIG_UPLOADS admiten más de 1 MB (cada una aplica luego su propio tope). Una ruta nueva
+          // que reciba archivos grandes tiene que estar en esa lista: si falta, se rechaza aquí sin que se note por qué.
           if (method !== "GET" && method !== "HEAD" && !BIG_UPLOADS.some(([m, re]) => m === method && re.test(url.pathname))) {
             const cl = req.headers.get("content-length");
             if (Number(cl ?? 0) > 1024 * 1024 || (cl === null && req.headers.has("transfer-encoding"))) throw new HttpError(413, "Datos demasiado grandes");
