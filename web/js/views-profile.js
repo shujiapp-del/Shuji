@@ -1119,53 +1119,42 @@ export async function hiddenStoriesView(root) {
 }
 
 // ---------- mi nota (como las notas de Instagram: dura 24 horas) ----------
+/** Tu nota: se escribe dentro de su propio globo, encima de tu foto, igual que la verán los demás. */
 export async function noteView(root) {
+  const leave = () => (history.length > 1 ? history.back() : (location.hash = '#/'));
+  const share = h('button', { class: 'txt-btn go', type: 'button', disabled: true }, 'Compartir');
+  root.append(h('header', { class: 'edit-top' }, h('button', { class: 'txt-btn', type: 'button', onClick: leave }, 'Cancelar'), h('h1', null, 'Mi nota'), share));
   let note = null;
   try {
     ({ mine: note } = await api('GET', '/api/notes'));
   } catch (err) {
-    root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Mi nota')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir tu nota'), h('p', null, err.message)));
-    return;
+    return void root.append(h('div', { class: 'empty' }, emptyArt('info'), h('h2', null, 'No se pudo abrir'), h('p', null, err.message)));
   }
   const d = await getDecor().catch(() => ({ note: { max: 60, gifMaxKb: 700, colors: [] } }));
-  const draft = { text: note?.text ?? '', color: note?.color ?? null };
-  let gif = note?.gif ?? null;
-  const preview = h('div', { class: 'note-prev' });
+  const draft = { text: note?.text ?? '', color: note?.color ?? null, gif: note?.gif ?? null };
   const error = h('p', { class: 'error', role: 'alert' });
+  const check = () => { share.disabled = !(draft.text.trim() || draft.gif); };
 
-  // La "música" (título escrito a mano, sin audio real) se quitó del todo (19-dic): no sonaba nada
-  // de verdad, solo mostraba un texto con un ecualizador decorativo — ni útil ni claro, justo lo que
-  // la persona pidió no tener. La nota ahora es texto, color de fondo y, si se quiere, un GIF — lo
-  // que de verdad le importa a quien la escribe, sin contadores ni límites técnicos a la vista.
-  const draftNote = () => ({ text: draft.text.trim(), mentions: [...draft.text.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1].toLowerCase()), music: null, color: draft.color, gif });
-  const paint = () => {
-    const n = draftNote();
-    preview.replaceChildren(n.text || n.gif ? noteBubble(n, { big: true }) : h('p', { class: 'hint' }, 'Así se verá tu nota'));
-    share.disabled = !(n.text || n.gif);
-  };
-  const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color de la nota' });
-  const paintColors = () => colors.replaceChildren(
-    h('button', { class: 'swatch note-swatch', type: 'button', title: 'Normal', 'aria-label': 'Normal', 'aria-pressed': String(!draft.color), style: { '--c': 'var(--surface-2)' }, onClick: () => { draft.color = null; paintColors(); paint(); } }),
-    ...(d.note.colors ?? []).map((c) => h('button', { class: 'swatch note-swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintColors(); paint(); } })),
-  );
+  const text = h('textarea', { rows: '1', maxlength: String(d.note.max), placeholder: '¿Qué te pasa por la cabeza?', 'aria-label': 'Texto de la nota', enterkeyhint: 'send' });
+  text.value = draft.text;
+  const grow = () => { text.style.height = 'auto'; text.style.height = `${text.scrollHeight}px`; };
+  text.addEventListener('input', () => {
+    if (text.value.includes('\n')) text.value = text.value.replace(/\s*\n\s*/g, ' ');
+    draft.text = text.value;
+    grow();
+    check();
+  });
+  text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); share.click(); } });
 
-  const text = h('input', { class: 'input', id: 'n-text', maxlength: String(d.note.max), placeholder: '¿Qué te pasa por la cabeza?', autocomplete: 'off', value: draft.text, onInput: (e) => { draft.text = e.target.value; paint(); } });
-
-  const file = h('input', { type: 'file', accept: 'image/gif', class: 'sr-only', id: 'n-gif', tabindex: '-1' });
-  const gifBtn = h('button', { class: 'btn line', type: 'button', onClick: () => file.click() });
-  const gifDel = h('button', { class: 'btn danger', type: 'button', onClick: async () => {
-    try {
-      await api('DELETE', '/api/me/note/gif');
-      gif = null;
-      paintGif();
-      paint();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  } }, 'Quitar GIF');
+  const gifBox = h('div', { class: 'nedit-gif' });
+  const bubble = h('div', { class: 'note big nedit' }, gifBox, text);
+  const file = h('input', { type: 'file', accept: 'image/gif', hidden: true });
+  const gifBtn = h('button', { class: 'btn small', type: 'button', onClick: () => file.click() });
   const paintGif = () => {
-    gifBtn.textContent = gif ? 'Cambiar GIF' : 'Subir un GIF';
-    gifDel.hidden = !gif;
+    gifBtn.textContent = draft.gif ? 'Cambiar GIF' : 'Añadir un GIF';
+    gifBox.replaceChildren(...(draft.gif ? [h('img', { class: 'gif', src: draft.gif, alt: 'GIF de la nota' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar el GIF', onClick: async () => {
+      try { await api('DELETE', '/api/me/note/gif'); draft.gif = null; paintGif(); check(); } catch (err) { toast(err.message, true); }
+    } }, icon('close', 18))] : []));
   };
   file.addEventListener('change', async () => {
     const f = file.files?.[0];
@@ -1176,56 +1165,47 @@ export async function noteView(root) {
     try {
       if (f.type !== 'image/gif') throw new Error('Usa un archivo GIF');
       if (f.size > d.note.gifMaxKb * 1024) throw new Error(`El GIF pesa demasiado (máximo ${d.note.gifMaxKb} KB)`);
-      const res = await upload('PUT', '/api/me/note/gif', f);
-      gif = res.note?.gif ?? null;
+      draft.gif = (await upload('PUT', '/api/me/note/gif', f)).note?.gif ?? null;
       paintGif();
-      paint();
-    } catch (err) {
-      error.textContent = err.message;
-    } finally {
-      gifBtn.disabled = false;
-    }
+      check();
+    } catch (err) { error.textContent = err.message; }
+    gifBtn.disabled = false;
   });
 
-  const share = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
+  const colors = h('div', { class: 'nedit-colors', role: 'group', 'aria-label': 'Color de la nota' });
+  const paintColors = () => {
+    bubble.classList.toggle('tinted', !!draft.color);
+    if (draft.color) bubble.style.setProperty('--note-bg', draft.color);
+    colors.replaceChildren(...[null, ...(d.note.colors ?? [])].map((c, i) => h('button', { class: 'swatch note-swatch', type: 'button', style: { '--c': c ?? 'var(--surface-2)' }, 'aria-label': c ? `Color ${i}` : 'Sin color', 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintColors(); } })));
+  };
+
+  share.addEventListener('click', async () => {
+    if (share.disabled) return;
     share.disabled = true;
     error.textContent = '';
     try {
       await api('PUT', '/api/me/note', { text: draft.text, music: null, color: draft.color });
-      toast('Nota compartida. Dura 24 horas.');
-      location.hash = '#/';
+      toast('Nota compartida');
+      leave();
     } catch (err) {
       error.textContent = err.message;
-      share.disabled = false;
+      check();
     }
-  } }, 'Compartir nota');
-  const del = h('button', { class: 'btn danger block', type: 'button', onClick: async () => {
+  });
+  const del = note && h('button', { class: 'txt-btn nedit-del', type: 'button', onClick: async () => {
     try {
       await api('DELETE', '/api/me/note');
       toast('Nota borrada');
-      location.hash = '#/perfil';
-    } catch (err) {
-      toast(err.message, true);
-    }
-  } }, 'Borrar mi nota');
+      leave();
+    } catch (err) { toast(err.message, true); }
+  } }, 'Borrar la nota');
 
   paintGif();
   paintColors();
-  paint();
-  root.append(
-    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Mi nota')),
-    h(
-      'div',
-      { class: 'pad', style: { 'padding-bottom': '32px' } },
-      h('div', { class: 'note-stage' }, avatar(store.me, { size: 84, framed: true }), preview),
-      h('label', { class: 'field', for: 'n-text' }, h('span', null, 'Texto'), text),
-      h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'Color'),
-      colors,
-      h('div', { class: 'section-label', style: { padding: '18px 0 8px' } }, 'GIF'),
-      h('div', { class: 'photo-row' }, gifBtn, gifDel, file),
-      error,
-      h('div', { style: { 'margin-top': '18px', display: 'grid', gap: '8px' } }, share, note && del),
-      h('p', { class: 'hint', style: { 'margin-top': '14px' } }, 'La nota la ve la gente con quien hablas y quien menciones, y desaparece sola a las 24 horas.'),
-    ),
-  );
+  check();
+  root.append(h('div', { class: 'nedit-page' },
+    h('div', { class: 'nedit-stage' }, bubble, avatar(store.me, { size: 120, framed: true })),
+    colors, gifBtn, file, error,
+    h('p', { class: 'hint' }, 'La ve la gente con quien hablas y a quien mencionas. Desaparece a las 24 horas.'), del));
+  requestAnimationFrame(() => { grow(); text.focus(); });
 }

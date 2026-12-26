@@ -128,7 +128,6 @@ svg.icon { flex: none; }
 .input { width: 100%; min-height: 48px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); padding: 0 16px; font-size: 16px; }
 .input::-webkit-calendar-picker-indicator { filter: invert(.8); cursor: pointer; }
 .input:focus { border-color: var(--act-text); outline: none; box-shadow: 0 0 0 3px color-mix(in srgb, var(--act-text) 25%, transparent); }
-.field-input-wrap { position: relative; }
 /* <select> sin su flecha nativa del navegador (distinta en cada sistema y la única pieza "de
    formulario antiguo" que quedaba en toda la app) — se tapa con una flecha propia (mismo icono
    lineal de siempre) dentro de un envoltorio con posición relativa (19-dic). */
@@ -137,7 +136,6 @@ svg.icon { flex: none; }
 .sel-wrap .icon { position: absolute; right: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
 .field.has-icon .input { padding-left: 44px; }
 .field.has-icon-right .input { padding-right: 44px; }
-.field-input-wrap .f-ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); display: flex; pointer-events: none; }
 
 textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height: 1.4; }
 .hint { font-size: 14px; color: var(--muted); margin-top: 6px; }
@@ -166,7 +164,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .swatch.duo { width: 52px; height: 52px; border-radius: 26px; background: linear-gradient(135deg, var(--c) 0 50%, var(--c2) 50% 100%); }
 /* Colores de la nota: cuadrados redondeados, no círculos — la persona pidió explícitamente no usar
  * círculos ni un selector de espectro completo, solo unos pocos tonos sólidos para tocar y listo. */
-.swatch.note-swatch { width: 36px; height: 36px; }
+.swatch.note-swatch { width: 32px; height: 32px; border-radius: 10px; }
 /* Grupos: los siete colores caben en una sola fila también en móvil (se encogen hasta 44 px como máximo). */
 .chips.swatch-row { flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
 .chips.swatch-row .swatch { flex: 1 1 0; min-width: 0; max-width: 44px; width: auto; height: auto; aspect-ratio: 1 / 1; }
@@ -181,7 +179,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .avatar .mono { color: #fff; font-family: var(--font-display); font-weight: 700; font-size: calc(var(--s) * .38); letter-spacing: -0.02em; line-height: 1; text-shadow: 0 1px 2px rgba(0, 0, 0, .18); user-select: none; }
 .avatar .face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
 .avatar.framed { margin: 4px; }
-.photo-row { display: flex; gap: 10px; flex-wrap: wrap; }
 .avatar.framed .face { inset: 0; border: calc(var(--s) * .035) solid var(--bg); }
 .avatar .ring { position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(var(--tint, var(--accent)), color-mix(in srgb, var(--tint, var(--accent)) 55%, var(--bg)), var(--tint, var(--accent))); }
 /* Marco "Tu imagen": la foto propia se pinta como anillo con una máscara circular (un agujero transparente
@@ -268,16 +265,10 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .empty p { color: var(--muted); font-size: 15px; line-height: 1.45; margin-bottom: 20px; text-wrap: balance; }
 
 /* ---------- perfil ---------- */
-.profile-head { padding: 0 16px; margin-top: -48px; position: relative; z-index: 1; }
 /* .profile-head .name: queda entera pisada por el rediseño de más abajo (mismo valor de
  * font-weight/letter-spacing, el resto cambia) — nada que fijar aquí (19-dic). */
-.profile-head .handle { font-size: 15px; color: var(--muted); }
 /* margin-top/line-height de aquí quedan pisados por el rediseño de más abajo; font-size es
  * el mismo en los dos sitios. white-space/overflow-wrap sí viven aquí (19-dic). */
-.profile-head .bio { white-space: pre-wrap; overflow-wrap: anywhere; }
-.profile-head .status { margin-top: 10px; display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); }
-.profile-head .status i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
-.profile-head .status.on i { background: var(--ok); }
 .actions { display: flex; gap: 8px; padding: 16px; }
 .actions .btn { flex: 1; }
 
@@ -317,9 +308,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .bar[data-tier="5"] i { background: linear-gradient(90deg, #4FD1FF, #B07CFF, #FF8FC8); }
 .pet { display: inline-block; line-height: 0; flex: none; }
 .pet svg { overflow: visible; }
-.pet-btn { border: none; background: transparent; padding: 0; min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; border-radius: 50%; }
-.pet-btn:active .pet { transform: scale(.92); }
-.pet-btn .pet { transition: transform .15s; animation: bob 3.2s ease-in-out infinite; }
 @keyframes bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
 .pet { position: relative; transform-origin: 50% 90%; }
 .pet .arm { opacity: 0; transform-box: fill-box; transform-origin: 20% 85%; }
@@ -521,10 +509,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 
 .mention { color: var(--act-text); background: color-mix(in srgb, var(--act-text) 16%, transparent); border-radius: 5px; padding: 0 3px; font-weight: 600; }
 
-.icon-btn.has-pins { color: var(--act-text); }
-.pin-count { position: absolute; top: 2px; right: 2px; min-width: 15px; height: 15px; padding: 0 3px; border-radius: 8px; background: var(--act); color: var(--on-act); font-size: 10px; font-weight: 700; line-height: 15px; text-align: center; }
-.pin-count:empty { display: none; }
-
 /* lista de mensajes fijados */
 .pin-list { display: flex; flex-direction: column; gap: 4px; }
 .pin-row { display: flex; gap: 10px; padding: 10px 4px; border-radius: 12px; align-items: flex-start; }
@@ -547,7 +531,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .thread-closed-tag svg { width: 11px; height: 11px; }
 .thread-sheet { display: flex; flex-direction: column; gap: 10px; height: min(78dvh, 720px); }
 .thread-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 2px; }
-.thread-root { display: flex; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 /* Antes solo llevaba el contador de respuestas (texto suelto); ahora también puede llevar
    la acción de cerrar/reabrir el hilo, así que pasa a fila flex con dos zonas bien separadas:
    a la izquierda el estado informativo, a la derecha la acción como píldora con su propio
@@ -557,31 +540,22 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .thread-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .thread-close-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
 .thread-close-btn:hover { background: color-mix(in srgb, var(--act-text) 18%, var(--surface-2)); border-color: var(--act-text); }
-.thread-msg { display: flex; gap: 9px; }
 .thread-composer { border-top: 1px solid var(--line); padding-top: 10px; }
 
 /* información del grupo */
-.ginfo-head { margin-top: -52px; }
 .ginfo-icon { display: inline-block; border-radius: 50%; border: 5px solid var(--bg); }
-.ginfo-head .desc { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.45; overflow-wrap: anywhere; }
-.ginfo { padding-bottom: 32px; }
 .gcard { margin-top: 18px; padding: 16px; border-radius: 22px; background: var(--surface); border: 1px solid var(--line); }
-.gcard-ic { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 11px; flex: none; color: var(--act-text); background: color-mix(in srgb, var(--act-text) 15%, transparent); }
 .gcard .bar { height: 6px; border-radius: 3px; }
 .gcard .hint { margin-top: 10px; line-height: 1.45; }
 .muted { color: var(--muted); font-size: 13px; }
 .section-label.tight { padding: 0; }
-.code-box { display: flex; justify-content: center; padding: 14px; border-radius: 16px; background: var(--bg); border: 1px dashed color-mix(in srgb, var(--g, var(--accent)) 50%, var(--line)); }
 .code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 26px; font-weight: 700; letter-spacing: .14em; color: var(--text); user-select: all; }
-.invite-actions { display: flex; gap: 8px; margin-top: 12px; }
-.invite-actions .btn { flex: 1; padding: 0 10px; font-size: 14px; }
 .members { margin: 8px -16px 0; }
 .row.member { min-height: 64px; }
 .row.member .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; align-items: center; }
 /* envuelve avatar+nombre del miembro: clicable para ver su ficha, sin heredar look de botón */
 .member-id { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; border: none; background: transparent; padding: 0; margin: 0; text-align: left; color: inherit; font: inherit; }
 .gbadge { height: 22px; padding: 0 9px; border-radius: 11px; display: inline-flex; align-items: center; font-size: 11px; font-weight: 600; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); }
-.gactions { margin-top: 26px; display: flex; flex-direction: column; gap: 10px; }
 
 /* ---------- animaciones de celebración (fx.js) ---------- */
 .fx-layer { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; overflow: hidden; background: rgba(6, 6, 10, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fxIn .35s ease backwards; cursor: pointer; }
@@ -695,7 +669,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* Etiqueta discreta de "Cuenta de negocio": solo texto, nunca un check — para que no se confunda con
    los sellos de verificación de arriba (son dos cosas distintas: quién lo verificó vs. qué tipo de cuenta es). */
 .biz-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); vertical-align: middle; }
-.gaward { display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 9px 0 4px; border-radius: 11px; font-size: 11px; font-weight: 700; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); white-space: nowrap; }
+.gaward { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 4px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); white-space: nowrap; }
 .gaward i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: color-mix(in srgb, var(--c) 28%, transparent); }
 .gaward.only { padding: 0 4px; }
 .gaward.new { animation: awardIn .8s cubic-bezier(.2, 1.4, .35, 1) backwards; }
@@ -709,7 +683,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 @keyframes gGlow { 50% { box-shadow: 0 0 36px color-mix(in srgb, var(--g) 80%, transparent); } }
 
 /* La mejora de la comunidad es una tarjeta más, con el mismo fondo y borde que el resto de la ficha. */
-.gboost { margin-top: 0; }
 .gboost-steps { display: flex; align-items: center; margin: 16px 6px 0; padding-bottom: 24px; } /* reserva el hueco de las etiquetas «N mejoras» */
 .gstep { position: relative; flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--surface-2); color: var(--muted); border: 2px solid var(--line); }
 .gstep.on { background: var(--g, var(--accent)); color: var(--bg); border-color: transparent; box-shadow: 0 4px 16px color-mix(in srgb, var(--g, var(--accent)) 50%, transparent); }
@@ -721,11 +694,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .gperk i { width: 22px; height: 22px; border-radius: 50%; flex: none; display: grid; place-items: center; background: var(--surface-2); font-style: normal; font-size: 11px; }
 .gperk.on { color: var(--text); }
 .gperk.on i { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
-.gboost .btn { margin-top: 16px; }
-
-.gbadges-admin { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
-.gbadges-admin .gaward { height: 30px; padding: 0 10px 0 5px; font-size: 13px; }
-.gbadges-admin .gaward i { width: 20px; height: 20px; font-size: 12px; }
 /* Tablón del grupo (catálogo, lanzamientos, eventos, partidos): publicaciones de verdad, no decoración. */
 .gboard .board-list { display: flex; flex-direction: column; gap: 12px; }
 .board-item { display: flex; gap: 12px; padding: 12px; border-radius: 16px; background: var(--surface-2); }
@@ -739,17 +707,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 
 .gaward button { margin-left: 2px; border: none; background: transparent; color: inherit; opacity: .6; font-size: 15px; line-height: 1; padding: 0 2px; }
 .gaward button:hover { opacity: 1; }
-.badge-form .chips.emojis .chip { width: 46px; padding: 0; display: grid; place-items: center; font-size: 20px; min-height: 46px; }
-.badge-prev { display: flex; justify-content: center; padding: 16px 0 4px; }
-.badge-prev .gaward { height: 34px; font-size: 14px; padding: 0 14px 0 6px; }
-.badge-prev .gaward i { width: 24px; height: 24px; font-size: 14px; }
 .mini-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; }
 .mini-btn:hover { color: var(--text); }
-.lock-note { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--muted); }
-.manage-head { display: flex; align-items: center; gap: 12px; padding: 12px 0 8px; }
-.manage-head b { font-size: 17px; }
-.award-list { display: flex; flex-direction: column; margin-top: 6px; }
-.award-list .row { min-height: 54px; padding: 6px 4px; border-radius: 16px; }
 
 /* comunidades destacadas */
 .dcards { display: grid; gap: 14px; padding: 4px 16px 24px; }
@@ -848,10 +807,10 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 /* Color de fondo elegido a mano para la nota (opcional, gratis): unos pocos tonos sólidos, no un
  * selector de espectro — texto e icono en blanco porque toda la paleta de "color de comunidad" ya
  * aprobada es de tono medio/oscuro, donde el blanco siempre se lee bien. */
-.note.tinted { background: var(--note-bg); border-color: transparent; color: #fff; }
+.note.tinted { background: var(--note-bg); border-color: transparent; color: #0B0B0B; }
 .note.tinted::before, .note.tinted::after { background: var(--note-bg); border-color: transparent; }
-.note.tinted .music { color: rgba(255, 255, 255, .78); }
-.note.tinted button.music { color: #fff; }
+.note.tinted .music { color: rgba(0, 0, 0, .7); }
+.note.tinted button.music { color: #0B0B0B; }
 @keyframes noteIn { from { opacity: 0; transform: translateY(10px) scale(.7); } }
 .eq { display: inline-flex; align-items: flex-end; gap: 2px; height: 12px; flex: none; }
 .eq i { width: 3px; height: 100%; border-radius: 2px; background: var(--accent-text); transform-origin: 50% 100%; animation: eq 1s ease-in-out infinite; }
@@ -940,14 +899,8 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .req-actions .btn.primary { background: var(--text); color: var(--bg); }
 .gsugg-card .icon-btn { width: 34px; height: 34px; flex: none; color: var(--muted); }
 
-/* nota: editor y burbuja flotante en el perfil */
-.note-stage { display: flex; flex-direction: column; align-items: center; gap: 22px; padding: 28px 0 8px; position: relative; }
-.note-stage .note-prev { order: -1; min-height: 56px; display: flex; align-items: flex-end; justify-content: center; margin-bottom: 8px; }
+/* burbuja flotante en el perfil */
 .stack { display: grid; gap: 10px; }
-.profile-head .note-float { position: absolute; left: 112px; top: -4px; z-index: 2; }
-.profile-head .note-float .note { box-shadow: 0 8px 24px rgba(0,0,0,.35); text-align: left; max-width: min(240px, calc(100vw - 150px)); }
-.profile-head .note-float .note::before { left: 0; margin-left: -8px; bottom: 6px; }
-.profile-head .note-float .note::after { left: 0; margin-left: -16px; bottom: -2px; }
 
 @keyframes rowIn { from { opacity: 0; transform: translateY(12px); } }
 .list.enter > .row, .list.enter > a.row { animation: rowIn .5s cubic-bezier(.2, .9, .3, 1) backwards; }
@@ -985,8 +938,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 
 /* ================= estilo 2: stickers, efectos, marcos, nombres y escenas de grupo ================= */
 /* --- niveles de suscripción --- */
-.tier-tag { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 99px; font-size: 11px; font-weight: 700; font-style: normal; letter-spacing: .02em; background: rgba(245, 196, 81, .16); color: #F5C451; }
-.tier-tag.t2 { background: linear-gradient(120deg, #F5C451, #FF8FC8 55%, #B07CFF); color: #1a1320; }
 .chip.fxchip em { font-style: normal; font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: rgba(245, 196, 81, .16); color: #F5C451; }
 .chip.fxchip em.t2 { background: linear-gradient(120deg, #F5C451, #FF8FC8 55%, #B07CFF); color: #1a1320; }
 .chip.fxchip.locked { opacity: .6; }
@@ -1099,35 +1050,10 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fx-auroraband.b2 { top: 8%; height: 40%; opacity: .6; animation-duration: 7s; animation-direction: alternate-reverse; }
 
 /* --- opciones de animaciones en la configuración del grupo --- */
-.fxset { display: grid; gap: 14px; }
-.fxset .section-label { padding: 0; }
-.fxset .welcome-in { min-height: 46px; }
-.opt-grid { display: flex; flex-wrap: wrap; gap: 8px; }
-.opt-grid .chip { min-height: 40px; padding: 0 14px; font-size: 13px; }
 /* Vídeo propio para unirse/salir (12-dic, reordenado y modernizado después a petición de la
    persona: "mejora ese sistema, ordenalo, ponlo moderno y llamativo"): catálogo y vídeo propio
    son ahora dos pestañas de un mismo selector (como "Para ti"/"Siguiendo" en el feed), no un
    catálogo que simplemente se apaga — dos caminos claros, no un apagado confuso. */
-.fx-mode { display: inline-flex; padding: 3px; border-radius: 14px; background: var(--surface-2); margin: 4px 0 12px; gap: 2px; }
-.fx-mode button { flex: 1; min-height: 36px; padding: 0 12px; border-radius: 11px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 6px; transition: background .18s ease, color .18s ease; }
-.fx-mode button[aria-pressed="true"] { background: var(--surface); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,.18); }
-.fx-mode button .icon { width: 15px; height: 15px; }
-.fx-cat { margin-top: 2px; }
-.fx-cat-disabled { display: none; }
-.fxvideo { margin-top: 2px; }
-.fxvideo-active { position: relative; border-radius: 20px; overflow: hidden; display: flex; align-items: stretch; min-height: 118px; background: #0c0c12; border: 1px solid var(--line); }
-.fxvideo-prev { width: 84px; height: auto; object-fit: cover; flex: none; }
-.fxvideo-info { display: grid; align-content: center; gap: 10px; flex: 1; min-width: 0; padding: 14px 16px; background: linear-gradient(120deg, color-mix(in srgb, var(--g, var(--accent)) 16%, var(--surface)), var(--surface)); }
-.fxvideo-info .fxv-tag { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; color: var(--g, var(--accent)); }
-.fxvideo-info .fxv-tag::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--g, var(--accent)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--g, var(--accent)) 25%, transparent); }
-.fxvideo-info .hint { margin: 0; }
-.fxvideo-info .btn { align-self: start; }
-.fxvideo-drop { display: grid; justify-items: center; gap: 10px; text-align: center; padding: 28px 16px; border-radius: 20px; background: var(--surface-2); border: 1.5px dashed color-mix(in srgb, var(--g, var(--accent)) 45%, var(--line)); cursor: pointer; transition: background .15s ease, border-color .15s ease; }
-.fxvideo-drop:hover, .fxvideo-drop:focus-visible { background: color-mix(in srgb, var(--g, var(--accent)) 8%, var(--surface-2)); border-color: var(--g, var(--accent)); }
-.fxvideo-drop .fxv-ic { width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--g, var(--accent)) 18%, var(--surface)); color: var(--g, var(--accent)); }
-.fxvideo-drop .fxv-ic .icon { width: 22px; height: 22px; }
-.fxvideo-drop strong { font-size: 14px; }
-.fxvideo-drop .hint { margin: 0; max-width: 260px; }
 .plans { display: grid; gap: 12px; }
 @media (prefers-reduced-motion: reduce) {
   .stk span, .avatar .ring, .avatar::after, .ns-shimmer, .ns-neon, .fx-auroraband { animation: none !important; }
@@ -1448,8 +1374,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sreply { flex: 1; min-width: 0; height: 46px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .35); color: #fff; padding: 0 18px; backdrop-filter: blur(8px); }
 .sreply::placeholder { color: rgba(255, 255, 255, .7); }
 .sfoot .react.send { flex: none; }
-
-.closechip[aria-pressed="true"] { background: #1F9D5A; border-color: #1F9D5A; color: #fff; }
 .closebadge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #1F9D5A; color: #fff; font-size: 11px; font-weight: 700; }
 .row.cf { width: 100%; background: transparent; border: none; text-align: left; }
 .tick { flex: none; width: 24px; height: 24px; border-radius: 50%; border: 2px solid var(--line); display: grid; place-items: center; color: #fff; }
@@ -1606,10 +1530,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 /* deshacer/rehacer (Ctrl+Z / Ctrl+Shift+Z o Ctrl+Y): dos botones pequeños a la derecha de la
    cabecera, apagados del todo cuando no hay nada que deshacer o rehacer — se reusa el mismo
    icono de flecha para los dos, espejado con CSS en vez de dibujar un segundo icono igual. */
-.etop-actions { display: flex; gap: 2px; flex: none; }
-.etop-actions .icon-btn { width: 38px; height: 38px; }
-.etop-actions .icon-btn.flip svg { transform: scaleX(-1); }
-.etop-actions .icon-btn:disabled { opacity: .3; pointer-events: none; }
 /* en pantallas anchas, el resto de .sview (historias, chat, creador) se queda dentro del "marco
    de teléfono" de 440px de siempre — pero el editor de fotos sí se beneficia de verdad del
    espacio: aquí se trabaja con precisión (arrastrar, encuadrar, leer texto pequeño), así que en
@@ -1678,7 +1598,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .esel { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.09); border-radius: 20px; padding: 12px 14px; }
 .esize { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 150px; color: #fff; font-size: 13px; font-weight: 600; }
 .esize input { flex: 1; accent-color: var(--accent); }
-.eaud { flex-wrap: wrap; }
 .etext { width: 100%; resize: none; border-radius: 18px; border: 1px solid rgba(255,255,255,.18); background: rgba(255,255,255,.07); color: #fff; padding: 12px 16px; font: inherit; font-size: 16px; }
 .etext:focus-visible { outline: none; border-color: color-mix(in srgb, var(--accent) 65%, #fff); }
 .estyles, .ecolors { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -1697,8 +1616,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sched-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .sched-t p { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sched-t span { font-size: 12.5px; color: var(--muted); }
-.scover-btn { width: 84px; height: 84px; flex: none; border: 0; padding: 0; border-radius: 22px; overflow: hidden; background: linear-gradient(135deg, #7B5CFF, #FF6FA5); color: #fff; font-size: 34px; }
-.scover, .scover img { width: 100%; height: 100%; display: grid; place-items: center; object-fit: cover; }
 .rec-box { display: flex; align-items: center; gap: 16px; padding: 8px 0 12px; }
 .rec-btn { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--line); background: none; display: grid; place-items: center; padding: 0; }
 .rec-btn i { width: 28px; height: 28px; border-radius: 50%; background: #E5484D; transition: border-radius .15s; }
@@ -1932,9 +1849,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ftext { margin: 0; padding: 2px 16px 6px; font-size: 16.5px; line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
 .sc-thumb.txt { display: flex; align-items: center; justify-content: center; color: var(--muted); }
 
-.pt-counts { display: inline-flex; gap: 8px; color: var(--muted); font-size: 12px; }
-.pt-count { display: inline-flex; align-items: center; gap: 3px; }
-
 /* ---------- publicación compartida en un chat ---------- */
 .sharecard { display: flex; align-items: center; gap: 12px; width: 240px; max-width: 100%; padding: 8px; border-radius: 18px; background: var(--surface-2); color: var(--text); }
 .sharecard.gone { opacity: .6; }
@@ -1997,8 +1911,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .grole.big { min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 17px; }
 button.grole.big { cursor: pointer; }
 button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
-.role-prev { display: flex; align-items: center; gap: 14px; margin: 4px 0 16px; flex-wrap: wrap; }
-.role-demo { font-weight: 700; font-size: 15px; }
 
 /* ---------- conexiones del perfil ---------- */
 /* Molde hexagonal compartido: insignia con aro y brillo, mismo lenguaje visual en Conexiones,
@@ -2127,7 +2039,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .btn.gold:hover { background: linear-gradient(135deg, #FFD76A, #E6A333); }
 
 /* ---------- permisos de rol ---------- */
-.perm-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
 
 /* ---------- canales de texto con categorías, en una barra lateral (estilo Discord) ---------- */
 .gm-shell { display: flex; flex: 1; min-height: 0; position: relative; }
@@ -2162,7 +2073,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
   .gm-backdrop.show { opacity: 1; pointer-events: auto; }
 }
 @media (min-width: 720px) { .chanside { width: 204px; flex: none; } }
-.chan-list { display: flex; flex-direction: column; gap: 4px; }
 
 /* ---------- canales de voz (mesh WebRTC, sin servidor de media) ---------- */
 .chanrow-wrap { display: flex; flex-direction: column; }
@@ -2246,13 +2156,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .forum-card-foot .dot { opacity: .6; }
 
 /* ---------- información: avisos de la cuenta oficial ---------- */
-.notice-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 0 16px 12px; display: flex; flex-direction: column; gap: 6px; }
-.notice-card.pinned { border-color: color-mix(in srgb, #4F8DFF 45%, var(--line)); }
-.notice-top { display: flex; align-items: center; gap: 4px; }
-.notice-top b { font-size: 13px; }
-.notice-top small { margin-left: auto; color: var(--muted); font-size: 12px; }
-.notice-card h3 { font-size: 16px; margin: 0; }
-.notice-card p { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0; }
 .btn.line.small { align-self: flex-start; min-height: 34px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
 /* 21-dic: foto guardada como prueba al denunciar una publicación — tamaño fijo y recortada, como
  * cualquier miniatura de la app, nunca a tamaño real (podría ser enorme). */
@@ -2298,14 +2201,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* ---- perfil: cabecera ---- */
 /* Antes: seis filas sueltas apiladas. Ahora: nombre grande; usuario y nivel en la misma línea
    (la "línea de identidad"); bio; estado. Se hace con flex que envuelve, sin tocar el HTML. */
-.profile-head { display: flex; flex-wrap: wrap; align-items: center; column-gap: 10px; }
-.profile-head > * { flex: 0 0 100%; min-width: 0; }
-.profile-head > .avatar, .profile-head > .note-float, .profile-head > .ginfo-icon { flex: none; }
-.profile-head > .handle { flex: 0 1 auto; }
-.profile-head .name { font-family: var(--font-display); font-size: 27px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.16; margin-top: 14px; }
-.profile-head .handle { font-size: 14.5px; margin-top: 6px; }
-.profile-head .bio { margin-top: 12px; font-size: 15px; line-height: 1.45; }
-.profile-head .status { margin-top: 10px; font-size: 12.5px; }
 
 .prof-more { display: flex; flex-direction: column; padding: 4px 0 6px; }
 .menu-item.danger { color: var(--danger-text); }
@@ -2538,24 +2433,15 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .view > header.top.ginfo-top .icon-btn { pointer-events: auto; }
 /* Un mismo ritmo en toda la ficha: cabecera de bloque (título a la izquierda, acción o contador a la derecha),
    24 px antes de cada bloque y 8 px entre la cabecera y su tarjeta, sin iconos decorativos. */
-.ginfo > .gcard, .ginfo > .gboost { margin-top: 0; }
 /* Cabecera de bloque: fila fija de 32px sin relleno; 16px de margen arriba dan ~24px hasta el bloque anterior y ~8px hasta su tarjeta */
 .section-label.ginfo-label { margin: 16px 0 0; padding: 0; }
 .ginfo-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
 /* Botones de texto de la ficha: sin contorno (design.css: «el resto como texto») */
-.ginfo .btn.plain { border-color: transparent; font-size: 14px; padding: 0 8px; }
-.ginfo .gcard > .btn.plain { padding: 0; }
 /* Área táctil de 44px sin cambiar el alto de la fila: los márgenes negativos compensan */
 /* El botón del tablón ("+ Agregar producto o servicio") no se parte: se encoge antes el título de la cabecera */
 .ginfo-label-row .btn.plain { min-height: 44px; margin: -6px -8px; white-space: nowrap; }
 .ginfo-label-row > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ginfo .gcard > .hint:first-child { margin-top: 0; }
-.ginfo > .gactions { margin-top: 24px; gap: 8px; }
 /* Miembros: una tarjeta con filas separadas por línea, igual que Ajustes del grupo */
-.gcard.gmembers { padding: 0; overflow: hidden; }
-.gmembers > .row { border-radius: 0; }
-.gmembers > .row + .row { border-top: 1px solid var(--line); }
-.gmembers > .row:active { background: var(--surface-2); }
 /* El ✦ de Premium dentro del botón dorado se pinta oscuro para que se vea */
 .btn.gold .pstar { color: #2A1E07; }
 
@@ -2568,8 +2454,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 :root[data-theme="light"] .grole, :root[data-theme="light"] .gaward { color: color-mix(in srgb, var(--c) 58%, #000); }
 /* gestionar a alguien: el texto de "Dar"/"Quitar" quedaba pegado arriba de la pastilla;
    "Dar" es la acción (acento suave) y "Quitar" va en neutro */
-.award-list .chip.mchip { display: inline-flex; align-items: center; min-height: 34px; padding: 0 16px; font-size: 13.5px; background: var(--accent-soft); color: var(--accent-text); }
-.award-list .chip.mchip.on { background: var(--surface-2); color: var(--text); }
 
 /* ---- gestionar canales: filas compactas que caben en un móvil ---- */
 
@@ -2659,17 +2543,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 /* la cabecera: foto y nombre forman un bloque (la foto a la izquierda, montada sobre el borde de
    la portada; el nombre a su lado, siempre por debajo de la portada); el resto, a todo lo ancho */
-.profile-head:not(.ginfo-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: end; padding: 0 16px; margin-top: -26px; }
-.profile-head:not(.ginfo-head) > * { grid-column: 1 / -1; min-width: 0; }
-.profile-head:not(.ginfo-head) > .avatar-wrap, .profile-head:not(.ginfo-head) > .avatar-edit { grid-column: 1; grid-row: 1; align-self: start; margin-left: 6px; position: relative; }
-.profile-head:not(.ginfo-head) > .pid { grid-column: 2; grid-row: 1; align-self: end; margin-top: 50px; padding-bottom: 4px; min-width: 0; }
-.profile-head:not(.ginfo-head) .pid .name { margin: 0; font-family: var(--font-display); font-size: 25px; font-weight: 700; line-height: 1.12; letter-spacing: -0.015em; }
-.profile-head:not(.ginfo-head) .pid .name .nm-text { white-space: normal; overflow: visible; overflow-wrap: anywhere; }
-.profile-head:not(.ginfo-head) .pid .handle { margin-top: 3px; font-size: 14.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.profile-head:not(.ginfo-head) .bio { margin-top: 14px; font-size: 15px; line-height: 1.5; max-width: 60ch; }
-.profile-head:not(.ginfo-head) .pmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin-top: 12px; }
-.profile-head:not(.ginfo-head) .pmeta .status { margin: 0; }
-.profile-head:not(.ginfo-head) .note-float { left: 128px; top: -30px; }
 
 /* filas de ajustes al final del perfil propio: un solo filo entre fila y fila (antes eran dos) */
 .view > .row.setting + .row.setting { border-top: 0; }
@@ -2710,17 +2583,11 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* compartir en tu feed: el color de marca, no el verde de otra app */
 .fbtn.repost:hover { color: var(--text); }
 .fbtn.repost.on { color: var(--accent-text); }
-
-.edit-card > .section-label:not(:first-child) { padding-top: 18px; }
 .section-label.with-icon { display: flex; align-items: center; gap: 7px; }
 .section-label.with-icon .icon { width: 15px; height: 15px; color: var(--muted); }
 /* La foto se cambia tocando directamente el avatar (como Instagram/TikTok), con una insignia de
    cámara superpuesta — en vez de depender solo del botón de texto "Elegir foto" de más abajo
    (que se queda, como acción alternativa explícita y para "Quitar foto"). */
-.avatar-edit { position: relative; display: inline-flex; cursor: pointer; border: 0; background: none; padding: 0; border-radius: 50%; }
-.avatar-edit .cam { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--act); color: var(--on-act); border: 3px solid var(--surface); }
-.avatar-edit .cam .icon { width: 15px; height: 15px; }
-.avatar-edit:disabled { opacity: .6; cursor: default; }
 
 @keyframes msgFlash { 0%, 35% { box-shadow: 0 0 0 3px var(--accent-line); filter: brightness(1.18); } }
 

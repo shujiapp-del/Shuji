@@ -226,7 +226,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 }
 /* El código de invitación usaba una fuente monoespaciada con borde discontinuo (un aire de
    "código técnico"): ahora es la tipografía de la app, con un borde fino y continuo. */
-.code-box { border: 1px solid var(--line-soft); border-radius: 16px; }
 .code { font-family: inherit; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .16em; }
 
 /* Contraste (26-dic). El gris secundario del modo claro pasa de 4,4 a 4,9 sobre la superficie 2,
@@ -290,11 +289,11 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
  * ni la posición de nada. Solo crece lo que mide menos de 44 px (max()). Cada control lleva su propio
  * `position: relative`, para que el pseudo-elemento se centre en él y no en un ancestro. */
 .switch, button.chip, a.chip, .btn.follow, .row.sugg .icon-btn,
-.gsugg-card .icon-btn, .pet-btn, .fuser, .fmore, .fbtn.react {
+.gsugg-card .icon-btn, .fuser, .fmore, .fbtn.react {
   position: relative;
 }
 .switch::after, button.chip::after, a.chip::after, .btn.follow::after,
-.row.sugg .icon-btn::after, .gsugg-card .icon-btn::after, .pet-btn::after, .fuser::after, .fmore::after, .fbtn.react::after {
+.row.sugg .icon-btn::after, .gsugg-card .icon-btn::after, .fuser::after, .fmore::after, .fbtn.react::after {
   content: "";
   position: absolute;
   left: 50%;

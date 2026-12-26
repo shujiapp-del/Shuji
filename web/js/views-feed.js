@@ -1,7 +1,7 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, emptyArt, foldText, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
+import { avatar, emptyArt, foldText, h, icon, nameWithMarks, officialMark, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
@@ -10,7 +10,8 @@ import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg
 import { openReport } from './safety.js';
 import { grew } from './msg-motion.js';
 import { openSendTo, personRow } from './send-to.js';
-import { optGroup, optRow, optSwitch, pickOne } from './options.js';
+import { optGroup, optRow, optSwitch, pageHead, pickOne } from './options.js';
+import { openExternal } from './external-link.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
@@ -676,27 +677,22 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
 // ---------- parte informativa: avisos de la cuenta oficial, aparte del muro ----------
 export async function informationView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver a Inicio' }, icon('back')), h('h1', null, 'Información')));
-  const list = h('div', { class: 'list notices' });
-  root.append(h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Avisos y novedades de la cuenta oficial de Shuji.'), list);
+  const list = h('div');
+  root.append(pageHead('Información', '#/inicio'), list);
   try {
     const { notices } = await api('GET', '/api/notices');
-    if (!notices.length) {
-      list.replaceChildren(h('div', { class: 'empty' }, emptyArt('bell'), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Cuando haya novedades de la app, aparecerán aquí.')));
-      return;
-    }
-    list.replaceChildren(...notices.map((n) => h(
-      'div',
-      { class: `notice-card${n.pinned ? ' pinned' : ''}` },
-      h('div', { class: 'notice-top' }, h('span', { class: 'vcheck notable', 'aria-hidden': 'true' }, icon('check', 12)), h('b', null, 'Shuji'), h('small', null, new Date(n.at).toLocaleDateString('es-ES', { day: '2-digit', month: 'short' }))),
-      h('h3', null, n.title),
-      h('p', null, n.body),
-      // El aviso nativo del navegador (confirm()) desentonaba muchísimo con el resto de la app —
-      // justo "lo antiguo" que la constitución de diseño prohíbe. Mismo aviso, con la hoja propia (19-dic).
-      n.link && h('button', { class: 'btn line small', type: 'button', onClick: () => confirmSheet(root, { title: 'Vas a salir de Shuji', text: 'Este enlace abre un sitio fuera de la app, en una pestaña nueva.', action: 'Continuar', danger: false, onYes: async () => { window.open(n.link, '_blank', 'noopener'); } }) }, 'Ver más', icon('external', 14)),
-    )));
-  } catch (e) {
-    list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+    if (!notices.length) return void list.replaceChildren(h('div', { class: 'empty' }, emptyArt('bell'), h('h2', null, 'Todavía no hay avisos'), h('p', null, 'Las novedades de Shuji aparecerán aquí.')));
+    const shuji = { username: 'shuji', name: 'Shuji', official: true };
+    list.replaceChildren(...notices.map((n) => h('article', { class: 'notice' },
+      h('a', { href: '#/u/shuji', 'aria-label': 'Ver el perfil de Shuji' }, avatar(shuji, { size: 40 })),
+      h('div', { class: 'body' },
+        n.pinned && h('div', { class: 'pin' }, icon('pin', 14), 'Fijado'),
+        h('div', { class: 'by' }, h('b', null, 'Shuji'), officialMark(shuji), h('time', null, shortTime(n.at))),
+        h('h2', null, n.title),
+        h('p', null, n.body),
+        n.link && h('button', { class: 'link', type: 'button', onClick: () => openExternal(root, { url: n.link }) }, 'Abrir el enlace', icon('external', 16))))));
+  } catch (err) {
+    list.replaceChildren(h('div', { class: 'empty' }, emptyArt('info'), h('h2', null, 'No se pudo cargar'), h('p', null, err.message)));
   }
 }
 

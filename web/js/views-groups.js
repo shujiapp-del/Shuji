@@ -22,6 +22,7 @@ import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, pho
 import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
+import { openBadges, openFxForm, openMyColor, openPerson, openRoles } from './group-manage.js';
 import { openChannelManager } from './channel-manage.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
@@ -30,7 +31,6 @@ import { openReactionSheet } from './reaction-list.js';
 // Paleta de "color de comunidad" ya aprobada para el resto de la identidad de la app (tonos
 // suaves y armoniosos, pensados para combinar entre sí — ver docs/plan del proyecto). El color
 // del grupo usaba antes una paleta mucho más saturada/neón; se unifica aquí con esa paleta.
-const BADGE_COLORS = ['#4F5DF0', '#FF7A00', '#3DDC84', '#FF5C8A', '#4FD1FF', '#B07CFF', '#F5C451'];
 const RELOAD_EVENTS = ['join', 'leave', 'kick', 'update', 'award', 'admin', 'unadmin', 'boost', 'verified', 'roles', 'channels', 'items'];
 const STUDY_FOCUS_MS = 25 * 60_000; // igual que server/groups.ts: solo para pintar la barra de progreso, el servidor manda la hora real
 const STUDY_BREAK_MS = 5 * 60_000;
@@ -2069,15 +2069,6 @@ export async function groupInfoView(root, id) {
   const permissions = data.permissions ?? [];
   let myPerms = new Set(data.myPermissions ?? []);
   const hasPerm = (k) => myPerms.has(k);
-  const badgeEmojis = data.badgeEmojis;
-  const { fxOptions, fxWelcomeMax, fxVideoMaxMb, fxVideoMaxSecs } = data;
-  // (12-dic) "join"/"leave" ya tenían su propio catálogo de estilos en el servidor desde hace
-  // tiempo (confeti, globos, corazones, fuegos artificiales, aurora, portal… / polvo de luz, hojas,
-  // lluvia, murciélagos, portal que se cierra…), pero este formulario solo dejaba elegir la de
-  // subir de nivel — nadie podía cambiarlas de verdad, ni se disparaba ninguna animación al unirse
-  // o salir de un grupo, solo una línea de texto en el chat. Ahora las tres se eligen aquí y las
-  // tres se ven de verdad (ver `addMessage`, más arriba en este archivo).
-  const FX_TITLES = { join: 'Cuando alguien se une', leave: 'Cuando alguien se va' };
   const body = h('div');
   const isOwner = () => group.role === 'owner';
   const BOOST_PERKS = ['Portada Nebulosa para la comunidad', 'Marco animado alrededor del icono', 'Brillo máximo en Comunidades'];
@@ -2242,23 +2233,27 @@ export async function groupInfoView(root, id) {
       h('div', { class: 'prof-actions' },
         h('button', { class: 'btn soft', type: 'button', onClick: () => copy(group.code, 'Código copiado') }, 'Copiar código'),
         h('button', { class: 'btn soft', type: 'button', onClick: () => copy(link, 'Enlace copiado') }, 'Copiar enlace')),
-      isOwner() && h('button', { class: 'txt-btn', type: 'button', onClick: () => { close(); resetCode(); } }, 'Cambiar el código')));
+      isOwner() && h('button', { class: 'txt-btn', type: 'button', onClick: () => { close(); resetCode(); } }, 'Crear un código nuevo')));
   }
 
-  function openRoles() {
-    const close = openSheet(root, 'Roles', h('div', null,
-      ...roles.map((r) => optRow({ label: h('span', { class: 'gi-dot', style: { '--c': r.color } }, r.name), value: () => String(members.filter((m) => m.roles?.some((x) => x.id === r.id)).length || ''), onClick: () => { close(); openRoleForm(r); } })),
-      h('button', { class: 'opt', type: 'button', onClick: () => { close(); openRoleForm(); } }, icon('plus', 24), h('span', { class: 'lb' }, 'Crear rol')),
-      !roles.length && h('p', { class: 'opts-note' }, 'Un rol tiene nombre, color y permisos. El color pinta el nombre de esa persona en el chat.')));
-  }
-
-  function openBadges() {
-    const drop = (b) => confirmSheet(root, { title: `¿Borrar «${b.name}»?`, text: 'Se quita a todas las personas que la tienen.', action: 'Borrar insignia', onYes: async () => { ({ customBadges } = await api('DELETE', `/api/groups/${id}/badges/${b.id}`)); await reload(); } });
-    const close = openSheet(root, 'Insignias', h('div', null,
-      ...customBadges.map((b) => h('div', { class: 'opt' }, h('span', { class: 'gi-emoji' }, b.emoji), h('span', { class: 'tx' }, b.name), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Borrar la insignia ${b.name}`, onClick: () => { close(); drop(b); } }, icon('trash', 20)))),
-      h('button', { class: 'opt', type: 'button', onClick: () => { close(); openBadgeForm(); } }, icon('plus', 24), h('span', { class: 'lb' }, 'Crear insignia')),
-      !customBadges.length && h('p', { class: 'opts-note' }, 'Dale a alguien una insignia con nombre y símbolo. Se ve en su ficha y sale con una animación.')));
-  }
+  // Personas, roles, insignias, color y bienvenida viven en group-manage.js.
+  const manage = {
+    root,
+    base: `/api/groups/${id}`,
+    data: () => ({ ...data, group, members, customBadges, roles, permissions }),
+    can: (perm) => hasPerm(perm),
+    isOwner: () => isOwner(),
+    // Guarda lo que devuelva el servidor; `again` vuelve a pedirlo todo cuando la respuesta no trae a los miembros.
+    apply: (r, again = false) => {
+      group = r.group ?? group;
+      members = r.members ?? members;
+      roles = r.roles ?? roles;
+      customBadges = r.customBadges ?? customBadges;
+      paint();
+      if (again) reload();
+    },
+    removed: (username) => { members = members.filter((m) => m.user.username !== username); group.members -= 1; paint(); },
+  };
 
   const openTimer = () => pickOne(root, 'Mensajes temporales', timerOptions(), group.timer ?? 0, async (seconds) => {
     try { ({ group } = await api('PUT', `/api/groups/${id}/timer`, { seconds })); paint(); } catch (err) { toast(err.message, true); }
@@ -2266,11 +2261,11 @@ export async function groupInfoView(root, id) {
   function settingsList() {
     const row = (ic, label, onClick, value) => optRow({ ic, label, value, onClick });
     const rows = [
-      hasPerm('roles') && row('user', 'Roles', openRoles, String(roles.length || '')),
-      hasPerm('badges') && row('award', 'Insignias', openBadges, String(customBadges.length || '')),
+      hasPerm('roles') && row('user', 'Roles', () => openRoles(manage), String(roles.length || '')),
+      hasPerm('badges') && row('award', 'Insignias', () => openBadges(manage), String(customBadges.length || '')),
       hasPerm('messages') && row('clock', 'Mensajes temporales', openTimer, timerText(group.timer ?? 0)),
       hasPerm('fx') && row('image', 'Fondo del chat', () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} })),
-      hasPerm('fx') && row('star', 'Animaciones y bienvenida', openFxForm),
+      hasPerm('fx') && row('star', 'Bienvenida', () => openFxForm(manage)),
       isOwner() && row('boost', 'Promoción', openPromotionSheet, group.sponsored ? 'Activa' : ''),
       group.verified && isOwner() && optSwitch({ label: 'Aparecer en Comunidades', sub: 'Cualquiera podrá entrar sin código.', get: () => group.discoverable, set: () => toggleListed() }),
     ].filter(Boolean);
@@ -2399,309 +2394,9 @@ export async function groupInfoView(root, id) {
       // Para cualquiera (no solo quien administra): tocar a una persona abre su ficha, con "Reportar"
       // y "Bloquear" a mano — antes solo se podía desde dentro del chat, tocando su nombre en un mensaje.
       mine ? h('div', { class: 'member-id' }, ...identity) : h('button', { class: 'member-id', type: 'button', 'aria-label': `Ver ficha de ${u.name}`, onClick: () => openGroupMiniProfile(root, u.username, members) }, ...identity),
-      mine && h('button', { class: 'mini-btn', type: 'button', 'aria-label': 'Elegir mi color', title: 'Elegir mi color', onClick: () => openMyColor(m) }, icon('palette', 20)),
-      canAct && h('button', { class: 'mini-btn', type: 'button', 'aria-label': `Gestionar a ${u.name}`, onClick: () => openManage(u.username) }, icon('more', 20)),
+      mine && h('button', { class: 'mini-btn', type: 'button', 'aria-label': 'Elegir mi color', title: 'Elegir mi color', onClick: () => openMyColor(manage, autoColor) }, icon('palette', 20)),
+      canAct && h('button', { class: 'mini-btn', type: 'button', 'aria-label': `Gestionar a ${u.name}`, onClick: () => openPerson(manage, u.username) }, icon('more', 20)),
     );
-  }
-
-  // --- elegir el color propio del nombre en este grupo (manda sobre el automático) ---
-  function openMyColor(m) {
-    const topRole = m.roles?.[0] ?? null;
-    const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
-    const autoColor = topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
-    const draft = { color: m.nameColor ?? null };
-    const preview = h('div', { class: 'badge-prev' });
-    const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color' });
-    const paintForm = () => {
-      const shown = draft.color ?? autoColor;
-      preview.replaceChildren(h('span', shown ? { class: 'rc', style: { '--rc': shown, 'font-weight': '700' } } : { style: { 'font-weight': '700' } }, m.user.name));
-      colors.replaceChildren(
-        h('button', { class: 'swatch', type: 'button', title: 'Automático', 'aria-label': 'Automático', 'aria-pressed': String(draft.color === null), style: { '--c': autoColor || 'var(--surface-2)' }, onClick: () => { draft.color = null; paintForm(); } }),
-        ...BADGE_COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintForm(); } })),
-      );
-    };
-    const save = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-      try {
-        ({ members } = await api('PATCH', `/api/groups/${id}/my-color`, { color: draft.color }));
-        close();
-        paint();
-        toast('Color guardado');
-      } catch (err) {
-        toast(err.message, true);
-      }
-    } }, 'Guardar');
-    paintForm();
-    const close = openSheet(root, 'Mi color en este grupo', h('div', null,
-      preview,
-      h('p', { class: 'hint' }, 'Así se ve tu nombre en el chat y en la lista de miembros de este grupo. «Automático» usa el color de tu rol o el de dueño/admin si tienes uno.'),
-      colors,
-      h('div', { style: { 'margin-top': '16px' } }, save),
-    ));
-  }
-
-  // --- gestionar a una persona: insignias, administración y expulsión ---
-  function openManage(username) {
-    const content = h('div', { class: 'manage' });
-    const paintManage = () => {
-      const m = members.find((x) => x.user.username === username);
-      if (!m) return close();
-      const has = new Set(m.awards.map((a) => a.id));
-      content.replaceChildren(
-        h('div', { class: 'manage-head' }, avatar(m.user, { size: 48 }), h('div', null, h('b', null, m.user.name), h('div', { class: 'muted' }, `@${m.user.username}`))),
-        h('div', { class: 'section-label tight', style: { 'padding-top': '12px' } }, 'Insignias'),
-        customBadges.length
-          ? h('div', { class: 'award-list' }, ...customBadges.map((b) => h('button', { class: 'row', type: 'button', 'aria-pressed': String(has.has(b.id)), 'aria-label': `${b.name}: ${has.has(b.id) ? 'quitar' : 'dar'}`, onClick: () => toggleAward(b, m, has.has(b.id)) }, awardChip(b), h('div', { class: 'body' }), h('span', { class: `chip mchip${has.has(b.id) ? ' on' : ''}` }, has.has(b.id) ? 'Quitar' : 'Dar'))))
-          : h('p', { class: 'hint', style: { margin: '8px 0 0' } }, 'Aún no hay insignias. Crea una desde «Insignias del grupo».'),
-        h('div', { class: 'section-label tight', style: { 'padding-top': '12px' } }, 'Roles'),
-        roles.length
-          ? h('div', { class: 'award-list' }, ...roles.map((r) => { const hasRole = (m.roles ?? []).some((x) => x.id === r.id); return h('button', { class: 'row', type: 'button', 'aria-pressed': String(hasRole), 'aria-label': `${r.name}: ${hasRole ? 'quitar' : 'dar'}`, onClick: () => toggleRole(r, m, hasRole) }, h('span', { class: 'grole big', style: { '--c': r.color } }, r.name), h('div', { class: 'body' }), h('span', { class: `chip mchip${hasRole ? ' on' : ''}` }, hasRole ? 'Quitar' : 'Dar')); }))
-          : h('p', { class: 'hint', style: { margin: '8px 0 0' } }, 'Aún no hay roles. Créalos desde «Roles del grupo».'),
-        isOwner() && h('div', { class: 'setting', style: { 'margin-top': '12px' } }, h('div', { class: 'body' }, h('div', { class: 'name' }, 'Administrador'), h('div', { class: 'sub wrap' }, 'Puede dar insignias y expulsar a miembros.')), h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(m.role === 'admin'), 'aria-label': 'Administrador', onClick: () => setAdmin(m, m.role !== 'admin') }, h('i'))),
-        h('button', { class: 'btn danger block', type: 'button', style: { 'margin-top': '12px' }, onClick: () => { close(); confirmSheet(root, { title: `Expulsar a ${m.user.name}`, text: 'Dejará de ver el grupo. Podrá volver si tiene el código, así que cámbialo si no quieres que entre.', action: 'Expulsar', onYes: async () => { await api('POST', `/api/groups/${id}/kick`, { username }); members = members.filter((x) => x.user.username !== username); group.members -= 1; paint(); toast(`${m.user.name} ya no está en el grupo`); } }); } }, 'Expulsar del grupo'),
-      );
-    };
-    async function toggleRole(r, m, remove) {
-      try {
-        ({ members } = await api('POST', `/api/groups/${id}/roles/${r.id}/assign`, { username, on: !remove }));
-        paintManage();
-        paint();
-        toast(remove ? 'Rol quitado' : `Rol «${r.name}» dado a ${m.user.name}`);
-      } catch (err) {
-        toast(err.message, true);
-      }
-    }
-    async function toggleAward(b, m, remove) {
-      try {
-        const res = remove ? await api('DELETE', `/api/groups/${id}/badges/${b.id}/award/${encodeURIComponent(username)}`) : await api('POST', `/api/groups/${id}/badges/${b.id}/award`, { username });
-        members = res.members;
-        paintManage();
-        paint();
-        toast(remove ? 'Insignia quitada' : `Insignia dada a ${m.user.name}`);
-      } catch (err) {
-        toast(err.message, true);
-      }
-    }
-    async function setAdmin(m, admin) {
-      try {
-        ({ members } = await api('POST', `/api/groups/${id}/admins`, { username, admin }));
-        paintManage();
-        paint();
-        toast(admin ? `${m.user.name} ahora es administrador` : `${m.user.name} ya no es administrador`);
-      } catch (err) {
-        toast(err.message, true);
-      }
-    }
-    const close = openSheet(root, 'Gestionar', content);
-    paintManage();
-  }
-
-  // Vista previa de cada animación (12-dic): "join"/"leave" llevaban su catálogo de estilos desde
-  // hace tiempo (confeti, globos, corazones… / polvo de luz, hojas, murciélagos…) pero nadie podía
-  // elegirlos de verdad — este formulario solo dejaba tocar la de subir de nivel. Ahora las dos.
-  const FX_PREVIEW = {
-    join: (st) => groupJoinFx({ name: 'Así se vería', icon: group.icon, color: group.color, style: st }),
-    leave: (st) => groupLeaveFx({ name: 'Así se vería', icon: group.icon, color: group.color, style: st }),
-  };
-
-  // --- animaciones de bienvenida y despedida del grupo ---
-  function openFxForm() {
-    const draft = { join: group.fx.join, leave: group.fx.leave };
-    // Vídeo propio para unirse/salir (12-dic): pedido explícito de la persona — "la idea es que las
-    // animaciones las pongan ellos con sus propios vídeos y cosas, solo que una pequeña cantidad de
-    // tiempo". Mientras haya un vídeo propio puesto para ese momento, reemplaza por completo el
-    // catálogo de estilos (confeti, corazones…) — se decidió así, no como una opción más al lado,
-    // porque la propia persona lo pidió como sustituto, no como añadido. Reordenado y modernizado
-    // (misma noche): en vez de un catálogo que simplemente se apaga cuando hay vídeo, "Catálogo" y
-    // "Mi vídeo" son ahora dos pestañas de un mismo selector — más ordenado, y dejan ver la zona de
-    // subida incluso sin haber subido nada todavía, en vez de esconderla hasta que haga falta.
-    const video = { join: group.fx.joinVideo, leave: group.fx.leaveVideo };
-    const mode = { join: video.join ? 'video' : 'catalog', leave: video.leave ? 'video' : 'catalog' };
-    const error = h('p', { class: 'error', role: 'alert' });
-    const welcome = h('input', { class: 'input welcome-in', id: 'fx-welcome', maxlength: String(fxWelcomeMax), value: group.fx.welcome, placeholder: 'Por ejemplo: ¡Bienvenid@! Pásate por las normas', autocomplete: 'off' });
-    const blocks = {};
-    const catalogWraps = {};
-    const videoBoxes = {};
-    const modeTabs = {};
-    const paintAll = () => {
-      for (const kind of Object.keys(FX_TITLES)) {
-        blocks[kind].replaceChildren(
-          ...fxOptions[kind].map((o) => {
-            const locked = o.tier > group.fxTier && o.id !== group.fx[kind];
-            return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(draft[kind] === o.id), onClick: () => {
-              if (locked) return toast('Esta animación se abre con el Premium de quien creó el grupo o con las mejoras de la comunidad', true);
-              draft[kind] = o.id;
-              paintAll();
-              FX_PREVIEW[kind](o.id);
-            } }, o.label, locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒'));
-          }),
-        );
-        if (catalogWraps[kind]) catalogWraps[kind].classList.toggle('fx-cat-disabled', mode[kind] === 'video' && (kind === 'join' || kind === 'leave'));
-      }
-    };
-    // Pestañas "Catálogo"/"Mi vídeo" (solo unirse/salir; subir de nivel se queda solo con el
-    // catálogo, nadie lo pidió para eso). Cambiar a "Catálogo" con un vídeo puesto lo quita de
-    // verdad (se pregunta primero, porque borra el archivo subido); cambiar a "Mi vídeo" solo
-    // enseña la zona de subida, no hace falta confirmar nada hasta elegir un archivo.
-    const setMode = (kind, next) => {
-      if (next === mode[kind]) return;
-      if (next === 'catalog' && video[kind]) {
-        confirmSheet(root, {
-          title: '¿Quitar tu vídeo y volver al catálogo?',
-          text: 'El vídeo que subiste para este momento se borra. Podrás volver a subirlo después si quieres.',
-          action: 'Quitar vídeo', danger: true,
-          onYes: async () => {
-            ({ group } = await api('DELETE', `/api/groups/${id}/fx/${kind}/video`));
-            video[kind] = null;
-            mode[kind] = 'catalog';
-            paintModeTabs(kind); paintVideoBox(kind); paintAll(); paint();
-            toast('Vídeo quitado, vuelve el catálogo');
-          },
-        });
-        return;
-      }
-      mode[kind] = next;
-      paintModeTabs(kind);
-      paintVideoBox(kind);
-      paintAll();
-    };
-    const paintModeTabs = (kind) => {
-      modeTabs[kind].replaceChildren(
-        h('button', { type: 'button', 'aria-pressed': String(mode[kind] === 'catalog'), onClick: () => setMode(kind, 'catalog') }, icon('star', 15), 'Catálogo'),
-        h('button', { type: 'button', 'aria-pressed': String(mode[kind] === 'video'), onClick: () => setMode(kind, 'video') }, icon('video', 15), 'Mi vídeo'),
-      );
-    };
-    // Subir/quitar el vídeo propio de un momento. No hay recorte: se avisa por adelantado de que
-    // solo se ven los primeros segundos, sin sonido (ver fx.js, FX_VIDEO_MAX_MS) — alcance honesto,
-    // consistente con cómo ya funcionan los vídeos de historias en esta app.
-    const paintVideoBox = (kind) => {
-      if (mode[kind] !== 'video') { videoBoxes[kind].replaceChildren(); return; }
-      const fileInput = h('input', { type: 'file', accept: 'video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': `Vídeo propio para ${FX_TITLES[kind].toLowerCase()}` });
-      fileInput.addEventListener('change', async () => {
-        const file = fileInput.files?.[0];
-        fileInput.value = '';
-        if (!file) return;
-        if (file.size > fxVideoMaxMb * 1048576) { toast(`El vídeo pesa demasiado (máximo ${fxVideoMaxMb} MB)`, true); return; }
-        try {
-          ({ group } = await upload('PUT', `/api/groups/${id}/fx/${kind}/video`, file));
-          video[kind] = kind === 'join' ? group.fx.joinVideo : group.fx.leaveVideo;
-          paintVideoBox(kind);
-          paintAll();
-          paint();
-          toast('Vídeo guardado');
-        } catch (err) { toast(err.message, true); }
-      });
-      videoBoxes[kind].replaceChildren(
-        video[kind]
-          ? h('div', { class: 'fxvideo-active' },
-              h('video', { class: 'fxvideo-prev', src: video[kind], muted: true, loop: true, autoplay: true, playsinline: true }),
-              h('div', { class: 'fxvideo-info' },
-                h('span', { class: 'fxv-tag' }, 'Activo'),
-                h('p', { class: 'hint' }, `Reemplaza el catálogo mientras lo tengas puesto. Se ven los primeros ${fxVideoMaxSecs} s, sin sonido.`),
-                h('button', { class: 'btn line', type: 'button', onClick: () => setMode(kind, 'catalog') }, 'Quitar vídeo')))
-          : h('button', { class: 'fxvideo-drop', type: 'button', onClick: () => fileInput.click() },
-              h('span', { class: 'fxv-ic' }, icon('video', 22)),
-              h('strong', null, 'Subir mi propio vídeo'),
-              h('p', { class: 'hint' }, `Hasta ${fxVideoMaxMb} MB. Se ven los primeros ${fxVideoMaxSecs} segundos, sin sonido.`),
-              fileInput),
-      );
-    };
-    const section = (kind) => {
-      blocks[kind] = h('div', { class: 'opt-grid', role: 'group', 'aria-label': FX_TITLES[kind] });
-      catalogWraps[kind] = h('div', { class: 'fx-cat' }, blocks[kind]);
-      if (kind !== 'join' && kind !== 'leave') return h('div', null, h('div', { class: 'section-label', style: { padding: '0 0 8px' } }, FX_TITLES[kind]), catalogWraps[kind]);
-      modeTabs[kind] = h('div', { class: 'fx-mode', role: 'tablist', 'aria-label': `Elegir entre catálogo y vídeo propio para ${FX_TITLES[kind].toLowerCase()}` });
-      videoBoxes[kind] = h('div', { class: 'fxvideo' });
-      return h('div', null, h('div', { class: 'section-label', style: { padding: '0 0 8px' } }, FX_TITLES[kind]), modeTabs[kind], catalogWraps[kind], videoBoxes[kind]);
-    };
-    const save = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-      save.disabled = true;
-      error.textContent = '';
-      try {
-        ({ group } = await api('PATCH', `/api/groups/${id}/fx`, { join: draft.join, leave: draft.leave, welcome: welcome.value }));
-        close();
-        paint();
-        refreshGroups().catch(() => {});
-        toast('Animación guardada');
-      } catch (err) {
-        error.textContent = err.message;
-        save.disabled = false;
-      }
-    } }, 'Guardar');
-    const content = h('div', { class: 'fxset' }, h('p', { class: 'hint' }, 'Toca una para verla. Es solo decoración. Las de 🔒 las abre el Premium de quien creó el grupo o las mejoras de la comunidad.'), section('join'), h('label', { class: 'field', for: 'fx-welcome' }, h('span', null, 'Mensaje de bienvenida al unirse'), welcome), section('leave'), error, save);
-    paintAll();
-    paintModeTabs('join'); paintVideoBox('join');
-    paintModeTabs('leave'); paintVideoBox('leave');
-    const close = openSheet(root, 'Animación del grupo', content);
-  }
-
-  // --- crear o cambiar un rol (nombre, color y permisos, como en Discord) ---
-  function openRoleForm(role) {
-    const draft = { name: role?.name ?? '', color: role?.color ?? BADGE_COLORS[0], perms: new Set(role?.perms ?? []) };
-    const error = h('p', { class: 'error', role: 'alert' });
-    const preview = h('div', { class: 'role-prev' });
-    const colors = h('div', { class: 'chips swatch-row', role: 'group', 'aria-label': 'Color del rol' });
-    const permsBox = h('div', { class: 'perm-list' });
-    const paintPrev = () => preview.replaceChildren(h('span', { class: 'grole big', style: { '--c': draft.color } }, draft.name.trim() || 'Así se verá'), h('span', { class: 'role-demo', style: { color: draft.color } }, store.me.name));
-    const paintColors = () => colors.replaceChildren(...BADGE_COLORS.map((c, i) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${i + 1}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintColors(); paintPrev(); } })));
-    permsBox.replaceChildren(optGroup(...permissions.map((p) => optSwitch({ label: p.label, sub: p.text, get: () => draft.perms.has(p.key), set: (on) => { if (on) draft.perms.add(p.key); else draft.perms.delete(p.key); } }))));
-    const name = h('input', { class: 'input', id: 'role-name', maxlength: '20', value: draft.name, placeholder: 'Por ejemplo, Moderación', autocomplete: 'off', onInput: (e) => { draft.name = e.target.value; save.disabled = draft.name.trim().length < 2; paintPrev(); } });
-    const save = h('button', { class: 'btn primary block', type: 'button', disabled: draft.name.trim().length < 2, onClick: async () => {
-      save.disabled = true;
-      error.textContent = '';
-      try {
-        const payload = { name: draft.name, color: draft.color, perms: [...draft.perms] };
-        const res = role ? await api('PATCH', `/api/groups/${id}/roles/${role.id}`, payload) : await api('POST', `/api/groups/${id}/roles`, payload);
-        roles = res.roles;
-        if (res.members) members = res.members;
-        close();
-        paint();
-        toast(role ? 'Rol guardado' : 'Rol creado. Dáselo a alguien desde la lista de miembros');
-      } catch (err) {
-        error.textContent = err.message;
-        save.disabled = false;
-      }
-    } }, role ? 'Guardar cambios' : 'Crear rol');
-    const content = h('div', null,
-      preview,
-      h('label', { class: 'field', for: 'role-name' }, h('span', null, 'Nombre del rol'), name),
-      h('div', { class: 'field' }, h('span', null, 'Color'), colors, h('p', { class: 'hint' }, 'El color pinta el nombre de la persona en el chat y en la lista de miembros.')),
-      h('div', { class: 'field' }, h('span', null, 'Permisos'), h('p', { class: 'hint', style: { 'margin-top': '0' } }, 'Lo que puede hacer quien tenga este rol. Puedes marcar varios.'), permsBox),
-      error, save,
-      role && h('button', { class: 'btn danger block', type: 'button', style: { 'margin-top': '10px' }, onClick: () => { close(); confirmSheet(root, { title: `¿Borrar el rol «${role.name}»?`, text: 'Se quita a todas las personas que lo tienen.', action: 'Borrar rol', onYes: async () => { ({ roles, members } = await api('DELETE', `/api/groups/${id}/roles/${role.id}`)); paint(); toast('Rol borrado'); } }); } }, 'Borrar rol'));
-    const close = openSheet(root, role ? 'Cambiar rol' : 'Nuevo rol', content);
-    paintPrev();
-    paintColors();
-  }
-
-  // --- crear una insignia propia ---
-  function openBadgeForm() {
-    const draft = { name: '', emoji: badgeEmojis[0], color: BADGE_COLORS[0] };
-    const error = h('p', { class: 'error', role: 'alert' });
-    const preview = h('div', { class: 'badge-prev' });
-    const emojis = h('div', { class: 'chips emojis', role: 'group', 'aria-label': 'Símbolo' });
-    const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color' });
-    const save = h('button', { class: 'btn primary block', type: 'button', disabled: true, onClick: async () => {
-      save.disabled = true;
-      error.textContent = '';
-      try {
-        ({ customBadges } = await api('POST', `/api/groups/${id}/badges`, draft));
-        close();
-        paint();
-        toast('Insignia creada. Ya puedes darla desde un miembro.');
-      } catch (err) {
-        error.textContent = err.message;
-        save.disabled = false;
-      }
-    } }, 'Crear insignia');
-    const paintForm = () => {
-      preview.replaceChildren(awardChip({ name: draft.name || 'Tu insignia', emoji: draft.emoji, color: draft.color }));
-      emojis.replaceChildren(...badgeEmojis.map((e) => h('button', { class: 'chip', type: 'button', 'aria-label': `Símbolo ${e}`, 'aria-pressed': String(draft.emoji === e), onClick: () => { draft.emoji = e; paintForm(); } }, e)));
-      colors.replaceChildren(...BADGE_COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintForm(); } })));
-    };
-    const name = h('input', { class: 'input', id: 'b-name', maxlength: '16', placeholder: 'Por ejemplo, Crack', autocomplete: 'off', onInput: (e) => { draft.name = e.target.value; save.disabled = draft.name.trim().length < 2; paintForm(); } });
-    paintForm();
-    const close = openSheet(root, 'Nueva insignia', h('div', { class: 'badge-form' }, preview, h('label', { class: 'field', for: 'b-name' }, h('span', null, 'Nombre'), name), h('div', { class: 'section-label', style: { padding: '14px 0 8px' } }, 'Símbolo'), emojis, h('div', { class: 'section-label', style: { padding: '14px 0 8px' } }, 'Color'), colors, error, h('div', { style: { 'margin-top': '16px' } }, save)));
-    name.focus();
   }
 
   async function resetCode() {
@@ -2721,23 +2416,7 @@ export async function groupInfoView(root, id) {
     } });
   }
 
-  function report() {
-    const error = h('p', { class: 'error', role: 'alert' });
-    const reason = h('textarea', { class: 'input', id: 'rp', maxlength: '300', rows: '3', placeholder: 'Cuéntanos qué pasa' });
-    const send = h('button', { class: 'btn danger-solid block', type: 'button', onClick: async () => {
-      send.disabled = true;
-      try {
-        await api('POST', `/api/groups/${id}/report`, { reason: reason.value });
-        close();
-        toast('Gracias. Revisaremos el grupo.');
-      } catch (err) {
-        error.textContent = err.message;
-        send.disabled = false;
-      }
-    } }, 'Enviar denuncia');
-    const close = openSheet(root, 'Denunciar el grupo', h('div', null, h('p', { class: 'hint', style: { margin: '4px 0 12px' } }, 'La denuncia es privada: el grupo no sabrá quién la envió.'), reason, error, h('div', { style: { 'margin-top': '16px' } }, send)));
-    reason.focus();
-  }
+  const report = () => openReport(root, { name: group.name }, null, () => {}, { kind: 'group', id });
 
   const goodbye = async (action, message) => {
     await action();
@@ -2764,7 +2443,7 @@ export async function groupInfoView(root, id) {
 export async function communitiesView(root) {
   const list = h('div', { class: 'dcards' });
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Buscar comunidades', 'aria-label': 'Buscar comunidades', autocomplete: 'off' });
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')), h('h1', null, 'Comunidades')), h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Grupos verificados que han elegido aparecer aquí.'), h('div', { style: { padding: '8px 16px 12px' } }, h('div', { class: 'search-field' }, search)), list);
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')), h('h1', null, 'Comunidades')), h('div', { style: { padding: '12px 16px 8px' } }, h('div', { class: 'search-field' }, icon('search', 18), search)), list);
   let timer;
   async function load() {
     list.replaceChildren(h('p', { class: 'hint', style: { padding: '8px 4px' } }, 'Buscando…'));

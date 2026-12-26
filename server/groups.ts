@@ -2312,13 +2312,15 @@ export function registerGroups(c: GroupsContext) {
   route("POST", "/api/groups/:id/report", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     if (!reportLimit(String(me.id))) throw new HttpError(429, "Has hecho muchas denuncias seguidas, espera un poco");
-    const reason = text((await body(req)).reason, 300);
+    const b = await body(req);
+    const reason = text(b.reason, 300);
     if (reason.length < 3) throw new HttpError(400, "Cuéntanos qué pasa");
+    const detail = text(b.detail, 300);
     // 21-dic: se guarda cómo era el grupo en ESTE momento (nombre + descripción) como prueba — si
     // el grupo cambia de nombre o se borra antes de que alguien lo revise, quien administra sigue
     // viendo qué fue exactamente lo denunciado, no un grupo ya distinto.
     const snapshot = JSON.stringify({ name: g.name, description: g.description || "" });
-    db.query("INSERT INTO group_reports (group_id, reporter_id, reason, created_at, detail, content_snapshot) VALUES (?, ?, ?, ?, ?, ?)").run(g.id, me.id, reason, Date.now(), reason, snapshot);
+    db.query("INSERT INTO group_reports (group_id, reporter_id, reason, created_at, detail, content_snapshot) VALUES (?, ?, ?, ?, ?, ?)").run(g.id, me.id, reason, Date.now(), detail, snapshot);
     return json({ ok: true }, 201);
   });
 

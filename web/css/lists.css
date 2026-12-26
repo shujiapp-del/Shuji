@@ -16,7 +16,7 @@
 .sopen:focus-visible .ring, .sitem:focus-visible .ring, .nitem:focus-visible .av { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-text); }
 
 /* La nota se apoya sobre la foto, sin empujarla: así todas las caras quedan a la misma altura. */
-.nitem .note { position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 20px); max-width: 92px; padding: 6px 10px; border-radius: 16px; font-size: 12px; line-height: 1.25; overflow-wrap: break-word; transform: translateX(-50%); }
+.nitem .note { position: absolute; z-index: 1; left: 50%; bottom: calc(100% - 20px); width: max-content; max-width: 88px; box-sizing: border-box; text-align: center; padding: 6px 10px; border-radius: 16px; font-size: 12px; line-height: 1.25; overflow-wrap: break-word; transform: translateX(-50%); }
 .nitem .note .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .nitem .note .music { max-width: 100%; }
 .nitem .note::before { display: block; width: 8px; height: 8px; bottom: -6px; margin-left: -10px; }
@@ -90,3 +90,14 @@
 .adm-notice p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
 .feed-tabs.adm-tabs { gap: 6px; }
 .feed-tabs.adm-tabs button { flex: 1 0 auto; padding: 0 12px; }
+
+/* Información: los avisos de la cuenta oficial, uno debajo de otro como publicaciones de texto */
+.notice { display: grid; grid-template-columns: 40px 1fr; gap: 0 12px; padding: 16px; border-bottom: 1px solid var(--line-soft); }
+.notice > .body { min-width: 0; }
+.notice .by { display: flex; align-items: center; gap: 4px; font-size: 15px; }
+.notice .by b { font-weight: 600; }
+.notice .by time { margin-left: auto; color: var(--muted); }
+.notice .pin { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
+.notice h2 { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.3; }
+.notice p { margin: 4px 0 0; font-size: 16px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice .link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--act-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
