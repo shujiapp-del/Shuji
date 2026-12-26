@@ -273,50 +273,27 @@ export function videoKind(b: Uint8Array): { mime: string; ext: string } | null {
  *  pueda decodificar (puede pasar con datos corruptos, o con los datos de prueba de las pruebas automáticas,
  *  que solo llevan la cabecera y no un vídeo real), se devuelve null y quien llama se queda con el archivo
  *  original tal cual — nunca se bloquea ni se rompe una publicación por un fallo de compresión. */
-export async function compressVideo(bytes: Uint8Array, ext: string): Promise<{ bytes: Uint8Array; mime: string; ext: string } | null> {
+export async function compressVideo(bytes: Uint8Array, ext: string, limitMs = 25_000): Promise<{ bytes: Uint8Array; mime: string; ext: string } | null> {
   let dir: string;
   try { dir = mkdtempSync(join(tmpdir(), "shuji-vid-")); } catch { return null; }
-  try {
-    const inPath = join(dir, `in.${ext || "bin"}`);
-    const outPath = join(dir, "out.mp4");
-    writeFileSync(inPath, bytes);
+  const inPath = join(dir, `in.${ext || "bin"}`);
+  /** Ejecuta ffmpeg y devuelve lo que sacó, o null si falló, tardó demasiado o no está instalado. */
+  const run = async (name: string, args: string[], ms: number): Promise<Uint8Array | null> => {
+    const outPath = join(dir, name);
     let proc: ReturnType<typeof Bun.spawn>;
-    try {
-      proc = Bun.spawn(
-        [
-          "ffmpeg", "-y", "-i", inPath,
-          "-vf", "scale='min(1280,iw)':-2:flags=lanczos",
-          "-map_metadata", "-1", // sin el lugar ni el aparato con que se grabó
-          "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
-          "-c:a", "aac", "-b:a", "96k", "-ac", "2",
-          "-movflags", "+faststart",
-          outPath,
-        ],
-        { stdout: "ignore", stderr: "ignore" },
-      );
-    } catch { return null; } // ffmpeg no está instalado en este entorno
-    const timedOut = Symbol("timeout");
-    let timer: ReturnType<typeof setTimeout>;
-    const timeout = new Promise<typeof timedOut>((resolve) => { timer = setTimeout(() => resolve(timedOut), 25_000); });
-    const result = await Promise.race([proc.exited, timeout]);
-    clearTimeout(timer!);
-    if (result === timedOut) { try { proc.kill(); } catch {} return null; }
-    if (proc.exitCode !== 0) return null;
-    if (!existsSync(outPath)) return null;
-    const out = readFileSync(outPath);
-    // si "comprimir" no redujo nada de verdad (p. ej. un vídeo ya muy comprimido), mejor quedarse con el
-    // original que con una recodificación que no ayuda y solo pierde un poco de calidad porque sí.
-    if (!out.length || out.length >= bytes.length) {
-      if (ext === "webm") return null;
-      // El original ya pesaba poco: se deja igual, pero sin el lugar ni el aparato con que se grabó.
-      const clean = join(dir, "clean.mp4");
-      const copy = Bun.spawn(["ffmpeg", "-y", "-i", inPath, "-map_metadata", "-1", "-c", "copy", "-movflags", "+faststart", clean], { stdout: "ignore", stderr: "ignore" });
-      const kill = setTimeout(() => copy.kill(), 10_000);
-      await copy.exited;
-      clearTimeout(kill);
-      return copy.exitCode === 0 && existsSync(clean) ? { bytes: new Uint8Array(readFileSync(clean)), mime: "video/mp4", ext: "mp4" } : null;
-    }
-    return { bytes: new Uint8Array(out), mime: "video/mp4", ext: "mp4" };
+    try { proc = Bun.spawn(["ffmpeg", "-y", "-i", inPath, "-map_metadata", "-1", ...args, "-movflags", "+faststart", outPath], { stdout: "ignore", stderr: "ignore" }); } catch { return null; }
+    const timer = setTimeout(() => proc.kill(), ms);
+    await proc.exited;
+    clearTimeout(timer);
+    return proc.exitCode === 0 && existsSync(outPath) ? new Uint8Array(readFileSync(outPath)) : null;
+  };
+  try {
+    writeFileSync(inPath, bytes);
+    const small = await run("out.mp4", ["-vf", "scale='min(1280,iw)':-2:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", "-ac", "2"], limitMs);
+    if (small?.length && small.length < bytes.length) return { bytes: small, mime: "video/mp4", ext: "mp4" };
+    // Ya pesaba poco, o era tan largo que no dio tiempo: se deja igual, pero sin el lugar ni el aparato con que se grabó.
+    const clean = ext === "webm" ? null : await run("clean.mp4", ["-c", "copy"], 10_000);
+    return clean?.length ? { bytes: clean, mime: "video/mp4", ext: "mp4" } : null;
   } catch {
     return null;
   } finally {

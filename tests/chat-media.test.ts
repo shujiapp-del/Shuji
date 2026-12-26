@@ -208,6 +208,10 @@ describe('vídeos que ya pesan poco', () => {
     const done = await compressVideo(clip, 'mp4');
     expect(done).not.toBeNull();
     expect(Buffer.from(done!.bytes).toString('latin1')).not.toContain('casa de Ana');
+    // y si convertirlo tarda más de la cuenta, también
+    const late = await compressVideo(clip, 'mp4', 1);
+    expect(late).not.toBeNull();
+    expect(Buffer.from(late!.bytes).toString('latin1')).not.toContain('casa de Ana');
   }, 20_000);
 });
 
