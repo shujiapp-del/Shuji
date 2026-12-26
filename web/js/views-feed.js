@@ -1189,16 +1189,16 @@ export function profileSocial(user, self) {
   // a "seguidores"/"siguiendo" (ver más abajo en el CSS). La causa de fondo: el avatar de cabecera
   // medía 104px fijos en cualquier pantalla, así que en un móvil angosto (320-414px) se comía casi
   // un tercio del ancho y dejaba a las tres cifras una columna demasiado estrecha para "publicaciones"
-  // entera a 10.5px, pasara lo que pasara con el texto. Arreglo real, no otro parche de texto: el
+  // entera a 11px, pasara lo que pasara con el texto. Arreglo real, no otro parche de texto: el
   // avatar ahora se achica un poco en pantallas angostas (CSS, `.ph-top .avatar`, con `clamp()`) para
   // dejarle más sitio a las cifras — así en casi todos los anchos reales "publicaciones" ya entra
   // entera sin tocar nada más. Como colchón para el caso más extremo (zoom o pantalla aún más angosta
   // que 320px), las TRES etiquetas —nunca solo una, para que no queden de tamaños distintos y se vean
-  // descompensadas entre sí— se encogen juntas de 10.5px hacia abajo hasta que las tres entran enteras;
+  // descompensadas entre sí— se encogen juntas de 11px hacia abajo hasta que las tres entran enteras;
   // solo si ni el tamaño mínimo alcanza (caso límite real improbable) se recorta con "…" como último
   // recurso, nunca partiendo la palabra en dos líneas. Se repite cada vez que cambian los números y
   // cada vez que cambia el ancho de pantalla (ResizeObserver), para que nunca quede un texto colgando.
-  const BASE_FS = 10.5, MIN_FS = 8;
+  const BASE_FS = 11, MIN_FS = 8; // igual que la base de CSS (.soc-stats.inline .soc span): así el primer paso ya es 10,75px
   const fitStats = () => {
     const spans = [...stats.querySelectorAll('.soc > span')];
     if (!spans.length) return;

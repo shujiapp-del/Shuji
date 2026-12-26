@@ -2,7 +2,7 @@
 // Desde el 11-dic, también recibe y muestra los avisos push de verdad (ver web/js/push.js y
 // server/push.ts) — esta es la única parte que de verdad necesita que el service worker exista
 // mientras la pestaña está cerrada; el resto de este archivo es solo caché para no depender de red.
-const CACHE = "app-v49";
+const CACHE = "app-v50";
 const SHELL = ["/", "/css/app.css", "/css/design.css", "/js/main.js", "/js/core.js", "/js/dom.js", "/js/views-basic.js", "/js/views-chat.js", "/js/views-profile.js", "/js/pet.js", "/js/safety.js", "/js/fx.js", "/js/views-premium.js", "/js/views-groups.js", "/js/sheet.js", "/js/reaction-list.js", "/js/group-alerts.js", "/js/decor.js", "/js/buddies.js", "/js/covers.js", "/js/covers-ambient.js", "/js/views-stories.js", "/js/story-editor.js", "/js/story-filters.js", "/js/cropper.js", "/js/mystickers.js", "/js/views-anon.js", "/js/views-archive.js", "/js/views-feed.js", "/js/external-link.js", "/js/push.js", "/icon.svg", "/logo.svg", "/manifest.webmanifest", "/js/calls.js", "/js/leave-guard.js", "/js/overlay-editor.js", "/js/resize.js", "/js/theme-boot.js", "/js/theme.js", "/js/time-limit.js", "/js/views-admin.js", "/js/views-bg.js", "/js/views-notifications.js", "/js/views-promotion.js"];
 
 self.addEventListener("install", (e) => {
