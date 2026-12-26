@@ -147,6 +147,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .top { padding-top: 16px; padding-bottom: 8px; }
 .chats-top { padding-bottom: 12px; }
 .chats-search-wrap { padding-bottom: 12px; }
+.trend-wrap > .list-title { padding-inline: 0; }
+.pempty { text-wrap: balance; }
 .chat-segments-wrap { padding-top: 4px; padding-bottom: 16px; }
 .rail { padding-top: 8px; padding-bottom: 24px; }
 

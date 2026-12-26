@@ -329,7 +329,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .notif-thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; }
 .notif-section { padding: 14px 16px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 
-.empty { margin: auto; padding: 32px; text-align: center; max-width: 320px; }
+.empty { margin: auto; padding: 32px; text-align: center; max-width: 320px; text-wrap: balance; }
 /* Adorno de los estados vacíos: un círculo fijo de borde fino con un punto, sin animación en bucle. */
 .empty .art { width: 64px; height: 64px; margin: 0 auto 20px; position: relative; border-radius: 50%; border: 1.5px solid var(--text); }
 .empty .art i { display: none; }
@@ -2293,9 +2293,9 @@ a.soc:active { opacity: .6; }
 .gitem img, .gitem video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
 .gbadge2 { position: absolute; right: 6px; top: 6px; color: #fff; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.65)); }
 .gbadge2 svg { fill: currentColor; }
-.pempty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 36px 24px; color: var(--muted); }
+.pempty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 36px 24px; color: var(--muted); font-size: 15px; line-height: 1.45; }
 .pempty[hidden] { display: none; }
-.pempty b { color: var(--text); font-size: 16px; }
+.pempty b { color: var(--text); font-size: 18px; }
 .pempty-ic { width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid var(--text); display: grid; place-items: center; margin-bottom: 6px; color: var(--text); }
 .pempty-cta { color: var(--accent-text); font-size: 14px; font-weight: 600; text-decoration: none; margin-top: 4px; }
 .psec > .btn { margin: 14px 16px 0; width: calc(100% - 32px); }
@@ -2881,7 +2881,7 @@ a.soc:hover span { color: var(--text); }
 .list-note span { color: var(--muted); font-size: 14px; line-height: 1.4; }
 
 /* ---- Buscar: campo con lupa, títulos de sección como en Inicio, seguir en neutro (como X) ---- */
-.search-wrap { padding-bottom: 6px; }
+.search-wrap { padding-top: 8px; padding-bottom: 8px; }
 .search-field { position: relative; }
 /* 21-dic: la lupa que iba dentro del campo (`.sf-ic`) se quitó — la pestaña "Buscar" de la barra
  * de abajo ya lleva su propio icono de lupa, así que repetirla aquí dentro era redundante. */
@@ -2890,7 +2890,7 @@ a.soc:hover span { color: var(--text); }
 /* Campo de búsqueda: un solo borde fino, sin el contorno doble del navegador (type=search). */
 .search-field .input { -webkit-appearance: none; appearance: none; border: 1px solid transparent; box-shadow: none; outline: none; }
 .search-field .input::-webkit-search-cancel-button, .search-field .input::-webkit-search-decoration { -webkit-appearance: none; }
-.search-field .input:focus { box-shadow: 0 0 0 1px var(--accent-line); }
+.search-field .input:focus { box-shadow: none; }
 .list-title { padding: 18px 16px 6px; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.008em; }
 /* 21-dic: cabecera de la sección "Recientes" — mismo título de siempre, más un "Borrar todo" a la
  * derecha en la misma fila. Ojo: `.bio-more` (el patrón de "Ver más"/"Ver menos" de la bio) NO sirve
