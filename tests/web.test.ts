@@ -23,3 +23,7 @@ test('lo guardado para usar sin conexión existe e incluye todos los estilos y m
   for (const m of read('index.html').matchAll(/(?:href|src)="(\/(?:css|js)\/[^"]+)"/g)) expect(shell).toContain(m[1]);
   for (const f of readdirSync('web/js')) expect(shell).toContain(`/js/${f}`);
 });
+
+test("ningún módulo usa (?<= ni (?<!: en los iPhone anteriores a iOS 16.4 la app entera no arrancaría", async () => {
+  for (const f of new Bun.Glob("web/js/*.js").scanSync(".")) expect([f, /\(\?<[=!]/.test(await Bun.file(f).text())]).toEqual([f, false]);
+});
