@@ -7,13 +7,9 @@ import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
 import { openSheet } from './sheet.js';
+import { COLORS } from './text-styles.js';
+import { openTextTool } from './text-tool.js';
 
-export const COLORS = ['#FFFFFF', '#111111', '#FFD60A', '#FF6FA5', '#4FD1FF', '#5BE37D', '#FF9A3D', '#A98BFF'];
-// Ampliado (11-dic) de 7 a 9 estilos: "Título" (reusa Poppins, ya instalada en el proyecto para los
-// "momentos grandes" del resto de la app) y "Contorno" (letra gruesa con borde, el típico estilo
-// "remera/meme" que Instagram/CapCut ya tienen y aquí faltaba) — los dos cubren un hueco real, no son
-// una variación tibia de uno ya existente.
-export const TEXT_STYLES = [['classic', 'Clásico'], ['neon', 'Neón'], ['dark', 'Oscuro'], ['bold', 'Negrita'], ['italic', 'Cursiva'], ['mono', 'Máquina'], ['arc', 'Curvo'], ['display', 'Título'], ['outline', 'Contorno']];
 const SANS = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 const FONTS = {
   classic: [`700 34px ${SANS}`, 34], neon: [`600 36px ${SANS}`, 36], dark: [`600 30px ${SANS}`, 30], bold: [`900 44px ${SANS}`, 44],
@@ -167,6 +163,7 @@ export function sizeOf(ctx, it) {
   }
 }
 export function drawItem(ctx, it, S) {
+  if (it.hidden) return; // se está escribiendo encima, en grande
   ctx.save();
   ctx.translate(it.x * S, it.y * S);
   ctx.rotate(it.rot);
@@ -414,7 +411,6 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   const tool = (label, ico, fn, on) => h('button', { class: `etool${on ? ' on' : ''}`, type: 'button', onClick: fn }, h('span', { class: 'ti', 'aria-hidden': 'true' }, ico), h('small', null, label));
 
   let mode = 'main';
-  let draft = null;
   function paintContext() {
     if (mode === 'text' || mode === 'draw') return;
     const tools = h('div', { class: 'etools', role: 'toolbar', 'aria-label': 'Herramientas' },
@@ -456,38 +452,25 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   function openText(it) {
     mode = 'text';
     setMode();
-    const isNew = !it;
-    // el estado "de antes" se congela ya, antes de crear el texto nuevo o de tocar uno existente —
-    // se manda al historial de deshacer solo si al terminar queda de verdad un cambio real (ver
-    // `finish`); cancelar un texto nuevo vacío no debe gastar un paso de deshacer
-    const preSnap = snapshot();
-    draft = it ?? addItem({ type: 'text', text: '', style: 'classic', color: '#FFFFFF' });
-    sel = draft;
-    const area = h('textarea', { class: 'etext', rows: '2', maxlength: '120', placeholder: 'Escribe algo…', 'aria-label': 'Texto' });
-    area.value = draft.text;
-    area.addEventListener('input', () => { draft.text = area.value; redraw(); });
-    const styles = h('div', { class: 'chips estyles', role: 'group', 'aria-label': 'Estilo del texto' });
-    const colors = h('div', { class: 'chips ecolors', role: 'group', 'aria-label': 'Color del texto' });
-    const paint = () => {
-      styles.replaceChildren(...TEXT_STYLES.map(([id, label]) => h('button', { class: `chip st-${id}`, type: 'button', 'aria-pressed': String(draft.style === id), onClick: () => { draft.style = id; paint(); redraw(); } }, label)));
-      colors.replaceChildren(...COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paint(); redraw(); } })));
-    };
-    const finish = () => {
-      mode = 'main';
-      const emptied = !draft.text.trim();
-      if (emptied) removeItem(draft);
-      // si era un texto nuevo y se queda vacío, no pasó nada de verdad (se añadió y se quitó
-      // seguido): se descarta el estado "de antes" en vez de ensuciar el historial con un paso que
-      // no cambia nada al deshacerlo
-      if (!(isNew && emptied)) pushSnapshot(preSnap);
-      draft = null;
-      paintContext(); redraw();
-    };
-    const cancel = isNew ? () => { mode = 'main'; removeItem(draft); draft = null; paintContext(); } : finish;
-    paint();
-    ctl.replaceChildren(area, styles, colors, h('div', { class: 'crop-actions' }, h('button', { class: 'btn line', type: 'button', onClick: cancel }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onClick: finish }, 'Listo')));
+    const before = snapshot(); // un solo paso de deshacer por texto, y ninguno si no cambia nada
+    if (it) it.hidden = true;
+    sel = null;
     redraw();
-    area.focus();
+    openTextTool(layer, it ?? { text: '', style: 'classic', color: '#FFFFFF' }, (r) => {
+      mode = 'main';
+      if (it) delete it.hidden;
+      sel = it ?? null;
+      const empty = r && !r.text.trim();
+      const same = it && r && ['text', 'style', 'color'].every((k) => it[k] === r[k]);
+      if (r && !same && !(empty && !it)) {
+        if (empty) removeItem(it);
+        else if (it) Object.assign(it, r);
+        else sel = addItem({ type: 'text', ...r });
+        pushSnapshot(before);
+      }
+      paintContext();
+      redraw();
+    });
   }
 
   const sheetOf = (title2, ...content) => {

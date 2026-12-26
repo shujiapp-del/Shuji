@@ -208,9 +208,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .sv-sheet .sheet-head .icon-btn:hover { background: var(--surface-2); }
 /* chips de estilo del texto (sobre el lienzo, con fondo de color): cristal con texto blanco y borde
    de 1px; el estilo elegido, en blanco con texto oscuro. Antes se leían apagados sobre el color. */
-.editor .estyles .chip { background: rgba(10,10,15,.3); color: #fff; border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-weight: 600; opacity: 1; }
-.editor .estyles .chip[aria-pressed="true"] { background: #fff; color: #111113; border-color: #fff; }
-.editor .etext::placeholder { color: rgba(255,255,255,.66); }
 
 /* Formularios (26-dic): el foco de un campo es un borde fino en el color del texto y un halo
    suave de 3 px, como el resto de la app moderna; antes el borde de acento y el halo gris se

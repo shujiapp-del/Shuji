@@ -8,10 +8,12 @@ import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
 import { makeJpeg } from './resize.js';
-import { COLORS, TEXT_STYLES, EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
+import { EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
 import { optRow, optSwitch } from './options.js';
 import { openTagPeople } from './people-pick.js';
 import { openSheet } from './sheet.js';
+import { COLORS } from './text-styles.js';
+import { openTextTool } from './text-tool.js';
 
 const LW = 360;
 const LH = 640;
@@ -371,7 +373,6 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   }
 
   let mode = 'main';
-  let draft = null; // texto que se está editando
   // El botón "Editar" (ver openEditMenu) reúne las herramientas, los filtros/fondo, la audiencia
   // y las respuestas en un solo menú: así la cámara/foto queda completamente amplia en vez de
   // compartir la pantalla con una bandeja siempre a la vista con cosas que "no llaman la
@@ -493,29 +494,19 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   // texto
   function openText(it) {
     mode = 'text';
-    const isNew = !it;
-    draft = it ?? addItem({ type: 'text', text: '', style: 'classic', color: '#FFFFFF' });
-    sel = draft;
-    const area = h('textarea', { class: 'etext', rows: '2', maxlength: '120', placeholder: 'Escribe algo…', 'aria-label': 'Texto' });
-    area.value = draft.text;
-    area.addEventListener('input', () => { draft.text = area.value; redraw(); });
-    const styles = h('div', { class: 'chips estyles', role: 'group', 'aria-label': 'Estilo del texto' });
-    const colors = h('div', { class: 'chips ecolors', role: 'group', 'aria-label': 'Color del texto' });
-    const paint = () => {
-      styles.replaceChildren(...TEXT_STYLES.map(([id, label]) => h('button', { class: `chip st-${id}`, type: 'button', 'aria-pressed': String(draft.style === id), onClick: () => { draft.style = id; paint(); redraw(); } }, label)));
-      colors.replaceChildren(...COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paint(); redraw(); } })));
-    };
-    const finish = () => {
-      mode = 'main';
-      if (!draft.text.trim()) removeItem(draft);
-      draft = null;
-      paintContext(); redraw();
-    };
-    const cancel = isNew ? () => { mode = 'main'; removeItem(draft); draft = null; paintContext(); } : finish;
-    paint();
-    ctl.replaceChildren(area, styles, colors, h('div', { class: 'crop-actions' }, h('button', { class: 'btn line', type: 'button', onClick: cancel }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onClick: finish }, 'Listo')));
+    if (it) it.hidden = true;
+    sel = null;
     redraw();
-    area.focus();
+    openTextTool(layer, it ?? { text: '', style: 'classic', color: '#FFFFFF' }, (r) => {
+      mode = 'main';
+      if (it) delete it.hidden;
+      sel = it ?? null;
+      if (r && !r.text.trim()) { if (it) removeItem(it); }
+      else if (r && it) Object.assign(it, r);
+      else if (r) sel = addItem({ type: 'text', ...r });
+      paintContext();
+      redraw();
+    });
   }
 
   const sheetOf = (title, ...content) => {
