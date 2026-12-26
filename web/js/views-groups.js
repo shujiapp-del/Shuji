@@ -471,15 +471,15 @@ const SYSTEM_TEXT = {
   create: (m) => [h('b', null, m.sender.name), ' creó el grupo'],
   join: (m) => (m.mine ? ['Te has unido al grupo'] : [h('b', null, m.sender.name), ' se ha unido']),
   leave: (m) => (m.mine ? ['Has salido del grupo'] : [h('b', null, m.sender.name), ' salió del grupo']),
-  kick: (m) => [h('b', null, m.sender.name), ' fue expulsado'],
+  kick: (m) => [h('b', null, m.sender.name), ' fue expulsado del grupo'],
   admin: (m) => [h('b', null, m.sender.name), ' ahora es administrador'],
   unadmin: (m) => [h('b', null, m.sender.name), ' ya no es administrador'],
   award: (m) => {
     const b = parseAward(m.body);
-    return [h('b', null, b.by), ' dio ', awardChip({ name: b.n, emoji: b.e, color: b.c }), ' a ', h('b', null, m.mine ? 'ti' : m.sender.name)];
+    return [h('b', null, b.by), ' dio la insignia ', awardChip({ name: b.n, emoji: b.e, color: b.c }), ' a ', h('b', null, m.mine ? 'ti' : m.sender.name)];
   },
-  boost: (m) => [h('b', null, m.sender.name), Number(m.body) > 0 ? ` mejoró la comunidad · Mejora ${m.body}` : ' mejoró la comunidad'],
-  verified: () => ['La comunidad ya es verificada ✓'],
+  boost: (m) => [h('b', null, m.sender.name), Number(m.body) > 0 ? ` mejoró la comunidad: nivel ${m.body}` : ' mejoró la comunidad'],
+  verified: () => ['La comunidad está verificada ✓ y puede aparecer en Comunidades'],
 };
 const SYSTEM_DOT = { create: '✦', join: '+', leave: '–', kick: '×', admin: '◆', unadmin: '◇', award: '✦', boost: '▲', verified: '✓' };
 function parseAward(body) {
@@ -2452,28 +2452,33 @@ export async function groupInfoView(root, id) {
   const body = h('div');
   const isOwner = () => group.role === 'owner';
   const canManage = () => group.role !== 'member';
-  const BOOST_PERKS = ['Portada Nebulosa para la comunidad', 'Marco animado que gira alrededor del icono', 'Resplandor máximo y más brillo en Comunidades'];
+  const BOOST_PERKS = ['Portada Nebulosa para la comunidad', 'Marco animado alrededor del icono', 'Brillo máximo en Comunidades'];
 
-  function boostCard() {
+  // Mejoras de la comunidad: cabecera de bloque con el contador, y debajo la tarjeta con los niveles.
+  function boostSection() {
     const b = group.boost;
-    const top = b.tiers[b.tiers.length - 1];
-    const pct = Math.min(100, Math.round((b.count / top) * 100));
     const premium = store.me.premium;
     let action;
     if (b.mine) action = h('button', { class: 'btn line block', type: 'button', onClick: () => doBoost('DELETE') }, 'Quitar mi mejora');
     else if (!premium) action = h('a', { class: 'btn gold block', href: '#/perfil/premium' }, premiumStar({ premium: true }), 'Consigue Premium para mejorar');
-    else if (group.boostsLeft <= 0) action = h('button', { class: 'btn line block', type: 'button', disabled: true }, 'Ya mejoras 2 comunidades');
+    else if (group.boostsLeft <= 0) action = h('button', { class: 'btn line block', type: 'button', disabled: true }, 'Ya usas tus 2 mejoras');
     else action = h('button', { class: 'btn primary block', type: 'button', onClick: () => doBoost('POST') }, icon('gem', 18), 'Mejorar esta comunidad');
-    return h(
-      'div',
-      { class: 'gboost' },
-      h('div', { class: 'gboost-top' }, h('h3', null, icon('gem', 20), 'Mejoras de la comunidad'), h('span', { class: 'pill' }, `${b.count} ${b.count === 1 ? 'mejora' : 'mejoras'}`)),
-      h('div', { class: 'gboost-steps' }, ...b.tiers.flatMap((n, i) => [h('span', { class: `gstep${b.tier > i ? ' on' : ''}` }, String(i + 1), h('small', null, `${n} personas`)), i < b.tiers.length - 1 && h('span', { class: 'gline' }, h('i', { style: { width: `${Math.max(0, Math.min(100, ((b.count - n) / (b.tiers[i + 1] - n)) * 100))}%` } }))])),
-      h('div', { class: 'gboost-perks' }, ...BOOST_PERKS.map((t, i) => h('div', { class: `gperk${b.tier > i ? ' on' : ''}` }, h('i', null, b.tier > i ? '✓' : String(i + 1)), t))),
-      h('p', { class: 'hint' }, b.next ? `Faltan ${b.next - b.count} para la siguiente mejora. Solo cambia el estilo: nadie gana ventajas.` : 'La comunidad tiene todas las mejoras. Solo cambia el estilo: nadie gana ventajas.'),
-      action,
-      pct === 100 && null,
-    );
+    const left = b.next ? b.next - b.count : 0;
+    const levelHint = b.next
+      ? `Faltan ${left} ${left === 1 ? 'mejora' : 'mejoras'} para el nivel ${b.tier + 1}. Solo cambia el estilo: nadie gana ventajas.`
+      : `La comunidad está en el nivel máximo (${b.tier}). Solo cambia el estilo: nadie gana ventajas.`;
+    return [
+      infoLabel('Mejoras de la comunidad', h('span', { class: 'muted' }, `${b.count} ${b.count === 1 ? 'mejora' : 'mejoras'}`)),
+      h(
+        'div',
+        { class: 'gcard gboost' },
+        h('p', { class: 'hint' }, 'Quien tiene Premium puede mejorar hasta 2 comunidades. Cada nivel desbloquea un estilo visual.'),
+        h('div', { class: 'gboost-steps' }, ...b.tiers.flatMap((n, i) => [h('span', { class: `gstep${b.tier > i ? ' on' : ''}` }, String(i + 1), h('small', null, `${n} mejoras`)), i < b.tiers.length - 1 && h('span', { class: 'gline' }, h('i', { style: { width: `${Math.max(0, Math.min(100, ((b.count - n) / (b.tiers[i + 1] - n)) * 100))}%` } }))])),
+        h('div', { class: 'gboost-perks' }, ...BOOST_PERKS.map((t, i) => h('div', { class: `gperk${b.tier > i ? ' on' : ''}` }, h('i', null, b.tier > i ? '✓' : String(i + 1)), `Nivel ${i + 1} · ${t}`))),
+        h('p', { class: 'hint' }, levelHint),
+        action,
+      ),
+    ];
   }
 
   async function doBoost(method) {
@@ -2490,17 +2495,30 @@ export async function groupInfoView(root, id) {
 
   // ---------- tablón del grupo: catálogo, lanzamientos, eventos o partidos, según la temática ----------
   const canEditBoard = () => hasPerm('catalog');
-  function boardCard() {
-    if (!board) return null;
+  // Tablón del grupo (si lo tiene): cabecera de bloque con la acción de añadir, y la lista debajo.
+  function boardSection() {
+    if (!board) return [];
     const editable = canEditBoard();
-    return h(
-      'div',
-      { class: 'gcard gboard' },
-      h('div', { class: 'gcard-row' }, gcardHead('calendar', h('b', null, board.board)), editable && items.length < maxItems && h('button', { class: 'btn plain', type: 'button', style: { 'min-height': '32px', padding: '0' }, onClick: () => openItemForm() }, icon('plus', 16), ' ' + board.addLabel)),
-      items.length
-        ? h('div', { class: 'board-list' }, ...items.map((it, i) => boardItemRow(it, i, editable)))
-        : h('p', { class: 'hint' }, board.empty),
-    );
+    return [
+      infoLabel(board.board, editable && items.length < maxItems && h('button', { class: 'btn plain', type: 'button', onClick: () => openItemForm() }, icon('plus', 16), board.addLabel)),
+      h(
+        'div',
+        { class: 'gcard gboard' },
+        items.length
+          ? h('div', { class: 'board-list' }, ...items.map((it, i) => boardItemRow(it, i, editable)))
+          : h('p', { class: 'hint' }, board.empty),
+      ),
+    ];
+  }
+
+  // Verificación: el bloque solo existe mientras el grupo no está verificado.
+  function verifySection() {
+    if (group.verified) return [];
+    const pct = Math.min(100, Math.round((group.members / group.verifyAt) * 100));
+    return [
+      infoLabel('Verificación', h('span', { class: 'muted' }, `${group.members} de ${group.verifyAt}`)),
+      h('div', { class: 'gcard' }, h('div', { class: 'bar g' }, h('i', { style: { width: `${pct}%` } })), h('p', { class: 'hint' }, `Al llegar a ${group.verifyAt} miembros, el grupo queda verificado y puede aparecer en Comunidades.`)),
+    ];
   }
 
   function boardItemRow(it, i, editable) {
@@ -2593,9 +2611,9 @@ export async function groupInfoView(root, id) {
     ));
   }
 
-  function gcardHead(name, ...label) {
-    return h('div', { class: 'gcard-h' }, h('span', { class: 'gcard-ic' }, icon(name, 17)), ...label);
-  }
+  // Cabecera de cada bloque de la ficha: el título a la izquierda y, si hace falta, una acción o un contador
+  // a la derecha. Todos los bloques usan esta misma cabecera, sin iconos, en el mismo orden (ver paint).
+  const infoLabel = (text, ...aside) => h('div', { class: 'section-label ginfo-label ginfo-label-row' }, h('span', null, text), ...aside);
 
   // Fila de la lista de ajustes: icono, título y una línea que dice cómo está ahora; a la derecha un
   // interruptor o una flecha (como los ajustes de WhatsApp/Telegram, en vez de una tarjeta por cosa).
@@ -2614,7 +2632,7 @@ export async function groupInfoView(root, id) {
     if (hasPerm('fx')) rows.push(settingRow('star', 'Animaciones del grupo', `Unirse: ${fxName('join')} · Salir: ${fxName('leave')}${group.fx.welcome ? ` · Bienvenida: «${group.fx.welcome}»` : ''}`, { onClick: openFxForm }));
     if (hasPerm('fx')) rows.push(settingRow('image', 'Fondo del chat', 'Animado, o tu propia imagen o vídeo', { onClick: () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} }) }));
     if (!rows.length) return [];
-    return [h('div', { class: 'section-label ginfo-label' }, 'Ajustes del grupo'), h('div', { class: 'gsettings' }, ...rows)];
+    return [infoLabel('Ajustes del grupo'), h('div', { class: 'gsettings' }, ...rows)];
   }
 
   function paint() {
@@ -2624,22 +2642,27 @@ export async function groupInfoView(root, id) {
       h('div', { class: 'profile-head ginfo-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 92)), h('h2', { class: 'name' }, group.name, verifiedMark(group)), group.description && h('p', { class: 'desc' }, group.description)),
       h('div', { class: 'pad ginfo' },
         // invitar va primero: es lo que más usa cualquier miembro
-        h('div', { class: 'gcard' }, gcardHead('link', h('b', null, 'Invitar')), h('div', { class: 'code-box' }, h('span', { class: 'code' }, group.code.replace(/^(.{4})(.{4})$/, '$1 $2'))), h('div', { class: 'invite-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => copy(group.code, 'Código copiado') }, icon('copy', 18), 'Copiar código'), h('button', { class: 'btn line', type: 'button', onClick: () => copy(`${location.origin}/#/grupos/unirse/${group.code}`, 'Enlace copiado') }, icon('link', 18), 'Copiar enlace')), isOwner() && h('button', { class: 'btn plain', type: 'button', onClick: resetCode }, 'Generar un código nuevo')),
-        boardCard(),
-        !group.verified && h('div', { class: 'gcard' }, h('div', { class: 'gcard-row' }, gcardHead('shield', h('b', null, 'Comunidad verificada')), h('span', { class: 'muted' }, `${group.members} / ${group.verifyAt}`)), h('div', { class: 'bar g' }, h('i', { style: { width: `${Math.min(100, Math.round((group.members / group.verifyAt) * 100))}%` } })), h('p', { class: 'hint' }, `Al llegar a ${group.verifyAt} personas el grupo se verifica ✓ y puede aparecer en Comunidades.`)),
-        boostCard(),
+        infoLabel('Invitar'),
+        h('div', { class: 'gcard' }, h('div', { class: 'code-box' }, h('span', { class: 'code' }, group.code.replace(/^(.{4})(.{4})$/, '$1 $2'))), h('div', { class: 'invite-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => copy(group.code, 'Código copiado') }, icon('copy', 18), 'Copiar código'), h('button', { class: 'btn line', type: 'button', onClick: () => copy(`${location.origin}/#/grupos/unirse/${group.code}`, 'Enlace copiado') }, icon('link', 18), 'Copiar enlace')), isOwner() && h('button', { class: 'btn plain', type: 'button', onClick: resetCode }, 'Generar un código nuevo')),
+        ...boardSection(),
+        ...verifySection(),
+        ...boostSection(),
         ...settingsList(),
-        hasPerm('roles') && h('div', { class: 'gcard' }, h('div', { class: 'gcard-row' }, gcardHead('group', h('b', null, 'Roles del grupo')), h('button', { class: 'btn plain', type: 'button', style: { 'min-height': '32px', padding: '0' }, onClick: () => openRoleForm() }, icon('plus', 16), 'Crear')), roles.length ? h('div', { class: 'gbadges-admin' }, ...roles.map((r) => h('button', { class: 'grole big', type: 'button', style: { '--c': r.color }, 'aria-label': `Cambiar el rol ${r.name}`, onClick: () => openRoleForm(r) }, r.name))) : h('p', { class: 'hint' }, 'Crea roles con nombre y color (Moderación, Artista, VIP…) y dáselos a quien quieras: el color pinta su nombre en el chat.')),
-        hasPerm('badges') && h('div', { class: 'gcard' }, h('div', { class: 'gcard-row' }, gcardHead('award', h('b', null, 'Insignias del grupo')), h('button', { class: 'btn plain', type: 'button', style: { 'min-height': '32px', padding: '0' }, onClick: openBadgeForm }, icon('plus', 16), 'Crear')), customBadges.length ? h('div', { class: 'gbadges-admin' }, ...customBadges.map((b) => h('span', { class: 'gaward', style: { '--c': b.color } }, h('i', null, b.emoji), b.name, h('button', { type: 'button', 'aria-label': `Borrar la insignia ${b.name}`, onClick: () => confirmSheet(root, { title: `¿Borrar «${b.name}»?`, text: 'Se quita a todas las personas que la tienen.', action: 'Borrar insignia', onYes: async () => { ({ customBadges } = await api('DELETE', `/api/groups/${id}/badges/${b.id}`)); await reload(); } }) }, '×')))) : h('p', { class: 'hint' }, 'Crea insignias con nombre, símbolo y color, y dáselas a quien quieras con una animación.')),
+        ...(hasPerm('roles') ? [infoLabel('Roles del grupo', h('button', { class: 'btn plain', type: 'button', onClick: () => openRoleForm() }, icon('plus', 16), 'Crear'))] : []),
+        hasPerm('roles') && h('div', { class: 'gcard' }, roles.length ? h('div', { class: 'gbadges-admin' }, ...roles.map((r) => h('button', { class: 'grole big', type: 'button', style: { '--c': r.color }, 'aria-label': `Cambiar el rol ${r.name}`, onClick: () => openRoleForm(r) }, r.name))) : h('p', { class: 'hint' }, 'Crea roles con nombre y color (Moderación, Artista, VIP…) y dáselos a quien quieras: el color pinta su nombre en el chat.')),
+        ...(hasPerm('badges') ? [infoLabel('Insignias del grupo', h('button', { class: 'btn plain', type: 'button', onClick: openBadgeForm }, icon('plus', 16), 'Crear'))] : []),
+        hasPerm('badges') && h('div', { class: 'gcard' }, customBadges.length ? h('div', { class: 'gbadges-admin' }, ...customBadges.map((b) => h('span', { class: 'gaward', style: { '--c': b.color } }, h('i', null, b.emoji), b.name, h('button', { type: 'button', 'aria-label': `Borrar la insignia ${b.name}`, onClick: () => confirmSheet(root, { title: `¿Borrar «${b.name}»?`, text: 'Se quita a todas las personas que la tienen.', action: 'Borrar insignia', onYes: async () => { ({ customBadges } = await api('DELETE', `/api/groups/${id}/badges/${b.id}`)); await reload(); } }) }, '×')))) : h('p', { class: 'hint' }, 'Crea insignias con nombre, símbolo y color, y dáselas a quien quieras con una animación.')),
         ...(() => {
+          // Cada grupo de miembros va en su tarjeta, igual que el resto de bloques de la ficha.
+          const card = (list) => h('div', { class: 'gcard gmembers' }, ...list.map(memberRow));
           const staff = members.filter((m) => m.role === 'owner' || m.role === 'admin');
           const rest = members.filter((m) => m.role !== 'owner' && m.role !== 'admin');
-          if (!staff.length) return [h('div', { class: 'section-label' }, `Miembros · ${members.length}`), h('div', { class: 'list members' }, ...members.map(memberRow))];
+          if (!staff.length) return [infoLabel(`Miembros · ${members.length}`), card(members)];
           return [
-            h('div', { class: 'section-label' }, `Administración · ${staff.length}`),
-            h('div', { class: 'list members' }, ...staff.map(memberRow)),
-            h('div', { class: 'section-label' }, `Miembros · ${rest.length}`),
-            rest.length ? h('div', { class: 'list members' }, ...rest.map(memberRow)) : h('p', { class: 'hint' }, 'Nadie más por ahora.'),
+            infoLabel(`Administradores · ${staff.length}`),
+            card(staff),
+            infoLabel(`Miembros · ${rest.length}`),
+            rest.length ? card(rest) : h('div', { class: 'gcard' }, h('p', { class: 'hint' }, 'Nadie más por ahora.')),
           ];
         })(),
         h('div', { class: 'gactions' }, h('button', { class: 'btn danger block', type: 'button', onClick: leave }, icon('logout', 18), 'Salir del grupo'), h('button', { class: 'btn danger block', type: 'button', onClick: report }, icon('flag', 18), 'Denunciar el grupo'), isOwner() && h('button', { class: 'btn danger block', type: 'button', onClick: remove }, icon('trash', 18), 'Borrar el grupo para todos')),
@@ -2738,7 +2761,7 @@ export async function groupInfoView(root, id) {
       // Para cualquiera (no solo quien administra): tocar a una persona abre su ficha, con "Reportar"
       // y "Bloquear" a mano — antes solo se podía desde dentro del chat, tocando su nombre en un mensaje.
       mine ? h('div', { class: 'member-id' }, ...identity) : h('button', { class: 'member-id', type: 'button', 'aria-label': `Ver ficha de ${u.name}`, onClick: () => openGroupMiniProfile(root, u.username, members) }, ...identity),
-      mine && h('button', { class: 'mini-btn', type: 'button', 'aria-label': 'Elegir mi color', title: 'Elegir mi color', onClick: () => openMyColor(m) }, icon('font', 20)),
+      mine && h('button', { class: 'mini-btn', type: 'button', 'aria-label': 'Elegir mi color', title: 'Elegir mi color', onClick: () => openMyColor(m) }, icon('palette', 20)),
       canAct && h('button', { class: 'mini-btn', type: 'button', 'aria-label': `Gestionar a ${u.name}`, onClick: () => openManage(u.username) }, icon('more', 20)),
     );
   }
@@ -3101,7 +3124,7 @@ export async function groupInfoView(root, id) {
   const remove = () => confirmSheet(root, { title: `¿Borrar ${group.name}?`, text: 'Se borran el grupo y todos sus mensajes para todas las personas. No se puede deshacer.', action: 'Borrar para todos', onYes: () => goodbye(() => api('DELETE', `/api/groups/${id}`), `${group.name} fue borrado`) });
 
   root.classList.add('group-view');
-  root.append(h('header', { class: 'top has-back float', style: { position: 'absolute', 'z-index': '2', left: '0', top: '0' } }, h('a', { class: 'icon-btn ginfo-back', href: `#/grupo/${id}`, 'aria-label': 'Volver al chat del grupo' }, icon('back'))), body);
+  root.append(h('header', { class: 'top has-back float ginfo-top' }, h('a', { class: 'icon-btn ginfo-back', href: `#/grupo/${id}`, 'aria-label': 'Volver al chat del grupo' }, icon('back'))), body);
   paint();
 
   const off = bus.on('group', (ev) => {
