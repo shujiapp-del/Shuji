@@ -414,7 +414,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
   .shell .nav { grid-column: 1; grid-row: 1; flex-direction: column; justify-content: flex-start; gap: 6px; border-top: none; border-right: 1px solid var(--line-soft); padding: 24px 10px; }
   .shell .nav a { flex: none; width: 100%; min-height: 68px; }
   .shell .nav .count { left: calc(50% + 8px); }
-  .shell .view { grid-column: 2; grid-row: 1; width: 100%; max-width: 720px; margin: 0 auto; border-right: 1px solid var(--line-soft); }
+  .shell .view { grid-column: 2; grid-row: 1; width: 100%; max-width: 720px; margin: 0 auto; }
   .shell.no-nav { grid-template-columns: minmax(0, 1fr); }
   .shell.no-nav .view { grid-column: 1; }
   .shell .nav { display: flex; }
@@ -892,7 +892,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .messages, .composer, .gm-shell { position: relative; z-index: 1; }
 .composer { background: var(--bg); }
 .thumb .disc { overflow: hidden; }
-.bgpick .thumbs { display: flex; flex-wrap: wrap; gap: 14px 10px; }
+.bgpick .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); justify-items: center; gap: 16px 8px; }
 
 /* ---------- gente que quizás conozcas ---------- */
 .row.sugg .btn { flex: none; }
