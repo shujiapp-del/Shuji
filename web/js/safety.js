@@ -46,12 +46,15 @@ export function openReport(root, user, message = null, onDone = () => {}, conten
     }
   } }, 'Enviar denuncia');
 
-  const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Motivo' });
-  const paintChips = () =>
-    chips.replaceChildren(
-      ...REASONS.map(([id, label]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(reason === id), onClick: () => { reason = id; send.disabled = false; paintChips(); } }, label)),
-    );
-  paintChips();
+  // Una lista para elegir, como al denunciar en otras apps; el detalle aparece al elegir el motivo.
+  const more = h('div', { hidden: true }, detail, error, h('p', { class: 'hint', style: { margin: '8px 0 16px' } }, 'La otra persona no sabrá que la has denunciado. Si quieres, también puedes bloquearla.'), send);
+  const rows = REASONS.map(([id, label]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': 'false', onClick: () => {
+    reason = id;
+    send.disabled = false;
+    rows.forEach((r, i) => r.setAttribute('aria-checked', String(REASONS[i][0] === id)));
+    more.hidden = false;
+    more.scrollIntoView({ block: 'end', behavior: 'smooth' });
+  } }, h('span', { class: 'tx' }, label), h('span', { class: 'radio', 'aria-hidden': 'true' })));
 
   const close = () => {
     sheet.remove();
@@ -68,12 +71,8 @@ export function openReport(root, user, message = null, onDone = () => {}, conten
       { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Denunciar' },
       h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, `Denunciar a ${user.name}`)),
       message && h('p', { class: 'quote' }, message.body),
-      h('div', { class: 'section-label', style: { padding: '8px 0' } }, 'Motivo'),
-      chips,
-      h('div', { style: { 'margin-top': '16px' } }, detail),
-      error,
-      h('p', { class: 'hint', style: { margin: '8px 0 16px' } }, 'La otra persona no sabrá que la has denunciado. Si quieres, también puedes bloquearla.'),
-      send,
+      h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Motivo de la denuncia', style: { margin: '4px 0 16px' } }, ...rows),
+      more,
     ),
   );
   root.append(sheet);

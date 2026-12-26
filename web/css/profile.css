@@ -207,3 +207,20 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .notif-ago { color: var(--muted); white-space: nowrap; }
 .notif-thumb { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
 .opts-menu { display: grid; gap: 12px; padding: 4px 0; }
+
+/* Elegir una de una lista */
+.radio { flex: none; width: 24px; height: 24px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 50%; }
+.opt[aria-checked="true"] .radio { border: 7px solid var(--act); }
+
+/* Enviar una publicación: personas arriba, otras formas de compartir abajo */
+.send-chip { flex: none; min-width: 84px; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--act); color: var(--on-act); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.send-chip:disabled { background: var(--surface-2); color: var(--muted); }
+.sheet .share-list { margin: 8px -20px 0; }
+.share-none { padding: 24px; text-align: center; }
+.share-acts { display: flex; gap: 8px; margin: 12px -20px 0; padding: 16px 20px 0; border-top: 1px solid var(--line-soft); }
+.share-act { display: grid; justify-items: center; gap: 8px; width: 88px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+.share-act i { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; background: var(--surface-2); }
+
+/* Textos sueltos dentro de una hoja: legibles, no letra pequeña */
+.sheet .hint { font-size: 15px; line-height: 1.45; }
+.sheet .opts-menu > .hint { margin: 0; padding: 0 16px; }

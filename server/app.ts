@@ -17,6 +17,7 @@ import { createPostsSchema, registerPosts, SHARE_RE } from "./posts";
 import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, byId, byPurpose, sortByTheme } from "./catalog";
 import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
 import { registerPush } from "./push";
+import { muteUntil } from "./mute";
 import { foldSql, foldText } from "./fold";
 
 export class HttpError extends Error {
@@ -337,6 +338,7 @@ export function openDb(path: string): Database {
     CREATE TABLE IF NOT EXISTS chat_mutes (
       owner_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       other_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      until INTEGER, -- hasta cuándo; vacío = siempre
       PRIMARY KEY (owner_id, other_id)
     );
     -- Fijar, archivar y marcar como no leído (26-dic): preferencias de cada persona sobre SU lista de
@@ -490,6 +492,7 @@ export function openDb(path: string): Database {
   // "Violeta" (el morado de marca + su sombra), que es también el nuevo valor por defecto.
   if (!cols.includes("cover_color2")) db.exec("ALTER TABLE users ADD COLUMN cover_color2 TEXT NOT NULL DEFAULT '#17151F'");
   // "Entregado": un tercer estado entre "Enviado" y "Visto", para bases creadas antes de que existiera.
+  if (!(db.query("PRAGMA table_info(chat_mutes)").all() as Row[]).some((c) => c.name === "until")) db.exec("ALTER TABLE chat_mutes ADD COLUMN until INTEGER");
   const msgCols = (db.query("PRAGMA table_info(messages)").all() as Row[]).map((c) => c.name);
   if (!msgCols.includes("delivered_at")) db.exec("ALTER TABLE messages ADD COLUMN delivered_at INTEGER");
   // Responder a un mensaje concreto (la cita que sale encima de la burbuja). Sin FK: si el original
@@ -2190,7 +2193,7 @@ export function createApp(opts: AppOptions) {
       .map((m) => {
         const other = userById(m.a === me.id ? m.b : m.a)!;
         const req = requestRowOf(me.id, other.id);
-        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), req };
+        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), muted: isMuted(me.id, other.id), req };
       })
       // Una solicitud pendiente que ME mandaron a MÍ no aparece en la lista normal de chats — vive
       // aparte, en "Solicitudes de mensaje", hasta que la acepto o la rechazo. La que yo mandé SÍ
@@ -2227,7 +2230,7 @@ export function createApp(opts: AppOptions) {
   const starredIdsOf = (uid: number, a: number, b: number): number[] =>
     (db.query("SELECT s.message_id AS id FROM message_stars s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND m.a = ? AND m.b = ?").all(uid, a, b) as Row[]).map((r) => r.id as number);
   /** ¿Silenció `owner` esta conversación con `other`? (26-dic) */
-  const isMuted = (owner: number, other: number) => !!db.query("SELECT 1 FROM chat_mutes WHERE owner_id = ? AND other_id = ?").get(owner, other);
+  const isMuted = (owner: number, other: number) => !!db.query("SELECT 1 FROM chat_mutes WHERE owner_id = ? AND other_id = ? AND (until IS NULL OR until > ?)").get(owner, other, Date.now());
   function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null) {
     const [a, bb] = pair(me.id, other.id);
     // solo se puede citar un mensaje de esta misma conversación (nunca de otra, aunque se adivine el id)
@@ -2792,8 +2795,9 @@ export function createApp(opts: AppOptions) {
   route("PUT", "/api/chats/:username/mute", true, async ({ req, me, params }) => {
     const other = userByName(decodeURIComponent(params[0]));
     if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
-    const on = (await body(req)).on === true;
-    if (on) db.query("INSERT OR IGNORE INTO chat_mutes (owner_id, other_id) VALUES (?, ?)").run(me.id, other.id);
+    const b = await body(req);
+    const on = b.on === true;
+    if (on) db.query("INSERT OR REPLACE INTO chat_mutes (owner_id, other_id, until) VALUES (?, ?, ?)").run(me.id, other.id, muteUntil(b.hours));
     else db.query("DELETE FROM chat_mutes WHERE owner_id = ? AND other_id = ?").run(me.id, other.id);
     return json({ muted: on });
   });

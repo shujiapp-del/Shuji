@@ -19,6 +19,7 @@ import { attachButton, openPhotoViewer, photoEl, photoHeaders, photoOf, wirePast
 import { optGroup, optRow, optSwitch } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
+import { toggleMute } from './mute.js';
 import { openReactionSheet } from './reaction-list.js';
 
 // Paleta de "color de comunidad" ya aprobada para el resto de la identidad de la app (tonos
@@ -111,7 +112,7 @@ export async function groupsView(root) {
           { class: `row chat-row${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color } },
           groupIcon(g, 52),
           h('div', { class: 'body' }, h('div', { class: 'name' }, g.name, verifiedMark(g)), h('div', { class: `sub${g.unread ? ' strong' : ''}` }, last)),
-          h('div', { class: 'meta' }, g.last && h('span', null, shortTime(g.last.at)), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
+          h('div', { class: 'meta' }, h('span', { class: 'time-line' }, g.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), g.last && h('span', null, shortTime(g.last.at))), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
         ),
       );
     }
@@ -2454,15 +2455,7 @@ export async function groupInfoView(root, id) {
 
   // Silenciar notificaciones de este grupo: sigues dentro, pero deja de avisar al teléfono con cada
   // mensaje nuevo (las menciones directas a ti sí avisan siempre, igual que @alguien en cualquier app).
-  async function toggleMuted() {
-    try {
-      ({ group } = await api('PATCH', `/api/groups/${id}/mute`, { muted: !group.muted }));
-      paint();
-      toast(group.muted ? 'Notificaciones del grupo silenciadas' : 'Notificaciones del grupo activadas');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  }
+  const toggleMuted = () => toggleMute(root, group.muted, async (on, hours) => { ({ group } = await api('PATCH', `/api/groups/${id}/mute`, { muted: on, hours })); paint(); });
 
   // ---------- promoción de pago (visibilidad): solo quien creó el grupo, modo prueba ----------
   async function openPromotionSheet() {

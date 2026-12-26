@@ -5,6 +5,8 @@ import { noteBubble } from './decor.js';
 import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
+import { optGroup } from './options.js';
+import { toggleMute } from './mute.js';
 
 // ---------- lista de chats ----------
 export async function chatsView(root) {
@@ -122,15 +124,16 @@ export async function chatsView(root) {
       }
     };
     let close = () => {};
-    const act = (label, ic, run) => h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 20), label);
+    const act = (label, ic, run) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
     const options = [
       act(pinned ? 'Dejar de fijar' : 'Fijar arriba', 'pin', () => send({ pinned: !pinned }, pinned ? 'Chat desfijado' : 'Chat fijado arriba')),
       c.unread > 0
         ? act('Marcar como leído', 'check', () => send({ read: true }))
         : act(marked ? 'Quitar la marca de no leído' : 'Marcar como no leído', 'chat', () => send({ unread: !marked })),
+      act(c.muted ? 'Activar avisos' : 'Silenciar avisos', c.muted ? 'bell' : 'bell-off', () => toggleMute(root, c.muted, async (on, hours) => { await api('PUT', `/api/chats/${encodeURIComponent(c.user.username)}/mute`, { on, hours }); await refreshChats(); })),
       act(archived ? 'Desarchivar' : 'Archivar', 'archive', () => send({ archived: !archived }, archived ? 'Chat desarchivado' : 'Chat archivado')),
     ];
-    close = openSheet(root, c.user.name, h('div', { class: 'row-actions' }, ...options));
+    close = openSheet(root, c.user.name, h('div', { class: 'opts-menu' }, optGroup(...options)));
   };
 
   const chatRow = (c) => {
@@ -147,7 +150,7 @@ export async function chatsView(root) {
       h(
         'div',
         { class: 'meta' },
-        h('span', { class: 'time-line' }, pinned && h('span', { class: 'pin-mark', title: 'Fijado', 'aria-label': 'Fijado' }, icon('pin', 13)), h('span', null, shortTime(c.last.at))),
+        h('span', { class: 'time-line' }, pinned && h('span', { class: 'pin-mark', title: 'Fijado', 'aria-label': 'Fijado' }, icon('pin', 13)), c.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), h('span', null, shortTime(c.last.at))),
         c.unread > 0 && h('span', { class: 'badge', 'aria-label': `${c.unread} sin leer` }, c.unread > 99 ? '99+' : c.unread),
         markedOnly && h('span', { class: 'dot-unread', 'aria-label': 'Marcado como no leído' }),
       ),

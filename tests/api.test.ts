@@ -636,6 +636,31 @@ describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
 
 // 26-dic: silenciar avisos y vaciar un chat, solo de mi lado.
 describe("silenciar avisos y vaciar un chat (solo de mi lado)", () => {
+  test("se puede silenciar por un rato: al pasar el tiempo vuelve a avisar solo, en chats y en grupos", async () => {
+    const a = await register("rato.a");
+    const b = await register("rato.b");
+    await a.call("POST", "/api/chats/rato.b/messages", { body: "hola" });
+    const inList = async () => (await b.call("GET", "/api/chats")).body.chats[0].muted;
+    expect(await inList()).toBe(false);
+    expect((await b.call("PUT", "/api/chats/rato.a/mute", { on: true, hours: 5 })).status).toBe(400); // solo 8 horas, 1 semana o siempre
+    expect((await b.call("PUT", "/api/chats/rato.a/mute", { on: true, hours: 8 })).body.muted).toBe(true);
+    expect(await inList()).toBe(true);
+    const { until } = app.db.query("SELECT until FROM chat_mutes WHERE owner_id = (SELECT id FROM users WHERE username = 'rato.b')").get() as any;
+    expect(Math.abs(until - (Date.now() + 8 * 3600_000))).toBeLessThan(5000);
+    app.db.query("UPDATE chat_mutes SET until = ? WHERE until = ?").run(Date.now() - 1, until);
+    expect(await inList()).toBe(false);
+    expect((await b.call("GET", "/api/chats/rato.a/messages")).body.muted).toBe(false);
+    // volver a silenciar, ahora para siempre, sustituye al plazo vencido
+    await b.call("PUT", "/api/chats/rato.a/mute", { on: true });
+    expect(await inList()).toBe(true);
+
+    const g = (await a.call("POST", "/api/groups", { name: "Ratos" })).body.group;
+    expect((await a.call("PATCH", `/api/groups/${g.id}/mute`, { muted: true, hours: 168 })).body.group.muted).toBe(true);
+    app.db.query("UPDATE group_members SET muted_until = ? WHERE group_id = ?").run(Date.now() - 1, g.id);
+    expect((await a.call("GET", `/api/groups/${g.id}`)).body.group.muted).toBe(false);
+    expect((await a.call("PATCH", `/api/groups/${g.id}/mute`, { muted: true })).body.group.muted).toBe(true);
+  });
+
   test("silenciar se guarda por persona y se ve al abrir el chat; vaciar oculta solo para mí", async () => {
     const a = await register("chatopt.a");
     const b = await register("chatopt.b");

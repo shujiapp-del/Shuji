@@ -173,8 +173,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-row .time-line { display: inline-flex; align-items: center; gap: 4px; }
 .chat-row .pin-mark { display: inline-grid; place-items: center; color: var(--muted); }
 .chat-row .dot-unread { width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
-.row-actions { display: grid; gap: 4px; padding: 4px 0 8px; }
-.row-actions .menu-item { min-height: 52px; padding: 0 16px; border-radius: 16px; font-size: 16px; font-weight: 500; color: var(--text); }
 .archived-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px 16px; border: 0; background: transparent; color: var(--text); text-align: left; }
 .archived-row:hover, .archived-row:focus-visible { background: var(--surface); }
 .archived-row .ar-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); flex: none; }

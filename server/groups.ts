@@ -4,6 +4,7 @@ import type { ChatMedia } from "./chat-media";
 import { IMG_RE } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldText } from "./fold";
+import { mutedNow, muteUntil } from "./mute";
 import { isPremium, premiumTier } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { GROUP_FX, WELCOME_MAX, allowed, byId, TIER_NAMES, THEME_IDS, byBoard, type FxKind } from "./catalog";
@@ -372,6 +373,7 @@ export function createGroupsSchema(db: Database) {
   // teléfono con cada mensaje nuevo. Por defecto no está silenciado (0) — quien se une a un grupo
   // espera enterarse de lo que pasa ahí, igual que en cualquier chat.
   if (!mcols.includes("muted")) db.exec("ALTER TABLE group_members ADD COLUMN muted INTEGER NOT NULL DEFAULT 0");
+  if (!mcols.includes("muted_until")) db.exec("ALTER TABLE group_members ADD COLUMN muted_until INTEGER"); // hasta cuándo; vacío = siempre
   const ucols = (db.query("PRAGMA table_info(users)").all() as Row[]).map((c) => c.name);
   if (!ucols.includes("show_achievements")) db.exec("ALTER TABLE users ADD COLUMN show_achievements INTEGER NOT NULL DEFAULT 1");
   const rcols = (db.query("PRAGMA table_info(group_roles)").all() as Row[]).map((c) => c.name);
@@ -532,7 +534,7 @@ export function registerGroups(c: GroupsContext) {
       createdAt: g.created_at,
       boostUnlock: GROUP_BOOST_COVERS,
       sponsored: isPromoted(g),
-      muted: (db.query("SELECT muted FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, me.id) as Row | null)?.muted === 1,
+      muted: mutedNow(db.query("SELECT muted, muted_until FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, me.id) as Row | null),
     };
   }
 
@@ -847,10 +849,10 @@ export function registerGroups(c: GroupsContext) {
    *  un chat 1 a 1 sí avisaba de verdad. Mismo criterio que ahí: nada de contenido del mensaje en el
    *  aviso, solo quién escribió y dónde. */
   function notifyGroupMessage(g: Row, from: Row, channelName: string | null, exclude: Set<number> = new Set()) {
-    const rows = db.query("SELECT user_id, muted FROM group_members WHERE group_id = ?").all(g.id) as Row[];
+    const rows = db.query("SELECT user_id, muted, muted_until FROM group_members WHERE group_id = ?").all(g.id) as Row[];
     for (const r of rows) {
       const uid = r.user_id as number;
-      if (uid === from.id || exclude.has(uid) || r.muted === 1) continue;
+      if (uid === from.id || exclude.has(uid) || mutedNow(r)) continue;
       if (hasBlocked(uid, from.id) || c.online(uid)) continue;
       c.sendPush(uid, {
         title: `${from.name} escribió en ${g.name}`,
@@ -1264,7 +1266,7 @@ export function registerGroups(c: GroupsContext) {
   route("PATCH", "/api/groups/:id/mute", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const b = await body(req);
-    db.query("UPDATE group_members SET muted = ? WHERE group_id = ? AND user_id = ?").run(b.muted ? 1 : 0, g.id, me.id);
+    db.query("UPDATE group_members SET muted = ?, muted_until = ? WHERE group_id = ? AND user_id = ?").run(b.muted ? 1 : 0, b.muted ? muteUntil(b.hours) : null, g.id, me.id);
     return json({ group: groupView(g, me) });
   });
 

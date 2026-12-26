@@ -25,6 +25,46 @@ export function openSheet(root, title, content, { onClose } = {}) {
   return close;
 }
 
+// Toda hoja se cierra arrastrándola hacia abajo, desde la cabecera o desde el contenido si está arriba del todo.
+// Al soltarla se pulsa su propio fondo, así cada una se cierra a su manera (avisar, guardar, volver…).
+let drag = null;
+document.addEventListener('touchstart', (e) => {
+  drag = null;
+  const sheet = e.target.closest?.('.sheet');
+  if (!sheet || e.touches.length > 1 || sheet.closest('.full') || e.target.closest('input[type=range], canvas, textarea')) return;
+  const back = sheet.parentElement.querySelector('.sheet-back');
+  if (!back) return;
+  for (let el = e.target; el && el !== sheet; el = el.parentElement) if (el.scrollTop > 0) return; // hay una lista a medio bajar dentro
+  drag = { sheet, back, x: e.touches[0].clientX, y: e.touches[0].clientY, at: performance.now(), on: false, dy: 0 };
+}, { passive: true });
+document.addEventListener('touchmove', (e) => {
+  if (!drag) return;
+  const dy = e.touches[0].clientY - drag.y;
+  if (!drag.on) {
+    if (Math.abs(dy) < 8 && Math.abs(e.touches[0].clientX - drag.x) < 8) return;
+    if (dy <= Math.abs(e.touches[0].clientX - drag.x) || drag.sheet.scrollTop > 0) { drag = null; return; }
+    drag.on = true;
+    drag.sheet.style.animation = 'none';
+    drag.sheet.style.transition = 'none';
+  }
+  if (e.cancelable) e.preventDefault();
+  drag.dy = Math.max(0, dy);
+  drag.sheet.style.transform = `translateY(${drag.dy}px)`;
+  drag.back.style.opacity = String(Math.max(0, 1 - drag.dy / drag.sheet.offsetHeight));
+}, { passive: false });
+for (const ev of ['touchend', 'touchcancel']) {
+  document.addEventListener(ev, () => {
+    const d = drag;
+    drag = null;
+    if (!d?.on) return;
+    const quick = d.dy / (performance.now() - d.at) > 0.5;
+    const gone = d.dy > 120 || (quick && d.dy > 40);
+    d.sheet.style.transition = 'transform .2s ease-out';
+    d.sheet.style.transform = gone ? 'translateY(100%)' : '';
+    if (gone) setTimeout(() => d.back.click(), 160); else d.back.style.opacity = '';
+  });
+}
+
 /** Pide confirmar una acción delicada. */
 export function confirmSheet(root, { title, text, action, danger = true, onYes }) {
   const error = h('p', { class: 'error', role: 'alert' });

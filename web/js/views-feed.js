@@ -1,7 +1,7 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
+import { avatar, foldText, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
@@ -89,21 +89,21 @@ const updateFollow = (username, on) => {
   for (const c of cards) c.follow(username, on);
 };
 
-/** Hoja con una lista corta de acciones. */
-/** Hoja de opciones con filas amplias: icono claro a la izquierda, texto a la derecha — nunca
- *  solo texto suelto, para que cada acción se reconozca de un vistazo (pedido explícito). */
+/** Hoja con una lista corta de acciones, con las mismas filas que el menú del chat; lo delicado va aparte, al final. */
 function actionSheet(root, title, actions) {
-  const list = h('div', { class: 'stack act-list' }, ...actions.filter(Boolean).map((a) => h('button', { class: `row act-row${a.danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
+  const row = (a) => h('button', { class: `opt${a.danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
     close();
     try { await a.run(); } catch (e) { toast(e.message, true); }
-  } }, icon(a.ic || 'more', 21), h('div', { class: 'body' }, h('div', { class: 'name' }, a.label)))));
-  const close = openSheet(root, title, list);
+  } }, icon(a.ic || 'more', 24), h('span', { class: 'lb' }, a.label));
+  const all = actions.filter(Boolean);
+  const groups = [all.filter((a) => !a.danger), all.filter((a) => a.danger)].filter((g) => g.length);
+  const close = openSheet(root, title, h('div', { class: 'opts-menu' }, ...groups.map((g) => optGroup(...g.map(row)))));
 }
 
 // ---------- compartir ----------
 /** Botón «Enviar» de la hoja de compartir: `send` devuelve true si se envió (false = se canceló). */
 export function sendChip(send) {
-  const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
+  const btn = h('button', { class: 'send-chip', type: 'button' }, 'Enviar');
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     try {
@@ -132,21 +132,36 @@ function openShare(root, post) {
   const groupRows = store.groups.slice(0, 30).map((g) => personRow(
     groupIcon(g, 44), g.name, `${g.members} ${plural(g.members, 'miembro', 'miembros')}`,
     sendChip(() => sendToGroupChannel(root, g, shareBody))));
-  const copy = h('button', { class: 'btn line block', type: 'button', onClick: async () => {
-    try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast('No se pudo copiar. Mantén pulsado para copiar: ' + link, true); }
-  } }, icon('link', 18), 'Copiar enlace');
-  const toStory = h('button', { class: 'btn line block', type: 'button' }, icon('plus', 18), 'Compartir en tu historia');
-  toStory.addEventListener('click', async () => {
-    toStory.disabled = true;
+  const round = (ic, label, run) => h('button', { class: 'share-act', type: 'button', onClick: run }, h('i', null, icon(ic, 24)), label);
+  const copyLink = async () => {
+    try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); close(); } catch { toast('No se pudo copiar. Mantén pulsado para copiar: ' + link, true); }
+  };
+  const toStory = async (e) => {
+    const btn = e.currentTarget;
+    btn.disabled = true;
     try {
       await api('POST', '/api/stories/share-post', { postId: post.id, audience: 'contacts' });
       toast('Compartido en tu historia');
       bus.emit('storiesreload');
       close();
-    } catch (e) { toast(e.message, true); toStory.disabled = false; }
-  });
+    } catch (err) { toast(err.message, true); btn.disabled = false; }
+  };
   const allRows = [...chatRows, ...groupRows];
-  const close = openSheet(root, 'Enviar a…', h('div', { class: 'stack' }, toStory, allRows.length ? h('div', { class: 'list share-list' }, ...allRows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.'), copy));
+  const none = h('p', { class: 'hint share-none', hidden: true }, 'Nadie con ese nombre.');
+  const q = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar a quién enviarlo', autocomplete: 'off', onInput: () => {
+    const text = foldText(q.value.trim());
+    let some = false;
+    for (const r of allRows) { r.hidden = !foldText(r.textContent).includes(text); some ||= !r.hidden; }
+    none.hidden = some;
+  } });
+  const close = openSheet(root, 'Enviar', h('div', null,
+    allRows.length > 6 && h('div', { class: 'search-field' }, q),
+    allRows.length ? h('div', { class: 'list share-list' }, ...allRows, none) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.'),
+    h('div', { class: 'share-acts' },
+      round('plus', 'Tu historia', toStory),
+      round('link', 'Copiar enlace', copyLink),
+      navigator.share && round('send', 'Otras apps', () => navigator.share({ url: link }).catch(() => {}))),
+  ));
 }
 
 // ---------- reacciones con sticker ----------
@@ -557,7 +572,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     // 21-dic: igual que en comentarios, ahora pasa por el panel completo (motivo + detalle) en vez
     // de un solo clic sin contexto; si la publicación es de foto, el servidor guarda una copia de la
     // imagen como prueba en el momento de denunciar.
-    { ic: 'flag', label: 'Denunciar publicación', run: () => openReport(root, post.user, null, () => onGone(post), { kind: 'post', id: post.id }) },
+    { ic: 'flag', label: 'Denunciar publicación', danger: true, run: () => openReport(root, post.user, null, () => onGone(post), { kind: 'post', id: post.id }) },
   ];
   const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', post.mine ? ownerActions() : viewerActions()) }, icon('more', 22));
 

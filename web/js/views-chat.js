@@ -10,6 +10,7 @@ import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
+import { toggleMute } from './mute.js';
 import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
@@ -344,7 +345,7 @@ export async function chatView(root, username) {
           item('Buscar en el chat', 'search', openSearch),
           item('Fotos', 'image', openGallery)),
         optGroup(
-          item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
+          item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
           item('Fondo del chat', 'palette', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } }))),
         optGroup(
           item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
@@ -871,7 +872,6 @@ export async function chatView(root, username) {
     }
     jumpTo(id);
   }
-  // Silenciar los avisos de esta conversación (26-dic): solo deja de sonar el aviso; el chat sigue igual.
   // Quién reaccionó a un mensaje y con qué emoji (26-dic): hoja compartida con los grupos.
   const openReactionList = (m) => openReactionSheet(root, () => api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/reactions`), stickers);
 
@@ -906,15 +906,7 @@ export async function chatView(root, username) {
       toast(err.message, true);
     }
   }
-  async function toggleMute() {
-    try {
-      const r = await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on: !muted });
-      muted = !!r.muted;
-      toast(muted ? 'Avisos silenciados' : 'Avisos activados');
-    } catch (err) {
-      toast(err.message, true);
-    }
-  }
+  const changeMute = () => toggleMute(root, muted, async (on, hours) => { muted = (await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on, hours })).muted; });
   // Vaciar el chat solo de mi lado (26-dic): los mensajes se ocultan para mí; la otra persona conserva los suyos.
   function clearChat() {
     confirmSheet(root, {
