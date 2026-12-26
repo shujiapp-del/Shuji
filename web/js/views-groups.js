@@ -11,7 +11,7 @@ import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
-import { avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -19,9 +19,10 @@ import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openSheet, confirmSheet } from './sheet.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
-import { optGroup, optRow, optSwitch, pickOne } from './options.js';
+import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
+import { openChannelManager } from './channel-manage.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
 import { openReactionSheet } from './reaction-list.js';
@@ -1011,153 +1012,15 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   // crear, renombrar, ordenar y borrar canales y categorías (con el permiso de canales)
   function openChannels() {
-    let editing = null;
-    let editingCat = null;
-    const error = h('p', { class: 'error', role: 'alert' });
-    const catListEl = h('div', { class: 'chan-list' });
-    const chanListEl = h('div', { class: 'chan-list' });
-    const catNameIn = h('input', { class: 'input', maxlength: '24', placeholder: 'Nueva categoría', autocomplete: 'off', 'aria-label': 'Nombre de la categoría' });
-    catNameIn.addEventListener('input', () => { error.textContent = ''; });
-    const addCatBtn = h('button', { class: 'btn soft', type: 'button' }, 'Crear');
-    const nameIn = h('input', { class: 'input', id: 'chan-name', maxlength: '24', placeholder: 'nuevo-canal', autocomplete: 'off', 'aria-label': 'Nombre del canal' });
-    nameIn.addEventListener('input', () => { error.textContent = ''; });
-    const catSelect = h('select', { class: 'input', 'aria-label': 'Categoría del canal' });
-    const kindSelect = h('select', { class: 'input', 'aria-label': 'Tipo de canal' }, h('option', { value: 'text' }, '# Texto'), h('option', { value: 'voice' }, '🔊 Voz'), h('option', { value: 'forum' }, '💬 Foro'));
-    const studyCheck = h('input', { type: 'checkbox', id: 'chan-study' });
-    const studyField = h('label', { class: 'field row-check', for: 'chan-study' }, studyCheck, h('span', null, 'Sala de estudiar juntos (temporizador de enfoque/descanso compartido)'));
-    studyField.hidden = true;
-    const lockCheck = h('input', { type: 'checkbox', id: 'chan-lock' });
-    const lockField = h('label', { class: 'field row-check', for: 'chan-lock' }, lockCheck, h('span', null, 'Solo anuncios: solo quienes gestionan mensajes pueden escribir'));
-    lockField.hidden = true;
-    // El campo "Categoría" solo tiene sentido si ya existe alguna: antes se decidía UNA SOLA VEZ
-    // al abrir esta ventana (`categories.length > 0 && …`), así que si creabas tu primera
-    // categoría sin cerrar y reabrir "Gestionar canales", el selector nunca aparecía — no había
-    // forma de poner el canal nuevo dentro de ella hasta reabrir la ventana. Con `hidden`, igual
-    // que `studyField`, se puede actualizar cada vez que cambian las categorías.
-    const catField = h('label', { class: 'field' }, h('span', null, 'Categoría'), h('div', { class: 'sel-wrap' }, catSelect, icon('down', 18)));
-    const addBtn = h('button', { class: 'btn primary block', type: 'button' }, 'Crear canal');
-    const formTitle = h('div', { class: 'section-label tight chan-form-title' });
-    const cancelEdit = h('button', { class: 'btn plain block', type: 'button', hidden: true, onClick: () => { editing = null; nameIn.value = ''; paintForm(); } }, 'Cancelar');
-    // Fila compacta para ordenar, renombrar y borrar: antes eran una pastilla, dos flechas, una pastilla
-    // "Renombrar" y la papelera, que no cabían en un móvil (la papelera quedaba fuera de la pantalla).
-    const manageRow = (lead, name, { first, last, onUp, onDown, onEdit, onDelete }) => h('div', { class: 'mrow' },
-      h('span', { class: 'mrow-ic', 'aria-hidden': 'true' }, lead),
-      h('span', { class: 'mrow-name' }, name),
-      h('div', { class: 'mrow-acts' },
-        h('button', { class: 'icon-btn', type: 'button', disabled: first, 'aria-label': `Subir ${name}`, onClick: onUp }, icon('up', 16)),
-        h('button', { class: 'icon-btn', type: 'button', disabled: last, 'aria-label': `Bajar ${name}`, onClick: onDown }, icon('down', 16)),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Renombrar ${name}`, onClick: onEdit }, icon('edit', 16)),
-        onDelete && h('button', { class: 'icon-btn del', type: 'button', 'aria-label': `Borrar ${name}`, onClick: onDelete }, icon('trash', 16))));
-
-    const paintSelect = () => { catSelect.replaceChildren(h('option', { value: '' }, 'Sin categoría'), ...categories.map((c) => h('option', { value: String(c.id) }, c.name))); catField.hidden = categories.length === 0; };
-    const paintForm = () => {
-      addBtn.textContent = editing ? 'Guardar cambios' : 'Crear canal';
-      formTitle.textContent = editing ? `Editar #${editing.name}` : 'Nuevo canal';
-      cancelEdit.hidden = !editing;
-      catSelect.value = editing ? String(editing.categoryId ?? '') : '';
-      kindSelect.value = editing ? editing.kind : 'text';
-      kindSelect.disabled = !!editing;
-      studyCheck.checked = editing ? !!editing.studyMode : false;
-      studyCheck.disabled = !!editing;
-      studyField.hidden = kindSelect.value !== 'voice';
-      lockCheck.checked = editing ? !!editing.locked : false;
-      lockField.hidden = kindSelect.value !== 'text';
-    };
-    kindSelect.addEventListener('change', () => { studyField.hidden = kindSelect.value !== 'voice'; lockField.hidden = kindSelect.value !== 'text'; });
-    const paintCatForm = () => { addCatBtn.textContent = editingCat ? 'Guardar' : 'Crear'; catNameIn.placeholder = editingCat ? `Nuevo nombre para ${editingCat.name}` : 'Nueva categoría'; };
-    async function refreshMeta() {
-      try {
-        const d = await api('GET', `/api/groups/${id}`);
-        categories = d.categories ?? categories;
-        channels = d.channels ?? channels;
-      } catch {}
-      paintCatList();
-      paintList();
-      paintSelect();
-      paintChans();
-    }
-    const paintCatList = () => catListEl.replaceChildren(...(categories.length ? categories.map((cat, i) => manageRow(icon('list', 16), cat.name, {
-      first: i === 0,
-      last: i === categories.length - 1,
-      onUp: async () => { await api('POST', `/api/groups/${id}/categories/${cat.id}/move`, { dir: 'up' }); await refreshMeta(); },
-      onDown: async () => { await api('POST', `/api/groups/${id}/categories/${cat.id}/move`, { dir: 'down' }); await refreshMeta(); },
-      onEdit: () => { editingCat = cat; catNameIn.value = cat.name; paintCatForm(); catNameIn.focus(); },
-      onDelete: () => { close(); confirmSheet(root, { title: `¿Borrar la categoría «${cat.name}»?`, text: 'Sus canales no se borran: pasan a "Sin categoría".', action: 'Borrar categoría', onYes: async () => { const r = await api('DELETE', `/api/groups/${id}/categories/${cat.id}`); categories = r.categories; channels = r.channels; paintChans(); toast('Categoría borrada'); openChannels(); } }); },
-    })) : [h('p', { class: 'hint' }, 'Sin categorías todavía: los canales se ven en una sola lista.')]));
-    addCatBtn.addEventListener('click', async () => {
-      const name = catNameIn.value.trim();
-      if (!name) return;
-      addCatBtn.disabled = true;
-      error.textContent = '';
-      try {
-        const r = editingCat ? await api('PATCH', `/api/groups/${id}/categories/${editingCat.id}`, { name }) : await api('POST', `/api/groups/${id}/categories`, { name });
-        categories = r.categories;
-        if (r.channels) channels = r.channels;
-        toast(editingCat ? 'Categoría renombrada' : 'Categoría creada');
-        editingCat = null;
-        catNameIn.value = '';
-        paintCatForm();
-        paintCatList();
-        paintSelect();
+    openChannelManager(root, id, {
+      state: () => ({ channels, categories }),
+      update: (r) => {
+        channels = r.channels ?? channels;
+        categories = r.categories ?? categories;
+        if (!channels.some((x) => x.id === currentChannel)) { currentChannel = 0; switchChannel(channels[0].id); }
         paintChans();
-      } catch (err) {
-        error.textContent = err.message;
-      }
-      addCatBtn.disabled = false;
+      },
     });
-    const chanLead = (c) => (c.kind === 'voice' ? icon(c.studyMode ? 'clock' : 'volume', 16) : c.kind === 'forum' ? icon('thread', 16) : c.locked ? icon('lock', 16) : h('b', null, '#'));
-    const paintList = () => chanListEl.replaceChildren(...channels.map((c) => {
-      const siblings = channels.filter((x) => (x.categoryId ?? null) === (c.categoryId ?? null));
-      const si = siblings.findIndex((x) => x.id === c.id);
-      return manageRow(chanLead(c), c.name, {
-        first: si === 0,
-        last: si === siblings.length - 1,
-        onUp: async () => { await api('POST', `/api/groups/${id}/channels/${c.id}/move`, { dir: 'up' }); await refreshMeta(); },
-        onDown: async () => { await api('POST', `/api/groups/${id}/channels/${c.id}/move`, { dir: 'down' }); await refreshMeta(); },
-        onEdit: () => { editing = c; nameIn.value = c.name; paintForm(); nameIn.focus(); },
-        onDelete: channels.length > 1 ? () => { close(); confirmSheet(root, { title: `¿Borrar el canal #${c.name}?`, text: 'Sus mensajes se borran para siempre.', action: 'Borrar canal', onYes: async () => { const r = await api('DELETE', `/api/groups/${id}/channels/${c.id}`); channels = r.channels; if (!channels.some((x) => x.id === currentChannel)) { currentChannel = 0; switchChannel(channels[0].id); } paintChans(); toast('Canal borrado'); } }); } : null,
-      });
-    }));
-    addBtn.addEventListener('click', async () => {
-      const name = nameIn.value.trim();
-      if (!name) return;
-      addBtn.disabled = true;
-      error.textContent = '';
-      try {
-        const categoryId = catSelect.value || null;
-        const r = editing
-          ? await api('PATCH', `/api/groups/${id}/channels/${editing.id}`, { name, categoryId, ...(editing.kind === 'text' ? { locked: lockCheck.checked } : {}) })
-          : await api('POST', `/api/groups/${id}/channels`, { name, categoryId, kind: kindSelect.value, studyMode: studyCheck.checked, locked: lockCheck.checked });
-        channels = r.channels;
-        toast(editing ? 'Canal actualizado' : 'Canal creado');
-        editing = null;
-        nameIn.value = '';
-        paintForm();
-        paintList();
-        paintChans();
-      } catch (err) {
-        error.textContent = err.message;
-      }
-      addBtn.disabled = false;
-    });
-    const close = openSheet(root, 'Canales', h('div', { class: 'stack chan-sheet' },
-      h('div', { class: 'section-label tight' }, 'Categorías'),
-      catListEl,
-      h('div', { class: 'inline-add' }, catNameIn, addCatBtn),
-      h('div', { class: 'section-label tight' }, 'Canales'),
-      chanListEl,
-      formTitle,
-      h('label', { class: 'field', for: 'chan-name' }, h('span', null, 'Nombre'), nameIn, h('p', { class: 'hint' }, 'En minúsculas; los espacios se vuelven guiones, como en Discord.')),
-      h('label', { class: 'field' }, h('span', null, 'Tipo de canal'), h('div', { class: 'sel-wrap' }, kindSelect, icon('down', 18)), h('p', { class: 'hint' }, 'No se puede cambiar después de crear el canal.')),
-      studyField,
-      lockField,
-      catField,
-      error, addBtn, cancelEdit));
-    paintSelect();
-    paintCatList();
-    paintList();
-    paintForm();
-    paintCatForm();
   }
   // mensajes fijados del canal actual: una vitrina aparte, como en Discord/Telegram
   async function openPins() {
@@ -1251,7 +1114,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       try {
         const { message } = await api('POST', `/api/groups/${id}/threads/${tid}/messages`, { body: text2 });
         if (!replies.some((x) => x.id === message.id)) { replies.push(message); renderList(); }
-      } catch (err) { toast(err.message, true); }
+      } catch (err) {
+        // lo escrito vuelve al campo: no se pierde por un corte
+        if (!replyIn.value) replyIn.value = text2;
+        toast(err.message, true);
+      }
     }
     reloadOpenThread = load;
     replySend.addEventListener('click', sendReply);
@@ -1635,7 +1502,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     list.replaceChildren();
     list.append(h('button', { class: 'btn primary block forum-new-btn', type: 'button', onClick: openNewPost }, icon('plus', 16), 'Nueva publicación'));
     const posts = messages.filter((m) => m.kind === 'text' && m.thread).sort((a, b) => (b.thread.lastAt ?? b.at) - (a.thread.lastAt ?? a.at));
-    if (!posts.length) list.append(h('p', { class: 'hint forum-empty' }, 'Todavía no hay publicaciones en este canal: sé la primera persona en crear una.'));
+    if (!posts.length) list.append(h('div', { class: 'empty' }, emptyArt('thread'), h('h2', null, 'Aún no hay publicaciones'), h('p', null, 'Cada una es una conversación aparte: una pregunta, una idea, un plan.')));
     for (const m of posts) {
       list.append(h('button', { class: `forum-card${m.thread.closed ? ' closed' : ''}`, type: 'button', onClick: () => openThread(m) },
         h('div', { class: 'forum-card-head' }, h('b', null, m.thread.name), m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
@@ -1647,43 +1514,55 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           h('span', { class: 'dot', 'aria-hidden': 'true' }, '·'),
           h('span', null, `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`),
           h('span', { class: 'dot', 'aria-hidden': 'true' }, '·'),
-          h('time', null, hour(m.thread.lastAt ?? m.at)))));
+          h('time', null, shortTime(m.thread.lastAt ?? m.at)))));
     }
     list.scrollTop = 0;
     firstPaint = false;
   }
+  /** Publicación del foro: se escribe a pantalla completa, el título grande y el texto debajo, sin cajas. */
   function openNewPost() {
-    const titleIn = h('input', { class: 'input', id: 'fp-title', maxlength: '60', placeholder: 'De qué trata, en pocas palabras', autocomplete: 'off' });
-    const tagsIn = h('input', { class: 'input', id: 'fp-tags', maxlength: '120', placeholder: 'Por ejemplo: ui, recursos', autocomplete: 'off' });
-    const bodyIn = h('textarea', { class: 'input', id: 'fp-body', rows: '4', maxlength: '2000', placeholder: 'Escribe tu publicación…' });
+    const draft = { sticker: null, sending: false };
+    const titleIn = h('input', { class: 'fnew-title', maxlength: '60', placeholder: 'Título', autocomplete: 'off', 'aria-label': 'Título' });
+    const bodyIn = h('textarea', { class: 'fnew-body', rows: '1', maxlength: '2000', placeholder: 'Cuenta de qué va…', 'aria-label': 'Publicación' });
+    const tagsIn = h('input', { maxlength: '120', placeholder: 'viajes, ideas', autocomplete: 'off', 'aria-label': 'Etiquetas, separadas por comas' });
     const error = h('p', { class: 'error', role: 'alert' });
-    const stickerRow = h('div', { class: 'composer forum-sticker-row' });
-    stickerRow.append(stickerButton(stickerRow, (st) => { bodyIn.value = stickerBody(st); }));
-    const sendBtn = h('button', { class: 'btn primary block', type: 'button' }, 'Publicar');
-    sendBtn.addEventListener('click', async () => {
-      const title = titleIn.value.trim();
-      const bodyText = bodyIn.value.trim();
-      if (!title || !bodyText) { error.textContent = 'Pon un título y el contenido de la publicación.'; return; }
+    const stickerBox = h('div', { class: 'fnew-sticker', hidden: true });
+    const setSticker = (st) => {
+      draft.sticker = st;
+      stickerBox.hidden = !st;
+      bodyIn.hidden = !!st;
+      stickerBox.replaceChildren(...(st ? [customStickerEl(stickerBody(st)) ?? stickerEl(st), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar el sticker', onClick: () => setSticker(null) }, icon('close', 20))] : []));
+      check();
+    };
+    async function openStickers() {
+      try {
+        const { stickers: all } = await getDecor();
+        const closePick = openSheet(root, 'Stickers', stickerPanel(all, store.me?.tier ?? 0, (st) => { closePick(); setSticker(st); }));
+      } catch (err) { toast(err.message, true); }
+    }
+    const sendBtn = h('button', { class: 'txt-btn go', type: 'button', onClick: async () => {
       const tags = tagsIn.value.split(',').map((t) => t.trim()).filter(Boolean);
-      sendBtn.disabled = true;
+      draft.sending = true;
+      check();
       error.textContent = '';
       try {
-        const { message } = await api('POST', `/api/groups/${id}/channels/${currentChannel}/posts`, { title, body: bodyText, tags });
+        const { message } = await api('POST', `/api/groups/${id}/channels/${currentChannel}/posts`, { title: titleIn.value.trim(), body: draft.sticker ? stickerBody(draft.sticker) : bodyIn.value.trim(), tags });
         if (!messages.some((x) => x.id === message.id)) messages.push(message);
         paint();
         close();
         toast('Publicación creada');
-      } catch (err) {
-        error.textContent = err.message;
-      }
-      sendBtn.disabled = false;
-    });
-    const close = openSheet(root, 'Nueva publicación', h('div', { class: 'stack forum-new-sheet' },
-      h('label', { class: 'field', for: 'fp-title' }, h('span', null, 'Título'), titleIn),
-      h('label', { class: 'field', for: 'fp-body' }, h('span', null, 'Publicación'), bodyIn),
-      h('div', { class: 'forum-sticker-line' }, stickerRow, h('span', null, 'O publica un sticker')),
-      h('label', { class: 'field', for: 'fp-tags' }, h('span', null, 'Etiquetas (opcional, separadas por comas)'), tagsIn),
-      error, sendBtn));
+      } catch (err) { error.textContent = err.message; }
+      draft.sending = false;
+      check();
+    } }, 'Publicar');
+    const check = () => { sendBtn.disabled = draft.sending || !titleIn.value.trim() || !(draft.sticker || bodyIn.value.trim()); };
+    const grow = () => { bodyIn.style.height = 'auto'; bodyIn.style.height = `${bodyIn.scrollHeight}px`; };
+    titleIn.addEventListener('input', check);
+    titleIn.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); bodyIn.focus(); } });
+    bodyIn.addEventListener('input', () => { grow(); check(); });
+    const close = pageSheet(root, 'Nueva publicación', sendBtn, h('div', { class: 'fnew' }, titleIn, bodyIn, stickerBox, optGroup(h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Etiquetas'), tagsIn), optRow({ label: 'Poner un sticker', onClick: openStickers })), error));
+    check();
+    setTimeout(() => titleIn.focus(), 60);
   }
 
   async function loadOlder() {

@@ -545,8 +545,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 
 .thread-closed-tag { display: inline-flex; align-items: center; gap: 3px; padding: 3px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11px; font-weight: 700; }
 .thread-closed-tag svg { width: 11px; height: 11px; }
-.thread-sheet { display: flex; flex-direction: column; gap: 10px; max-height: 70vh; }
-.thread-list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 2px; }
+.thread-sheet { display: flex; flex-direction: column; gap: 10px; height: min(78dvh, 720px); }
+.thread-list { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; padding-right: 2px; }
 .thread-root { display: flex; gap: 10px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
 /* Antes solo llevaba el contador de respuestas (texto suelto); ahora también puede llevar
    la acción de cerrar/reabrir el hilo, así que pasa a fila flex con dos zonas bien separadas:
@@ -1028,7 +1028,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 /* 23-dic: el mismo panel de stickers, reutilizado para reaccionar a un mensaje (chat 1 a 1 y grupo),
    se abre dentro de una hoja inferior normal en vez de "flotando" sobre un compositor — aquí se pinta
    en flujo normal, no como overlay posicionado encima de algo, o quedaría fuera de la vista recortado. */
-.sheet .sticker-panel { position: static; margin: 4px 0 0; box-shadow: none; animation: none; }
+.sheet .sticker-panel { position: static; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; animation: none; }
+.sheet > .sticker-panel .grid, .sheet .sticker-panel .grid { max-height: none; }
 .sticker-panel .tabs { display: flex; gap: 6px; margin-bottom: 8px; }
 .sticker-panel .tabs button { min-height: 34px; padding: 0 12px; border-radius: 99px; border: 0; background: var(--surface-2); font-size: 13px; font-weight: 600; }
 .sticker-panel .tabs button[aria-pressed="true"] { background: var(--accent); color: var(--bg); }
@@ -2232,26 +2233,19 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .study-card-hint { margin: 0; line-height: 1.4; }
 
 /* ---------- canales de foro (como en Discord): tarjetas en vez de chat, cada una es su propio hilo ---------- */
-.forum-new-btn { margin: 10px 14px; width: calc(100% - 28px); }
-.forum-empty { padding: 0 16px; }
-.forum-card { display: block; width: calc(100% - 28px); margin: 0 14px 10px; padding: 14px 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; transition: background .15s, transform .12s; }
+.forum-card { display: block; width: calc(100% - 16px); margin: 0 8px 8px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; transition: background .15s, transform .12s; }
 .forum-card:hover { background: var(--surface-2); }
 .forum-card:active { transform: scale(.995); }
 .forum-card.closed { opacity: .72; }
-.forum-card-head { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 700; }
-.forum-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.forum-tag { padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 11.5px; font-weight: 600; }
-.forum-card-body { margin-top: 8px; color: var(--text); font-size: 14px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
-.forum-card-foot { display: flex; align-items: center; gap: 6px; margin-top: 10px; color: var(--muted); font-size: 12px; }
+.forum-card-head { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; }
+.forum-tags { display: flex; flex-wrap: wrap; gap: 8px; margin: 8px 0; }
+.forum-tag { padding: 2px 9px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 13px; font-weight: 500; }
+.forum-card-body { margin-top: 4px; color: var(--text); font-size: 15px; line-height: 1.45; overflow: hidden; text-overflow: ellipsis; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; }
+.forum-card-foot { display: flex; align-items: center; gap: 6px; margin-top: 12px; color: var(--muted); font-size: 13px; }
 .forum-card-foot .n { font-weight: 600; color: var(--text); }
 .forum-card-foot .dot { opacity: .6; }
-.forum-sticker-row { border: none; padding: 0; background: none; }
-.forum-new-sheet textarea { min-height: 110px; resize: vertical; font: inherit; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); padding: 10px 12px; color: var(--text); }
 
 /* fila de casilla simple dentro de un formulario de hoja (ej. "sala de estudiar juntos") */
-.row-check { display: flex; align-items: center; gap: 9px; margin-top: 14px; cursor: pointer; }
-.row-check input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--accent); flex: none; }
-.row-check span { font-size: 13.5px; color: var(--text); }
 
 /* ---------- panel de administración: denuncias ---------- */
 .admin-reports { padding: 4px 16px 24px; gap: 12px; }
@@ -2609,32 +2603,15 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .award-list .chip.mchip.on { background: var(--surface-2); color: var(--text); }
 
 /* ---- gestionar canales: filas compactas que caben en un móvil ---- */
-.chan-sheet .chan-list { gap: 6px; }
-.mrow { display: flex; align-items: center; gap: 10px; min-height: 50px; padding: 4px 4px 4px 14px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line-soft); }
-.mrow-ic { flex: none; width: 18px; display: flex; justify-content: center; color: var(--muted); }
-.mrow-ic b { font-size: 16px; font-weight: 700; }
-.mrow-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
-.mrow-acts { flex: none; display: flex; }
-.mrow-acts .icon-btn { width: 36px; height: 36px; color: var(--muted); }
-.mrow-acts .icon-btn:hover { color: var(--text); }
-.mrow-acts .icon-btn[disabled] { opacity: .28; }
-.mrow-acts .icon-btn.del:hover { color: var(--danger-text); }
 .inline-add { display: flex; gap: 8px; }
 .inline-add .input { flex: 1; min-width: 0; }
 .inline-add .btn { flex: none; min-height: 48px; padding: 0 18px; border-radius: 14px; }
-.chan-sheet .section-label.tight { padding: 10px 2px 0; }
-.chan-sheet .chan-form-title { padding-top: 18px; }
-.chan-sheet .field { margin-top: 4px; }
 
 /* ---- foro ---- */
 /* el botón se salía por la derecha: `.btn.block` (100 %) ganaba al ancho con margen */
-.btn.block.forum-new-btn { width: calc(100% - 28px); min-height: 44px; margin: 12px 14px; }
+.btn.block.forum-new-btn { width: calc(100% - 16px); min-height: 44px; margin: 8px; }
 .forum-card { border-color: var(--line-soft); }
 .forum-card-head { letter-spacing: -0.01em; }
-.forum-new-sheet .field { margin-top: 4px; }
-.forum-new-sheet textarea.input { min-height: 110px; resize: vertical; }
-.forum-sticker-line { display: flex; align-items: center; gap: 4px; color: var(--muted); font-size: 13.5px; font-weight: 600; }
-.forum-sticker-line .composer { flex: none; padding: 0; margin-left: -6px; }
 
 /* ---- barra de llamada (canales de voz y sala de estudiar) ---- */
 .voice-bar { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 10px; padding: 10px 12px 12px; transition: background .25s; }

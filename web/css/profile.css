@@ -242,3 +242,5 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .freact { position: relative; }
 .freact::after { content: ""; position: absolute; inset: -4px -12px -4px -4px; }
 .arc-date { font-size: 12px; }
+
+.opt:disabled { opacity: .35; cursor: default; }
