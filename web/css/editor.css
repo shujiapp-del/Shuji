@@ -1,0 +1,52 @@
+/* Editor de fotos (publicación, portadas e iconos): foto centrada, herramientas abajo. El de historias va en app.css (.editor.story). */
+.photo-ed .pe-top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px; }
+.photo-ed .pe-top > :last-child { justify-self: end; color: #5EA8FF; }
+.photo-ed .pe-top > div { display: flex; gap: 4px; }
+.photo-ed .pe-top[hidden] { display: none; }
+.photo-ed .icon-btn[disabled] { opacity: .35; }
+.photo-ed .pe-stage { flex: 1 1 auto; min-height: 0; display: grid; place-items: center; padding: 8px 0; }
+.photo-ed .estage { border-radius: 16px; margin: 0; }
+.photo-ed .ectl { flex: none; gap: 18px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
+.photo-ed .etools { justify-content: space-around; gap: 0; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.photo-ed .etool { flex: 0 1 96px; gap: 4px; }
+.photo-ed .etool .ti { width: 48px; height: 32px; border-radius: 0; background: none; font-size: 21px; }
+.photo-ed .etool.on .ti { background: none; box-shadow: none; }
+.photo-ed .etool small, .photo-ed .efilter small { font-size: 13px; opacity: 1; }
+.photo-ed .efilters { gap: 10px; padding: 3px; }
+.photo-ed .efilter .fcv { width: 64px; height: 76px; border-radius: 12px; }
+.photo-ed .efilter[aria-pressed="true"] .fcv { box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+.photo-ed .efilter[aria-pressed="true"] small { color: #fff; }
+.photo-ed .chips { padding: 4px; margin: -4px; }
+.photo-ed .chip { background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff; }
+.photo-ed .chip[aria-pressed="true"] { background: #fff; color: #0F0F0F; }
+.ecolors .swatch { flex: none; width: 34px; height: 34px; }
+
+/* Recortar: la sombra que oscurece lo de fuera no debe tapar los botones. */
+.crop-layer { background: #000; }
+.crop-head, .crop-bottom { z-index: 2; }
+.crop-bottom { position: relative; background: #000; }
+.crop-actions .btn { background: rgba(255, 255, 255, .14); color: #fff; border: 0; }
+.crop-actions .btn.primary { background: var(--act); color: var(--on-act); }
+.photo-ed .flip svg { transform: scaleX(-1); }
+
+/* Historias: elegir cómo empezar, y los dos botones de abajo. */
+.estart { position: absolute; inset: 0; z-index: 1; display: grid; place-content: center; pointer-events: none; }
+.estart[hidden] { display: none; }
+.estart-row { display: flex; gap: 14px; pointer-events: auto; }
+.estart-btn { display: grid; justify-items: center; gap: 8px; width: 68px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; }
+.estart-btn .icon { box-sizing: border-box; width: 64px; height: 64px; padding: 19px; border-radius: 50%; background: rgba(0, 0, 0, .42); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.estart-btn small { font-size: 14px; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.epill { pointer-events: auto; flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: rgba(0, 0, 0, .42); color: #fff; font: inherit; cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.epill small { font-size: 15px; font-weight: 600; }
+.efab-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.efab { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 14px; background: rgba(0, 0, 0, .42); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.efab-row .btn.primary.block { width: auto; min-width: 128px; min-height: 48px; font-size: 16px; }
+.editor.story .ctop .icon-btn { pointer-events: auto; }
+
+/* Lo elegido sobre la foto: tamaño, editar, girar y quitar en una sola fila. */
+.editor .esel { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 4px 6px 4px 16px; border: 0; border-radius: 16px; background: rgba(0, 0, 0, .5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.editor .esize { flex: 1; min-width: 0; font-size: 14px; }
+.editor .esize input { min-width: 0; accent-color: #fff; }
+.editor .ecolors { padding: 4px; margin: -4px; }
+.editor .etext { background: rgba(0, 0, 0, .42); }
+.sv-sheet .etool small, .sv-sheet .efilter small { font-size: 13px; opacity: 1; }

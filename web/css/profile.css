@@ -117,11 +117,11 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 
 /* ---------- campos de texto dentro de las filas ---------- */
 .opt.field { align-items: baseline; padding: 0 16px; margin: 0; gap: 0; }
-.opt.field .lb { width: 104px; padding: 16px 0; margin: 0; font-size: 17px; color: var(--text); }
+.opt.field .lb { width: 112px; padding: 16px 0; margin: 0; font-size: 17px; color: var(--text); }
 .opt.field :is(input, textarea) { flex: 1; min-width: 0; padding: 16px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; line-height: 1.4; resize: none; outline: none; }
 .opt.field:focus-within { box-shadow: inset 2px 0 0 var(--act); }
 .opt.field .cnt { flex: none; align-self: flex-end; padding: 0 0 12px 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.opt-msg { box-sizing: border-box; padding: 0 16px 12px 120px; font-size: 14px; color: var(--muted); }
+.opt-msg { box-sizing: border-box; padding: 0 16px 12px 128px; font-size: 14px; color: var(--muted); }
 .opt-msg.ok { color: var(--act-text); }
 .opt-msg.bad { color: var(--danger-text); }
 
@@ -163,7 +163,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 [hidden].cr-preview, [hidden].cr-extra, [hidden].cr-pick, [hidden].ptext-list, [hidden].pempty { display: none; }
 
 .edit-body .error:empty, .cr-body .error:empty { display: none; }
-.ph-new { font-size: 14px; font-weight: 600; color: var(--act-text); text-decoration: none; padding: 4px 0; }
+.ph-new { font-size: 14px; font-weight: 600; color: var(--act-text); text-decoration: none; padding: 12px 0; margin: -8px 0; }
 [hidden].ph-new { display: none; }
 
 /* Compartir perfil: tarjeta blanca siempre (el QR necesita fondo claro para leerse). */

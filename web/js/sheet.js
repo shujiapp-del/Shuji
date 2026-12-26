@@ -12,7 +12,8 @@ export function openSheet(root, title, content, { onClose } = {}) {
     previous?.focus?.();
     onClose?.();
   };
-  const onKey = (e) => e.key === 'Escape' && close();
+  // Con dos hojas abiertas, Escape cierra solo la de encima.
+  const onKey = (e) => e.key === 'Escape' && sheet === [...document.querySelectorAll('.sheet-wrap')].at(-1) && close();
   const sheet = h(
     'div',
     { class: 'sheet-wrap' },

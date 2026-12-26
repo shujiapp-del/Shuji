@@ -50,6 +50,7 @@
 .mquote span { font-size: 15px; line-height: 1.35; opacity: .8; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .msg.mine .mquote b { color: var(--bub-read); }
 .msg.mine .mquote { box-shadow: inset 3px 0 0 var(--bub-read); }
+:root[data-theme="light"] .mquote b, :root[data-theme="light"] .msg.mine .mquote b { color: color-mix(in srgb, var(--act-text) 78%, #000); }
 
 /* ---------- eliminado: una burbuja más, con el texto en cursiva ---------- */
 .msg.deleted { background: none; box-shadow: inset 0 0 0 1px var(--line); }

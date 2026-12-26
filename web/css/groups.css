@@ -23,3 +23,28 @@
 .gi-sheet { display: grid; gap: 14px; padding: 4px 0 8px; }
 .gi-sheet .gboost-steps, .gi-sheet .gboost-perks, .gi-sheet .btn { margin-top: 0; }
 .gi .board-list { padding: 0; }
+
+/* Formulario a pantalla completa */
+.sheet-wrap.full .sheet { display: flex; flex-direction: column; height: 100%; max-height: 100%; padding: 0; border: 0; border-radius: 0; }
+.sheet-wrap.full .edit-top { flex: none; }
+@media (min-width: 900px) { .sheet-wrap.full { justify-content: center; } .sheet-wrap.full .sheet { height: auto; max-height: 86%; border-radius: 24px; padding-bottom: 8px; } }
+
+/* Crear o editar grupo */
+.gf-head { display: grid; justify-items: center; padding: 16px 0 20px; }
+.gf-head button { position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
+.gf-cover { width: 100%; }
+.gf-cover .cover { height: 132px; border-radius: 20px; }
+.gf-cover .cover::after { display: none; }
+.gf-icon { margin-top: -48px; border-radius: 50%; box-shadow: 0 0 0 5px var(--bg); background: var(--bg) !important; }
+.gf-edit { position: absolute; right: 10px; top: 10px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; }
+.gf-icon .gf-edit { right: -4px; top: auto; bottom: -2px; width: 32px; height: 32px; background: var(--act); color: var(--on-act); box-shadow: 0 0 0 3px var(--bg); }
+.gf-pick { display: grid; gap: 16px; padding-bottom: 8px; }
+.gf-emojis { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
+.gf-emojis button { aspect-ratio: 1; border: 0; border-radius: 16px; background: var(--surface-2); font-size: 26px; cursor: pointer; }
+.gf-emojis button[aria-pressed="true"], .gf-covers button[aria-pressed="true"] .cover { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.gf-covers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 10px; }
+.gf-covers button { position: relative; display: grid; gap: 6px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.gf-covers button[disabled] { opacity: .5; cursor: default; }
+.gf-covers .cover { height: 64px; border-radius: 12px; }
+.gf-covers small { font-size: 13px; }
+.gf-lock { position: absolute; right: 6px; top: 6px; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%; background: rgba(0, 0, 0, .6); color: #fff; }

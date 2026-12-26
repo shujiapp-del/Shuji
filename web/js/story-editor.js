@@ -9,6 +9,7 @@ import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { avatar, h, icon, toast } from './dom.js';
 import { makeJpeg } from './resize.js';
 import { COLORS, TEXT_STYLES, EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
+import { optRow, optSwitch } from './options.js';
 
 const LW = 360;
 const LH = 640;
@@ -147,17 +148,6 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   let opts = { imageMaxKb: 700, videoMaxMb: 30, videoMaxSecs: 60, maxActive: 20 };
   try { opts = await api('GET', '/api/stories/options'); } catch { /* valores por defecto */ }
   const previous = document.activeElement;
-  // pista de "esto existe", solo la primera vez que alguien crea una historia en este aparato:
-  // con las herramientas escondidas detrás de "Editar" (para que la foto quede completamente
-  // amplia), hace falta algo que invite a tocarlo la primera vez, igual que el editor
-  // compartido ya hace con su propia pista (ver overlay-editor.js, HINT_KEY).
-  const STORY_HINT_KEY = 'shuji_story_edit_hint_seen';
-  let hintActive = !(() => { try { return localStorage.getItem(STORY_HINT_KEY); } catch { return true; } })();
-  const dismissHint = () => {
-    if (!hintActive) return;
-    hintActive = false;
-    try { localStorage.setItem(STORY_HINT_KEY, '1'); } catch { /* sin almacenamiento, no pasa nada */ }
-  };
   let bgName = 'amanecer';
   let photo = null; // ImageBitmap 1080×1920
   let video = null; // { file, url, secs } — vídeo de fondo (sin filtros: se publica tal cual)
@@ -176,18 +166,14 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
 
   const canvas = h('canvas', { class: 'ecanvas', width: String(LW * PS), height: String(LH * PS), tabindex: '0', role: 'img', 'aria-label': 'Tu historia. Arrastra los elementos para moverlos; con el teclado, flechas para mover, + y − para el tamaño y Suprimir para quitar.' });
   const ctx = canvas.getContext('2d');
-  // antes de elegir foto/vídeo, no queremos solo un fondo de color con un texto encima y las
-  // opciones escondidas detrás de "Editar" → "Foto/vídeo" → una hoja aparte (tres toques para
-  // llegar a algo tan básico como "elegir de la galería"). Grabar un vídeo, hacer una foto y
-  // elegir de la galería aparecen aquí mismo, como botones claros, desde el primer momento.
+  // Antes de elegir nada, los cuatro caminos a la vista: cámara, vídeo, galería o solo texto sobre un paisaje.
+  const start = (ic, label, onClick) => h('button', { class: 'estart-btn', type: 'button', onClick }, icon(ic, 24), h('small', null, label));
   const startChoice = h('div', { class: 'estart' },
-    h('div', { class: 'estart-card' },
-      h('b', null, 'Empieza tu historia'),
-      h('div', { class: 'estart-row' },
-        h('button', { class: 'estart-btn', type: 'button', onClick: () => vidCamInput.click() }, icon('video', 22), h('small', null, 'Grabar')),
-        h('button', { class: 'estart-btn', type: 'button', onClick: () => camInput.click() }, icon('image', 22), h('small', null, 'Foto')),
-        h('button', { class: 'estart-btn', type: 'button', onClick: () => fileInput.click() }, icon('grid', 22), h('small', null, 'Galería'))),
-      h('p', { class: 'estart-note' }, 'O cierra esto y elige un paisaje de fondo para una historia de solo texto, desde "Editar"')));
+    h('div', { class: 'estart-row' },
+      start('camera', 'Foto', () => camInput.click()),
+      start('video', 'Vídeo', () => vidCamInput.click()),
+      start('image', 'Galería', () => fileInput.click()),
+      start('text', 'Texto', () => openText(null))));
   const trash = h('div', { class: 'etrash', 'aria-hidden': 'true' }, icon('trash', 22));
   // el vídeo de fondo va debajo del lienzo, que con vídeo queda transparente y solo pinta lo de encima
   const bgVideo = h('video', { class: 'evideo', loop: true, playsinline: true, preload: 'auto', hidden: true, 'aria-hidden': 'true' });
@@ -392,16 +378,14 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   function paintContext() {
     if (mode === 'text' || mode === 'draw') return;
     const fabRow = h('div', { class: 'efab-row' },
-      h('div', { class: 'efab-wrap' },
-        hintActive && h('p', { class: 'ehint-bubble', role: 'status' }, 'Toca Editar para texto, stickers, filtros y más'),
-        h('button', { class: `efab${hintActive ? ' hint' : ''}`, type: 'button', onClick: () => { if (hintActive) { dismissHint(); paintContext(); } openEditMenu(); } }, icon('edit', 18), h('small', null, 'Editar'))),
+      h('button', { class: 'efab', type: 'button', onClick: openEditMenu }, icon('edit', 20), h('span', null, 'Editar')),
       publish);
     if (sel) {
       const selRow = h('div', { class: 'esel' },
         h('label', { class: 'esize' }, h('span', null, 'Tamaño'), h('input', { type: 'range', min: '0.3', max: '4', step: '0.05', value: String(sel.scale), 'aria-label': 'Tamaño del elemento', onInput: (e) => { sel.scale = Number(e.target.value); redraw(); } })),
-        sel.type === 'text' && h('button', { class: 'chip', type: 'button', onClick: () => openText(sel) }, 'Editar'),
-        h('button', { class: 'chip', type: 'button', onClick: () => { sel.rot += Math.PI / 12; redraw(); } }, 'Girar'),
-        h('button', { class: 'chip', type: 'button', 'aria-label': 'Quitar elemento', onClick: () => removeItem(sel) }, icon('trash', 16)));
+        sel.type === 'text' && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Editar el texto', onClick: () => openText(sel) }, icon('edit', 22)),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Girar', onClick: () => { sel.rot += Math.PI / 12; redraw(); } }, icon('rotate', 22)),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar elemento', onClick: () => removeItem(sel) }, icon('trash', 22)));
       ctl.replaceChildren(selRow, fabRow);
     } else {
       ctl.replaceChildren(fabRow);
@@ -447,19 +431,17 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   // píldora de audiencia: siempre visible junto al botón de cerrar, para que quién puede ver la
   // historia no quede escondido detrás de "Editar" — al tocarla se abre una hoja pequeña y
   // rápida, solo con eso, sin mezclarla con las herramientas creativas.
-  const AUD_LABELS = { contacts: 'Contactos', close: '★ Mejores amigos', everyone: 'Todos' };
+  const AUD_LABELS = { contacts: 'Contactos', close: 'Mejores amigos', everyone: 'Todos' };
   const audiencePill = h('button', { class: 'epill', type: 'button' }, icon('eye', 14), h('small', null, AUD_LABELS[audience]), icon('down', 12));
   function paintAudiencePill() { audiencePill.querySelector('small').textContent = AUD_LABELS[audience] ?? 'Contactos'; }
   function openAudienceMenu() {
-    const body = h('div', { class: 'stack' });
-    const repaint = () => {
-      const audChips = h('div', { class: 'chips eaud', role: 'group', 'aria-label': 'Quién la ve' },
-        ...[['contacts', 'Contactos'], ['close', '★ Mejores amigos'], ['everyone', 'Todos']].map(([id, label]) => h('button', { class: `chip${id === 'close' ? ' closechip' : ''}`, type: 'button', 'aria-pressed': String(audience === id), onClick: () => { audience = id; paintAudiencePill(); repaint(); } }, label)),
-        audience === 'close' && openCloseFriends && h('button', { class: 'chip', type: 'button', onClick: () => openCloseFriends(layer) }, 'Editar lista'));
-      const replyChip = h('div', { class: 'chips ereply', role: 'group', 'aria-label': 'Respuestas' },
-        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(allowReplies), onClick: () => { allowReplies = !allowReplies; repaint(); } }, allowReplies ? 'Permitir respuestas' : 'Respuestas desactivadas'));
-      body.replaceChildren(h('p', { class: 'pack' }, 'Quién la ve'), audChips, h('p', { class: 'pack' }, 'Respuestas'), replyChip);
-    };
+    const body = h('div');
+    const AUD = [['contacts', 'Contactos', 'La gente con quien hablas'], ['close', 'Mejores amigos', 'Solo tu lista'], ['everyone', 'Todos', 'Cualquiera que entre en tu perfil']];
+    const repaint = () => body.replaceChildren(
+      ...AUD.map(([id, label, sub]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(audience === id), onClick: () => { audience = id; paintAudiencePill(); repaint(); } },
+        h('span', { class: 'tx' }, label, h('small', null, sub)), audience === id && h('span', { class: 'ck' }, icon('check', 24)))),
+      audience === 'close' && openCloseFriends ? optRow({ label: 'Editar mi lista', onClick: () => openCloseFriends(layer) }) : '',
+      optSwitch({ label: 'Permitir respuestas', get: () => allowReplies, set: (on) => { allowReplies = on; } }));
     repaint();
     sheetOf('Quién puede verla', body);
   }
@@ -476,7 +458,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
         h('button', { class: 'chip', type: 'button', onClick: () => { strokes.pop(); redraw(); } }, 'Deshacer'));
     };
     paint();
-    ctl.replaceChildren(h('p', { class: 'hint', style: { color: '#fff' } }, 'Dibuja con el dedo sobre la historia.'), colors, sizes, h('button', { class: 'btn primary block', type: 'button', onClick: () => { mode = 'main'; paintContext(); redraw(); } }, 'Listo'));
+    ctl.replaceChildren(sizes, colors, h('button', { class: 'btn primary block', type: 'button', onClick: () => { mode = 'main'; paintContext(); redraw(); } }, 'Listo'));
   }
 
   // pegatinas interactivas: encuesta, pregunta y cuenta atrás (la gente interactúa al ver la historia)

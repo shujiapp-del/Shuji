@@ -14,25 +14,15 @@ import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
-import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet, confirmSheet, sendToGroupChannel } from './sheet.js';
 import { optGroup, optRow, optSwitch } from './options.js';
 import { qrEl } from './qr.js';
+import { openGroupForm } from './group-form.js';
 import { openReactionSheet } from './reaction-list.js';
 
-export const GROUP_ICONS = ['💬', '🎮', '🎵', '📚', '🌍', '⚽', '🎨', '🍕', '🚀', '🌙', '🔥', '🐾'];
 // Paleta de "color de comunidad" ya aprobada para el resto de la identidad de la app (tonos
 // suaves y armoniosos, pensados para combinar entre sí — ver docs/plan del proyecto). El color
 // del grupo usaba antes una paleta mucho más saturada/neón; se unifica aquí con esa paleta.
-const COLORS = ['#8F7BF6', '#4FBDBE', '#D9A64E', '#E2735B', '#C97BA3', '#5C8FC9', '#B98B6B'];
-const COLOR_NAMES = ['Morado', 'Teal', 'Dorado', 'Terracota', 'Malva', 'Azul', 'Tostado'];
-const COVER_NAMES = {
-  aurora: 'Aurora', waves: 'Ondas', particles: 'Partículas', pro: 'Profesional', graphite: 'Grafito', mint: 'Menta', forest: 'Bosque',
-  lavender: 'Lavanda', ocean: 'Océano', cotton: 'Algodón de azúcar', sunset: 'Atardecer',
-  nebula: 'Nebulosa', disco: 'Discoteca', cyber: 'Ciudad neón', arena: 'Arena', storm: 'Tormenta', galaxy: 'Galaxia espiral', holo: 'Holográfica', plasma: 'Plasma',
-};
-/** Qué tema desbloquea un tablón de verdad (catálogo, lanzamientos, eventos o partidos) y cómo se llama. */
-const BOARD_NAMES = { business: 'Catálogo', music: 'Lanzamientos', gaming: 'Eventos y torneos', sports: 'Partidos y eventos' };
 const BADGE_COLORS = ['#4F5DF0', '#FF7A00', '#3DDC84', '#FF5C8A', '#4FD1FF', '#B07CFF', '#F5C451'];
 const RELOAD_EVENTS = ['join', 'leave', 'kick', 'update', 'award', 'admin', 'unadmin', 'boost', 'verified', 'roles', 'channels', 'items'];
 const STUDY_FOCUS_MS = 25 * 60_000; // igual que server/groups.ts: solo para pintar la barra de progreso, el servidor manda la hora real
@@ -44,275 +34,6 @@ const codeFrom = (text) => {
   const m = String(text).toUpperCase().match(/[A-Z2-9]{8}(?![A-Z2-9])/g);
   return m ? m[m.length - 1] : '';
 };
-
-function groupForm(group, { onSave, label }) {
-  const draft = { name: group?.name ?? '', description: group?.description ?? '', icon: group?.icon ?? GROUP_ICONS[0], iconImage: group?.iconImage ?? null, color: group?.color ?? COLORS[0], cover: group?.cover?.style ?? 'aurora', theme: group?.theme ?? '', iconBlob: null, coverBlob: null, coverPreviewUrl: null };
-  // 15-dic: al crear un grupo nuevo, antes se veía ya puesto el globo de chat 💬 y el fondo "Aurora" como
-  // si alguien los hubiera elegido — nadie los eligió, son solo el valor técnico de respaldo. Ahora, al
-  // crear (no al editar un grupo que ya existe, donde esto sí es lo que de verdad tiene puesto), el catálogo
-  // de íconos y estilos queda colapsado detrás de "O elige un ícono/estilo del catálogo" — lo primero y más
-  // visible es subir una foto propia, para que cada grupo se vea como la gente que lo hizo, no como la app.
-  let showIconPresets = !!group;
-  let showCoverPresets = !!group;
-  const themes = h('div', { class: 'chips', role: 'group', 'aria-label': 'Temática del grupo' });
-  let themeCovers = {};
-  const boostUnlock = group?.boostUnlock ?? { nebula: 1, disco: 1, cyber: 2, arena: 2, storm: 2, galaxy: 3, holo: 3, plasma: 4 };
-  // Las portadas de catálogo están libres desde el principio; solo las de mejora (boost) siguen con llave.
-  const notLocked = (id) => (boostUnlock[id] !== undefined ? (group?.boost?.tier ?? 0) >= boostUnlock[id] : true);
-  const boardHint = h('p', { class: 'hint', style: { 'margin-top': '6px' } });
-  const paintBoardHint = () => {
-    const name = BOARD_NAMES[draft.theme];
-    boardHint.textContent = name
-      ? `Con "${catalog.themes?.find((t) => t.id === draft.theme)?.label ?? draft.theme}" se activa un tablón de "${name}" de verdad: cualquier administrador podrá publicar ahí, con imagen, enlace y todo.`
-      : 'Según lo que elijas, verán antes contenido que combina con eso. Con Negocios, Música, Gaming o Deportes además se activa un tablón de verdad (catálogo, lanzamientos, eventos o partidos).';
-  };
-  const paintThemes = () => {
-    themes.replaceChildren(
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.theme), onClick: () => { draft.theme = ''; paintThemes(); } }, 'Sin temática'),
-      ...(catalog.themes ?? []).map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.theme === t.id), onClick: () => {
-        draft.theme = t.id;
-        // al elegir el tema se adelanta esa portada en la lista y, si ya es dueño del grupo, se aplica ya la primera disponible
-        if (group) {
-          const topCover = (themeCovers[t.id] ?? []).find((id) => COVER_NAMES[id] && notLocked(id));
-          if (topCover) { draft.cover = topCover; toast(`Portada puesta a juego con ${t.label}. Puedes cambiarla abajo.`); }
-        }
-        paintThemes(); paintChoices();
-      } }, `${t.emoji} ${t.label}`)),
-    );
-    paintBoardHint();
-  };
-  let catalog = { themes: [] };
-  getDecor().then((d) => { catalog = d; themeCovers = d.themeCovers ?? {}; paintThemes(); paintChoices(); }).catch(() => {});
-  const error = h('p', { class: 'error', role: 'alert' });
-  const preview = h('div', { class: 'gform-preview' });
-  // mientras nadie haya tocado ni el ícono ni la foto propia, la vista previa no finge que ya hay algo
-  // elegido (antes mostraba el globo de chat puesto como si fuera la decisión de alguien)
-  const iconUntouched = () => !group && !draft.iconImage && !showIconPresets;
-  const paintPreview = () => preview.replaceChildren(
-    iconUntouched() ? h('div', { class: 'gicon-empty', style: { '--s': '64px' }, 'aria-hidden': 'true' }, icon('image', 22)) : groupIcon(draft, 64),
-    h('div', { class: 't' }, h('b', null, draft.name || 'Nombre del grupo'), h('span', null, draft.description || 'Sin descripción')),
-  );
-  const name = h('input', { class: 'input', id: 'g-name', maxlength: '30', placeholder: 'Por ejemplo, Club de música', value: draft.name, autocomplete: 'off', onInput: (e) => { draft.name = e.target.value; paintPreview(); save.disabled = draft.name.trim().length < 2; } });
-  const desc = h('textarea', { class: 'input', id: 'g-desc', maxlength: '160', rows: '2', placeholder: 'De qué va el grupo (opcional)', onInput: (e) => { draft.description = e.target.value; paintPreview(); } });
-  desc.value = draft.description;
-  const icons = h('div', { class: 'chips icons', role: 'group', 'aria-label': 'Icono', hidden: !showIconPresets });
-  const colors = h('div', { class: 'chips swatch-row', role: 'group', 'aria-label': 'Color' });
-  const covers = h('div', { class: 'chips', role: 'group', 'aria-label': 'Portada', hidden: !showCoverPresets });
-  const moreCoversBtn = h('button', { class: 'chip', type: 'button' });
-  const toggleIconPresetsBtn = h('button', { class: 'chip', type: 'button', onClick: () => {
-    showIconPresets = !showIconPresets;
-    icons.hidden = !showIconPresets;
-    toggleIconPresetsBtn.textContent = showIconPresets ? 'Ocultar íconos del catálogo' : 'O elige un ícono del catálogo';
-    paintPreview();
-  } }, showIconPresets ? 'Ocultar íconos del catálogo' : 'O elige un ícono del catálogo');
-  const toggleCoverPresetsBtn = h('button', { class: 'chip', type: 'button', onClick: () => {
-    showCoverPresets = !showCoverPresets;
-    covers.hidden = !showCoverPresets;
-    toggleCoverPresetsBtn.textContent = showCoverPresets ? 'Ocultar estilos del catálogo' : 'O elige un estilo del catálogo';
-    paintChoices();
-  } }, showCoverPresets ? 'Ocultar estilos del catálogo' : 'O elige un estilo del catálogo');
-  let showLockedCovers = false;
-
-  // Libertad de imagen desde el primer momento: icono y portada propios, además de los emojis/
-  // estilos de siempre — quien crea el grupo decide cómo lo adorna desde ya, no después de crearlo.
-  // Al editar un grupo que ya existe (con id), la imagen se sube al toque, como antes. Al CREARLO
-  // (sin id todavía) la imagen elegida se guarda como blob en el borrador y se sube justo después
-  // de que el POST /api/groups cree el grupo y por fin exista un id — ver openCreateSheet más abajo.
-  const iconFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const iconImgBtn = h('button', { class: 'chip', type: 'button', onClick: () => iconFile.click() }, icon('plus', 16), (group?.iconImage || draft.iconBlob) ? 'Cambiar imagen' : 'Subir imagen propia');
-  const iconImgDel = h('button', { class: 'chip', type: 'button', hidden: !(group?.iconImage || draft.iconBlob), onClick: async () => {
-    if (!group) {
-      draft.iconBlob = null;
-      draft.iconImage = null;
-      iconImgDel.hidden = true;
-      iconImgBtn.textContent = '';
-      iconImgBtn.append(icon('plus', 16), 'Subir imagen propia');
-      paintPreview();
-      return;
-    }
-    try {
-      const { group: g2 } = await api('DELETE', `/api/groups/${group.id}/icon-image`);
-      group.iconImage = g2.iconImage;
-      draft.iconImage = g2.iconImage;
-      iconImgDel.hidden = true;
-      paintPreview();
-      toast('Imagen de icono quitada');
-    } catch (err) { toast(err.message, true); }
-  } }, 'Quitar imagen');
-  async function uploadIconBlob(blob) {
-    iconImgBtn.disabled = true;
-    try {
-      const { group: g2 } = await upload('PUT', `/api/groups/${group.id}/icon-image`, blob);
-      group.iconImage = g2.iconImage;
-      draft.iconImage = g2.iconImage;
-      iconImgDel.hidden = false;
-      paintPreview();
-      toast('Icono actualizado');
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      iconImgBtn.disabled = false;
-    }
-  }
-  function setIconBlob(blob) {
-    draft.iconBlob = blob;
-    draft.iconImage = URL.createObjectURL(blob);
-    iconImgDel.hidden = false;
-    iconImgBtn.textContent = '';
-    iconImgBtn.append(icon('plus', 16), 'Cambiar imagen');
-    paintPreview();
-  }
-  iconFile.addEventListener('change', async () => {
-    const file = iconFile.files?.[0];
-    iconFile.value = '';
-    if (!file) return;
-    iconImgBtn.disabled = true;
-    try {
-      const blob = await openCropper(file, { aspect: 1, outW: 512, outH: 512, round: true, title: 'Ajusta el icono del grupo', maxBytes: 500 * 1024 });
-      if (!blob) { iconImgBtn.disabled = false; return; }
-      // tras encuadrar, se puede decorar con el mismo editor de texto/stickers/dibujo/filtros de las publicaciones
-      const bmp = await createImageBitmap(blob);
-      iconImgBtn.disabled = false;
-      openOverlayEditor(bmp, {
-        title: 'Edita el icono de tu grupo', doneLabel: 'Usar icono', imageMaxKb: 480,
-        onDone: (outBlob) => (group ? uploadIconBlob(outBlob) : setIconBlob(outBlob)),
-        onCancel: () => (group ? uploadIconBlob(blob) : setIconBlob(blob)),
-      });
-    } catch (err) {
-      toast(err.message, true);
-      iconImgBtn.disabled = false;
-    }
-  });
-
-  const coverFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const coverImgBtn = h('button', { class: 'chip', type: 'button', onClick: () => coverFile.click() }, icon('plus', 16), (group?.cover?.image || draft.coverBlob) ? 'Cambiar imagen' : 'Subir imagen propia');
-  const coverPreview = h('img', { class: 'gform-cover-preview', hidden: true, alt: '' });
-  const coverImgDel = h('button', { class: 'chip', type: 'button', hidden: !(group?.cover?.image || draft.coverBlob), onClick: async () => {
-    if (!group) {
-      draft.coverBlob = null;
-      draft.coverPreviewUrl = null;
-      coverPreview.hidden = true;
-      coverImgDel.hidden = true;
-      coverImgBtn.textContent = '';
-      coverImgBtn.append(icon('plus', 16), 'Subir imagen propia');
-      return;
-    }
-    try {
-      const { group: g2 } = await api('DELETE', `/api/groups/${group.id}/cover-image`);
-      group.cover = g2.cover;
-      draft.cover = g2.cover.style;
-      coverImgDel.hidden = true;
-      paintChoices();
-      toast('Imagen de portada quitada');
-    } catch (err) { toast(err.message, true); }
-  } }, 'Quitar imagen');
-  async function uploadCoverBlob(blob) {
-    coverImgBtn.disabled = true;
-    try {
-      const { group: g2 } = await upload('PUT', `/api/groups/${group.id}/cover-image`, blob);
-      group.cover = g2.cover;
-      draft.cover = g2.cover.style;
-      coverImgDel.hidden = false;
-      paintChoices();
-      toast('Portada actualizada');
-    } catch (err) {
-      toast(err.message, true);
-    } finally {
-      coverImgBtn.disabled = false;
-    }
-  }
-  function setCoverBlob(blob) {
-    draft.coverBlob = blob;
-    draft.coverPreviewUrl = URL.createObjectURL(blob);
-    coverPreview.src = draft.coverPreviewUrl;
-    coverPreview.hidden = false;
-    coverImgDel.hidden = false;
-    coverImgBtn.textContent = '';
-    coverImgBtn.append(icon('plus', 16), 'Cambiar imagen');
-  }
-  coverFile.addEventListener('change', async () => {
-    const file = coverFile.files?.[0];
-    coverFile.value = '';
-    if (!file) return;
-    coverImgBtn.disabled = true;
-    try {
-      const blob = await openCropper(file, { aspect: 1200 / 500, outW: 1200, outH: 500, title: 'Ajusta la portada del grupo' });
-      if (!blob) { coverImgBtn.disabled = false; return; }
-      // igual que con el icono: se puede convertir en un banner de verdad con texto, stickers y dibujo encima
-      const bmp = await createImageBitmap(blob);
-      coverImgBtn.disabled = false;
-      openOverlayEditor(bmp, {
-        title: 'Edita la portada de tu grupo', doneLabel: 'Usar portada', imageMaxKb: 680,
-        onDone: (outBlob) => (group ? uploadCoverBlob(outBlob) : setCoverBlob(outBlob)),
-        onCancel: () => (group ? uploadCoverBlob(blob) : setCoverBlob(blob)),
-      });
-    } catch (err) {
-      toast(err.message, true);
-      coverImgBtn.disabled = false;
-    }
-  });
-  const paintChoices = () => {
-    icons.replaceChildren(...GROUP_ICONS.map((ic) => h('button', { class: 'chip emoji', type: 'button', 'aria-label': `Icono ${ic}`, 'aria-pressed': String(draft.icon === ic), onClick: () => { draft.icon = ic; paintChoices(); paintPreview(); } }, ic)));
-    colors.replaceChildren(...COLORS.map((c, i) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': COLOR_NAMES[i], 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintChoices(); paintPreview(); } })));
-    const rank = new Map((themeCovers[draft.theme] ?? []).map((id, i) => [id, i]));
-    const ids = Object.keys(COVER_NAMES).sort((a, b) => (rank.get(a) ?? 999) - (rank.get(b) ?? 999));
-    const makeChip = (id) => {
-      const byBoost = boostUnlock[id] !== undefined;
-      const locked = byBoost && (group?.boost?.tier ?? 0) < boostUnlock[id];
-      const label = !locked ? COVER_NAMES[id] : `${COVER_NAMES[id]} · Mejora ${boostUnlock[id]}`;
-      return { locked, el: h('button', { class: 'chip', type: 'button', disabled: locked && draft.cover !== id ? true : null, 'aria-pressed': String(draft.cover === id), onClick: () => { draft.cover = id; paintChoices(); } }, label) };
-    };
-    const chips = ids.map(makeChip);
-    const lockedCount = chips.filter((c) => c.locked).length;
-    // Mostrar de entrada las ~17 portadas, la mayoría bloqueadas con la mejora de la comunidad, abruma
-    // al crear un grupo (igual que pasaba en el selector del perfil) — por defecto solo se ven las que
-    // ya se pueden usar; las de mejora, que es lo que se va desbloqueando con el impulso de la gente,
-    // quedan a un toque de distancia en vez de en la cara desde el día 1.
-    moreCoversBtn.hidden = !showCoverPresets || !lockedCount;
-    moreCoversBtn.textContent = showLockedCovers ? 'Ocultar las que faltan por desbloquear' : `Ver ${lockedCount} más por desbloquear`;
-    moreCoversBtn.onclick = () => { showLockedCovers = !showLockedCovers; paintChoices(); };
-    covers.replaceChildren(...chips.filter((c) => !c.locked || showLockedCovers).map((c) => c.el));
-  };
-  const save = h('button', { class: 'btn primary block', type: 'button', disabled: draft.name.trim().length < 2, onClick: async () => {
-    save.disabled = true;
-    error.textContent = '';
-    try {
-      await onSave({ name: draft.name, description: draft.description, icon: draft.icon, color: draft.color, theme: draft.theme, cover: draft.cover, iconBlob: draft.iconBlob, coverBlob: draft.coverBlob });
-    } catch (err) {
-      error.textContent = err.message;
-      save.disabled = false;
-    }
-  } }, label);
-  paintChoices();
-  paintPreview();
-  const el = h(
-    'div',
-    { class: 'gform' },
-    preview,
-    h('label', { class: 'field', for: 'g-name' }, h('span', null, 'Nombre'), name),
-    h('label', { class: 'field', for: 'g-desc' }, h('span', null, 'Descripción'), desc),
-    h('div', { class: 'section-label', style: { padding: '8px 0' } }, 'Icono'),
-    h('div', { class: 'chips' }, iconImgBtn, iconImgDel, iconFile),
-    h('p', { class: 'hint' }, 'Una imagen redonda propia, como la foto de un perfil.'),
-    h('div', { class: 'chips', style: { 'margin-top': '8px' } }, toggleIconPresetsBtn),
-    icons,
-    h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Color'),
-    colors,
-    h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Temática'),
-    themes,
-    boardHint,
-    h('div', { class: 'section-label', style: { padding: '16px 0 8px' } }, 'Portada'),
-    h('div', { class: 'chips' }, coverImgBtn, coverImgDel, coverFile),
-    coverPreview,
-    h('p', { class: 'hint' }, 'Una imagen propia para el fondo del grupo.'),
-    h('div', { class: 'chips', style: { 'margin-top': '8px' } }, toggleCoverPresetsBtn),
-    covers,
-    moreCoversBtn,
-    error,
-    h('div', { style: { 'margin-top': '16px' } }, save),
-  );
-  return { el, focus: () => name.focus() };
-}
 
 // ---------- lista de grupos ----------
 // ---------- grupos que quizás te interesen (gente que sigues ya está dentro) ----------
@@ -402,27 +123,16 @@ export async function groupsView(root) {
 }
 
 function openCreateSheet(root) {
-  const form = groupForm(null, {
-    label: 'Crear grupo',
-    onSave: async ({ iconBlob, coverBlob, ...data }) => {
-      const { group } = await api('POST', '/api/groups', data);
-      // La imagen (si se eligió una) se sube justo aquí, apenas existe el id del grupo nuevo — así
-      // la persona ya eligió cómo se ve todo desde el principio, en un solo paso, sin tener que
-      // entrar después a Editar grupo a terminarlo.
-      try {
-        if (iconBlob) await upload('PUT', `/api/groups/${group.id}/icon-image`, iconBlob);
-        if (coverBlob) await upload('PUT', `/api/groups/${group.id}/cover-image`, coverBlob);
-      } catch {
-        toast('El grupo se creó, pero la imagen no se pudo subir — puedes intentarlo de nuevo desde Editar grupo', true);
-      }
-      close();
-      await refreshGroups().catch(() => {});
-      location.hash = `#/grupo/${group.id}`;
-      toast('Grupo creado. Invita a tu gente con el código del grupo.');
-    },
-  });
-  const close = openSheet(root, 'Nuevo grupo', form.el);
-  form.focus();
+  openGroupForm(root, null, { title: 'Nuevo grupo', action: 'Crear', onSave: async ({ iconBlob, coverBlob, ...data }) => {
+    const { group } = await api('POST', '/api/groups', data);
+    // Las imágenes se suben ahora, que el grupo ya existe.
+    try {
+      if (iconBlob) await upload('PUT', `/api/groups/${group.id}/icon-image`, iconBlob);
+      if (coverBlob) await upload('PUT', `/api/groups/${group.id}/cover-image`, coverBlob);
+    } catch { toast('El grupo se creó, pero la imagen no se pudo subir. Prueba otra vez desde Editar', true); }
+    await refreshGroups().catch(() => {});
+    location.hash = `#/grupo/${group.id}`;
+  } });
 }
 
 function openJoinSheet(root) {
@@ -3034,16 +2744,11 @@ export async function groupInfoView(root, id) {
     const draft = { name: role?.name ?? '', color: role?.color ?? BADGE_COLORS[0], perms: new Set(role?.perms ?? []) };
     const error = h('p', { class: 'error', role: 'alert' });
     const preview = h('div', { class: 'role-prev' });
-    const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color del rol' });
+    const colors = h('div', { class: 'chips swatch-row', role: 'group', 'aria-label': 'Color del rol' });
     const permsBox = h('div', { class: 'perm-list' });
     const paintPrev = () => preview.replaceChildren(h('span', { class: 'grole big', style: { '--c': draft.color } }, draft.name.trim() || 'Así se verá'), h('span', { class: 'role-demo', style: { color: draft.color } }, store.me.name));
     const paintColors = () => colors.replaceChildren(...BADGE_COLORS.map((c, i) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${i + 1}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintColors(); paintPrev(); } })));
-    const paintPerms = () => permsBox.replaceChildren(...permissions.map((p) => {
-      const on = draft.perms.has(p.key);
-      const id = `perm-${p.key}`;
-      const btn = h('button', { class: 'switch', type: 'button', role: 'switch', id, 'aria-checked': String(on), 'aria-labelledby': `${id}-t`, onClick: () => { draft.perms.has(p.key) ? draft.perms.delete(p.key) : draft.perms.add(p.key); paintPerms(); } }, h('i'));
-      return h('div', { class: 'setting perm-row' }, h('div', { class: 'body' }, h('div', { class: 'name', id: `${id}-t` }, p.label), h('div', { class: 'sub wrap' }, p.text)), btn);
-    }));
+    permsBox.replaceChildren(optGroup(...permissions.map((p) => optSwitch({ label: p.label, sub: p.text, get: () => draft.perms.has(p.key), set: (on) => { if (on) draft.perms.add(p.key); else draft.perms.delete(p.key); } }))));
     const name = h('input', { class: 'input', id: 'role-name', maxlength: '20', value: draft.name, placeholder: 'Por ejemplo, Moderación', autocomplete: 'off', onInput: (e) => { draft.name = e.target.value; save.disabled = draft.name.trim().length < 2; paintPrev(); } });
     const save = h('button', { class: 'btn primary block', type: 'button', disabled: draft.name.trim().length < 2, onClick: async () => {
       save.disabled = true;
@@ -3071,7 +2776,6 @@ export async function groupInfoView(root, id) {
     const close = openSheet(root, role ? 'Cambiar rol' : 'Nuevo rol', content);
     paintPrev();
     paintColors();
-    paintPerms();
   }
 
   // --- crear una insignia propia ---
@@ -3116,16 +2820,10 @@ export async function groupInfoView(root, id) {
   }
 
   function editGroup() {
-    const form = groupForm(group, {
-      label: 'Guardar cambios',
-      onSave: async (patch) => {
-        ({ group } = await api('PATCH', `/api/groups/${id}`, patch));
-        close();
-        paint();
-        toast('Grupo actualizado');
-      },
-    });
-    const close = openSheet(root, 'Editar grupo', form.el);
+    openGroupForm(root, group, { title: 'Editar grupo', action: 'Listo', onSave: async ({ iconBlob, coverBlob, ...patch }) => {
+      ({ group } = await api('PATCH', `/api/groups/${id}`, patch));
+      paint();
+    } });
   }
 
   function report() {

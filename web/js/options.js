@@ -40,3 +40,12 @@ export function pickOne(root, title, options, current, onPick) {
   const close = openSheet(root, title, h('div', { role: 'radiogroup', 'aria-label': title }, ...options.map((o) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(o.id === current), onClick: () => { close(); onPick(o.id); } },
     h('span', { class: 'tx' }, o.label, o.sub && h('small', null, o.sub)), o.id === current && h('span', { class: 'ck' }, icon('check', 24))))));
 }
+
+/** Hoja a pantalla completa con «Cancelar» a la izquierda y la acción a la derecha, para formularios. */
+export function pageSheet(root, title, action, content) {
+  const close = openSheet(root, title, content);
+  const wrap = [...root.querySelectorAll('.sheet-wrap')].at(-1);
+  wrap.classList.add('full');
+  wrap.querySelector('.sheet-head').replaceWith(h('header', { class: 'edit-top' }, h('button', { class: 'txt-btn', type: 'button', onClick: close }, 'Cancelar'), h('h1', null, title), action));
+  return close;
+}

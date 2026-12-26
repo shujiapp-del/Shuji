@@ -111,7 +111,7 @@
 .nav a[aria-current="page"] .nicon .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 /* En el teléfono la barra es de cristal y el contenido pasa por debajo; solo iconos, con el nombre para lectores de pantalla. */
 @media (max-width: 899px) {
-  .nav { position: absolute; inset: auto 0 0; z-index: 20; padding: 0 8px env(safe-area-inset-bottom, 0px); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); border-top: 1px solid var(--line-soft); }
+  .nav { position: absolute; inset: auto 0 0; z-index: 10; padding: 0 8px env(safe-area-inset-bottom, 0px); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); border-top: 1px solid var(--line-soft); }
   .nav a { min-height: 56px; }
   .nav .nlabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .nav .count { top: 6px; left: calc(50% + 4px); }
@@ -194,24 +194,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .empty .art.art-icon { width: 72px; height: 72px; display: grid; place-items: center; border-radius: 50%; border: 1px solid var(--line); background: transparent; color: var(--text); }
 .empty .art.art-icon i, .empty .art.art-icon b { display: none; }
 
-/* Editor de historias (26-dic): sin caja blanca. "Empieza tu historia" va directo sobre el
-   fondo de color, con tres botones de cristal (translúcidos, borde de 1px) y texto con una
-   sombra suave para leerse sobre cualquier color. */
-.estart-card { background: none; box-shadow: none; border-radius: 0; padding: 0; gap: 18px; max-width: 300px; }
-.estart-card b { color: #fff; font-size: 17px; font-weight: 600; text-shadow: 0 1px 12px rgba(0,0,0,.28); }
-.estart-btn { color: #fff; gap: 8px; }
-.estart-btn .icon { width: 56px; height: 56px; padding: 16px; background: rgba(255,255,255,.16); color: #fff; border: 1px solid rgba(255,255,255,.32); box-shadow: none; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
-.estart-btn small { font-size: 12px; font-weight: 600; text-shadow: 0 1px 8px rgba(0,0,0,.28); }
-.estart-note { color: rgba(255,255,255,.86); font-size: 13px; line-height: 1.45; text-shadow: 0 1px 8px rgba(0,0,0,.28); }
-/* "Editar": cristal oscuro con borde de 1px. El anillo que pulsaba en la primera vez se quita. */
-.efab { background: rgba(10,10,15,.36); border-color: rgba(255,255,255,.26); font-weight: 600; }
-.efab.hint { animation: none; box-shadow: none; }
-/* la pista de la primera vez: una píldora compacta de cristal, no una caja ancha */
-.efab-row .efab-wrap { min-width: 0; flex: 0 1 auto; }
-.efab-row .btn.primary.block { flex: none; width: auto; margin-left: auto; min-width: 116px; padding: 0 24px; background: #F5F5F7; color: #000000; }
-/* El marco del editor de historias es oscuro en los dos temas: el botón Publicar usa los colores del
-   modo oscuro también en claro (en claro quedaba casi negro sobre negro en escritorio). */
-.efab-row .btn.primary.block:hover { background: #E4E4EA; }
 /* El menú "Editar" es una hoja (.sv-sheet) y en claro es blanca: sus herramientas y filtros
    usaban el blanco pensado para el lienzo oscuro y desaparecían. Dentro de la hoja toman los
    colores del tema en los dos modos; el estado activo lleva el icono en el color de fondo. */
@@ -231,14 +213,12 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .editor .estyles .chip { background: rgba(10,10,15,.3); color: #fff; border: 1px solid rgba(255,255,255,.28); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); font-weight: 600; opacity: 1; }
 .editor .estyles .chip[aria-pressed="true"] { background: #fff; color: #111113; border-color: #fff; }
 .editor .etext::placeholder { color: rgba(255,255,255,.66); }
-.ehint-bubble { width: max-content; max-width: 100%; padding: 9px 16px; border-radius: 18px; background: rgba(10,10,15,.36); border: 1px solid rgba(255,255,255,.22); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 
 /* Formularios (26-dic): el foco de un campo es un borde fino en el color del texto y un halo
    suave de 3 px, como el resto de la app moderna; antes el borde de acento y el halo gris se
    sumaban en un anillo doble, grueso y antiguo. La vista previa de un grupo nuevo deja de ser
    una caja con borde: es una fila más, con su línea fina debajo. */
 .input:focus { border-color: color-mix(in srgb, var(--text) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
-.gform-preview { padding: 12px 0; margin: 8px 0 4px; border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: transparent; }
 
 /* Página de grupo (26-dic). En escritorio la flecha flotante de volver se colocaba contra toda la
    app y caía sobre la barra lateral; con el contenido centrado, ahora se coloca contra su columna.
@@ -254,11 +234,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Contraste (26-dic). El gris secundario del modo claro pasa de 4,4 a 4,9 sobre la superficie 2,
    por encima de los 4,5 que pide WCAG AA para texto normal; sigue siendo más claro que el texto. */
 :root[data-theme="light"] { --muted: #666666; }
-/* Velo elíptico detrás del bloque "Empieza tu historia": oscurece el morado que hay bajo el texto
-   blanco, incluida la nota de abajo, sin tocar el fondo de la historia. Los hijos van por encima. */
-.estart::before { content: ""; position: absolute; inset: -64px -24px; background: radial-gradient(ellipse 95% 55% at 50% 50%, rgba(0,0,0,.34), rgba(0,0,0,.24) 40%, rgba(0,0,0,.1) 72%, rgba(0,0,0,0)); pointer-events: none; }
-.estart > * { position: relative; z-index: 1; }
-.estart-note { color: rgba(255,255,255,.94); }
 
 /* Publicación abierta: la cabecera y la tarjeta comparten borde. El texto de la tarjeta va a 16 px,
    así que el avatar pasa a 16 px también y la flecha de volver se alinea con ese mismo borde.

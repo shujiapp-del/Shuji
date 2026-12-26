@@ -478,8 +478,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .gicon { --s: 52px; --g: var(--accent); width: var(--s); height: var(--s); flex: none; border-radius: 50%; display: grid; place-items: center; background: radial-gradient(circle at 30% 22%, color-mix(in srgb, var(--g) 78%, #fff 8%), color-mix(in srgb, var(--g) 70%, #000)); box-shadow: 0 6px 18px color-mix(in srgb, var(--g) 32%, transparent); }
 .gicon span { font-size: calc(var(--s) * .5); line-height: 1; }
 .gicon-img { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; }
-/* placeholder neutro mientras nadie eligió todavía un ícono propio ni del catálogo (crear grupo) */
-.gicon-empty { --s: 52px; width: var(--s); height: var(--s); flex: none; border-radius: 50%; display: grid; place-items: center; border: 1.5px dashed var(--line); color: var(--muted); }
+
 .top-actions { display: flex; gap: 2px; }
 .lvl.mini { height: 18px; padding: 0 7px; font-size: 11px; margin-left: 8px; vertical-align: 2px; color: var(--tier, var(--accent-text)); background: color-mix(in srgb, var(--tier, var(--accent)) 18%, transparent); }
 .empty-actions { display: flex; flex-direction: column; gap: 10px; }
@@ -498,12 +497,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
    a 320px ("CÓDIGO O ENLACE DE INVIT…"). El propio texto ya escrito por la persona no se toca. */
 .code-input::placeholder { text-transform: none; letter-spacing: normal; }
 .bar.g i { background: linear-gradient(90deg, color-mix(in srgb, var(--g, var(--accent)) 70%, #000), var(--g, var(--accent))); }
-
-.gform-preview { display: flex; align-items: center; gap: 14px; padding: 14px; margin: 12px 0 4px; border-radius: 20px; background: var(--surface); border: 1px solid var(--line); }
-.gform-preview .t { min-width: 0; }
-.gform-preview b { display: block; font-size: 17px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gform-preview .t span { display: block; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gform-cover-preview { display: block; width: 100%; aspect-ratio: 1200/500; object-fit: cover; border-radius: 16px; margin-top: 10px; }
 
 /* invitación */
 .invite { flex: 1; overflow-y: auto; }
@@ -1626,16 +1619,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .estage { position: relative; margin: 0 auto; aspect-ratio: 9 / 16; flex: 1 1 auto; min-height: 220px; max-height: 640px; max-width: calc(100% - 24px); border-radius: 24px; overflow: hidden; background: #000; }
 .editor .ctop { flex: none; }
 .ectl { flex: none; }
-/* historias: la cámara/foto ocupa toda la pantalla de verdad, como pidió la persona — a
-   diferencia del editor compartido de arriba (publicaciones, perfil, grupos, que sigue con su
-   cabecera y su bandeja fijas: ese es "lo normal", no una cámara), aquí la cabecera y los botones
-   de abajo flotan ENCIMA de la propia foto/vídeo en vez de reservarle su franja de alto, así
-   .estage (que sigue siendo flex:1 1 auto y es el único hijo que reserva espacio real) puede
-   crecer hasta ocupar toda la pantalla sin bordes redondeados ni márgenes de "tarjeta". Solo en
-   móvil (donde "cámara a pantalla completa" tiene sentido): en escritorio, historias se queda
-   dentro del mismo "marco de teléfono" de 440-620px que ya usa el resto de .sview — estirar la
-   foto a los 1280px de la ventana la deja enorme y los botones de abajo absurdamente anchos. */
-.epill { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid rgba(255,255,255,.22); background: rgba(10,10,15,.45); color: #fff; font-size: 13px; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
+
 @media (max-width: 699px) {
   /* Historias a pantalla completa: el lienzo 9:16 cubre la pantalla y lo que sobra a los lados queda fuera, sin
      estirar la foto. El visor hace lo mismo (.sframe), así que se publica lo que se ve. Con vídeo se ve entero. */
@@ -1644,7 +1628,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
   .editor.story .estage:has(video:not([hidden])) { width: min(100vw, 100dvh * 9 / 16); }
   .sframe:not(:has(.svideo)) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: max(100cqh, 100cqw * 16 / 9); }
   .editor.story .ctop { position: absolute; top: 0; left: 0; right: 0; z-index: 3; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 24px; border-bottom: none; background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent); pointer-events: none; }
-  .editor.story .ctop .icon-btn, .editor.story .ctop .epill { pointer-events: auto; }
+  .editor.story .ctop .icon-btn { pointer-events: auto; }
   .editor.story .ctop h2 { display: none; }
   .editor.story .ectl { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; width: auto; margin: 0; padding: 10px 14px calc(14px + env(safe-area-inset-bottom)); background: linear-gradient(to top, rgba(0,0,0,.55), transparent 70%); pointer-events: none; }
   .editor.story .ectl > * { pointer-events: auto; }
@@ -1655,18 +1639,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 /* historia en vídeo: el vídeo va debajo y el lienzo (transparente) encima con el texto, stickers y dibujo */
 .evideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; pointer-events: none; }
 .enote { margin: 0; padding: 6px 2px; font-size: 13px; line-height: 1.35; color: rgba(255,255,255,.72); }
-/* antes de elegir foto/vídeo: no un fondo de color con un texto encima y nada más que tocar (eso
-   se sentía "todo oscuro", sin ninguna opción clara) — una tarjeta clara con los tres caminos de
-   siempre (grabar, foto, galería) a la vista desde el primer momento, sin tener que abrir "Editar"
-   para encontrarlos. */
-.estart { position: absolute; inset: 0; display: grid; place-content: center; padding: 24px; pointer-events: none; }
-.estart-card { pointer-events: auto; display: grid; gap: 16px; justify-items: center; padding: 22px 24px; border-radius: 22px; background: rgba(255,255,255,.95); box-shadow: 0 18px 40px -14px rgba(0,0,0,.45); text-align: center; max-width: 280px; }
-.estart-card b { font-size: 16px; color: #15151D; }
-.estart-row { display: flex; gap: 10px; }
-.estart-btn { display: grid; justify-items: center; gap: 6px; background: none; border: 0; color: #15151D; padding: 2px 0; }
-.estart-btn .icon { width: 50px; height: 50px; padding: 13px; border-radius: 50%; background: var(--accent); color: var(--bg); box-sizing: border-box; }
-.estart-btn small { font-size: 12px; font-weight: 600; }
-.estart-note { margin: 0; font-size: 12px; color: #6B6B76; line-height: 1.4; }
+
 .etrash { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; opacity: 0; scale: .7; transition: opacity .15s, scale .15s, background .15s; pointer-events: none; }
 .etrash.on { opacity: 1; scale: 1; }
 .etrash.hot { background: #E5484D; scale: 1.2; }
@@ -1680,32 +1653,15 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .etool.on .ti { background: var(--accent); box-shadow: 0 6px 16px -9px color-mix(in srgb, var(--accent) 75%, transparent); }
 .etool small { font-size: 11px; font-weight: 600; opacity: .8; }
 .etool.on small { opacity: 1; }
-/* historias (11-dic, segunda vuelta): la persona probó la columna flotante de herramientas de
-   arriba y pidió ir más lejos — "en vez de que salga lo de abajo esté completamente amplio lo de
-   la cámara", con "un botón Editar que abre un menú con todo". Así que aquí ya no hay ni columna
-   ni bandeja siempre a la vista: solo dos botones flotando sobre la propia foto/vídeo — Editar
-   (abre la hoja de abajo, .etools-grid, con todas las herramientas, filtros/fondo, audiencia y
-   respuestas juntas) y Publicar. .editor.story (más abajo) hace que la cabecera y esta fila
-   floten ENCIMA del lienzo en vez de reservarle su propia franja de alto. */
-.efab-row { display: flex; align-items: flex-end; gap: 10px; }
-.efab-wrap { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
-.efab { flex: none; display: flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px; border-radius: 23px; border: 1px solid rgba(255,255,255,.22); background: rgba(10,10,15,.45); color: #fff; font-size: 14px; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-/* con las herramientas ya no siempre a la vista (están detrás de este botón), la primera vez
-   conviene una pista que invite a tocarlo — mismo mecanismo que ya usa el editor compartido. */
-.efab.hint { animation: ehint-pulse 1.8s ease-in-out infinite; }
-@media (prefers-reduced-motion: reduce) { .efab.hint { animation: none; } }
-.efab-row .btn.primary.block { flex: 1; }
+
 /* el menú "Editar": las mismas herramientas de siempre, ahora en una cuadrícula dentro de la
    hoja en vez de una fila o columna fija — con 7 no hay que apretarlas ni esconder su etiqueta. */
 .etools-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); gap: 16px 4px; padding: 4px 2px 8px; }
-/* pista de "esto existe", solo la primera vez que alguien abre el editor en este aparato (ver
-   overlay-editor.js, HINT_KEY): una burbuja de texto breve y un brillo suave en la repisa, nada
-   que tape ni estorbe, y que respeta a quien prefiere menos movimiento en pantalla */
-.ehint-bubble { margin: 0 0 2px; padding: 8px 14px; border-radius: 14px; background: color-mix(in srgb, var(--accent) 30%, rgba(0,0,0,.55)); color: #fff; font-size: 13px; font-weight: 600; text-align: center; animation: ehint-in .25s ease; }
+
 .etools.hint { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); animation: ehint-pulse 1.8s ease-in-out infinite; }
 @keyframes ehint-in { from { opacity: 0; translate: 0 6px; } to { opacity: 1; translate: 0 0; } }
 @keyframes ehint-pulse { 0%, 100% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 55%, transparent); } 50% { box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 85%, transparent), 0 0 18px 2px color-mix(in srgb, var(--accent) 45%, transparent); } }
-@media (prefers-reduced-motion: reduce) { .ehint-bubble { animation: none; } .etools.hint { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .etools.hint { animation: none; } }
 .efilters { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px; scrollbar-width: none; }
 .efilters::-webkit-scrollbar { display: none; }
 .efilter { flex: none; display: grid; justify-items: center; gap: 5px; background: none; border: 0; color: #fff; padding: 0; }
@@ -2178,9 +2134,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 /* ---------- permisos de rol ---------- */
 .perm-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
-.perm-row { padding: 12px 14px; background: var(--surface-2); border: 1px solid var(--line-soft); border-radius: 14px; }
-.perm-row .name { font-size: 14px; font-weight: 600; }
-.perm-row .sub.wrap { font-size: 12.5px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 
 /* ---------- canales de texto con categorías, en una barra lateral (estilo Discord) ---------- */
 .gm-shell { display: flex; flex: 1; min-height: 0; position: relative; }

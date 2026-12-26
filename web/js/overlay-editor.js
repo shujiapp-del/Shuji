@@ -412,45 +412,26 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   const thumbCanvas = (cv) => { const c = document.createElement('canvas'); c.width = cv.width; c.height = cv.height; c.getContext('2d').drawImage(cv, 0, 0); return c; };
   const tool = (label, ico, fn, on) => h('button', { class: `etool${on ? ' on' : ''}`, type: 'button', onClick: fn }, h('span', { class: 'ti', 'aria-hidden': 'true' }, ico), h('small', null, label));
 
-  // Pista de "esto existe", solo la primera vez que alguien abre el editor en este aparato: en las
-  // pruebas con capturas propias las herramientas (texto/stickers/dibujo/filtros) se veían bien, pero
-  // nada le decía a alguien que entra por primera vez que puede tocarlas — igual que hacen Instagram o
-  // CapCut la primera vez que abres su editor. Se guarda en localStorage (no en el servidor: es un gesto
-  // de "ya lo vi", no un dato de la cuenta) y desaparece en cuanto se toca cualquier herramienta, o sola
-  // a los pocos segundos si no se toca nada.
-  const HINT_KEY = 'shuji_overlay_hint_seen';
-  let hintActive = !(() => { try { return localStorage.getItem(HINT_KEY); } catch { return true; } })();
-  let hintTimer = null;
-  function dismissHint() {
-    if (!hintActive) return;
-    hintActive = false;
-    try { localStorage.setItem(HINT_KEY, '1'); } catch {}
-    clearTimeout(hintTimer);
-    paintContext();
-  }
-  const withHintDismiss = (fn) => (...a) => { dismissHint(); return fn(...a); };
-
   let mode = 'main';
   let draft = null;
   function paintContext() {
     if (mode === 'text' || mode === 'draw') return;
-    const tools = h('div', { class: `etools${hintActive ? ' hint' : ''}`, role: 'toolbar', 'aria-label': 'Herramientas' },
-      tool('Texto', h('b', null, 'Aa'), withHintDismiss(() => openText(null))),
-      tool('Stickers', icon('smile', 20), withHintDismiss(openStickers)),
-      tool('Dibujar', icon('edit', 20), withHintDismiss(openDraw), !!strokes.length));
-    const hintBubble = hintActive ? h('p', { class: 'ehint-bubble', role: 'status' }, 'Toca Texto, Stickers o Dibujar para decorar tu foto') : null;
-    if (hintActive && !hintTimer) hintTimer = setTimeout(dismissHint, 5000);
+    const tools = h('div', { class: 'etools', role: 'toolbar', 'aria-label': 'Herramientas' },
+      tool('Texto', h('b', null, 'Aa'), () => openText(null)),
+      tool('Stickers', icon('smile', 24), openStickers),
+      tool('Dibujar', icon('edit', 24), openDraw, !!strokes.length));
     let row;
     if (sel) {
       row = h('div', { class: 'esel' },
         h('label', { class: 'esize' }, h('span', null, 'Tamaño'), h('input', { type: 'range', min: '0.3', max: '4', step: '0.05', value: String(sel.scale), 'aria-label': 'Tamaño del elemento', onInput: (e) => { commitGesture('size-slider'); sel.scale = Number(e.target.value); redraw(); } })),
-        sel.type === 'text' && h('button', { class: 'chip', type: 'button', onClick: () => openText(sel) }, 'Editar'),
-        h('button', { class: 'chip', type: 'button', onClick: () => { commitNow(); sel.rot += Math.PI / 12; redraw(); } }, 'Girar'),
-        h('button', { class: 'chip', type: 'button', 'aria-label': 'Quitar elemento', onClick: () => { commitNow(); removeItem(sel); } }, icon('trash', 16)));
+        sel.type === 'text' && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Editar el texto', onClick: () => openText(sel) }, icon('edit', 22)),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Girar', onClick: () => { commitNow(); sel.rot += Math.PI / 12; redraw(); } }, icon('rotate', 22)),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar elemento', onClick: () => { commitNow(); removeItem(sel); } }, icon('trash', 22)));
     } else if (filters) {
       row = h('div', { class: 'efilters', role: 'group', 'aria-label': 'Filtros' }, ...filterThumbs().map(({ f, cv }) => h('button', { class: 'efilter', type: 'button', 'aria-pressed': String(filterId === f.id), onClick: () => { if (filterId === f.id) return; commitNow(); filterId = f.id; rebuildBg(); paintContext(); } }, h('span', { class: 'fcv' }, thumbCanvas(cv)), h('small', null, f.name))));
     } else row = null;
-    ctl.replaceChildren(hintBubble, tools, row, doneBtn);
+    setMode();
+    ctl.replaceChildren(...[row, tools].filter(Boolean));
   }
 
   // dibujar a mano
@@ -458,7 +439,7 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     // un solo paso de deshacer por toda la sesión de dibujo (puede haber muchos trazos dentro):
     // deshacer fuera de este modo vuelve de un golpe a como estaba la foto antes de empezar a dibujar
     commitNow();
-    mode = 'draw'; sel = null; redraw();
+    mode = 'draw'; sel = null; redraw(); setMode();
     const colors = h('div', { class: 'chips ecolors', role: 'group', 'aria-label': 'Color del lápiz' });
     const sizes = h('div', { class: 'chips', role: 'group', 'aria-label': 'Grosor' });
     const paint = () => {
@@ -467,12 +448,13 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
         h('button', { class: 'chip', type: 'button', onClick: () => { strokes.pop(); redraw(); } }, 'Deshacer'));
     };
     paint();
-    ctl.replaceChildren(h('p', { class: 'hint', style: { color: '#fff' } }, 'Dibuja con el dedo sobre la foto.'), colors, sizes, h('button', { class: 'btn primary block', type: 'button', onClick: () => { mode = 'main'; paintContext(); redraw(); } }, 'Listo'));
+    ctl.replaceChildren(sizes, colors, h('button', { class: 'btn primary block', type: 'button', onClick: () => { mode = 'main'; paintContext(); redraw(); } }, 'Listo'));
   }
 
   // texto
   function openText(it) {
     mode = 'text';
+    setMode();
     const isNew = !it;
     // el estado "de antes" se congela ya, antes de crear el texto nuevo o de tocar uno existente —
     // se manda al historial de deshacer solo si al terminar queda de verdad un cambio real (ver
@@ -539,7 +521,7 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   }
 
   // ----- terminar -----
-  const doneBtn = h('button', { class: 'btn primary block', type: 'button' }, doneLabel);
+  const doneBtn = h('button', { class: 'txt-btn go', type: 'button' }, doneLabel);
   doneBtn.addEventListener('click', async () => {
     doneBtn.disabled = true;
     try {
@@ -562,7 +544,7 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     } catch (e) { toast(e.message, true); doneBtn.disabled = false; }
   });
 
-  const close = () => { clearTimeout(hintTimer); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onRoute); layer.remove(); previous?.focus?.(); };
+  const close = () => { document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onRoute); layer.remove(); previous?.focus?.(); };
   // Deshacer/rehacer: solo tienen sentido con el panel principal a la vista (no mientras se edita
   // texto, donde Ctrl+Z debe deshacer el propio texto escrito, el comportamiento nativo del
   // navegador) y nunca mientras hay una hoja (stickers) abierta encima.
@@ -576,9 +558,11 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     if (k === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(); }
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(); }
   };
-  const layer = h('div', { class: 'sview editor', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
-    h('div', { class: 'ctop' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: () => { close(); onCancel?.(); } }, icon('close')), h('h2', null, title), h('div', { class: 'etop-actions' }, undoBtn, redoBtn)),
-    stage, ctl);
+  // Arriba: cerrar, deshacer y rehacer, y terminar. Mientras se escribe o se dibuja se esconde: ese modo tiene sus botones.
+  const top = h('div', { class: 'pe-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: () => { close(); onCancel?.(); } }, icon('close')), h('div', null, undoBtn, redoBtn), doneBtn);
+  function setMode() { top.hidden = mode !== 'main'; }
+  const layer = h('div', { class: 'sview editor photo-ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
+    top, h('div', { class: 'pe-stage' }, stage), ctl);
   // Al cambiar de pantalla (flecha del móvil, enlace...) el editor no puede quedarse encima de la
   // nueva: se cierra como con la X, y así se conserva la foto tal como estaba (onCancel), sin perderla.
   const onRoute = () => { if (!layer.isConnected) return; close(); onCancel?.(); };
