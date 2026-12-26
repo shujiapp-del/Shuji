@@ -237,3 +237,8 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 
 /* Varias fotos en una publicación: «2/5» arriba a la derecha */
 .fcounter { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 0 10px; border-radius: 13px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 13px; line-height: 26px; font-variant-numeric: tabular-nums; pointer-events: none; }
+
+.fsound { width: 44px; height: 44px; border-radius: 22px; }
+.freact { position: relative; }
+.freact::after { content: ""; position: absolute; inset: -4px -12px -4px -4px; }
+.arc-date { font-size: 12px; }
