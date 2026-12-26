@@ -410,7 +410,8 @@ export function editView(root) {
   // 25-dic: antes, tocar la flecha de volver con cambios sin guardar los perdía en silencio.
   // Ahora se compara el borrador con cómo estaba al abrir y, si cambió, se pide confirmar antes de salir.
   const savedSnapshot = JSON.stringify(draft);
-  const isDirty = () => JSON.stringify(draft) !== savedSnapshot;
+  // Un enlace a medio añadir, todavía vacío, no cuenta como cambio.
+  const isDirty = () => JSON.stringify({ ...draft, links: draft.links.filter((l) => l.url.trim() || l.title.trim()) }) !== savedSnapshot;
   // La guardia la aplica main.js en cada cambio de ruta (incluye la flecha, los enlaces y el botón atrás).
   leaveGuard.dirty = isDirty;
   leaveGuard.hash = location.hash;
@@ -458,8 +459,7 @@ export function editView(root) {
         close();
         // Al volver al selector, la fila se desplaza sola hasta lo recién comprado (ya seleccionado)
         // — si no, parece que no pasó nada, porque suele quedar fuera de la pantalla a la derecha.
-        const row = { frame: frames, effect: effects, nameStyle: nameStyles, cover: covers }[kind];
-        row?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+        ({ frame: frames, effect: effects, nameStyle: nameStyles, cover: covers })[kind]?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
       } catch (e) {
         err.textContent = e.message;
         buyBtn.disabled = false;
@@ -613,30 +613,30 @@ export function editView(root) {
   } }, 'Listo');
 
   // marcos, efectos, nombres y stickers: el catálogo llega del servidor (así se pueden añadir más sin tocar la app)
-  const covers = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Portada' });
-  // Portada (15-dic, a pedido explícito): la lista larga de fondos con nombre ("Aurora", "Ondas",
-  // "Atardecer"...) se sentía como relleno que nadie iba a usar — lo que de verdad importa es tu
-  // foto, tu vídeo o tu color. El resto no se quita del catálogo (rompería Temática y a quien ya
-  // tenga uno puesto), pero queda oculto por defecto detrás de "Más fondos".
-  const moreCoversBtn = h('button', { class: 'chip', type: 'button', hidden: true });
+  // Cada cosa del aspecto se elige en casillas donde ya se ve puesta. La portada enseña lo que de verdad se usa (tu foto,
+  // tu vídeo o tu color); el resto de fondos espera detrás de «Más fondos».
+  const grid = (label, cls = '') => h('div', { class: `pet-grid look-grid${cls}`, role: 'group', 'aria-label': label });
+  const covers = grid('Portada', ' wide');
+  const frames = grid('Marco de la foto');
+  const effects = grid('Efecto del perfil');
+  const nameStyles = grid('Estilo del nombre');
+  const themes = grid('Temática');
+  const nameColorRow = optGroup();
+  const coverRows = optGroup();
+  const frameRows = optGroup();
   let showMoreCovers = false;
-  const frames = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Marco de la foto' });
-  const effects = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Efecto del perfil' });
-  const nameStyles = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Estilo del nombre' });
-  const nameColorRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color exacto del nombre' });
-  const themes = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Tu temática' });
+  const line = (ic, label, onClick, danger = false) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick }, icon(ic, 24), h('span', { class: 'lb' }, label));
   const coverFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const coverBtn = h('button', { class: 'chip', type: 'button', onClick: () => coverFile.click() }, icon('plus', 16), 'Subir imagen de la galería');
-  const coverDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
+  const removeCover = async () => {
     try {
       const { user } = await api('DELETE', '/api/me/cover');
       store.me = user;
       if (draft.cover.style === 'photo') draft.cover.style = 'aurora';
       draft.cover.image = null;
       paintDecor(); paintPreview();
-      toast('Imagen quitada');
+      toast('Foto de portada quitada');
     } catch (err) { toast(err.message, true); }
-  } }, 'Quitar imagen');
+  };
   const uploadCoverBlob = async (blob) => {
     try {
       const { user } = await upload('PUT', '/api/me/cover', blob);
@@ -646,45 +646,43 @@ export function editView(root) {
       paintDecor(); paintPreview();
       toast('Imagen de portada puesta');
     } catch (err) { toast(err.message, true); }
-    finally { coverBtn.disabled = false; }
   };
   coverFile.addEventListener('change', async () => {
     const file = coverFile.files?.[0];
     coverFile.value = '';
     if (!file) return;
-    coverBtn.disabled = true;
+   
     try {
       const blob = await openCropper(file, { aspect: 1200 / 500, outW: 1200, outH: 500, title: 'Ajusta tu portada' });
-      if (!blob) { coverBtn.disabled = false; return; }
+      if (!blob) return;
       const bmp = await createImageBitmap(blob);
-      coverBtn.disabled = false;
+     
       openOverlayEditor(bmp, {
         title: 'Edita tu portada', doneLabel: 'Usar portada', imageMaxKb: 680,
-        onDone: (outBlob) => { coverBtn.disabled = true; uploadCoverBlob(outBlob); },
-        onCancel: () => { coverBtn.disabled = true; uploadCoverBlob(blob); },
+        onDone: (outBlob) => { uploadCoverBlob(outBlob); },
+        onCancel: () => { uploadCoverBlob(blob); },
       });
-    } catch (err) { toast(err.message, true); coverBtn.disabled = false; }
+    } catch (err) { toast(err.message, true); }
   });
   // vídeo propio de portada (14-dic): un clip corto que se reproduce solo, sin sonido y en bucle.
   const myVideo = () => draft.cover.video || store.me.cover?.video || null;
   const coverVideoFile = h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', hidden: true });
-  const coverVideoBtn = h('button', { class: 'chip', type: 'button', onClick: () => coverVideoFile.click() }, icon('image', 16), 'Subir un vídeo');
-  const coverVideoDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
+  const removeCoverVideo = async () => {
     try {
       const { user } = await api('DELETE', '/api/me/cover/video');
       store.me = user;
       if (draft.cover.style === 'video') draft.cover.style = 'aurora';
       draft.cover.video = null;
       paintDecor(); paintPreview();
-      toast('Vídeo quitado');
+      toast('Vídeo de portada quitado');
     } catch (err) { toast(err.message, true); }
-  } }, 'Quitar vídeo');
+  };
   coverVideoFile.addEventListener('change', async () => {
     const file = coverVideoFile.files?.[0];
     coverVideoFile.value = '';
     if (!file) return;
     if (file.size > 20 * 1024 * 1024) { toast('El vídeo pesa demasiado (máximo 20 MB)', true); return; }
-    coverVideoBtn.disabled = true;
+   
     try {
       const { user } = await upload('PUT', '/api/me/cover/video', file);
       store.me = user;
@@ -693,11 +691,9 @@ export function editView(root) {
       paintDecor(); paintPreview();
       toast('Vídeo de portada puesto');
     } catch (err) { toast(err.message, true); }
-    finally { coverVideoBtn.disabled = false; }
   });
   const frameFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-  const frameBtn = h('button', { class: 'chip', type: 'button', onClick: () => frameFile.click() }, icon('plus', 16), 'Subir tu propio marco');
-  const frameDel = h('button', { class: 'chip', type: 'button', hidden: true, onClick: async () => {
+  const removeFrame = async () => {
     try {
       const { user } = await api('DELETE', '/api/me/frame-image');
       store.me = user;
@@ -706,12 +702,12 @@ export function editView(root) {
       paintDecor(); paintPreview();
       toast('Marco quitado');
     } catch (err) { toast(err.message, true); }
-  } }, 'Quitar marco propio');
+  };
   frameFile.addEventListener('change', async () => {
     const file = frameFile.files?.[0];
     frameFile.value = '';
     if (!file) return;
-    frameBtn.disabled = true;
+   
     try {
       const blob = await openCropper(file, { aspect: 1, outW: 240, outH: 240, round: false, title: 'Ajusta tu marco' });
       if (!blob) return;
@@ -722,107 +718,59 @@ export function editView(root) {
       paintDecor(); paintPreview();
       toast('Marco puesto');
     } catch (err) { toast(err.message, true); }
-    finally { frameBtn.disabled = false; }
   });
   const picker = h('div', { class: 'stickers pick', role: 'group', 'aria-label': 'Stickers' });
   const stickCount = h('p', { class: 'hint', style: { 'margin-top': '8px' } });
   /** Piezas sueltas (marco/efecto/estilo de nombre) ya compradas aparte, aunque la suscripción no las cubra. */
   const isOwned = (kind, id) => (catalog.owned ?? []).some((o) => o.kind === kind && o.id === id);
-  /** Al tocar una pieza bloqueada: comprarla suelta (si existe ese tipo) o, si no, el aviso de siempre. */
-  const onLocked = (kind, it) => (kind ? openBuyItemSheet(kind, it) : lockedMsg(it.tier));
-  /** Una opción del catálogo: bloqueada si es de otro plan y no se compró suelta (sigue visible para que se vea lo que hay). */
-  const chip = (it, current, onPick, extra, kind) => {
-    const locked = (it.tier ?? 0) > myTier && current !== it.id && !isOwned(kind, it.id);
-    return h('button', { class: `chip fxchip${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), onClick: () => (locked ? onLocked(kind, it) : onPick(it.id)) },
-      extra ?? it.label, locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, '🔒'));
-  };
-  /** Portada como miniatura redonda con su nombre debajo (se entiende de un vistazo). */
   const myImage = () => draft.cover.image || store.me.cover?.image || null;
   const myFrameImage = () => draft.frameImage || store.me.frameImage || null;
-  const thumb = (it, current, onPick) => {
-    const locked = (it.tier ?? 0) > myTier && current !== it.id && !isOwned('cover', it.id);
-    const own = it.id === 'photo';
-    const ownVideo = it.id === 'video';
-    const bgImg = own && myImage() ? `center / cover url("${myImage()}")` : null;
-    const hasVideo = ownVideo && myVideo();
-    const empty = (own && !bgImg) || (ownVideo && !hasVideo);
-    const act = () => (own ? coverFile.click() : coverVideoFile.click());
-    return h('button', { class: `thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': it.label, onClick: () => (locked ? openBuyItemSheet('cover', it) : empty ? act() : onPick(it.id)) },
-      h('span', { class: `disc${empty ? ' add' : ''}`, style: { background: bgImg ?? ((own || ownVideo) ? '' : coverThumb(it.id)) } },
-        hasVideo && h('video', { class: 'disc-video', src: myVideo(), muted: true, autoplay: true, loop: true, playsinline: true }),
-        empty && icon('plus', 22), locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, icon('lock', 12))),
-      h('small', null, it.label));
+  /** Una opción del catálogo. Lo que no entra en tu plan se ve igual, con su candado: al tocarlo se puede comprar suelto. */
+  const tile = (kind, it, current, art, onPick) => {
+    const locked = (it.tier ?? 0) > myTier && current !== it.id && !isOwned(kind, it.id);
+    return h('button', { class: `pet-tile${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === it.id), 'aria-label': `${it.label}${locked ? ', con Premium' : ''}`, onClick: () => (locked ? openBuyItemSheet(kind, it) : onPick(it.id)) },
+      art, h('span', null, it.label), locked && h('i', { class: 'look-lock', 'aria-hidden': 'true' }, icon('lock', 14)));
   };
-  /** Marco como miniatura con la foto real de la persona puesta — se ve el resultado de verdad,
-   *  no solo un nombre de texto (igual que ya hace la portada arriba). */
-  const frameThumb = (f, current, onPick) => {
-    const locked = (f.tier ?? 0) > myTier && current !== f.id && !isOwned('frame', f.id);
-    const own = f.id === 'photo';
-    const previewUser = { username: store.me.username, name: store.me.name, photo: store.me.photo, frame: f.id, frameImage: myFrameImage(), cover: { color: draft.cover.color } };
-    return h('button', { class: `thumb frame-thumb${locked ? ' locked' : ''}`, type: 'button', 'aria-pressed': String(current === f.id), 'aria-label': f.label, onClick: () => {
-        if (locked) return openBuyItemSheet('frame', f);
-        if (own && !myFrameImage()) return frameFile.click();
-        onPick(f.id);
-      } },
-      h('span', { class: 'disc frame-disc' }, avatar(previewUser, { size: 52, framed: f.id !== 'none' }),
-        own && !myFrameImage() && h('span', { class: 'frame-add' }, icon('plus', 16)),
-        locked && h('span', { class: 'lock', 'aria-label': 'Con Premium' }, icon('lock', 12))),
-      h('small', null, f.label));
-  };
+  const coverArt = (id) => (id === 'video' ? h('span', { class: 'look-cover' }, h('video', { src: myVideo(), muted: true, autoplay: true, loop: true, playsinline: true }))
+    : h('span', { class: 'look-cover', style: { background: id === 'photo' ? `center / cover url("${myImage()}")` : id === 'aurora' ? 'var(--surface-2)' : coverThumb(id) } }));
   const paintDecor = () => {
-    coverDel.hidden = !myImage();
-    coverVideoDel.hidden = !myVideo();
-    frameDel.hidden = !myFrameImage();
-    // Portada (15-dic): solo quedan Tu foto y Tu vídeo a la vista — ni "Tu color" ni los fondos con
-    // nombre ("Aurora" incluida, aunque sea el valor de fábrica de toda cuenta nueva) se muestran por
-    // defecto; el resto del catálogo sigue existiendo por debajo y aparece con "Más fondos".
-    const basicIds = ['photo', 'video'];
-    const basics = catalog.covers.filter((c) => basicIds.includes(c.id));
-    const rest = catalog.covers.filter((c) => !basicIds.includes(c.id));
-    // "aurora" es el valor de fábrica, no algo que alguien eligió — nunca se fija como "lo que ya tenías
-    // puesto". Cualquier otro fondo que sí se haya elegido a propósito (tocando "Más fondos", o puesto
-    // por una Temática) se sigue viendo igual aunque el panel esté colapsado — nunca desaparece sin avisar.
-    const current = draft.cover.style !== 'aurora' ? rest.find((c) => c.id === draft.cover.style) : null;
     const pickCover = (id) => { draft.cover.style = id; paintDecor(); paintPreview(); };
-    moreCoversBtn.hidden = !rest.length;
-    moreCoversBtn.textContent = showMoreCovers ? 'Ocultar más fondos' : 'Más fondos';
-    moreCoversBtn.onclick = () => { showMoreCovers = !showMoreCovers; paintDecor(); };
-    covers.replaceChildren(
-      ...basics.map((c) => thumb(c, draft.cover.style, pickCover)),
-      ...(!showMoreCovers && current ? [thumb(current, draft.cover.style, pickCover)] : []),
-      ...(showMoreCovers ? rest.map((c) => thumb(c, draft.cover.style, pickCover)) : []),
-    );
-    frames.replaceChildren(...catalog.frames.map((f) => frameThumb(f, draft.frame, (id) => {
-      draft.frame = id; paintDecor(); paintPreview();
-    })));
-    effects.replaceChildren(...catalog.effects.map((e) => chip(e, draft.effect, (id) => { draft.effect = id; paintDecor(); paintCover(); }, h('span', { class: 'fx-label' }, h('span', { class: 'fx-emoji', 'aria-hidden': 'true' }, EFFECT_EMOJI[e.id] ?? '✦'), ' ', e.label), 'effect')));
-    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => chip(n, draft.nameStyle, (id) => { draft.nameStyle = id; paintDecor(); paintHead(); }, h('span', { class: `ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, n.label), 'nameStyle')));
-    // Color exacto del nombre, independiente del color de la portada — "nombre brillante, tú eliges el color"
-    // de Premium Plus (como Discord Nitro). Con un estilo "Normal" no se nota, así que se oculta entonces.
-    const nameColorLocked = myTier < catalog.nameColorTier;
+    const now = draft.cover.style;
+    const own = [...(myImage() ? [{ id: 'photo', label: 'Tu foto' }] : []), ...(myVideo() ? [{ id: 'video', label: 'Tu vídeo' }] : [])];
+    const rest = catalog.covers.filter((c) => !['photo', 'video', 'aurora'].includes(c.id));
+    const shown = showMoreCovers ? rest : rest.filter((c) => c.id === now); // el que ya tenías puesto no desaparece
+    covers.replaceChildren(...[{ id: 'aurora', label: 'Sin portada' }, ...own, ...shown].map((c) => tile('cover', c, now, coverArt(c.id), pickCover)));
+    coverRows.replaceChildren(...[
+      line('image', myImage() ? 'Cambiar tu foto' : 'Elegir una foto', () => coverFile.click()),
+      line('video', myVideo() ? 'Cambiar tu vídeo' : 'Elegir un vídeo', () => coverVideoFile.click()),
+      !showMoreCovers && rest.length > 0 && line('grid', 'Más fondos', () => { showMoreCovers = true; paintDecor(); }),
+      myImage() && line('trash', 'Quitar tu foto', removeCover, true),
+      myVideo() && line('trash', 'Quitar tu vídeo', removeCoverVideo, true),
+    ].filter(Boolean));
+    const framed = (id) => avatar({ username: store.me.username, name: store.me.name, photo: store.me.photo, frame: id, frameImage: myFrameImage(), cover: { color: draft.cover.color } }, { size: 60, framed: id !== 'none' });
+    frames.replaceChildren(...catalog.frames.filter((f) => f.id !== 'photo' || myFrameImage()).map((f) => tile('frame', f, draft.frame, h('span', { class: 'look-face' }, framed(f.id)), (id) => { draft.frame = id; paintDecor(); paintPreview(); })));
+    frameRows.replaceChildren(...[line('image', myFrameImage() ? 'Cambiar tu diseño' : 'Usar tu propio diseño', () => frameFile.click()), myFrameImage() && line('trash', 'Quitar tu diseño', removeFrame, true)].filter(Boolean));
+    effects.replaceChildren(...catalog.effects.map((e) => tile('effect', e, draft.effect, h('span', { class: 'look-emoji', 'aria-hidden': 'true' }, e.id === 'none' ? icon('block', 32) : EFFECT_EMOJI[e.id] ?? '✦'), (id) => { draft.effect = id; paintDecor(); paintCover(); })));
+    const tint = { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' };
+    nameStyles.replaceChildren(...catalog.nameStyles.map((n) => tile('nameStyle', n, draft.nameStyle, h('span', { class: `look-name ns-pick${n.id !== 'none' ? ` ns-${n.id}` : ''}`, style: tint, 'aria-hidden': 'true' }, 'Aa'), (id) => { draft.nameStyle = id; paintDecor(); paintHead(); })));
+    // El color propio del nombre es de Premium Plus; sin él se ve la opción, con su candado.
+    const canColor = myTier >= catalog.nameColorTier;
+    const ck = (on) => on && h('span', { class: 'ck' }, icon('check', 24));
     nameColorRow.replaceChildren(
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.nameColor), onClick: () => { draft.nameColor = null; paintDecor(); paintHead(); } }, 'Igual que tu portada'),
-      h('label', { class: `swatch custom${nameColorLocked ? ' locked' : ''}`, 'aria-pressed': String(!!draft.nameColor) },
-        h('span', { class: 'sr-only' }, 'Elegir el color exacto del nombre'),
-        nameColorLocked
-          ? null
-          : h('input', { type: 'color', value: (draft.nameColor || draft.cover.color).toLowerCase(), onInput: (e) => { draft.nameColor = e.target.value.toUpperCase(); paintDecor(); paintHead(); } }),
-        nameColorLocked && h('span', { class: 'lock', 'aria-label': 'Con Premium Plus' }, '🔒')),
-      nameColorLocked && h('button', { class: 'chip', type: 'button', onClick: () => lockedMsg(catalog.nameColorTier) }, `Elegir color exacto · ${catalog.tierNames?.[catalog.nameColorTier] ?? 'Premium Plus'}`),
-    );
-    themes.replaceChildren(
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.theme), onClick: () => { draft.theme = ''; paintDecor(); } }, 'Sin temática'),
-      ...(catalog.themes ?? []).map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.theme === t.id), onClick: () => {
-        draft.theme = t.id;
-        // al elegir un tema se nota de una vez: se aplican ya la portada y el efecto que más combinan (se pueden cambiar debajo)
-        const topCover = catalog.themeCovers?.[t.id]?.find((id) => catalog.covers.some((c) => c.id === id));
-        const topEffect = catalog.themeEffects?.[t.id]?.find((id) => catalog.effects.some((e) => e.id === id));
-        if (topCover) draft.cover.style = topCover;
-        if (topEffect) draft.effect = topEffect;
-        paintDecor(); paintPreview();
-        toast(`Portada y efecto puestos a juego con ${t.label}. Puedes cambiarlos abajo.`);
-      } }, `${t.emoji} ${t.label}`)),
-    );
+      h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(!draft.nameColor), onClick: () => { draft.nameColor = null; paintDecor(); paintHead(); } }, h('span', { class: 'tx' }, 'El de tu portada'), ck(!draft.nameColor)),
+      canColor
+        ? h('label', { class: 'opt' }, h('span', { class: 'tx' }, 'Otro color'), ck(!!draft.nameColor), h('input', { class: 'look-color', type: 'color', 'aria-label': 'Color del nombre', value: (draft.nameColor || draft.cover.color).toLowerCase(), onInput: (e) => { draft.nameColor = e.target.value.toUpperCase(); paintHead(); }, onChange: () => paintDecor() }))
+        : h('button', { class: 'opt gm-locked', type: 'button', onClick: () => lockedMsg(catalog.nameColorTier) }, h('span', { class: 'tx' }, 'Otro color', h('small', null, `Con ${catalog.tierNames?.[catalog.nameColorTier] ?? 'Premium Plus'}`)), icon('lock', 20)));
+    themes.replaceChildren(...[{ id: '', label: 'Sin temática', emoji: null }, ...(catalog.themes ?? [])].map((t) => tile('theme', t, draft.theme ?? '', h('span', { class: 'look-emoji', 'aria-hidden': 'true' }, t.emoji ?? icon('block', 32)), (id) => {
+      draft.theme = id;
+      // Se nota de una vez: se ponen ya la portada y el efecto que más combinan (se pueden cambiar después).
+      const topCover = catalog.themeCovers?.[id]?.find((x) => catalog.covers.some((c) => c.id === x));
+      const topEffect = catalog.themeEffects?.[id]?.find((x) => catalog.effects.some((e) => e.id === x));
+      if (topCover) draft.cover.style = topCover;
+      if (topEffect) draft.effect = topEffect;
+      paintDecor(); paintPreview();
+      if (id) toast(`Portada y efecto a juego con ${t.label}`);
+    })));
     const full = draft.stickers.length >= catalog.maxStickers;
     const packs = [...new Set(catalog.stickers.map((x) => x.pack))];
     picker.replaceChildren(...packs.flatMap((pk) => [h('p', { class: 'pack' }, pk), ...catalog.stickers.filter((x) => x.pack === pk).map((st) => {
@@ -836,7 +784,7 @@ export function editView(root) {
   getDecor().then((d) => { catalog = d; paintDecor(); paintPreview(); paintPurpose(); }).catch(() => {});
 
   // ---- categoría: da datos propios al perfil y un botón que lleva a ellos ----
-  const purposeFields = h('div', { class: 'stack', style: { 'margin-top': '12px' } });
+  const purposeFields = h('div', { class: 'opts-menu' });
   function paintPurpose() {
     paintRows();
     const p = (catalog.purposes ?? []).find((x) => x.id === draft.purpose);
@@ -846,65 +794,61 @@ export function editView(root) {
       const items = Array.isArray(draft.purposeData.items) ? draft.purposeData.items.map((it) => ({ key: it.key ?? '', value: it.value ?? '' })) : [];
       draft.purposeData = { ...draft.purposeData, items };
       purposeFields.replaceChildren(
-        ...items.map((it, i) => h('div', { class: 'row', style: { gap: '8px', 'align-items': 'center' } },
-          h('input', { class: 'input', style: { flex: '1' }, maxlength: '30', placeholder: 'Etiqueta (ej. Horario)', value: it.key, onInput: (e) => { items[i].key = e.target.value; } }),
-          h('input', { class: 'input', style: { flex: '2' }, maxlength: '80', placeholder: 'Valor (ej. Lun-Vie 9 a 18)', value: it.value, onInput: (e) => { items[i].value = e.target.value; } }),
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar este dato', onClick: () => { items.splice(i, 1); paintPurpose(); } }, icon('close', 16)),
-        )),
-        items.length < 4 ? h('button', { class: 'chip', type: 'button', onClick: () => { items.push({ key: '', value: '' }); paintPurpose(); } }, '+ Añadir dato') : null,
-        h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Escribe tus propias etiquetas (ej. "Horario", "Idiomas") y sus valores — hasta 4 datos.'),
-      );
+        ...items.map((it, i) => optGroup(
+          h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Dato'), h('input', { maxlength: '30', placeholder: 'Horario', value: it.key, onInput: (e) => { items[i].key = e.target.value; } }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar este dato', onClick: () => { items.splice(i, 1); paintPurpose(); } }, icon('trash', 20))),
+          h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Valor'), h('input', { maxlength: '80', placeholder: 'De lunes a viernes, de 9 a 18', value: it.value, onInput: (e) => { items[i].value = e.target.value; } })))),
+        ...(items.length < 4 ? [optGroup(line('plus', 'Añadir un dato', () => { items.push({ key: '', value: '' }); paintPurpose(); }))] : []));
       return;
     }
-    purposeFields.replaceChildren(
-      ...p.fields.map((f) => h('label', { class: 'field' }, h('span', null, f.label),
-        h('input', { class: 'input', maxlength: String(f.max), placeholder: f.placeholder, value: draft.purposeData[f.key] ?? '', onInput: (e) => { draft.purposeData = { ...draft.purposeData, [f.key]: e.target.value }; } }))),
-    );
+    purposeFields.replaceChildren(optGroup(...p.fields.map((f) => h('label', { class: 'opt field' }, h('span', { class: 'lb' }, f.label),
+      h('input', { maxlength: String(f.max), placeholder: f.placeholder, value: draft.purposeData[f.key] ?? '', onInput: (e) => { draft.purposeData = { ...draft.purposeData, [f.key]: e.target.value }; } })))));
   }
   paintPurpose();
 
   paintPhoto();
   paintSwatches();
 
-  const sec = (iconName, text) => h('div', { class: 'section-label with-icon' }, icon(iconName, 14), text);
+  const sec = (text) => h('h2', { class: 'opts-title' }, text);
   // Se recuerda cómo reabrir la última hoja de selector (marco/efecto/estilo...), para que la hoja
   // de comprar una pieza suelta pueda cerrarla primero y volver a ella después, en vez de apilarse
   // encima (dos hojas a la vez se veían mal: la de abajo se cortaba contra el borde de la de arriba).
   const sheet = (title, ...content) => {
     activeSheetClose?.(); // por si quedó otra abierta, nunca dos a la vez
-    activeSheetClose = openSheet(root, title, h('div', { class: 'stack' }, ...content), { onClose: () => { activeSheetClose = null; paintRows(); } });
+    activeSheetClose = openSheet(root, title, h('div', { class: 'opts-menu look-sheet' }, ...content), { onClose: () => { activeSheetClose = null; paintRows(); } });
     activeSheetReopen = () => sheet(title, ...content);
     return activeSheetClose;
   };
 
   const openPhotoSheet = () => {
-    const close = sheet('Foto de perfil',
-      h('div', null,
-        h('button', { class: 'opt', type: 'button', onClick: () => { close(); fileInput.click(); } }, icon('image', 24), h('span', { class: 'tx' }, 'Elegir de la galería')),
-        h('button', { class: 'opt', type: 'button', onClick: () => { close(); openFrameSheet(); } }, icon('frame', 24), h('span', { class: 'tx' }, 'Ponerle un marco')),
-        store.me.photo && h('button', { class: 'opt', type: 'button', style: { color: 'var(--danger-text)' }, onClick: () => { close(); removeBtn.click(); } }, icon('trash', 24), h('span', { class: 'tx' }, 'Quitar la foto'))));
+    const close = sheet('Foto de perfil', optGroup(...[
+      line('image', 'Elegir de la galería', () => { close(); fileInput.click(); }),
+      line('frame', 'Ponerle un marco', () => { close(); openFrameSheet(); }),
+      store.me.photo && line('trash', 'Quitar la foto', () => { close(); removeBtn.click(); }, true)].filter(Boolean)));
   };
   const openPronouns = () => {
-    const own = h('input', { class: 'input', maxlength: '20', placeholder: 'Escribe los tuyos', value: ['ella', 'él', 'elle'].includes(draft.pronouns) ? '' : draft.pronouns, onInput: (e) => { draft.pronouns = e.target.value.trim(); paintSave(); } });
-    const close = sheet('Pronombres', h('div', null, ...[['', 'No mostrar'], ['ella', 'ella'], ['él', 'él'], ['elle', 'elle']].map(([id, label]) => h('button', { class: 'opt', type: 'button', onClick: () => { draft.pronouns = id; close(); } }, h('span', { class: 'tx' }, label), draft.pronouns === id && h('span', { class: 'ck' }, icon('check', 24))))), own);
+    const usual = [['', 'No mostrar'], ['ella', 'ella'], ['él', 'él'], ['elle', 'elle']];
+    const own = h('input', { maxlength: '20', placeholder: 'Escribe los tuyos', autocomplete: 'off', value: usual.some(([id]) => id === draft.pronouns) ? '' : draft.pronouns, onInput: (e) => { draft.pronouns = e.target.value.trim(); paintSave(); } });
+    const close = sheet('Pronombres', optGroup(
+      ...usual.map(([id, label]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(draft.pronouns === id), onClick: () => { draft.pronouns = id; close(); } }, h('span', { class: 'tx' }, label), draft.pronouns === id && h('span', { class: 'ck' }, icon('check', 24)))),
+      h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Otros'), own)));
   };
   const openLinks = () => {
-    const box = h('div');
+    const box = h('div', { class: 'opts-menu' });
     const paint = () => box.replaceChildren(
-      ...draft.links.map((l, i) => h('div', { class: 'link-edit' },
-        h('div', null, h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'miweb.es', 'aria-label': 'Dirección', value: l.url, onInput: (e) => { l.url = e.target.value; paintSave(); } }),
-          i > 0 && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Subir este enlace', onClick: () => { draft.links.splice(i - 1, 0, ...draft.links.splice(i, 1)); paint(); } }, icon('up', 20)),
+      ...draft.links.map((l, i) => optGroup(
+        h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Enlace'), h('input', { type: 'url', inputmode: 'url', placeholder: 'miweb.es', autocapitalize: 'none', value: l.url, onInput: (e) => { l.url = e.target.value; paintSave(); } }),
+          i > 0 && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Subir este enlace', onClick: () => { draft.links.splice(i - 1, 0, ...draft.links.splice(i, 1)); paint(); paintSave(); } }, icon('up', 20)),
           h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar este enlace', onClick: () => { draft.links.splice(i, 1); paint(); paintSave(); } }, icon('trash', 20))),
-        h('input', { class: 'input', maxlength: '40', placeholder: 'Título (opcional)', 'aria-label': 'Título', value: l.title, onInput: (e) => { l.title = e.target.value; paintSave(); } }))),
-      draft.links.length < 5 && h('button', { class: 'opt', type: 'button', onClick: () => { draft.links.push({ title: '', url: '' }); paint(); box.querySelectorAll('input[type=url]')[draft.links.length - 1]?.focus(); } }, icon('plus', 24), h('span', { class: 'tx' }, 'Añadir enlace')));
+        h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Título'), h('input', { maxlength: '40', placeholder: 'Opcional', value: l.title, onInput: (e) => { l.title = e.target.value; paintSave(); } })))),
+      ...(draft.links.length < 5 ? [optGroup(line('plus', 'Añadir un enlace', () => { draft.links.push({ title: '', url: '' }); paint(); box.querySelectorAll('input[type=url]')[draft.links.length - 1]?.focus(); }))] : []));
     paint();
-    sheet('Enlaces', h('p', { class: 'hint' }, 'Hasta cinco. El primero es el que más se ve.'), box);
+    sheet('Enlaces', box, h('p', { class: 'opts-note' }, 'Hasta cinco. El primero es el que más se ve.'));
   };
   const openAccountTypeSheet = () => pickOne(root, 'Tipo de cuenta', [
     { id: 'personal', label: 'Personal' },
     { id: 'business', label: 'Negocio', sub: 'Añade la etiqueta «Negocio» junto a tu nombre' },
   ], draft.accountType, (id) => { draft.accountType = id; paintRows(); });
-  const openPurposeData = () => sheet('Datos de tu categoría', h('p', { class: 'hint' }, 'Salen en tu perfil, con un botón para verlos. Lo que dejes vacío no se muestra.'), purposeFields);
+  const openPurposeData = () => sheet('Datos de tu categoría', purposeFields, h('p', { class: 'opts-note' }, 'Salen en tu perfil, con un botón para verlos. Lo que dejes vacío no se muestra.'));
   const openPurposeSheet = () => pickOne(root, 'Categoría', [{ id: '', label: 'Ninguna' }, ...(catalog.purposes ?? []).map((x) => ({ id: x.id, label: x.label }))], draft.purpose ?? '', (id) => {
     if (id === (draft.purpose ?? '')) return;
     draft.purpose = id;
@@ -912,24 +856,11 @@ export function editView(root) {
     paintPurpose();
     if (id) openPurposeData();
   });
-  const openThemeSheet = () => sheet('Temática',
-    preview, themes,
-    h('p', { class: 'hint' }, 'Según lo que elijas, verás antes portadas y efectos que combinan con eso.'));
-  const openCoverSheet = () => sheet('Portada',
-    preview, covers,
-    h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile, moreCoversBtn),
-    h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya o un vídeo corto propio: se recorta y se reduce solo.'),
-    sec('gem', 'Color'),
-    swatches);
-  const openFrameSheet = () => sheet('Marco de la foto',
-    preview, frames,
-    h('div', { class: 'chips', style: { 'margin-top': '10px' } }, frameBtn, frameDel, frameFile),
-    h('p', { class: 'hint' }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.'));
+  const openThemeSheet = () => sheet('Temática', preview, themes);
+  const openCoverSheet = () => { showMoreCovers = false; paintDecor(); sheet('Portada', preview, covers, coverRows, sec('Color'), swatches, coverFile, coverVideoFile); };
+  const openFrameSheet = () => sheet('Marco de la foto', preview, frames, frameRows, h('p', { class: 'opts-note' }, 'Tu diseño se recorta en cuadrado y se pinta como un anillo alrededor de la foto.'), frameFile);
   const openEffectSheet = () => sheet('Efecto del perfil', preview, effects);
-  const openNameStyleSheet = () => sheet('Estilo del nombre',
-    preview, nameStyles,
-    h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Por defecto, un estilo con color usa el mismo color que tu portada. Con Premium Plus puedes elegir un color distinto solo para tu nombre.'),
-    nameColorRow);
+  const openNameStyleSheet = () => sheet('Estilo del nombre', preview, nameStyles, sec('Color'), nameColorRow);
   const openStickersSheet = () => sheet('Stickers', picker, stickCount);
 
   const labelOf = (list, id, none) => list?.find((x) => x.id === id)?.label ?? none;

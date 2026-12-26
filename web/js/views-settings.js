@@ -121,9 +121,17 @@ export function dataView(root) {
     optGroup(h('button', { class: 'opt danger', type: 'button', onClick: () => openDeleteSheet(root) }, h('span', { class: 'lb' }, 'Borrar mi cuenta')))));
 }
 
+/** Contraseña como una fila más, con el ojo para verla. */
 const passField = (id, label, auto) => {
-  const input = h('input', { class: 'input', id, type: 'password', autocomplete: auto, required: true });
-  return { input, el: h('label', { class: 'field', for: id }, h('span', null, label), input) };
+  const input = h('input', { id, type: 'password', autocomplete: auto, required: true, placeholder: label });
+  const eye = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mostrar contraseña', onClick: () => {
+    const show = input.type === 'password';
+    input.type = show ? 'text' : 'password';
+    eye.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
+    eye.replaceChildren(icon(show ? 'eye-off' : 'eye', 20));
+    input.focus();
+  } }, icon('eye', 20));
+  return { input, el: h('label', { class: 'opt field', for: id }, input, eye) };
 };
 
 /** Hoja con un formulario corto: enseña el error dentro y no se cierra hasta que sale bien. */
@@ -137,7 +145,7 @@ function formSheet(root, name, { intro, fields, action, danger, run }) {
     error.textContent = '';
     btn.disabled = true;
     try { await run(close); } catch (err) { error.textContent = err.message; btn.disabled = false; }
-  } }, intro && h('p', { class: 'hint' }, intro), ...fields.map((f) => f.el), error, btn));
+  } }, intro && h('p', { class: 'opts-note' }, intro), optGroup(...fields.map((f) => f.el)), error, btn));
   fields[0].input.focus();
 }
 
@@ -160,7 +168,7 @@ export function securityView(root) {
         active = true;
         code.paint();
         close();
-        openSheet(root, 'Tu código', h('div', { class: 'sheet-form' }, h('p', { class: 'hint' }, 'Guárdalo fuera de la app. No se vuelve a mostrar.'), recoveryCard(made)));
+        openSheet(root, 'Tu código', h('div', { class: 'sheet-form' }, h('p', { class: 'opts-note' }, 'Guárdalo fuera de la app. No se vuelve a mostrar.'), recoveryCard(made)));
       },
     });
   } });
@@ -182,7 +190,7 @@ export function securityView(root) {
 
 /** Borrar la cuenta: pide la contraseña y explica qué se pierde. */
 function openDeleteSheet(root) {
-  const pass = passField('del-pass', 'Escribe tu contraseña para confirmar', 'current-password');
+  const pass = passField('del-pass', 'Tu contraseña', 'current-password');
   formSheet(root, 'Borrar mi cuenta', {
     intro: 'Se borran tu perfil, tus publicaciones, tus mensajes y tu lugar en los grupos. Los grupos que diriges pasan a otra persona. No se puede deshacer.',
     fields: [pass], action: 'Borrar para siempre', danger: true, run: async (close) => {

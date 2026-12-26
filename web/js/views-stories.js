@@ -1,7 +1,7 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
 import { api, bus, store } from './core.js';
 import { openReport } from './safety.js';
-import { avatar, h, icon, onHold, shortTime, toast } from './dom.js';
+import { avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';
 // La publicación compartida vive en views-feed.js, que pesa mucho: se carga solo cuando hace falta (26-dic).
 function lazySharedPost(body) {
   const slot = h('div', { class: 'spost-slot' });
@@ -10,6 +10,7 @@ function lazySharedPost(body) {
 }
 import { grew } from './msg-motion.js';
 import { openSendTo } from './send-to.js';
+import { openSheet } from './sheet.js';
 import { openExternal } from './external-link.js';
 
 const SECONDS = { text: 6, image: 7, post: 8, video: 7 }; // el vídeo dura lo que dure (esto es solo si no carga)
@@ -409,12 +410,15 @@ export function openViewer(groups, startGroup, onClose) {
 async function openViewers(story, done) {
   let list = [];
   try { list = (await api('GET', `/api/stories/${story.id}/viewers`)).viewers; } catch (e) { toast(e.message, true); done(); return; }
-  const close = () => { sheet.remove(); done(); };
-  const body = list.length
-    ? h('div', { class: 'list' }, ...list.map((v) => h('div', { class: 'row' }, avatar(v.user, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, v.user.name), h('div', { class: 'sub' }, shortTime(v.at))), v.reaction && h('span', { class: 'vreact', 'aria-label': `Reaccionó ${v.reaction}` }, v.reaction))))
-    : h('p', { class: 'hint', style: { padding: '16px 0' } }, 'Aún no la ha visto nadie.');
-  const sheet = h('div', { class: 'sheet-wrap sv-sheet' }, h('div', { class: 'sheet-back', onClick: close }), h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Quién la vio' }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, 'Quién la vio')), body));
-  document.querySelector('.sview')?.append(sheet);
+  const host = document.querySelector('.sview');
+  if (!host) return void done();
+  // Quien reaccionó va primero.
+  const rows = [...list].sort((a, b) => Number(!!b.reaction) - Number(!!a.reaction)).map((v) => h('div', { class: 'ct-row' }, h('div', { class: 'ct-item' },
+    avatar(v.user, { size: 44 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(v.user.name, v.user)), h('span', { class: 'ct-body' }, shortTime(v.at))),
+    v.reaction && h('span', { class: 'vreact', role: 'img', 'aria-label': `Reaccionó ${v.reaction}` }, v.reaction))));
+  openSheet(host, list.length ? `Visto por ${list.length}` : 'Visto por', list.length ? h('div', { class: 'ct-list' }, ...rows)
+    : h('div', { class: 'empty ct-empty' }, emptyArt('group'), h('h2', null, 'Todavía nadie'), h('p', null, 'Cuando alguien vea tu historia, aparecerá aquí.')), { onClose: done });
+  host.lastElementChild.classList.add('sv-sheet');
 }
 
 // ---------------- creador ----------------
@@ -429,21 +433,32 @@ export async function openCloseFriends(host) {
   let friends = [];
   try { friends = (await api('GET', '/api/close-friends')).friends; } catch (e) { toast(e.message, true); return; }
   const chosen = new Set(friends.map((f) => f.username));
-  const list = h('div', { class: 'list' });
-  const close = () => sheet.remove();
-  const paint = () => list.replaceChildren(...(store.chats.length ? store.chats.map((c) => {
-    const on = chosen.has(c.user.username);
-    return h('button', { class: 'row cf', type: 'button', 'aria-pressed': String(on), onClick: async () => {
-      try {
-        await (on ? api('DELETE', `/api/close-friends/${encodeURIComponent(c.user.username)}`) : api('PUT', `/api/close-friends/${encodeURIComponent(c.user.username)}`));
-        if (on) chosen.delete(c.user.username); else chosen.add(c.user.username);
-        paint();
-      } catch (e) { toast(e.message, true); }
-    } }, avatar(c.user, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, c.user.name), h('div', { class: 'sub' }, `@${c.user.username}`)), h('span', { class: `tick${on ? ' on' : ''}`, 'aria-hidden': 'true' }, on ? icon('check', 16) : null));
-  }) : [h('p', { class: 'hint', style: { padding: '16px 0' } }, 'Aquí aparecerá la gente con quien hables.')]));
-  const sheet = h('div', { class: 'sheet-wrap sv-sheet' }, h('div', { class: 'sheet-back', onClick: close }), h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mejores amigos' }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, 'Mejores amigos')), h('p', { class: 'hint', style: { margin: '4px 0 8px' } }, 'Solo ellos verán tus historias de mejores amigos. Nadie recibe aviso de que está en tu lista.'), list));
+  const list = h('div', { class: 'ct-list' });
+  const q = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar persona', autocomplete: 'off', onInput: () => paint() });
+  // Los que ya estaban en la lista, arriba; el orden no cambia mientras se va marcando.
+  const people = store.chats.map((c) => c.user).sort((a, b) => Number(chosen.has(b.username)) - Number(chosen.has(a.username)));
+  const toggle = async (u) => {
+    const on = chosen.has(u.username);
+    try {
+      await api(on ? 'DELETE' : 'PUT', `/api/close-friends/${encodeURIComponent(u.username)}`);
+      if (on) chosen.delete(u.username); else chosen.add(u.username);
+      paint();
+    } catch (e) { toast(e.message, true); }
+  };
+  const row = (u) => {
+    const on = chosen.has(u.username);
+    return h('div', { class: 'ct-row' }, h('button', { type: 'button', role: 'checkbox', 'aria-checked': String(on), 'aria-label': u.name, onClick: () => toggle(u) },
+      avatar(u, { size: 44 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(u.name, u)), h('span', { class: 'ct-body' }, `@${u.username}`)),
+      h('span', { class: `tick${on ? ' on' : ''}`, 'aria-hidden': 'true' }, on ? icon('check', 16) : null)));
+  };
+  function paint() {
+    const t = foldText(q.value.trim());
+    const found = people.filter((u) => !t || foldText(`${u.name} ${u.username}`).includes(t));
+    list.replaceChildren(...(found.length ? found.map(row) : [h('div', { class: 'empty ct-empty' }, emptyArt('group'), h('h2', null, people.length ? 'Nadie con ese nombre' : 'Aún no hay nadie'), !people.length && h('p', null, 'Aquí saldrá la gente con quien hables.'))]));
+  }
   paint();
-  host.append(sheet);
+  openSheet(host, 'Mejores amigos', h('div', { class: 'ct-tall' }, people.length > 6 && h('div', { class: 'search-field' }, icon('search', 18), q), h('p', { class: 'opts-note' }, 'Solo ellos verán lo que publiques para mejores amigos. Nadie se entera de si está en tu lista.'), list));
+  if (host.matches('.editor, .sview')) host.lastElementChild.classList.add('sv-sheet');
 }
 
 // ---------------- destacadas (perfil) ----------------

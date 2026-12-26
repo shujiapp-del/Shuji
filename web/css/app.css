@@ -383,7 +383,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
    ya pasó antes con los badges del nombre. Aquí el título debe envolver en dos líneas si hace falta. */
 .setting .name { font-size: 16px; font-weight: 600; white-space: normal; overflow: visible; text-overflow: clip; }
 .setting .sub.wrap { white-space: normal; font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
-.switch { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; border: none; background: var(--surface-2); transition: background .2s; }
+.switch { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; border: none; background: color-mix(in srgb, var(--muted) 45%, var(--surface-2)); transition: background .2s; }
 .switch i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
 .switch[aria-checked="true"] { background: var(--act); }
 .switch[aria-checked="true"] i { transform: translateX(20px); }

@@ -1205,32 +1205,34 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     );
   }
   function openPollComposer() {
-    const qInput = h('input', { class: 'input', maxlength: '200', placeholder: 'Pregunta de la encuesta', autocomplete: 'off' });
-    const optWrap = h('div', { class: 'poll-opts-form' });
-    const optInputs = [];
-    const addOptRow = () => {
-      if (optInputs.length >= 10) return;
-      const row = h('input', { class: 'input', maxlength: '80', placeholder: `Opción ${optInputs.length + 1}`, autocomplete: 'off' });
-      optInputs.push(row);
-      optWrap.append(row);
-    };
-    addOptRow(); addOptRow();
-    const addBtn = h('button', { class: 'btn line block', type: 'button', onClick: () => { addOptRow(); error.textContent = ''; } }, icon('plus', 16), 'Añadir opción');
-    const multiChk = h('input', { type: 'checkbox', id: 'poll-multi' });
-    const error = h('p', { class: 'error' });
-    const create = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-      const question = qInput.value.trim();
-      const options = optInputs.map((i) => i.value.trim()).filter(Boolean);
-      if (!question) { error.textContent = 'Escribe una pregunta.'; return; }
-      if (options.length < 2) { error.textContent = 'Pon al menos 2 opciones.'; return; }
+    const MAX = 10;
+    const question = h('textarea', { class: 'fnew-title', rows: '1', maxlength: '200', placeholder: 'Haz una pregunta', 'aria-label': 'Pregunta' });
+    const list = optGroup();
+    const values = ['', ''];
+    let multi = false;
+    const error = h('p', { class: 'error', role: 'alert' });
+    const grow = () => { question.style.height = 'auto'; question.style.height = `${question.scrollHeight}px`; };
+    // Al escribir en la última aparece otra vacía, como en WhatsApp: no hace falta ningún botón de añadir.
+    const option = (i) => h('label', { class: 'opt field' }, h('input', { maxlength: '80', placeholder: `Opción ${i + 1}`, autocomplete: 'off', 'aria-label': `Opción ${i + 1}`, value: values[i], onInput: (e) => {
+      values[i] = e.target.value;
+      if (i === values.length - 1 && e.target.value && values.length < MAX) { values.push(''); list.append(option(values.length - 1)); }
+      check();
+    } }));
+    list.replaceChildren(...values.map((_, i) => option(i)));
+    const options = () => values.map((x) => x.trim()).filter(Boolean);
+    const send = h('button', { class: 'txt-btn go', type: 'button', onClick: async () => {
+      send.disabled = true;
+      error.textContent = '';
       try {
-        await api('POST', `/api/groups/${id}/polls`, { channel: currentChannel, question, options, multi: multiChk.checked });
+        await api('POST', `/api/groups/${id}/polls`, { channel: currentChannel, question: question.value.trim(), options: options(), multi });
         close();
-      } catch (err) {
-        error.textContent = err.message;
-      }
-    } }, 'Crear encuesta');
-    const close = openSheet(root, 'Nueva encuesta', h('div', { class: 'stack' }, qInput, optWrap, addBtn, h('label', { class: 'row chk-row' }, multiChk, h('span', null, 'Permitir elegir varias opciones')), error, create));
+      } catch (err) { error.textContent = err.message; check(); }
+    } }, 'Enviar');
+    const check = () => { send.disabled = !question.value.trim() || options().length < 2; };
+    question.addEventListener('input', () => { grow(); check(); });
+    const close = pageSheet(root, 'Encuesta', send, h('div', { class: 'fnew' }, question, list, optGroup(optSwitch({ label: 'Se pueden elegir varias', get: () => multi, set: (on) => { multi = on; } })), error));
+    check();
+    setTimeout(() => question.focus(), 60);
   }
 
   // ---------- reaccionar a un mensaje de grupo (23-dic, "un + donde se pueda colocar cualquier sticker") ----------

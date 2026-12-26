@@ -9,7 +9,7 @@ import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
 import { makeJpeg } from './resize.js';
 import { EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
-import { optRow, optSwitch } from './options.js';
+import { optGroup, optRow, optSwitch } from './options.js';
 import { openTagPeople } from './people-pick.js';
 import { openSheet } from './sheet.js';
 import { COLORS } from './text-styles.js';
@@ -438,13 +438,13 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   const audiencePill = h('button', { class: 'epill', type: 'button' }, icon('eye', 14), h('small', null, AUD_LABELS[audience]), icon('down', 12));
   function paintAudiencePill() { audiencePill.querySelector('small').textContent = AUD_LABELS[audience] ?? 'Contactos'; }
   function openAudienceMenu() {
-    const body = h('div');
+    const body = h('div', { class: 'opts-menu' });
     const AUD = [['contacts', 'Contactos', 'La gente con quien hablas'], ['close', 'Mejores amigos', 'Solo tu lista'], ['everyone', 'Todos', 'Cualquiera que entre en tu perfil']];
     const repaint = () => body.replaceChildren(
-      ...AUD.map(([id, label, sub]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(audience === id), onClick: () => { audience = id; paintAudiencePill(); repaint(); } },
-        h('span', { class: 'tx' }, label, h('small', null, sub)), audience === id && h('span', { class: 'ck' }, icon('check', 24)))),
-      audience === 'close' && openCloseFriends ? optRow({ label: 'Editar mi lista', onClick: () => openCloseFriends(layer) }) : '',
-      optSwitch({ label: 'Permitir respuestas', get: () => allowReplies, set: (on) => { allowReplies = on; } }));
+      optGroup(...AUD.map(([id, label, sub]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(audience === id), onClick: () => { audience = id; paintAudiencePill(); repaint(); } },
+        h('span', { class: 'tx' }, label, h('small', null, sub)), audience === id && h('span', { class: 'ck' }, icon('check', 24))))),
+      ...(audience === 'close' && openCloseFriends ? [optGroup(optRow({ ic: 'star', label: 'Editar mi lista', onClick: () => openCloseFriends(layer) }))] : []),
+      optGroup(optSwitch({ label: 'Permitir respuestas', get: () => allowReplies, set: (on) => { allowReplies = on; } })));
     repaint();
     sheetOf('Quién puede verla', body);
   }
@@ -467,28 +467,38 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   // pegatinas interactivas: encuesta, pregunta y cuenta atrás (la gente interactúa al ver la historia)
   function openWidget(kind) {
     if (items.filter(isWidget).length >= 3) { toast('Puedes poner hasta 3 pegatinas interactivas', true); return; }
-    const f = (label, ph, max, val = '') => h('input', { class: 'input', maxlength: String(max), placeholder: ph, 'aria-label': label, value: val });
+    const pad = (n) => String(n).padStart(2, '0');
+    const field = (label, attrs) => {
+      const input = h('input', { autocomplete: 'off', ...attrs, onInput: () => check() });
+      return { input, el: h('label', { class: 'opt field' }, label && h('span', { class: 'lb' }, label), input), get value() { return input.value.trim(); } };
+    };
+    const add = h('button', { class: 'btn primary block', type: 'button', onClick: () => { addItem(make()); close(); } }, 'Añadir');
+    const check = () => { add.disabled = !make(); };
     let fields; let make;
     if (kind === 'poll') {
-      const q = f('Pregunta', '¿Playa o monte?', 80); const a = f('Opción 1', 'Playa', 28); const b = f('Opción 2', 'Monte', 28);
-      fields = [q, h('div', { class: 'two' }, a, b)];
-      make = () => (q.value.trim() && a.value.trim() && b.value.trim() ? { type: 'poll', q: q.value.trim(), a: a.value.trim(), b: b.value.trim() } : null);
+      const q = field('Pregunta', { maxlength: '80', placeholder: '¿Playa o monte?' });
+      const a = field('Opción 1', { maxlength: '28', placeholder: 'Playa' });
+      const b = field('Opción 2', { maxlength: '28', placeholder: 'Monte' });
+      fields = [q, a, b];
+      make = () => (q.value && a.value && b.value ? { type: 'poll', q: q.value, a: a.value, b: b.value } : null);
     } else if (kind === 'question') {
-      const q = f('Tu pregunta', 'Pregúntame lo que quieras', 80, 'Pregúntame lo que quieras');
+      const q = field('', { maxlength: '80', value: 'Pregúntame lo que quieras', 'aria-label': 'Pregunta' });
       fields = [q];
-      make = () => (q.value.trim() ? { type: 'question', q: q.value.trim() } : null);
+      make = () => (q.value ? { type: 'question', q: q.value } : null);
     } else {
-      const label = f('Nombre', 'Mi cumpleaños', 40);
-      const d = new Date(Date.now() + 86_400_000 * 3); d.setMinutes(0, 0, 0);
-      const pad = (n) => String(n).padStart(2, '0');
-      const dt = h('input', { class: 'input', type: 'datetime-local', 'aria-label': 'Fecha y hora', value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:00` });
-      fields = [label, dt];
-      make = () => { const end = new Date(dt.value).getTime(); return label.value.trim() && Number.isFinite(end) && end > Date.now() ? { type: 'countdown', label: label.value.trim(), end } : null; };
+      const d = new Date(Date.now() + 86_400_000 * 3);
+      const today = new Date();
+      const iso = (x) => `${x.getFullYear()}-${pad(x.getMonth() + 1)}-${pad(x.getDate())}`;
+      const label = field('Nombre', { maxlength: '40', placeholder: 'Mi cumpleaños' });
+      const day = field('Día', { type: 'date', min: iso(today), value: iso(d) });
+      const time = field('Hora', { type: 'time', value: `${pad(d.getHours())}:00` });
+      fields = [label, day, time];
+      make = () => { const end = new Date(`${day.value}T${time.value}`).getTime(); return label.value && end > Date.now() ? { type: 'countdown', label: label.value, end } : null; };
     }
     const titles = { poll: 'Encuesta', question: 'Pregunta', countdown: 'Cuenta atrás' };
-    const { close } = sheetOf(titles[kind], h('div', { class: 'stack', style: { paddingTop: '8px' } }, ...fields,
-      h('button', { class: 'btn primary block', type: 'button', onClick: () => { const it = make(); if (!it) { toast(kind === 'countdown' ? 'Pon un nombre y una fecha futura' : 'Rellena todos los campos', true); return; } addItem(it); close(); } }, 'Añadir')));
-    fields[0].focus?.();
+    const { close } = sheetOf(titles[kind], h('div', { class: 'opts-menu' }, optGroup(...fields.map((x) => x.el)), add));
+    check();
+    fields[0].input.focus();
   }
 
   // texto
@@ -537,11 +547,14 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
     getMyStickers(true).then(paintMine).catch(() => {});
     const now = new Date();
     const hm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-    const { close } = sheetOf('Stickers',
-      h('p', { class: 'pack' }, 'Mis stickers y guardados'), mine,
-      h('p', { class: 'pack' }, 'Interactivos'), h('div', { class: 'chips' }, ...[['poll', '📊 Encuesta'], ['question', '💬 Pregunta'], ['countdown', '⏳ Cuenta atrás']].map(([k, l]) => h('button', { class: 'chip', type: 'button', onClick: () => { close(); openWidget(k); } }, l))),
-      h('p', { class: 'pack' }, 'Más'), h('div', { class: 'chips' }, h('button', { class: 'chip', type: 'button', onClick: () => { addItem({ type: 'time', text: hm }); close(); } }, `🕒 Hora ${hm}`)),
-      h('p', { class: 'pack' }, 'Emojis'), grid);
+    // Como en la bandeja de Instagram: primero lo que responde la gente, luego tus stickers y al final los emojis.
+    const tile = (ic, label, onClick) => h('button', { class: 'pet-tile', type: 'button', onClick: () => { close(); onClick(); } }, icon(ic, 28), h('span', null, label));
+    const { close } = sheetOf('Stickers', h('div', { class: 'opts-menu' },
+      h('div', { class: 'pet-grid stk-kinds' },
+        tile('poll', 'Encuesta', () => openWidget('poll')), tile('chat', 'Pregunta', () => openWidget('question')), tile('hourglass', 'Cuenta atrás', () => openWidget('countdown')),
+        tile('at', 'Mención', openMention), tile('music', 'Canción', openSong), tile('clock', `Hora ${hm}`, () => addItem({ type: 'time', text: hm }))),
+      h('h2', { class: 'opts-title' }, 'Tus stickers'), mine,
+      h('h2', { class: 'opts-title' }, 'Emojis'), grid));
   }
 
   // mención
