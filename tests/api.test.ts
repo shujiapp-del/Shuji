@@ -635,6 +635,44 @@ describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
 });
 
 // 26-dic: silenciar avisos y vaciar un chat, solo de mi lado.
+describe("buscar en todas mis conversaciones", () => {
+  test("encuentra en chats y grupos, sin acentos, y nunca lo borrado, lo oculto, lo bloqueado ni lo ajeno", async () => {
+    const [a, b, x] = [await register("todo.a"), await register("todo.b"), await register("todo.x")];
+    const dm = async (from: typeof a, to: string, body: string) => (await from.call("POST", `/api/chats/${to}/messages`, { body })).body.message.id;
+    const find = async (who: typeof a, q: string) => (await who.call("GET", `/api/search/messages?q=${encodeURIComponent(q)}`)).body.messages;
+    await b.call("POST", "/api/users/todo.a/follow");
+    const uno = await dm(a, "todo.b", "Nos vemos en la estación de tren");
+    const borrado = await dm(a, "todo.b", "estacion borrada");
+    await a.call("DELETE", `/api/chats/todo.b/messages/${borrado}?scope=all`);
+    const g = (await a.call("POST", "/api/groups", { name: "Trenes" })).body.group;
+    await b.call("POST", "/api/groups/join", { code: g.code });
+    const dos = (await a.call("POST", `/api/groups/${g.id}/messages`, { body: "La ESTACIÓN del norte" })).body.message.id;
+
+    const r = await find(b, "estacion");
+    expect(r.map((m: any) => [m.kind, m.id])).toEqual([["group", dos], ["dm", uno]]);
+    expect(r[0]).toMatchObject({ group: { id: g.id, name: "Trenes" }, who: "todo.a", mine: false });
+    expect(r[1]).toMatchObject({ user: { username: "todo.a" }, mine: false, body: "Nos vemos en la estación de tren" });
+    expect(await find(x, "estacion")).toEqual([]);
+    expect(await find(b, "e")).toEqual([]);
+    expect(await find(b, "100%")).toEqual([]);
+
+    // el texto que acompaña a una foto también cuenta; el código interno de la foto, no
+    const [ua, ub] = ["todo.a", "todo.b"].map((n) => (app.db.query("SELECT id FROM users WHERE username = ?").get(n) as any).id).sort((m, n) => m - n);
+    app.db.query("INSERT INTO messages (a, b, sender, body, created_at) VALUES (?, ?, ?, ':img:abcdefgh12345678:10:10: Vistas del puerto', ?)").run(ua, ub, ua, Date.now());
+    expect((await find(b, "puerto")).map((m: any) => m.body)).toEqual(["Vistas del puerto"]);
+    expect((await b.call("GET", "/api/chats/todo.a/search?q=puerto")).body.messages.map((m: any) => m.body)).toEqual(["Vistas del puerto"]);
+    expect(await find(b, "abcdefgh")).toEqual([]);
+
+    await b.call("POST", "/api/users/todo.a/block");
+    expect(await find(b, "estacion")).toEqual([]);
+    await b.call("DELETE", "/api/users/todo.a/block");
+    await b.call("POST", "/api/chats/todo.a/clear");
+    expect((await find(b, "estacion")).map((m: any) => m.kind)).toEqual(["group"]);
+    await b.call("POST", `/api/groups/${g.id}/leave`);
+    expect(await find(b, "estacion")).toEqual([]);
+  });
+});
+
 describe("silenciar avisos y vaciar un chat (solo de mi lado)", () => {
   test("se puede silenciar por un rato: al pasar el tiempo vuelve a avisar solo, en chats y en grupos", async () => {
     const a = await register("rato.a");

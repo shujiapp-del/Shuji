@@ -2775,6 +2775,13 @@ export function createApp(opts: AppOptions) {
     return json({ messages: rows.map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });
 
+  /** De una foto solo cuenta el texto que la acompaña, no su código interno. */
+  const hit = (m: Row, q: string): Row[] => {
+    const img = IMG_RE.exec(m.body as string);
+    if (!img) return [m];
+    return img[4] && foldText(img[4]).includes(q) ? [{ ...m, body: img[4] }] : [];
+  };
+
   /** Buscar dentro de una conversación (26-dic). Solo busca texto normal: nunca mensajes borrados,
    *  ocultos para mí, ni stickers, notas de voz o contenido compartido (sus tokens no son texto). */
   route("GET", "/api/chats/:username/search", true, ({ url, me, params }) => {
@@ -2785,9 +2792,30 @@ export function createApp(opts: AppOptions) {
     const [a, b] = pair(me.id, other.id);
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const rows = db
-      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND body NOT LIKE ':%' AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
+      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %') AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
       .all(a, b, like, me.id) as Row[];
-    return json({ messages: rows.map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
+    return json({ messages: rows.flatMap((m) => hit(m, q)).map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
+  });
+
+  /** Buscar en todas mis conversaciones, chats y grupos a la vez, con las mismas exclusiones que dentro
+   *  de una: ni borrados, ni ocultos para mí, ni bloqueos, ni solicitudes que aún no he aceptado. */
+  route("GET", "/api/search/messages", true, ({ url, me }) => {
+    const q = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80));
+    if (q.length < 2) return json({ messages: [] });
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const dms = (db.query(`SELECT * FROM messages WHERE (a = ?1 OR b = ?1) AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %') AND ${foldSql("body")} LIKE ?2 ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) ORDER BY id DESC LIMIT 60`).all(me.id, like) as Row[])
+      .flatMap((m) => hit(m, q))
+      .flatMap((m) => {
+        const other = userById(m.a === me.id ? m.b : m.a);
+        const req = other && requestRowOf(me.id, other.id);
+        if (!other || hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id) || (req?.status === "pending" && req.requester_id !== me.id)) return [];
+        return [{ kind: "dm", id: m.id, user: publicUser(other, me), mine: m.sender === me.id, body: m.body, at: m.created_at }];
+      });
+    const inGroups = (db.query(`SELECT m.*, g.name AS group_name FROM group_messages m JOIN group_members gm ON gm.group_id = m.group_id AND gm.user_id = ?1 JOIN groups g ON g.id = m.group_id
+      WHERE m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND m.body NOT LIKE ':%' AND ${foldSql("m.body")} LIKE ?2 ESCAPE '\\' AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?1) ORDER BY m.id DESC LIMIT 60`).all(me.id, like) as Row[])
+      .filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender))
+      .map((m) => ({ kind: "group", id: m.id, group: { id: m.group_id, name: m.group_name }, who: userById(m.sender)?.name ?? "", mine: m.sender === me.id, body: m.body, at: m.created_at }));
+    return json({ messages: [...dms, ...inGroups].sort((x, y) => (y.at as number) - (x.at as number)).slice(0, 60) });
   });
 
   /** Silenciar o volver a activar los avisos de una conversación (26-dic). Solo afecta al aviso push

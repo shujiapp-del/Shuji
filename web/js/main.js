@@ -167,6 +167,7 @@ function resolve(hash) {
   if (a === 'perfil' && b === 'editar') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.editView(root)) };
   if (a === 'perfil') return { tab: 'perfil', nav: true, mount: (root) => profileMod().then((m) => m.profileView(root)) };
   if (a === 'u' && b) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: true, mount: (root) => profileMod().then((m) => m.profileView(root, b)) };
+  if (a === 'chat' && b && parts[2] === 'mensaje') return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatMod().then((m) => m.chatView(root, b, { focusMessageId: Number(parts[3]) })) };
   if (a === 'chat' && b) return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatMod().then((m) => m.chatView(root, b)) };
   if (a === 'solicitudes') return { tab: 'chats', nav: false, mount: requestsView };
   return { redirect: '#/' };

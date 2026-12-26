@@ -609,7 +609,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       toast(err.message, true);
     }
   }
-  function jumpTo(mid) {
+  async function jumpTo(mid) {
+    // Si es más antiguo que lo cargado, se piden páginas anteriores (como mucho 20).
+    for (let i = 0; i < 20 && !list.querySelector(`.gm[data-id="${mid}"]`) && more; i += 1) await loadOlder();
     const el = list.querySelector(`.gm[data-id="${mid}"]`);
     if (!el) { toast('Ese mensaje ya no está disponible', true); return; }
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1646,7 +1648,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
 
   async function loadOlder() {
     const firstId = messages.find((m) => typeof m.id === 'number')?.id;
-    const d = await api('GET', `/api/groups/${id}/messages?before=${firstId}`).catch((e) => toast(e.message, true));
+    const d = await api('GET', `/api/groups/${id}/messages?channel=${currentChannel}&before=${firstId}`).catch((e) => toast(e.message, true));
     if (!d) return;
     messages = [...d.messages, ...messages];
     more = d.more;

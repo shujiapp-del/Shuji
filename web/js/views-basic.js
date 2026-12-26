@@ -6,6 +6,7 @@ import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
 import { optGroup } from './options.js';
+import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
 
 // ---------- lista de chats ----------
@@ -71,13 +72,16 @@ export async function chatsView(root) {
   };
 
   // Orden de la pantalla: título y acción principal, buscador, personas (historias y notas), filtro y lista.
-  const search = h('a', { class: 'chat-search', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('search', 18), h('span', null, 'Buscar'));
+  const rail = h('div', { class: 'rail' }, stories.el, notes);
+  const segmentsWrap = h('div', { class: 'chat-segments-wrap' }, segments);
+  const search = chatSearch(() => [rail, segmentsWrap, list]);
   root.append(
     h('header', { class: 'top chats-top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Nuevo mensaje' }, icon('edit'))),
-    h('div', { class: 'chats-search-wrap' }, search),
-    h('div', { class: 'rail' }, stories.el, notes),
-    h('div', { class: 'chat-segments-wrap' }, segments),
+    search.el,
+    rail,
+    segmentsWrap,
     list,
+    search.results,
   );
 
   // Notas de la gente con quien hablas (duran 24 horas), como en Instagram.

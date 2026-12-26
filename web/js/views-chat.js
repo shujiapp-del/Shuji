@@ -117,7 +117,7 @@ export function voiceNoteEl(src, ms, pending) {
 /** Mismo set fijo que acepta el servidor (MSG_REACTIONS en server/app.ts). */
 const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
 
-export async function chatView(root, username) {
+export async function chatView(root, username, { focusMessageId = null } = {}) {
   let other;
   let messages = []; // {id, mine, body, at, seen, pending?, failed?}
   const gameStates = new Map(); // id del reto -> último estado de la partida ({board, yourTurn, status, winner, yourMark})
@@ -640,9 +640,11 @@ export async function chatView(root, username) {
     listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este chat.')]));
   }
 
-  function jumpTo(id) {
+  async function jumpTo(id) {
+    // Si es más antiguo que lo cargado, se piden páginas anteriores (como mucho 20).
+    for (let i = 0; i < 20 && !list.querySelector(`.msg[data-id="${id}"]`) && more; i += 1) await loadOlder();
     const el = list.querySelector(`.msg[data-id="${id}"]`);
-    if (!el) { toast(more ? 'Es un mensaje más antiguo: carga los anteriores para verlo' : 'Ese mensaje ya no está disponible', true); return; }
+    if (!el) { toast('Ese mensaje ya no está disponible', true); return; }
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
     el.classList.remove('flash');
     void el.offsetWidth;
@@ -854,7 +856,7 @@ export async function chatView(root, username) {
         const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/search?q=${encodeURIComponent(q)}`);
         if (input.value.trim() !== q) return; // llegó tarde: ya hay otra búsqueda en marcha
         if (!d.messages.length) { results.replaceChildren(h('p', { class: 'hint' }, 'No hay mensajes con eso.')); return; }
-        results.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); revealMessage(m.id); } },
+        results.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); jumpTo(m.id); } },
           h('b', null, m.mine ? 'Tú' : other.name),
           h('span', null, m.body),
           h('time', { datetime: new Date(m.at).toISOString() }, `${dayLabel(m.at)} · ${hour(m.at)}`))));
@@ -864,13 +866,6 @@ export async function chatView(root, username) {
     };
     input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
     setTimeout(() => input.focus(), 50);
-  }
-  // Lleva la vista a un mensaje; si es más antiguo que lo cargado, pide páginas anteriores (como mucho 20).
-  async function revealMessage(id) {
-    for (let i = 0; i < 20 && !list.querySelector(`.msg[data-id="${id}"]`) && more; i += 1) {
-      await loadOlder();
-    }
-    jumpTo(id);
   }
   // Quién reaccionó a un mensaje y con qué emoji (26-dic): hoja compartida con los grupos.
   const openReactionList = (m) => openReactionSheet(root, () => api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/reactions`), stickers);
@@ -897,7 +892,7 @@ export async function chatView(root, username) {
         body2.replaceChildren(h('p', { class: 'hint' }, 'Aún no hay mensajes destacados aquí. Abre el menú de un mensaje y elige Destacar.'));
         return;
       }
-      body2.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); revealMessage(m.id); } },
+      body2.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); jumpTo(m.id); } },
         h('b', null, m.mine ? 'Tú' : other.name),
         h('span', null, m.body),
         h('time', { datetime: new Date(m.at).toISOString() }, `${dayLabel(m.at)} · ${hour(m.at)}`))));
@@ -1368,6 +1363,7 @@ export async function chatView(root, username) {
   loadPins();
   paint();
   markRead();
+  if (focusMessageId) requestAnimationFrame(() => jumpTo(focusMessageId));
   if (matchMedia('(pointer: fine)').matches) input.focus();
 
   return () => {
