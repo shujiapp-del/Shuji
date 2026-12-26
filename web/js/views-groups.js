@@ -11,7 +11,7 @@ import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
-import { avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji } from './dom.js';
+import { avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -19,7 +19,7 @@ import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openSheet, confirmSheet } from './sheet.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
-import { optGroup, optRow, optSwitch } from './options.js';
+import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
 import { chatSearch } from './chat-search.js';
@@ -203,6 +203,7 @@ export async function joinView(root, code) {
 // ---------- chat del grupo ----------
 const SYSTEM_TEXT = {
   create: (m) => [h('b', null, m.sender.name), ' creó el grupo'],
+  timer: (m) => [h('b', null, m.mine ? 'Tú' : m.sender.name), Number(m.body) ? ` ${m.mine ? 'activaste' : 'activó'} los mensajes temporales: ${timerText(Number(m.body))}` : ` ${m.mine ? 'desactivaste' : 'desactivó'} los mensajes temporales`],
   join: (m) => (m.mine ? ['Te has unido al grupo'] : [h('b', null, m.sender.name), ' se ha unido']),
   leave: (m) => (m.mine ? ['Has salido del grupo'] : [h('b', null, m.sender.name), ' salió del grupo']),
   kick: (m) => [h('b', null, m.sender.name), ' fue expulsado del grupo'],
@@ -527,7 +528,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const paintHead = () => {
     root.style.setProperty('--g', group.color);
     headIcon.replaceChildren(groupIcon(group, 40));
-    headTitle.replaceChildren(group.name, verifiedMark(group));
+    headTitle.classList.toggle('with-marks', group.timer > 0);
+    headTitle.replaceChildren(...[group.timer > 0 ? h('span', { class: 'nm-text' }, group.name) : group.name, verifiedMark(group), group.timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(group.timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(group.timer)}` }, icon('clock', 16))].filter(Boolean));
     paintHeadSub();
   };
 
@@ -2379,11 +2381,15 @@ export async function groupInfoView(root, id) {
       !customBadges.length && h('p', { class: 'opts-note' }, 'Dale a alguien una insignia con nombre y símbolo. Se ve en su ficha y sale con una animación.')));
   }
 
+  const openTimer = () => pickOne(root, 'Mensajes temporales', timerOptions(), group.timer ?? 0, async (seconds) => {
+    try { ({ group } = await api('PUT', `/api/groups/${id}/timer`, { seconds })); paint(); } catch (err) { toast(err.message, true); }
+  }, 'Los mensajes nuevos desaparecerán para todo el grupo cuando pase ese tiempo. Los que tengan un hilo se quedan.');
   function settingsList() {
     const row = (ic, label, onClick, value) => optRow({ ic, label, value, onClick });
     const rows = [
       hasPerm('roles') && row('user', 'Roles', openRoles, String(roles.length || '')),
       hasPerm('badges') && row('award', 'Insignias', openBadges, String(customBadges.length || '')),
+      hasPerm('messages') && row('clock', 'Mensajes temporales', openTimer, timerText(group.timer ?? 0)),
       hasPerm('fx') && row('image', 'Fondo del chat', () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} })),
       hasPerm('fx') && row('star', 'Animaciones y bienvenida', openFxForm),
       isOwner() && row('boost', 'Promoción', openPromotionSheet, group.sponsored ? 'Activa' : ''),

@@ -166,6 +166,8 @@ export const deletedLabel = (by) => (by === 'me' ? 'Eliminaste este mensaje' : b
  *  de chats aunque dentro del propio chat ya se pintaran como tarjeta. */
 /** Aviso de mensajes temporales dentro de un chat («:timer:segundos:»): en segundos, o null si es otra cosa. */
 export const timerOf = (body) => { const m = /^:timer:(\d{1,8}):$/.exec(body ?? ''); return m ? Number(m[1]) : null; };
+/** Opciones para elegir cuánto duran, iguales en chats y grupos. */
+export const timerOptions = () => [0, 86400, 604800, 7776000].map((s) => ({ id: s, label: timerText(s) }));
 export const timerText = (s) => (s === 86400 ? '24 horas' : s === 604800 ? '7 días' : s === 7776000 ? '90 días' : 'No');
 export const previewBody = (body) => (timerOf(body) != null ? (timerOf(body) ? `Mensajes temporales: ${timerText(timerOf(body))}` : 'Mensajes temporales desactivados') : /^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : /^:story:\d{1,9}:$/.test(body ?? '') ? '✨ Historia' : /^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(body ?? '') ? '🎤 Nota de voz' : /^:img:[a-z0-9]{16}:/.test(body ?? '') ? `📷 ${body.split(': ').slice(1).join(': ') || 'Foto'}` : /^:vid\d{1,4}:[a-z0-9]{16}:/.test(body ?? '') ? `🎥 ${body.split(': ').slice(1).join(': ') || 'Vídeo'}` : body);
 

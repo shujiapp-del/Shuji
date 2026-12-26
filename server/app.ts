@@ -18,6 +18,7 @@ import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_
 import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
 import { registerPush } from "./push";
 import { muteUntil } from "./mute";
+import { TIMERS } from "./timers";
 import { foldSql, foldText } from "./fold";
 
 export class HttpError extends Error {
@@ -876,7 +877,6 @@ export function createApp(opts: AppOptions) {
   const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
   /** Aviso dentro de la conversación: alguien cambió los mensajes temporales. */
   const TIMER_RE = /^:timer:\d{1,8}:$/;
-  const TIMERS = [0, 86_400, 604_800, 7_776_000]; // nunca, 24 horas, 7 días, 90 días
   const timerOf = (a: number, b: number) => ((db.query("SELECT seconds FROM chat_timers WHERE a = ? AND b = ?").get(a, b) as Row | null)?.seconds as number) ?? 0;
   const voiceTokenRe = /^[a-z0-9]{16}$/;
   // Autoriza lo que se mandó a un grupo (audio o foto): solo mientras sigas dentro. Se asigna al registrar groups.ts.
@@ -1133,6 +1133,7 @@ export function createApp(opts: AppOptions) {
   /** Mensajes temporales vencidos: se borra lo que decían (y su foto, vídeo o audio) y desaparecen para los dos.
    *  La fila vacía se queda, porque de ella dependen la racha y el vínculo. */
   function expiredMessagesSweep() {
+    groupsApi.sweepExpired();
     for (const m of db.query("SELECT * FROM messages WHERE expires_at <= ? LIMIT 500").all(Date.now()) as Row[]) {
       db.transaction(() => {
         media.drop(m.body as string);

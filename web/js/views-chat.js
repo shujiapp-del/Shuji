@@ -22,7 +22,7 @@ import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
-import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerText, onlyEmoji } from './dom.js';
+import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
 import { optGroup } from './options.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
@@ -817,10 +817,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       toast(err.message, true);
     }
   }
-  const openTimer = () => pickOne(root, 'Mensajes temporales', [
-    { id: 0, label: 'No' },
-    ...[86400, 604800, 7776000].map((s) => ({ id: s, label: timerText(s) })),
-  ], timer, async (seconds) => {
+  const openTimer = () => pickOne(root, 'Mensajes temporales', timerOptions(), timer, async (seconds) => {
     try { await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/timer`, { seconds }); } catch (err) { toast(err.message, true); }
   }, 'Los mensajes que enviéis a partir de ahora desaparecerán para los dos cuando pase ese tiempo.');
   const select = messageSelect({ root, list, find: (id) => messages.find((m) => m.id === id), actions: [

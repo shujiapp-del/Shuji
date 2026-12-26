@@ -247,3 +247,33 @@ describe('mensajes temporales', () => {
     expect(app.db.query('SELECT expires_at FROM messages WHERE id = ?').get(fijo.id).expires_at).toBeNull();
   });
 });
+
+test('mensajes temporales en un grupo: los pone quien modera, vencen para todos y los hilos se quedan', async () => {
+  const [a, b] = [await person('tg.a'), await person('tg.b')];
+  const { group } = (await a.call('POST', '/api/groups', { name: 'Fugaz' })).body;
+  await b.call('POST', '/api/groups/join', { code: group.code });
+  const say = async (who: any, body: string) => (await who.call('POST', `/api/groups/${group.id}/messages`, { body })).body.message;
+  const antes = await say(a, 'de siempre');
+  expect((await b.call('PUT', `/api/groups/${group.id}/timer`, { seconds: 86400 })).status).toBe(403);
+  expect((await a.call('PUT', `/api/groups/${group.id}/timer`, { seconds: 5 })).status).toBe(400);
+  expect((await a.call('PUT', `/api/groups/${group.id}/timer`, { seconds: 86400 })).body.group.timer).toBe(86400);
+  const uno = await say(b, 'se irá');
+  const raiz = await say(b, 'tiene hilo');
+  expect((await b.call('POST', `/api/groups/${group.id}/messages/${raiz.id}/thread`, { name: 'Hilo' })).status).toBeLessThan(300);
+  const { channels } = (await a.call('GET', `/api/groups/${group.id}`)).body;
+  const foto = (await b.image(`/api/groups/${group.id}/channels/${channels[0].id}/image`)).body.message;
+  expect(app.db.query('SELECT expires_at FROM group_messages WHERE id = ?').get(antes.id).expires_at).toBeNull();
+  expect(app.db.query('SELECT expires_at FROM group_messages WHERE id = ?').get(uno.id).expires_at).toBeGreaterThan(Date.now() + 86_000_000);
+  app.db.query('UPDATE group_messages SET expires_at = 1 WHERE expires_at IS NOT NULL').run();
+  app.sweepMessages();
+  const { messages } = (await b.call('GET', `/api/groups/${group.id}/messages`)).body;
+  const ids = messages.map((m: any) => m.id);
+  expect([antes.id, uno.id, raiz.id, foto.id].map((id) => ids.includes(id))).toEqual([true, false, true, false]);
+  expect(messages.some((m: any) => m.kind === 'timer' && m.body === '86400')).toBe(true);
+  expect(await a.see(tokenOf(foto.body))).toBe(404);
+  // el número de un mensaje vencido no se reutiliza: lo nuevo sigue contando como no leído
+  await a.call('POST', `/api/groups/${group.id}/read`);
+  const nuevo = await say(b, 'otra cosa');
+  expect(nuevo.id).toBeGreaterThan(foto.id);
+  expect((await a.call('GET', '/api/groups')).body.groups[0].unread).toBe(1);
+});

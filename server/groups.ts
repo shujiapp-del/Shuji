@@ -5,6 +5,8 @@ import { IMG_RE } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldText } from "./fold";
 import { mutedNow, muteUntil } from "./mute";
+import { TIMERS } from "./timers";
+import { neverReuseIds, nextId } from "./ids";
 import { isPremium, premiumTier } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { GROUP_FX, WELCOME_MAX, allowed, byId, TIER_NAMES, THEME_IDS, byBoard, type FxKind } from "./catalog";
@@ -393,6 +395,13 @@ export function createGroupsSchema(db: Database) {
   // Eliminar (26-dic): un mensaje borrado para todos se queda como línea "eliminado" (sin texto, sin reacciones);
   // "deleted_by" dice quién lo borró (la propia persona, o un moderador si no era suyo).
   if (gmcols.length && !gmcols.includes("deleted_at")) db.exec("ALTER TABLE group_messages ADD COLUMN deleted_at INTEGER");
+  if (gmcols.length && !gmcols.includes("expires_at")) db.exec("ALTER TABLE group_messages ADD COLUMN expires_at INTEGER; CREATE INDEX IF NOT EXISTS idx_group_messages_expires ON group_messages (expires_at) WHERE expires_at IS NOT NULL;");
+  if (!(db.query("PRAGMA table_info(groups)").all() as Row[]).some((r) => r.name === "timer")) db.exec("ALTER TABLE groups ADD COLUMN timer INTEGER NOT NULL DEFAULT 0");
+  neverReuseIds(db, "group_messages"); // «leído hasta el número N» dejaría de valer si un número se repitiera
+  // Un disparador, y no cada INSERT: así vale igual para texto, fotos, voz, encuestas, hilos y mensajes programados.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS group_messages_timer AFTER INSERT ON group_messages WHEN NEW.kind = 'text' AND (SELECT timer FROM groups WHERE id = NEW.group_id) > 0 BEGIN
+    UPDATE group_messages SET expires_at = NEW.created_at + (SELECT timer FROM groups WHERE id = NEW.group_id) * 1000 WHERE id = NEW.id;
+  END`);
   if (gmcols.length && !gmcols.includes("deleted_by")) db.exec("ALTER TABLE group_messages ADD COLUMN deleted_by INTEGER");
   // Eliminar para mí: cada persona oculta el mensaje solo para sí.
   db.exec("CREATE TABLE IF NOT EXISTS group_message_hides (message_id INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (message_id, user_id))");
@@ -534,6 +543,7 @@ export function registerGroups(c: GroupsContext) {
       createdAt: g.created_at,
       boostUnlock: GROUP_BOOST_COVERS,
       sponsored: isPromoted(g),
+      timer: (g.timer as number) ?? 0,
       muted: mutedNow(db.query("SELECT muted, muted_until FROM group_members WHERE group_id = ? AND user_id = ?").get(g.id, me.id) as Row | null),
     };
   }
@@ -824,7 +834,7 @@ export function registerGroups(c: GroupsContext) {
 
   function addSystem(gid: number, uid: number, kind: string, bodyText = "") {
     const main = ensureChannels(gid)[0];
-    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, ?, ?, ?, ?)").run(gid, uid, kind, bodyText, main.id, Date.now());
+    const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, ?, ?, ?, ?)").run(gid, uid, kind, bodyText, main.id, Date.now());
     return db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
   }
 
@@ -1263,6 +1273,29 @@ export function registerGroups(c: GroupsContext) {
     return json({ ok: true });
   });
 
+  /** Mensajes temporales del grupo: los nuevos desaparecen para todos al pasar ese tiempo. */
+  route("PUT", "/api/groups/:id/timer", true, async ({ req, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    if (!hasPerm(g, me.id, "messages")) throw new HttpError(403, "Solo quien gestiona los mensajes puede cambiar esto");
+    const { seconds } = await body(req);
+    if (!TIMERS.includes(seconds)) throw new HttpError(400, "Elige 24 horas, 7 días, 90 días o nunca");
+    if (g.timer !== seconds) {
+      db.query("UPDATE groups SET timer = ? WHERE id = ?").run(seconds, g.id);
+      const message = addSystem(g.id, me.id, "timer", String(seconds));
+      broadcast(g.id, { t: "group", event: "timer", group: g.id, message });
+    }
+    return json({ group: groupView(groupById(g.id)!, me) });
+  });
+
+  /** Los vencidos se borran del todo, con su archivo. El que abrió un hilo se queda: borrarlo se llevaría el hilo entero. */
+  function sweepExpired() {
+    for (const m of db.query("SELECT * FROM group_messages WHERE expires_at <= ? AND id NOT IN (SELECT root_message_id FROM group_threads) LIMIT 500").all(Date.now()) as Row[]) {
+      c.media.drop(m.body as string);
+      db.query("DELETE FROM group_messages WHERE id = ?").run(m.id);
+      broadcast(m.group_id as number, { t: "group", event: "msgdel", group: m.group_id, id: m.id, channel: m.channel_id, thread: m.thread_id, gone: true });
+    }
+  }
+
   route("PATCH", "/api/groups/:id/mute", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     const b = await body(req);
@@ -1339,7 +1372,7 @@ export function registerGroups(c: GroupsContext) {
   };
 
   function postChannelMessage(g: Row, me: Row, cid: number, msg: string, replyTo: number | null = null) {
-    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, reply_to, created_at) VALUES (?, ?, 'text', ?, ?, ?, ?)").run(g.id, me.id, msg, cid, replyTo, Date.now());
+    const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, reply_to, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?, ?)").run(g.id, me.id, msg, cid, replyTo, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
@@ -1444,7 +1477,7 @@ export function registerGroups(c: GroupsContext) {
     db.query("INSERT INTO voice_notes (token, a, b, sender, mime, data, duration_ms, created_at, group_id, channel_id) VALUES (?, 0, 0, ?, ?, ?, ?, ?, ?, ?)").run(token, me.id, ctype, bytes, Math.round(dur), Date.now(), g.id, cid);
     const msgBody = `:voice:${token}:${Math.round(dur)}:`;
     c.checkSticker(msgBody, me); // nunca bloquea una nota de voz (no es un sticker), pero mantiene la misma comprobación que el texto
-    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, cid, Date.now());
+    const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, cid, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
@@ -1575,7 +1608,7 @@ export function registerGroups(c: GroupsContext) {
     const info = db.query("INSERT INTO group_polls (group_id, channel_id, question, options, multi, created_by, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(g.id, ch.id, question, JSON.stringify(uniq), b.multi ? 1 : 0, me.id, Date.now());
     const pollId = Number(info.lastInsertRowid);
     const msgBody = `:poll:${pollId}:`;
-    const minfo = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, ch.id, Date.now());
+    const minfo = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, ch.id, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(minfo.lastInsertRowid)) as Row;
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
@@ -1660,7 +1693,7 @@ export function registerGroups(c: GroupsContext) {
     const msg = text((await body(req)).body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
     c.checkSticker(msg, me);
-    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, thread_id, created_at) VALUES (?, ?, 'text', ?, ?, ?, ?)").run(g.id, me.id, msg, t.channel_id, t.id, Date.now());
+    const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, thread_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?, ?)").run(g.id, me.id, msg, t.channel_id, t.id, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     broadcastThread(g.id, { t: "gthreadmsg", group: g.id, channel: t.channel_id, thread: t.id, message: row }, me.id);
     broadcast(g.id, { t: "group", event: "threadupdate", group: g.id, channel: t.channel_id, messageId: t.root_message_id, threadId: t.id, replies: threadReplyCount(t.id), lastAt: row.created_at });
@@ -1704,7 +1737,7 @@ export function registerGroups(c: GroupsContext) {
     if (!msg) throw new HttpError(400, "La publicación no puede estar vacía");
     c.checkSticker(msg, me);
     const tags = parseTags(b.tags);
-    const info = db.query("INSERT INTO group_messages (group_id, sender, kind, body, channel_id, created_at) VALUES (?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msg, ch.id, Date.now());
+    const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msg, ch.id, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     const tinfo = db
       .query("INSERT INTO group_threads (group_id, channel_id, root_message_id, name, created_by, created_at, tags) VALUES (?, ?, ?, ?, ?, ?, ?)")
@@ -2401,5 +2434,5 @@ export function registerGroups(c: GroupsContext) {
     postChannelMessage(g, me, channelId, msgBody);
   }
 
-  return { leaveAllVoiceEverywhere, isMember, broadcastTyping, sendScheduledGroupMessage };
+  return { leaveAllVoiceEverywhere, isMember, broadcastTyping, sendScheduledGroupMessage, sweepExpired };
 }
