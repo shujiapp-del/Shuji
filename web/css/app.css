@@ -3136,6 +3136,9 @@ a.soc:hover span { color: var(--text); }
 .btn.gold .pstar { color: #2A1E07; }
 /* ajustes en una sola lista, una fila por ajuste */
 .gsettings { border-radius: 22px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
+/* ajustes agrupados (26-dic): cada grupo es una tarjeta con su título encima */
+.gsettings-groups { display: grid; gap: 24px; }
+.gsettings-title { margin: 0 0 8px; padding-inline: 16px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .gset-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; }
 .gset-row + .gset-row { border-top: 1px solid var(--line); }
 button.gset-row { cursor: pointer; transition: background .15s; }

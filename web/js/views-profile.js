@@ -382,26 +382,38 @@ export async function profileView(root, username) {
   // para llegar a las publicaciones. Ahora vive en un menú (☰, como TikTok/Instagram) que se abre
   // aparte — el perfil en sí queda corto, y lo que de verdad importa (logros, publicaciones) se ve
   // enseguida. Mismo componente de fila (navRow) de siempre, solo que dentro de una hoja.
+  // Ajustes agrupados (26-dic): lo tuyo primero (nota, archivo, visitas, anónimos); después cuenta
+  // (Premium y promoción), preferencias, administración y, al final, salir. Cada grupo es una tarjeta
+  // con su título; un grupo sin filas (Administración, si no eres admin) no se pinta.
+  const settingsGroup = (title, rows) => {
+    const items = rows.filter(Boolean);
+    return items.length ? h('section', { class: 'gsettings-group' }, title ? h('h3', { class: 'gsettings-title' }, title) : null, h('div', { class: 'gsettings' }, ...items)) : null;
+  };
   const settingsList = [
-    // 'sparkle' (muchos trazos finos en forma de estrella de 8 puntas) se veía como una mancha
-    // borrosa dentro del círculo pequeño del icono — todos los demás iconos de esta lista son
-    // formas sólidas y simples a propósito. Cambiados a iconos con el mismo trazo limpio.
-    self && navRow('clock', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
-    // Premium vuelve a Ajustes (19-dic, tarde): se probó como tarjeta suelta nada más entrar al
-    // perfil y la persona pidió quitarlo de ahí — lo primero que se ve al entrar al perfil propio
-    // no debe ser una invitación a pagar. Sigue siendo fácil de encontrar (primeras filas del menú
-    // ☰), solo que no es lo primero que salta a la vista.
-    self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
-    self && navRow('boost', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
-    self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
-    self && navRow('archive', 'Archivo y destacadas', 'Tus historias pasadas y las que quieres conservar', '#/perfil/archivo'),
-    self && anonRow(),
-    // Conexiones: otras apps y sitios en tu perfil. Se quitó sin querer en el rediseño del 17-dic
-    // (y dejaba el selector de "Propósito" sin enlaces que elegir); vuelve a Ajustes.
-    self && navRow('theme', 'Tema', 'Oscuro, claro y color de acento', '#/perfil/tema'),
-    self && navRow('lock', 'Privacidad', 'En línea, última vez, lectura y quién ve tu perfil', '#/perfil/privacidad'),
-    self && store.me.isAdmin && navRow('shield', 'Administración', 'Ver y resolver denuncias', '#/perfil/admin'),
-    self && logoutRow,
+    settingsGroup('Tu perfil', [
+      // 'sparkle' (muchos trazos finos en forma de estrella de 8 puntas) se veía como una mancha
+      // borrosa dentro del círculo pequeño del icono — todos los demás iconos de esta lista son
+      // formas sólidas y simples a propósito. Cambiados a iconos con el mismo trazo limpio.
+      self && navRow('clock', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
+      self && navRow('archive', 'Archivo y destacadas', 'Tus historias pasadas y las que quieres conservar', '#/perfil/archivo'),
+      self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
+      self && anonRow(),
+    ]),
+    settingsGroup('Cuenta', [
+      // Premium vuelve a Ajustes (19-dic, tarde): se probó como tarjeta suelta nada más entrar al
+      // perfil y la persona pidió quitarlo de ahí — lo primero que se ve al entrar al perfil propio
+      // no debe ser una invitación a pagar. Va en su propio grupo, debajo de lo personal.
+      self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
+      self && navRow('boost', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
+    ]),
+    settingsGroup('Preferencias', [
+      // Conexiones: otras apps y sitios en tu perfil. Se quitó sin querer en el rediseño del 17-dic
+      // (y dejaba el selector de "Propósito" sin enlaces que elegir); vuelve a Ajustes.
+      self && navRow('theme', 'Tema', 'Oscuro, claro y color de acento', '#/perfil/tema'),
+      self && navRow('lock', 'Privacidad', 'En línea, última vez, lectura y quién ve tu perfil', '#/perfil/privacidad'),
+    ]),
+    settingsGroup(null, [self && store.me.isAdmin && navRow('shield', 'Administración', 'Ver y resolver denuncias', '#/perfil/admin')]),
+    settingsGroup(null, [self && logoutRow]),
   ].filter(Boolean);
   if (self) {
     // Botón de publicar (+) junto al de Ajustes, arriba del todo: antes solo existía un punto de
@@ -409,7 +421,7 @@ export async function profileView(root, username) {
     // "Publicar" del estado vacío) — en cuanto había al menos una publicación, no quedaba ningún
     // "+" visible en esta pantalla. Mismo sitio que en Inicio (arriba, junto a los demás iconos).
     const createBtn = h('a', { class: 'icon-btn ph-create', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 20));
-    menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings' }, ...settingsList)) }, icon('list', 20));
+    menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings-groups' }, ...settingsList)) }, icon('list', 20));
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
