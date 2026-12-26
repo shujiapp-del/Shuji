@@ -117,9 +117,23 @@ export function authView(root, mode) {
       onSubmit: async (e) => {
         e.preventDefault();
         error.textContent = '';
-        if (registering && (!birth.value || !termsOk.checked)) {
-          error.textContent = 'Para crear tu cuenta tienes que escribir tu fecha de nacimiento y aceptar los términos.';
-          return;
+        if (registering) {
+          // Se revisa todo de una vez y se dice qué falta (antes solo se mencionaban la fecha y los términos,
+          // y el nombre, el usuario y la contraseña solo se descubrían después, en el servidor).
+          const missing = [
+            [!name.value.trim(), name, 'tu nombre'],
+            [!user.value.trim(), user, 'un usuario'],
+            [!pass.value, pass, 'una contraseña'],
+            [!birth.value, birth, 'tu fecha de nacimiento'],
+            [!termsOk.checked, termsOk, 'aceptar los términos de uso'],
+          ].filter(([isMissing]) => isMissing);
+          if (missing.length) {
+            const words = missing.map(([, , what]) => what);
+            const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} y ${words.at(-1)}` : words[0];
+            error.textContent = `Para crear tu cuenta falta: ${list}.`;
+            missing[0][1].focus(); // el cursor va al primer campo que falta
+            return;
+          }
         }
         submit.disabled = true;
         try {

@@ -1616,6 +1616,9 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sitem.me:not(.has) .ring { background: transparent; }
 .sitem .plus { position: absolute; right: 4px; top: 44px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--bg); border: 2px solid var(--bg); }
 .sitem.add .ring.plain { background: var(--surface); color: var(--muted); }
+/* Teclado: el anillo de foco de una historia sigue su círculo; el contorno del botón se veía cuadrado. */
+.sitem:focus-visible { outline: none; }
+.sitem:focus-visible .ring { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-text); }
 @keyframes ringSpin { to { filter: hue-rotate(40deg); } }
 
 .sview { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; color: #fff; animation: fade .2s ease-out; }
