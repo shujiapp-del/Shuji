@@ -1194,11 +1194,11 @@ export function profileSocial(user, self) {
   // dejarle más sitio a las cifras — así en casi todos los anchos reales "publicaciones" ya entra
   // entera sin tocar nada más. Como colchón para el caso más extremo (zoom o pantalla aún más angosta
   // que 320px), las TRES etiquetas —nunca solo una, para que no queden de tamaños distintos y se vean
-  // descompensadas entre sí— se encogen juntas de 11px hacia abajo hasta que las tres entran enteras;
+  // descompensadas entre sí— se mantienen juntas a 11px sin encogerlas más;
   // solo si ni el tamaño mínimo alcanza (caso límite real improbable) se recorta con "…" como último
   // recurso, nunca partiendo la palabra en dos líneas. Se repite cada vez que cambian los números y
   // cada vez que cambia el ancho de pantalla (ResizeObserver), para que nunca quede un texto colgando.
-  const BASE_FS = 11, MIN_FS = 8; // igual que la base de CSS (.soc-stats.inline .soc span): así el primer paso ya es 10,75px
+  const BASE_FS = 11, MIN_FS = 11; // 26-dic: nunca se encoge por debajo de 11 px (el suelo de la app); en anchos angostos la fila pasa a su propia línea en CSS (design.css)
   const fitStats = () => {
     const spans = [...stats.querySelectorAll('.soc > span')];
     if (!spans.length) return;

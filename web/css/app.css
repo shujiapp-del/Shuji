@@ -34,6 +34,8 @@
      verde"), para el punto en línea, "en la llamada", insignias y demás. Azul en su lugar: se nota
      igual de claro como "activo/conectado" sin caer en el verde de serie. */
   --ok: #3B82F6;
+  /* 26-dic: color de TEXTO de estado (p. ej. «En línea»). En claro es un azul más oscuro para llegar a 4,5:1. */
+  --ok-ink: var(--ok);
   --danger: #E5484D;
   --radius: 16px;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
@@ -55,6 +57,7 @@
 :root[data-theme="light"] {
   --bg: #FFFFFF;
   --surface: #F2F2F7;
+  --ok-ink: #2563EB;
   --surface-2: #EFEFF4;
   --line: #E0DDEA;
   --line-soft: #EDEAF3;
@@ -1857,7 +1860,11 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
    foto a los 1280px de la ventana la deja enorme y los botones de abajo absurdamente anchos. */
 .epill { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid rgba(255,255,255,.22); background: rgba(10,10,15,.45); color: #fff; font-size: 13px; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 @media (max-width: 699px) {
-  .editor.story .estage { max-height: none; max-width: 100%; border-radius: 0; }
+  /* Historias: el lienzo mantiene 9:16, el mismo marco que ve quien mira la historia. Antes el .estage crecía a
+     toda la altura del móvil (390×844, proporción 0,46) y el lienzo de 720×1280 se estiraba un 22 % en vertical:
+     la foto y lo escrito se veían deformados mientras se editaba. Ahora el marco se centra y las franjas de
+     arriba y abajo van en negro, como en el visor, y lo que se ve al editar coincide con lo publicado. */
+  .editor.story .estage { flex: none; height: auto; margin: auto 0; max-height: 100%; max-width: 100%; border-radius: 0; }
   .editor.story .ctop { position: absolute; top: 0; left: 0; right: 0; z-index: 3; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 24px; border-bottom: none; background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent); pointer-events: none; }
   .editor.story .ctop .icon-btn, .editor.story .ctop .epill { pointer-events: auto; }
   .editor.story .ctop h2 { display: none; }
@@ -2046,7 +2053,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .arc-tile { position: relative; aspect-ratio: 9 / 16; border: none; padding: 0; border-radius: 14px; overflow: hidden; background: var(--surface-2); color: #fff; }
 .arc-tile img, .arc-tile video, .arc-bg { width: 100%; height: 100%; object-fit: cover; display: block; }
 .arc-bg { display: grid; place-items: center; padding: 8px; font-size: 11px; text-align: center; }
-.arc-date { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.5); }
+.arc-date { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.62); }
 .arc-close { position: absolute; right: 8px; top: 8px; font-size: 12px; color: var(--ok); }
 .arc-check { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
 .arc-tile.picked { outline: 3px solid var(--accent); outline-offset: -3px; }
@@ -2072,7 +2079,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * `.chips.row`/`.efilters`/etc. para una fila que puede no caber entera. */
 .feed-tabs { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .feed-tabs::-webkit-scrollbar { display: none; }
-.feed-tabs button { min-height: 38px; padding: 0 18px; border-radius: 19px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; flex: none; }
+.feed-tabs button { min-height: 44px; padding: 0 18px; border-radius: 19px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; flex: none; }
 .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 /* .feed/.fpost/.fhead: el resto de sus propiedades (relleno, espacio, fondo, borde) se fijan más
  * abajo, en "Inicio: tarjetas con tono propio" y "Tarjeta de publicación" — quedaban repetidas
@@ -2190,7 +2197,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * Cristal y línea de 1px como las cabeceras; `margin-top: auto` la deja abajo aunque la publicación sea corta,
  * y `sticky` la mantiene abajo al desplazarse. */
 .pcbar { margin-top: auto; position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--feed-bg) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-top: 1px solid var(--line-soft); }
-.pcbar-field { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-align: left; }
+.pcbar-field { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-align: left; }
 .pcbar-field:disabled { opacity: .7; }
 .cmt-row { display: flex; align-items: center; gap: 8px; }
 .cmt-row .input { flex: 1; min-width: 0; border-radius: 24px; }
@@ -2751,8 +2758,8 @@ a.soc:hover span { color: var(--text); }
 
 /* ---- perfil: una fila de acciones con jerarquía ---- */
 .prof-actions { gap: 8px; padding: 16px 16px 6px; }
-.prof-actions .btn { min-height: 42px; padding: 0 14px; border-radius: 12px; font-size: 14.5px; }
-.prof-actions .btn.icon-only { flex: none; width: 42px; padding: 0; }
+.prof-actions .btn { min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14.5px; }
+.prof-actions .btn.icon-only { flex: none; width: 44px; padding: 0; }
 .prof-actions .btn.compact { flex: none; }
 .prof-actions .btn.gift { color: var(--gold); }
 .prof-more { display: flex; flex-direction: column; padding: 4px 0 6px; }
@@ -2937,7 +2944,7 @@ a.soc:hover span { color: var(--text); }
 .chat-head.dm .t b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 .chat-head.dm .hsub { display: flex; flex-wrap: wrap; align-items: center; column-gap: 6px; min-width: 0; height: 18px; overflow: hidden; margin-top: 1px; white-space: nowrap; }
 .chat-head.dm .hsub .st { display: block; flex: 0 1 auto; max-width: 100%; line-height: 18px; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 12.5px; color: var(--muted); }
-.chat-head.dm .hsub .st.on, .chat-head.dm .hsub .st.typing-now { color: var(--ok); font-weight: 600; }
+.chat-head.dm .hsub .st.on, .chat-head.dm .hsub .st.typing-now { color: var(--ok-ink); font-weight: 600; }
 .chat-head.dm .hsub .hm { display: inline-flex; align-items: center; gap: 5px; flex: none; font-size: 12px; color: var(--muted); }
 .chat-head.dm .hsub .hm:not(:empty)::before { content: "·"; }
 .chat-head.dm .hsub .hm .lvl[data-tier] { display: inline-flex; height: 18px; padding: 0 7px; font-size: 11px; color: var(--tier); }

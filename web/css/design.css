@@ -122,7 +122,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chats-top { padding: 16px 16px 8px; }
 .chats-top h1 { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
 .chats-search-wrap { padding: 8px 16px; }
-.chat-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
+.chat-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
 .chat-search .icon { color: var(--muted); flex: none; }
 .chat-segments-wrap { padding: 8px 16px 8px; }
 .chat-segments { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
@@ -296,6 +296,60 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Hojas en escritorio: columna de 600 px centrada, no a todo el ancho. Con 560 px de contenido, las siete
    herramientas del editor caben en una sola fila. En móvil no cambia nada (la hoja ya ocupa todo el ancho). */
 .sheet { width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; }
+
+/* ---- Objetivos de toque de 44 px sin mover nada (26-dic) ----
+ * Los controles compactos (interruptores, chips, botones de cabecera, avatares de grupo, «Seguir»…)
+ * se ven bien a 32–40 px, pero la zona que responde al dedo debe llegar a 44 px. Aquí se amplía con un
+ * pseudo-elemento transparente y centrado: no cambia el tamaño visible, ni el hueco entre elementos,
+ * ni la posición de nada. Solo crece lo que mide menos de 44 px (max()). Cada control lleva su propio
+ * `position: relative`, para que el pseudo-elemento se centre en él y no en un ancestro. */
+.switch, button.chip, a.chip, .chat-filters button, .search-scope button, .btn.follow, .row.sugg .icon-btn,
+.gsugg-card .icon-btn, .chat-head .icon-btn, .pet-btn, .gm-av-btn, .fuser, .fmore, .fbtn.react {
+  position: relative;
+}
+.switch::after, button.chip::after, a.chip::after, .chat-filters button::after, .search-scope button::after, .btn.follow::after,
+.row.sugg .icon-btn::after, .gsugg-card .icon-btn::after, .chat-head .icon-btn::after, .pet-btn::after,
+.gm-av-btn::after, .fuser::after, .fmore::after, .fbtn.react::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: max(100%, 44px);
+  height: max(100%, 44px);
+  transform: translate(-50%, -50%);
+}
+/* El nombre de un grupo va pegado a su burbuja: no puede crecer hacia abajo sin tapar el mensaje, así que
+ * amplía solo hacia arriba, hasta 25 px de alto (WCAG 2.5.8). El avatar de al lado, de 44 px de ancho, es
+ * el objetivo grande para la misma acción: abrir la ficha. */
+.gm-name-btn { position: relative; }
+.gm-name-btn::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: 0; }
+/* «+ Añadir biografía» solo amplía hacia arriba, sobre el margen de 12 px que lo separa del nombre: por debajo
+ * va el aviso «Te faltan…», que no debe quedar bajo su zona. Llega a 29 px de alto (WCAG AA: 24 px). */
+.bio-add { position: relative; }
+.bio-add::after { content: ""; position: absolute; left: -8px; right: -8px; top: -12px; bottom: 0; }
+
+/* Cabecera del perfil en pantallas angostas (26-dic): junto al avatar, la columna de cada cifra es tan
+ * estrecha que «publicaciones» apenas cabe a 11 px (a 360 px: 72 px de texto en 73 px de columna), sin
+ * margen para variaciones de la fuente. Por debajo de 390 px la fila de cifras baja a su propia línea. */
+@media (max-width: 389px) {
+  .ph-top { flex-wrap: wrap; row-gap: 14px; }
+  .ph-top .soc-stats.inline { flex: 1 1 100%; }
+}
+
+/* Miniaturas del archivo (26-dic): el texto de cada historia salía a 9,2 px porque <small> hereda el tamaño
+ * «smaller» del navegador. Ahora ocupa el tamaño de la miniatura (11 px). */
+/* El texto de la miniatura va en una píldora translúcida, igual que las fechas de la esquina (26-dic): una sombra
+   no bastaba sobre nieve y cielos claros; con este fondo el blanco llega a más de 4,5:1 en claro y en oscuro. */
+.arc-bg small {
+  font-size: inherit;
+  padding: 4px 8px;
+  border-radius: 10px;
+  background: rgba(0,0,0,.62);
+}
+
+/* Hora de los mensajes recibidos (26-dic): con 62% de opacidad no llegaba a 4,5:1 de contraste ni en claro
+ * ni en oscuro. Va en el color secundario, sin transparencia. */
+.msg.them time { opacity: 1; color: var(--muted); }
 
 /* Cabecera fija con cristal (26-dic): en las pantallas largas la cabecera se queda arriba y el contenido
    pasa por debajo con desenfoque, como en iOS e Instagram. Inicio no entra: ya tiene sus pestañas fijas. */
