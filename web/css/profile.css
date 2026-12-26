@@ -38,7 +38,7 @@ a.soc:active { opacity: .6; }
 .ph-user .bio { margin: 0; font-size: 16px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-user .bio.open { -webkit-line-clamp: unset; overflow: visible; }
 .bio-more { min-height: 36px; border: 0; background: none; padding: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
-.bio-add { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -6px; font-size: 16px; color: var(--act-text); text-decoration: none; }
+.bio-add { position: relative; justify-self: start; line-height: 1.4; font-size: 16px; color: var(--act-text); text-decoration: none; }
 .ph-link { display: inline-flex; align-items: center; gap: 6px; width: fit-content; max-width: 100%; min-height: 36px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 16px; font-weight: 600; color: var(--act-text); text-decoration: none; cursor: pointer; }
 .ph-link svg { flex: none; }
 .ph-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -64,7 +64,7 @@ a.soc:active { opacity: .6; }
 /* ---------- pestañas y cuadrícula ---------- */
 .psec { margin: 16px 0 8px; }
 .ptabs { display: flex; border-top: 1px solid var(--line-soft); }
-.ptabs button { flex: 1; display: grid; place-items: center; min-height: 48px; border: 0; border-bottom: 1.5px solid transparent; background: none; color: var(--muted); }
+.ptabs button { flex: 1; min-width: 0; display: grid; place-items: center; min-height: 48px; border: 0; border-bottom: 1.5px solid transparent; background: none; color: var(--muted); }
 .ptabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
 .pgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
 .pgrid:empty { display: none; }
@@ -267,9 +267,9 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .opt.cr-place input { text-align: right; }
 
 /* Varias cuentas */
-.ph-name { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
-.ph-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-.ph-name svg { flex: none; }
+.acc-name { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.acc-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.acc-name svg { flex: none; }
 .acc-row { min-height: 72px; }
 .acc-row .tx b { font-weight: 600; }
 .acc-n { flex: none; min-width: 24px; padding: 0 8px; border-radius: 12px; background: var(--act); color: var(--on-act); font-size: 13px; font-weight: 600; line-height: 24px; text-align: center; box-sizing: border-box; }
@@ -311,3 +311,4 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .song-pick .opt.field .lb { width: 72px; }
 .ct-list.people { margin: 0; padding: 8px 12px; }
 .opts-menu > .error:empty { display: none; }
+.bio-add::after { content: ""; position: absolute; inset: -10px 0; }

@@ -92,6 +92,8 @@
 .feed-tabs.adm-tabs button { flex: 1 0 auto; padding: 0 12px; }
 
 /* Información: los avisos de la cuenta oficial, uno debajo de otro como publicaciones de texto */
+.notice > a { position: relative; align-self: start; }
+.notice > a::after { content: ""; position: absolute; inset: -4px; }
 .notice { display: grid; grid-template-columns: 40px 1fr; gap: 0 12px; padding: 16px; border-bottom: 1px solid var(--line-soft); }
 .notice > .body { min-width: 0; }
 .notice .by { display: flex; align-items: center; gap: 4px; font-size: 15px; }

@@ -956,10 +956,27 @@ export function registerPosts(c: PostsContext) {
       const shared = (db.query("SELECT p.* FROM post_reposts r JOIN posts p ON p.id = r.post_id WHERE r.user_id = ? AND p.archived = 0 ORDER BY r.created_at DESC, r.rowid DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
       return json({ posts: shared.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < shared.length ? offset + 18 : null });
     }
+    // Donde le han etiquetado: son publicaciones de otras personas, así que manda lo que cada una deje ver.
+    const tagged = () => (c.publicUser(u, me) as { limited?: boolean }).limited ? []
+      : (db.query("SELECT p.* FROM post_tags t JOIN posts p ON p.id = t.post_id WHERE t.user_id = ? AND p.archived = 0 ORDER BY p.id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    if (kindFilter === "tagged") {
+      const list = tagged();
+      return json({ posts: list.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < list.length ? offset + 18 : null });
+    }
     let all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
     if (kindFilter === "text") all = all.filter((p) => p.kind === "text");
+    else if (kindFilter === "video") all = all.filter((p) => p.kind === "video");
     else if (kindFilter === "media") all = all.filter((p) => p.kind !== "text");
-    return json({ posts: all.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < all.length ? offset + 18 : null });
+    // La primera página dice qué otras pestañas tienen algo dentro: las vacías no se enseñan.
+    const has = kindFilter === "media" && !offset ? { video: all.some((p) => p.kind === "video"), tagged: tagged().length > 0 } : undefined;
+    return json({ posts: all.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < all.length ? offset + 18 : null, has });
+  });
+
+  /** Quitarme de una publicación donde me etiquetaron: la publicación sigue igual, solo desaparece mi nombre. */
+  route("DELETE", "/api/posts/:id/tag", true, ({ params, me }) => {
+    const gone = db.query("DELETE FROM post_tags WHERE post_id = ? AND user_id = ?").run(Number(params[0]), me.id).changes;
+    if (!gone) throw new HttpError(404, "No estás en esa publicación");
+    return json({ ok: true });
   });
 
   /** Publicaciones archivadas: solo quien las publicó puede verlas (para desarchivarlas). */

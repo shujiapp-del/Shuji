@@ -164,7 +164,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .swatch.duo { width: 52px; height: 52px; border-radius: 26px; background: linear-gradient(135deg, var(--c) 0 50%, var(--c2) 50% 100%); }
 /* Colores de la nota: cuadrados redondeados, no círculos — la persona pidió explícitamente no usar
  * círculos ni un selector de espectro completo, solo unos pocos tonos sólidos para tocar y listo. */
-.swatch.note-swatch { width: 32px; height: 32px; border-radius: 10px; }
+.swatch.note-swatch { width: 34px; height: 34px; border-radius: 10px; }
 /* Grupos: los siete colores caben en una sola fila también en móvil (se encogen hasta 44 px como máximo). */
 .chips.swatch-row { flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
 .chips.swatch-row .swatch { flex: 1 1 0; min-width: 0; max-width: 44px; width: auto; height: auto; aspect-ratio: 1 / 1; }
@@ -2215,7 +2215,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .freact-wrap { display: flex; align-items: center; }
 /* min-height/padding/color se fijan de nuevo y de forma definitiva en ".freact-wrap .freact",
  * más abajo (línea ~3025) — aquí solo lo que esa capa no toca. */
-.freact { background: none; border-radius: 0; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.freact { background: none; border-radius: 0; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .freact[hidden] { display: none; }
 .finfo { padding: 0 16px 12px; gap: 6px; }
 .finfo:empty { padding: 0 0 2px; }
@@ -2519,7 +2519,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* Sin pastilla de fondo: los iconos de acción van sueltos, como en Instagram. */
 .freact-wrap { position: relative; min-height: 40px; margin-right: 0; padding: 0; border-radius: 0; background: none; }
 .freact-wrap .fbtn.react { min-height: 40px; min-width: 40px; padding: 0 8px; border-radius: 999px; }
-.freact-wrap .freact { min-height: 40px; padding: 0 12px 0 0; color: var(--text); }
+.freact-wrap .freact { min-height: 40px; padding: 0 12px 0 0; margin-left: -2px; color: var(--text); }
 .freact-quick { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 3; display: flex; gap: 2px; padding: 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.28); animation: freact-pop .15s ease-out; }
 .freact-quick[hidden] { display: none; }
 .freact-quick-btn { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 26px; border-radius: 999px; transition: transform .1s; }

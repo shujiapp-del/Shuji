@@ -243,7 +243,7 @@ export async function profileView(root, username) {
   let menuBtn = null;
   const bar = () => h('div', { class: 'ph-bar' },
     !self && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')),
-    self ? h('h1', null, h('button', { class: 'ph-name', type: 'button', 'aria-label': `${user.username}, cambiar de cuenta`, onClick: () => openAccounts(root) }, h('span', null, user.username), icon('down', 20))) : h('h1', null, user.username), menuBtn);
+    self ? h('h1', null, h('button', { class: 'acc-name', type: 'button', 'aria-label': `${user.username}, cambiar de cuenta`, onClick: () => openAccounts(root) }, h('span', null, user.username), icon('down', 20))) : h('h1', null, user.username), menuBtn);
   const paint = () => {
     head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { note, story, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');

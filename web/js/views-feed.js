@@ -590,11 +590,23 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   // Personas etiquetadas: en la foto, un botón en la esquina; en un texto, una línea.
   const openTagged = () => {
-    const close = openSheet(root, 'En esta publicación', h('div', { class: 'list' }, ...post.taggedUsers.map((u) => h('a', { class: 'row', href: `#/u/${enc(u.username)}`, onClick: () => close() }, avatar(u, { size: 48 }), h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`))))));
+    const row = (u) => h('div', { class: 'ct-row' },
+      h('a', { class: 'ct-item', href: `#/u/${enc(u.username)}`, onClick: () => close() }, avatar(u, { size: 48 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(u.name, u)), h('span', { class: 'ct-body' }, `@${u.username}`))),
+      u.username === store.me.username && h('button', { class: 'btn soft small', type: 'button', onClick: async () => {
+        try {
+          await api('DELETE', `/api/posts/${post.id}/tag`);
+          post.taggedUsers = post.taggedUsers.filter((x) => x.username !== u.username);
+          close();
+          if (post.taggedUsers.length) el.querySelector('.fwith span')?.replaceChildren(withText()); else el.querySelector('.ftagged, .fwith')?.remove();
+          toast('Ya no apareces en esta publicación');
+        } catch (err) { toast(err.message, true); }
+      } }, 'Quitarme'));
+    const close = openSheet(root, 'En esta publicación', h('div', { class: 'ct-list' }, ...post.taggedUsers.map(row)));
   };
   const n = post.taggedUsers?.length ?? 0;
+  const withText = () => `con ${post.taggedUsers[0].name}${post.taggedUsers.length > 1 ? ` y ${post.taggedUsers.length - 1} más` : ''}`;
   const taggedBtn = n > 0 && (isText
-    ? h('button', { class: 'fwith', type: 'button', onClick: openTagged }, icon('user', 16), h('span', null, `con ${post.taggedUsers[0].name}${n > 1 ? ` y ${n - 1} más` : ''}`))
+    ? h('button', { class: 'fwith', type: 'button', onClick: openTagged }, icon('user', 16), h('span', null, withText()))
     : h('button', { class: 'ftagged', type: 'button', 'aria-label': `Ver ${n === 1 ? 'a la persona etiquetada' : `a las ${n} personas etiquetadas`}`, onClick: (e) => { e.stopPropagation(); openTagged(); } }, icon('user', 18)));
 
   const el = h('article', { class: 'fpost', 'data-id': String(post.id), 'aria-label': `Publicación de ${post.user.name}` },
@@ -603,7 +615,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
       // piezas separadas por aire (sin la cadena "@usuario · hora")
       post.story && storyRing(avatar(post.user, { size: 40 }), post.user, post.story),
-      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, isText && h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), post.location) : null)),
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), post.location) : null)),
       followChip, moreBtn),
     isText ? [cap, taggedBtn, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
@@ -1297,7 +1309,8 @@ export function postsSection(user, self, awards) {
   // contenido, no un tipo, así que no aplica el mismo filtro). Las dos primeras pestañas existen
   // para cualquier perfil, no solo el propio, para que se pueda ver el texto de otra persona sin
   // que sus fotos lo tapen.
-  const tabDefs = () => [['posts', 'Fotos y vídeos', 'grid'], ['texts', 'Textos', 'text'], ['reposts', 'Compartidos', 'repost'], ...(self ? [['saved', 'Guardados', 'bookmark']] : []), ...(self || awards.textContent ? [['awards', 'Logros', 'award']] : [])];
+  let has = {}; // qué pestañas opcionales tienen algo: { video, tagged }
+  const tabDefs = () => [['posts', 'Fotos y vídeos', 'grid'], ...(has.video ? [['videos', 'Vídeos', 'video']] : []), ['texts', 'Textos', 'text'], ['reposts', 'Compartidos', 'repost'], ...(has.tagged ? [['tagged', 'Donde aparece', 'user']] : []), ...(self ? [['saved', 'Guardados', 'bookmark']] : []), ...(self || awards.textContent ? [['awards', 'Logros', 'award']] : [])];
   const paintTabs = () => tabsEl.replaceChildren(...tabDefs().map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
   async function load(more) {
     awards.hidden = tab !== 'awards';
@@ -1309,12 +1322,13 @@ export function postsSection(user, self, awards) {
     try {
       // `kind=media`/`kind=text` filtra en el servidor ANTES de paginar (nuevo, `server/posts.ts`)
       // para que "Ver más" en Textos no gaste páginas enteras trayendo solo fotos descartadas.
-      const kindParam = tab === 'reposts' ? 'kind=reposts' : tab === 'texts' ? 'kind=text' : tab === 'posts' ? 'kind=media' : '';
+      const kindParam = { reposts: 'kind=reposts', texts: 'kind=text', posts: 'kind=media', videos: 'kind=video', tagged: 'kind=tagged' }[tab] ?? '';
       const path = tab === 'saved'
         ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
         : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
       const d = await api('GET', path);
       if (tab !== asked) return; // se cambió de pestaña mientras cargaba
+      if (d.has && (d.has.video !== has.video || d.has.tagged !== has.tagged)) { has = d.has; paintTabs(); }
       const first = !loaded;
       if (first && tab === 'posts' && !d.posts.length) {
         // Quien solo publica textos abre directamente en ellos, en vez de en una cuadrícula vacía.
@@ -1330,7 +1344,7 @@ export function postsSection(user, self, awards) {
     // el servidor ya filtró, así que solo queda pintar lo que corresponde y ocultar el otro bloque.
     // Compartidos se lee como en Inicio (de quién es cada cosa importa); Guardados separa fotos y textos.
     const media = tab === 'texts' || tab === 'reposts' ? [] : items.filter((p) => p.kind !== 'text');
-    const texts = tab === 'posts' ? [] : tab === 'reposts' ? items : items.filter((p) => p.kind === 'text');
+    const texts = tab === 'posts' || tab === 'videos' ? [] : tab === 'reposts' ? items : items.filter((p) => p.kind === 'text');
     grid.replaceChildren(...media.map(thumb));
     backfillThumbs(media);
     grid.hidden = media.length === 0;
@@ -1343,6 +1357,8 @@ export function postsSection(user, self, awards) {
         posts: ['image', self ? 'Aún no has publicado' : 'Sin publicaciones', self ? 'Tus fotos y vídeos aparecerán aquí.' : 'Cuando publique algo, lo verás aquí.'],
         texts: ['text', self ? 'Aún no has escrito nada' : 'Sin textos', self ? 'Comparte una idea o algo que te haya pasado.' : 'Cuando escriba algo, lo verás aquí.'],
         reposts: ['repost', self ? 'Aún no has compartido nada' : 'Nada compartido', self ? 'Toca las dos flechas de una publicación para enseñarla aquí.' : 'Lo que comparta de otras personas saldrá aquí.'],
+        videos: ['video', 'Sin vídeos', ''],
+        tagged: ['user', 'Nada por aquí', 'Aquí salen las publicaciones donde te etiquetan.'],
         saved: ['bookmark', 'Aún no has guardado nada', 'Toca el marcador de una publicación para tenerla aquí. Solo lo ves tú.'],
       }[tab];
       // Como Instagram: el icono va en un círculo de borde fino y la acción es un enlace de texto, no un botón grande.

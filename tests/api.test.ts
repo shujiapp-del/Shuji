@@ -6801,3 +6801,30 @@ describe("búsqueda sin acentos", () => {
   });
 });
 
+describe("perfil: vídeos y publicaciones donde te etiquetan", () => {
+  const PNG = Uint8Array.from(atob("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=="), (c) => c.charCodeAt(0));
+  const photo = async (c: ReturnType<typeof client>, q: string) => ((await (await fetch(base + "/api/posts?kind=image&" + q, { method: "PUT", headers: { "Content-Type": "application/octet-stream", cookie: c.cookie() }, body: PNG })).json()) as any).post;
+  const list = async (c: ReturnType<typeof client>, who: string, kind: string) => (await c.call("GET", `/api/users/${who}/posts?kind=${kind}`)).body;
+
+  test("kind=tagged enseña lo ajeno que quien mira puede ver, y quitarse la etiqueta lo saca", async () => {
+    const [a, b, d] = [await register("etiq.a"), await register("etiq.b"), await register("etiq.d")];
+    const open = await photo(a, "caption=uno&tags=etiq.b");
+    const mine = await photo(a, "caption=dos&tags=etiq.b&audience=followers");
+    expect((await list(b, "etiq.b", "tagged")).posts.map((p: any) => p.id)).toContain(open.id);
+    expect((await list(d, "etiq.b", "tagged")).posts.map((p: any) => p.id)).toEqual([open.id]);
+    expect((await list(d, "etiq.b", "tagged")).posts.map((p: any) => p.id)).not.toContain(mine.id);
+    expect((await list(d, "etiq.b", "media")).has).toEqual({ video: false, tagged: true });
+    expect((await d.call("DELETE", `/api/posts/${open.id}/tag`)).status).toBe(404);
+    expect((await b.call("DELETE", `/api/posts/${open.id}/tag`)).status).toBe(200);
+    expect((await list(d, "etiq.b", "tagged")).posts).toEqual([]);
+    expect((await list(d, "etiq.b", "media")).has).toEqual({ video: false, tagged: false });
+  });
+
+  test("kind=video en un perfil trae solo sus vídeos", async () => {
+    const [a, b] = [await register("perfv.a"), await register("perfv.b")];
+    const uid = (app.db.query("SELECT id FROM users WHERE username = 'perfv.a'").get() as any).id;
+    for (const [i, kind] of ["video", "image", "video"].entries()) app.db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, created_at) VALUES (?, ?, ?, 'everyone', 1, 0, 'video/mp4', 9, 16, ?)").run(uid, kind, `p${i}`, Date.now());
+    expect((await list(b, "perfv.a", "video")).posts.map((p: any) => p.caption)).toEqual(["p2", "p0"]);
+    expect((await list(b, "perfv.a", "media")).has.video).toBe(true);
+  });
+});
