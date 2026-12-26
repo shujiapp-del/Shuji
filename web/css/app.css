@@ -1666,17 +1666,15 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .anon-area { width: 100%; resize: none; padding: 14px; line-height: 1.45; }
 .anon-foot { display: flex; justify-content: flex-end; }
 
-.arc-bar { margin-top: 16px; }
-.arc-actions { display: flex; gap: 12px; justify-content: flex-end; }
-.arc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
+.arc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; margin: 16px -16px 0; }
 .arc-grid > .empty { grid-column: 1 / -1; }
-.arc-tile { position: relative; aspect-ratio: 9 / 16; border: none; padding: 0; border-radius: 14px; overflow: hidden; background: var(--surface-2); color: #fff; }
+.arc-tile { position: relative; aspect-ratio: 9 / 16; border: none; padding: 0; border-radius: 0; overflow: hidden; background: var(--surface-2); color: #fff; }
 .arc-tile img, .arc-tile video, .arc-bg { width: 100%; height: 100%; object-fit: cover; display: block; }
 .arc-bg { display: grid; place-items: center; padding: 8px; font-size: 11px; text-align: center; }
 .arc-date { position: absolute; left: 8px; bottom: 8px; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: rgba(0,0,0,.62); }
-.arc-close { position: absolute; right: 8px; top: 8px; font-size: 12px; color: var(--ok); }
-.arc-check { position: absolute; right: 8px; top: 8px; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
-.arc-tile.picked { outline: 3px solid var(--accent); outline-offset: -3px; }
+.arc-close { position: absolute; right: 8px; top: 8px; color: #fff; }
+.arc-check { position: absolute; right: 8px; top: 8px; width: 28px; height: 28px; box-sizing: border-box; font-size: 14px; font-weight: 600; color: #fff; border-radius: 50%; border: 2px solid #fff; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.arc-tile.picked :is(img, video, .arc-bg) { opacity: .6; }
 .arc-tile.picked .arc-check { background: var(--act); border-color: var(--act); }
 .arc-tile:disabled { opacity: .4; }
 

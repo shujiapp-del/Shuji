@@ -440,3 +440,16 @@ export const emptyArt = (name = 'image') => h('div', { class: 'art art-icon', 'a
 /** Un mensaje de una a tres caritas, sin nada más: se ve grande y sin burbuja. */
 const ONLY_EMOJI = /^(?:(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*)\s*){1,3}$/u;
 export const onlyEmoji = (body) => ONLY_EMOJI.test(body ?? '');
+
+/** Mantener pulsado (o botón derecho). Al soltar no se cuenta un toque: caería sobre lo que se acaba de abrir. */
+export function onHold(el, fn) {
+  let timer = 0;
+  let held = false;
+  const stop = () => clearTimeout(timer);
+  el.addEventListener('touchstart', () => { held = false; stop(); timer = setTimeout(() => { held = true; navigator.vibrate?.(8); fn(); }, 450); }, { passive: true });
+  el.addEventListener('touchmove', stop, { passive: true });
+  el.addEventListener('touchcancel', stop, { passive: true });
+  el.addEventListener('touchend', (e) => { stop(); if (held && e.cancelable) e.preventDefault(); });
+  el.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); if (!held) fn(); });
+  return el;
+}

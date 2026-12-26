@@ -1,7 +1,7 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
 import { api, bus, store } from './core.js';
 import { openReport } from './safety.js';
-import { avatar, h, icon, shortTime, toast } from './dom.js';
+import { avatar, h, icon, onHold, shortTime, toast } from './dom.js';
 // La publicación compartida vive en views-feed.js, que pesa mucho: se carga solo cuando hace falta (26-dic).
 function lazySharedPost(body) {
   const slot = h('div', { class: 'spost-slot' });
@@ -457,14 +457,17 @@ export async function openHighlight(id, onClose) {
 }
 
 /** Fila de círculos con las destacadas de una persona (en su perfil). */
-export function highlightsRow(user, self) {
+export function highlightsRow(user, self, root) {
   const el = h('div', { class: 'hl-row', hidden: true, 'aria-label': 'Historias destacadas' });
   const thumb = (c) => c?.image ? h('img', { src: `${c.image}?thumb=1`, alt: '', decoding: 'async', loading: 'lazy' }) : c?.video ? videoThumb(c.video) : h('span', { class: `hl-bg sbg-${c?.bg ?? 'indigo'}` });
+  const archive = () => import('./views-archive.js');
+  // La propia, al mantenerla pulsada, se edita o se borra.
+  const editable = (x, btn) => (self ? onHold(btn, () => archive().then((m) => m.openHighlightMenu(root, x, load))) : btn);
   const load = () => api('GET', `/api/users/${encodeURIComponent(user.username)}/highlights`).then(({ highlights }) => {
     el.replaceChildren(
       // «Nueva» va primero, como en Instagram: así siempre queda a la vista, aunque haya muchas destacadas.
-      ...(self ? [h('a', { class: 'hl add', href: '#/perfil/archivo', 'aria-label': 'Nueva destacada' }, h('span', { class: 'hl-ring plain' }, icon('plus', 22)), h('small', null, 'Nueva'))] : []),
-      ...highlights.map((x) => h('button', { class: 'hl', type: 'button', 'aria-label': `Destacada ${x.title}`, onClick: () => openHighlight(x.id, load) }, h('span', { class: 'hl-ring' }, thumb(x.cover)), h('small', null, x.title))));
+      ...(self ? [h('button', { class: 'hl add', type: 'button', 'aria-label': 'Nueva destacada', onClick: () => archive().then((m) => m.openHighlightForm(root, null, load)) }, h('span', { class: 'hl-ring plain' }, icon('plus', 22)), h('small', null, 'Nueva'))] : []),
+      ...highlights.map((x) => editable(x, h('button', { class: 'hl', type: 'button', 'aria-label': `Destacada ${x.title}`, onClick: () => openHighlight(x.id, load) }, h('span', { class: 'hl-ring' }, thumb(x.cover)), h('small', null, x.title)))));
     el.hidden = !highlights.length && !self;
   }).catch(() => {});
   load();

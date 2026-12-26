@@ -56,7 +56,7 @@ a.soc:active { opacity: .6; }
 /* ---------- destacadas ---------- */
 .hl-row { flex: none; display: flex; gap: 14px; overflow-x: auto; padding: 20px 16px 4px; scrollbar-width: none; }
 .hl-row::-webkit-scrollbar { display: none; }
-.hl { flex: none; width: 72px; display: grid; justify-items: center; gap: 6px; border: 0; background: none; color: inherit; padding: 0; text-decoration: none; }
+.hl { flex: none; -webkit-touch-callout: none; user-select: none; -webkit-user-select: none; width: 72px; display: grid; justify-items: center; gap: 6px; border: 0; background: none; color: inherit; padding: 0; text-decoration: none; }
 .hl small { font-size: 13px; max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .hl-ring { width: 66px; height: 66px; border-radius: 50%; padding: 3px; border: 1px solid var(--line); overflow: hidden; display: grid; place-items: center; }
 .hl-ring img, .hl-ring video, .hl-ring .hl-bg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }

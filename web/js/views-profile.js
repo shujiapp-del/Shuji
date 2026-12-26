@@ -375,7 +375,7 @@ export async function profileView(root, username) {
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
   const awards = h('div', { class: 'pawards' }, social.reachHint, vitrinaSection(user, self), achBox);
-  root.append(head, card, highlightsRow(user, self), postsSection(user, self, awards));
+  root.append(head, card, highlightsRow(user, self, root), postsSection(user, self, awards));
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {

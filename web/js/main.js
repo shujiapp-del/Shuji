@@ -1,7 +1,7 @@
 // Arranque, rutas y barra inferior.
 import { swipeTabs } from './tab-swipe.js';
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal } from './core.js';
-import { avatar, h, icon, toast } from './dom.js';
+import { avatar, h, icon, onHold, toast } from './dom.js';
 import { authView } from './views-auth.js';
 import { chatsView, requestsView, searchView } from './views-basic.js';
 // Las vistas pesadas se cargan al entrar en ellas, no al abrir la app (26-dic): el arranque baja mucho de peso.
@@ -32,6 +32,7 @@ function hideSplash() {
 
 const app = document.getElementById('app');
 const shell = h('div', { class: 'shell' });
+const accounts = () => import('./accounts.js');
 const nav = h('nav', { class: 'nav', 'aria-label': 'Secciones' });
 let view = null;
 let cleanup = null;
@@ -64,7 +65,7 @@ function suspendedScreen(reason) {
     h('div', { class: 'err-art', 'aria-hidden': 'true' }, h('i'), h('i'), h('b', null, '⛔')),
     h('h2', null, 'Tu cuenta está suspendida'),
     h('p', null, reason ? `Motivo: ${reason}` : 'Has incumplido las normas de la comunidad de Shuji.'),
-    h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: async () => { await api('POST', '/api/logout').catch(() => {}); store.me = null; location.hash = '#/entrar'; location.reload(); } }, 'Cerrar sesión')),
+    h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: async () => { if (await accounts().then((m) => m.leaveAccount())) return; store.me = null; location.hash = '#/entrar'; location.reload(); } }, 'Cerrar sesión')),
   );
 }
 
@@ -113,7 +114,9 @@ function paintNav(active) {
       const count = t.id === 'chats' ? unreadTotal() : t.id === 'grupos' ? unreadGroups() : 0;
       // Perfil lleva tu foto, no un muñeco: se reconoce de un vistazo.
       const face = t.id === 'perfil' && store.me ? avatar(store.me, { size: 28 }) : icon(t.icon, 26);
-      return h('a', { href: t.href, 'aria-current': t.id === active ? 'page' : null }, h('span', { class: 'nicon' }, face), h('span', { class: 'nlabel' }, t.label), count > 0 && h('span', { class: 'count', 'aria-label': `${count} sin leer` }, count > 99 ? '99+' : count));
+      const link = h('a', { href: t.href, 'aria-current': t.id === active ? 'page' : null }, h('span', { class: 'nicon' }, face), h('span', { class: 'nlabel' }, t.label), count > 0 && h('span', { class: 'count', 'aria-label': `${count} sin leer` }, count > 99 ? '99+' : count));
+      // Mantener pulsado tu perfil cambia de cuenta sin pasar por él.
+      return t.id === 'perfil' && store.me ? onHold(link, () => accounts().then((m) => m.openAccounts(shell))) : link;
     }),
   );
 }
