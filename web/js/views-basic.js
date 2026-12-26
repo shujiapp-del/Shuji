@@ -392,8 +392,9 @@ export async function chatsView(root) {
       );
       return;
     }
-    // Fijados arriba, en el orden en que los fijaste; después, el resto por último mensaje.
-    const pinnedRows = visible.filter((c) => c.prefs?.pinnedAt != null).sort((x, y) => x.prefs.pinnedAt - y.prefs.pinnedAt);
+    // Fijados arriba, el último que fijaste primero (igual que los mensajes, los grupos y las publicaciones
+    // fijadas): así lo recién fijado se ve arriba y no al final del bloque. Después, el resto por último mensaje.
+    const pinnedRows = visible.filter((c) => c.prefs?.pinnedAt != null).sort((x, y) => y.prefs.pinnedAt - x.prefs.pinnedAt);
     const restRows = visible.filter((c) => c.prefs?.pinnedAt == null);
     for (const c of [...pinnedRows, ...restRows]) list.append(chatRow(c));
   };
