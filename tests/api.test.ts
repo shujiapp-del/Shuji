@@ -767,6 +767,63 @@ describe("quitar a un seguidor", () => {
   });
 });
 
+describe("lecturas de un grupo, canal por canal", () => {
+  async function trio(n: string) {
+    const [a, b, c] = [await register(`${n}.a`), await register(`${n}.b`), await register(`${n}.c`)];
+    const g = (await a.call("POST", "/api/groups", { name: "Montes" })).body.group;
+    for (const x of [b, c]) await x.call("POST", "/api/groups/join", { code: g.code });
+    const channels = (await a.call("POST", `/api/groups/${g.id}/channels`, { name: "rutas" })).body.channels;
+    const [uno, dos] = [channels[0].id, channels.find((x: any) => x.name === "rutas").id];
+    const say = async (who: typeof a, body: string, channel = uno) => (await who.call("POST", `/api/groups/${g.id}/messages`, { body, channel })).body.message.id;
+    const unread = async (who: typeof a) => ({
+      group: (await who.call("GET", "/api/groups")).body.groups.find((x: any) => x.id === g.id).unread,
+      channels: Object.fromEntries((await who.call("GET", `/api/groups/${g.id}`)).body.channels.map((x: any) => [x.id, x.unread])),
+    });
+    const read = (who: typeof a, channel?: number) => who.call("POST", `/api/groups/${g.id}/read`, channel ? { channel } : {});
+    const seen = (who: typeof a, id: number) => who.call("GET", `/api/groups/${g.id}/messages/${id}/seen`);
+    return { a, b, c, g, uno, dos, say, unread, read, seen };
+  }
+
+  test("leer un canal no da por leídos los demás", async () => {
+    const { a, b, uno, dos, say, unread, read } = await trio("lc");
+    await say(a, "en general"); await say(a, "en rutas", dos); await say(a, "otra en rutas", dos);
+    expect(await unread(b)).toEqual({ group: 3, channels: { [uno]: 1, [dos]: 2 } });
+    await read(b, uno);
+    expect(await unread(b)).toEqual({ group: 2, channels: { [uno]: 0, [dos]: 2 } });
+    await say(b, "contesto en general"); // escribir en uno tampoco lee el otro
+    expect((await unread(b)).group).toBe(2);
+    await read(b, dos);
+    expect((await unread(b)).group).toBe(0);
+    await say(a, "más", dos);
+    await read(b); // sin decir cuál, todos
+    expect((await unread(b)).group).toBe(0);
+  });
+
+  test("quién ha visto mi mensaje: solo para mí, y respetando a quien no quiere decirlo", async () => {
+    const { a, b, c, g, dos, say, read, seen } = await trio("vi");
+    const id = await say(a, "¿salimos a las ocho?", dos);
+    const names = (r: any) => [r.body.seen.map((x: any) => x.username), r.body.rest.map((x: any) => x.username)];
+    expect(names(await seen(a, id))).toEqual([[], ["vi.b", "vi.c"]]);
+    await read(b, (await a.call("GET", `/api/groups/${g.id}`)).body.channels[0].id); // otro canal no cuenta
+    expect(names(await seen(a, id))[0]).toEqual([]);
+    await read(b, dos); await read(c, dos);
+    expect(names(await seen(a, id))).toEqual([["vi.b", "vi.c"], []]);
+    await c.call("PATCH", "/api/me", { privacy: { readReceipts: false } });
+    expect(names(await seen(a, id))).toEqual([["vi.b"], ["vi.c"]]);
+    expect((await seen(b, id)).status).toBe(403);
+    await a.call("PATCH", "/api/me", { privacy: { readReceipts: false } });
+    expect((await seen(a, id)).body).toEqual({ off: true, seen: [], rest: [] });
+  });
+
+  test("quien entró después de escribirlo no sale en ninguna lista", async () => {
+    const { a, g, say, seen } = await trio("de");
+    const id = await say(a, "antes");
+    await Bun.sleep(5);
+    await (await register("de.d")).call("POST", "/api/groups/join", { code: g.code });
+    expect((await seen(a, id)).body.rest.map((x: any) => x.username)).toEqual(["de.b", "de.c"]);
+  });
+});
+
 describe("buscar dentro de un grupo", () => {
   test("todos sus canales, sin acentos, con quién lo dijo y dónde; ni lo oculto, ni lo borrado, ni lo bloqueado, ni para quien no está", async () => {
     const [a, b, x] = [await register("bg.a"), await register("bg.b"), await register("bg.x")];

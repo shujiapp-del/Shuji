@@ -404,6 +404,8 @@ export function createGroupsSchema(db: Database) {
   END`);
   if (gmcols.length && !gmcols.includes("deleted_by")) db.exec("ALTER TABLE group_messages ADD COLUMN deleted_by INTEGER");
   // Eliminar para mí: cada persona oculta el mensaje solo para sí.
+  // Hasta dónde ha leído cada persona en cada canal. «group_members.last_read_id» es solo el punto de partida al entrar.
+  db.exec("CREATE TABLE IF NOT EXISTS group_channel_reads (channel_id INTEGER NOT NULL REFERENCES group_channels(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, last_read_id INTEGER NOT NULL, PRIMARY KEY (channel_id, user_id))");
   db.exec("CREATE TABLE IF NOT EXISTS group_message_hides (message_id INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (message_id, user_id))");
   if (chcols.length && !chcols.includes("kind")) db.exec("ALTER TABLE group_channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
   // Salas de "estudiar juntos": un canal de voz con el modo de estudio encendido lleva un temporizador
@@ -922,12 +924,24 @@ export function registerGroups(c: GroupsContext) {
     return { name, description, icon, color: color.toUpperCase(), style, theme };
   }
 
+  // ---------- leído, canal por canal ----------
+  const markRead = (cid: number, uid: number, upTo: number) =>
+    db.query("INSERT INTO group_channel_reads (channel_id, user_id, last_read_id) VALUES (?1, ?2, ?3) ON CONFLICT(channel_id, user_id) DO UPDATE SET last_read_id = MAX(last_read_id, ?3)").run(cid, uid, upTo);
+  /** Mensajes sin leer de `uid` en el grupo, por canal. */
+  const unreadByChannel = (gid: number, uid: number) => new Map((db.query(`SELECT m.channel_id AS c, COUNT(*) AS n FROM group_messages m
+      JOIN group_members gm ON gm.group_id = m.group_id AND gm.user_id = ?2
+      LEFT JOIN group_channel_reads r ON r.channel_id = m.channel_id AND r.user_id = ?2
+      WHERE m.group_id = ?1 AND m.kind = 'text' AND m.sender != ?2 AND m.deleted_at IS NULL AND m.id > MAX(gm.last_read_id, COALESCE(r.last_read_id, 0))
+        AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?2) GROUP BY m.channel_id`).all(gid, uid) as Row[]).map((r) => [r.c as number, r.n as number]));
+
+  const withUnread = (gid: number, uid: number) => { const n = unreadByChannel(gid, uid); return ensureChannels(gid).map((c) => ({ ...c, unread: n.get(c.id as number) ?? 0 })); };
+
   // ---------- rutas ----------
   route("GET", "/api/groups", true, ({ me }) => {
-    const rows = db.query("SELECT g.*, gm.last_read_id FROM groups g JOIN group_members gm ON gm.group_id = g.id WHERE gm.user_id = ? ORDER BY COALESCE((SELECT MAX(id) FROM group_messages WHERE group_id = g.id), 0) DESC").all(me.id) as Row[];
+    const rows = db.query("SELECT g.* FROM groups g JOIN group_members gm ON gm.group_id = g.id WHERE gm.user_id = ? ORDER BY COALESCE((SELECT MAX(id) FROM group_messages WHERE group_id = g.id), 0) DESC").all(me.id) as Row[];
     const groups = rows.map((g) => {
       const last = db.query("SELECT * FROM group_messages WHERE group_id = ? AND kind = 'text' AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 1").get(g.id, me.id) as Row | null;
-      const unread = (db.query("SELECT COUNT(*) AS n FROM group_messages WHERE group_id = ? AND id > ? AND kind = 'text' AND sender != ? AND deleted_at IS NULL AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?)").get(g.id, g.last_read_id, me.id, me.id) as Row).n as number;
+      const unread = [...unreadByChannel(g.id, me.id).values()].reduce((a, n) => a + n, 0);
       return { ...groupView(g, me), unread, last: last ? { body: last.deleted_at != null ? "" : last.body, deleted: last.deleted_at != null, deletedBy: last.deleted_at != null ? deletedByFor(me.id, last) : null, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
     });
     return json({ groups });
@@ -1088,7 +1102,7 @@ export function registerGroups(c: GroupsContext) {
     // ruta solo LEE datos del grupo; publicar/gestionar algo sigue exigiendo membresía real.
     const g = mustBeMemberOrAdmin(params[0], me);
     const board = byBoard(g.theme_tag);
-    return json({ group: groupView(g, me), members: membersView(g, me), channels: ensureChannels(g.id), maxChannels: MAX_CHANNELS, categories: categoryRows(g.id), maxCategories: MAX_CATEGORIES, roles: roleRows(g.id), maxRoles: MAX_ROLES, permissions: PERMISSIONS, myPermissions: PERMISSION_KEYS.filter((k) => hasPerm(g, me.id, k)), badges: BADGES, customBadges: badgeRows(g.id), badgeEmojis: BADGE_EMOJIS, fxOptions: GROUP_FX, fxWelcomeMax: WELCOME_MAX, fxVideoMaxMb: Math.round(GROUP_FX_VIDEO_MAX_BYTES / 1048576), fxVideoMaxSecs: GROUP_FX_VIDEO_MAX_SECS, tierNames: TIER_NAMES, board: board ?? null, items: board ? itemRows(g.id) : [], maxItems: MAX_ITEMS });
+    return json({ group: groupView(g, me), members: membersView(g, me), channels: withUnread(g.id, me.id), maxChannels: MAX_CHANNELS, categories: categoryRows(g.id), maxCategories: MAX_CATEGORIES, roles: roleRows(g.id), maxRoles: MAX_ROLES, permissions: PERMISSIONS, myPermissions: PERMISSION_KEYS.filter((k) => hasPerm(g, me.id, k)), badges: BADGES, customBadges: badgeRows(g.id), badgeEmojis: BADGE_EMOJIS, fxOptions: GROUP_FX, fxWelcomeMax: WELCOME_MAX, fxVideoMaxMb: Math.round(GROUP_FX_VIDEO_MAX_BYTES / 1048576), fxVideoMaxSecs: GROUP_FX_VIDEO_MAX_SECS, tierNames: TIER_NAMES, board: board ?? null, items: board ? itemRows(g.id) : [], maxItems: MAX_ITEMS });
   });
 
   route("PATCH", "/api/groups/:id", true, async ({ req, params, me }) => {
@@ -1395,7 +1409,7 @@ export function registerGroups(c: GroupsContext) {
   function postChannelMessage(g: Row, me: Row, cid: number, msg: string, replyTo: number | null = null) {
     const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, reply_to, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?, ?)").run(g.id, me.id, msg, cid, replyTo, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
-    db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
+    markRead(row.channel_id as number, me.id, row.id as number);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
     const ch = channelOf(g.id, cid)!;
     // Menciones @usuario: aviso directo a cada persona mencionada que sea miembro del grupo (no a una misma, no a quien te bloqueó).
@@ -1500,7 +1514,7 @@ export function registerGroups(c: GroupsContext) {
     c.checkSticker(msgBody, me); // nunca bloquea una nota de voz (no es un sticker), pero mantiene la misma comprobación que el texto
     const info = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, cid, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
-    db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
+    markRead(row.channel_id as number, me.id, row.id as number);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
     notifyGroupMessage(g, me, ch0.name as string, new Set());
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
@@ -1631,7 +1645,7 @@ export function registerGroups(c: GroupsContext) {
     const msgBody = `:poll:${pollId}:`;
     const minfo = db.query("INSERT INTO group_messages (id, group_id, sender, kind, body, channel_id, created_at) VALUES (" + nextId("group_messages") + ", ?, ?, 'text', ?, ?, ?)").run(g.id, me.id, msgBody, ch.id, Date.now());
     const row = db.query("SELECT * FROM group_messages WHERE id = ?").get(Number(minfo.lastInsertRowid)) as Row;
-    db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
+    markRead(row.channel_id as number, me.id, row.id as number);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
     notifyGroupMessage(g, me, ch.name as string, new Set());
     const poll = db.query("SELECT * FROM group_polls WHERE id = ?").get(pollId) as Row;
@@ -1877,10 +1891,28 @@ export function registerGroups(c: GroupsContext) {
     return json({ ok: true });
   });
 
-  route("POST", "/api/groups/:id/read", true, ({ params, me }) => {
+  /** He leído un canal (`channel`) o, sin decir cuál, el grupo entero. */
+  route("POST", "/api/groups/:id/read", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
-    db.query("UPDATE group_members SET last_read_id = (SELECT COALESCE(MAX(id), 0) FROM group_messages WHERE group_id = ?1) WHERE group_id = ?1 AND user_id = ?2").run(g.id, me.id);
+    const { channel } = await body(req).catch((): Row => ({})); // la app antigua lo pide sin cuerpo
+    const list = channel === undefined ? ensureChannels(g.id) : [channelOf(g.id, Number(channel))];
+    if (!list[0]) throw new HttpError(404, "Ese canal no existe");
+    for (const ch of list) markRead(ch!.id as number, me.id, (db.query("SELECT COALESCE(MAX(id), 0) AS n FROM group_messages WHERE channel_id = ?").get(ch!.id) as Row).n as number);
     return json({ ok: true });
+  });
+
+  /** Quién ha visto un mensaje mío. Quien no comparte sus lecturas sale con los que faltan; y si no las comparto yo, no veo las de nadie. */
+  route("GET", "/api/groups/:id/messages/:mid/seen", true, ({ params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const m = db.query("SELECT * FROM group_messages WHERE id = ? AND group_id = ? AND deleted_at IS NULL").get(Number(params[1]), g.id) as Row | null;
+    if (!m) throw new HttpError(404, "No encontramos ese mensaje");
+    if (m.sender !== me.id) throw new HttpError(403, "Solo lo ve quien lo escribió");
+    if (me.read_receipts !== 1) return json({ off: true, seen: [], rest: [] });
+    const rows = db.query(`SELECT u.*, MAX(gm.last_read_id, COALESCE(r.last_read_id, 0)) AS upto FROM group_members gm JOIN users u ON u.id = gm.user_id
+      LEFT JOIN group_channel_reads r ON r.channel_id = ?1 AND r.user_id = u.id WHERE gm.group_id = ?2 AND u.id != ?3 AND gm.joined_at <= ?4 ORDER BY u.name`).all(m.channel_id, g.id, me.id, m.created_at) as Row[];
+    const people = rows.filter((u) => !c.blockedEither(me.id, u.id));
+    const saw = (u: Row) => u.read_receipts === 1 && u.upto >= m.id;
+    return json({ seen: people.filter(saw).map((u) => publicUser(u, me)), rest: people.filter((u) => !saw(u)).map((u) => publicUser(u, me)) });
   });
 
   // ---------- canales de texto ----------

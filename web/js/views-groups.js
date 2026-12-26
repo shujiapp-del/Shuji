@@ -410,7 +410,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     activeSpeaker = null;
     activeSpeakerSince = 0;
   }
-  const unreadChans = new Set();
+  const unreadChans = new Map(); // id del canal -> mensajes sin leer
+  const syncUnread = () => { unreadChans.clear(); for (const c of channels) if (c.unread && c.id !== currentChannel) unreadChans.set(c.id, c.unread); };
+  syncUnread();
+  const chanToggle = h('button', { class: 'icon-btn chantoggle', type: 'button', onClick: () => toggleSide() }, icon('hashtag', 22));
   let collapsed;
   try {
     collapsed = new Set(JSON.parse(localStorage.getItem(`gm-collapsed-${id}`) || '[]'));
@@ -435,6 +438,16 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   };
   const whoOf = (m) => ({ user: m.user ?? m.sender, name: m.mine || (m.user ?? m.sender).username === store.me.username ? 'Tú' : (m.user ?? m.sender).name });
   // Un mensaje de otro canal se abre por su enlace, que ya sabe cambiar de canal.
+  async function openSeen(m) {
+    try {
+      const d = await api('GET', `/api/groups/${id}/messages/${m.id}/seen`);
+      const people = (list) => optGroup(...list.map((u) => h('a', { class: 'opt', href: `#/u/${encodeURIComponent(u.username)}` }, avatar(u, { size: 36 }), h('span', { class: 'tx' }, u.name))));
+      const label = (text) => h('h2', { class: 'opts-title' }, text);
+      openSheet(root, 'Visto por', h('div', { class: 'opts-menu' }, ...(d.off
+        ? [h('div', { class: 'empty ct-empty' }, emptyArt('eye-off'), h('h2', null, 'No compartes tus lecturas'), h('p', null, 'Mientras estén apagadas en Privacidad, tampoco ves las de los demás.'))]
+        : [d.seen.length > 0 && people(d.seen), !d.seen.length && h('p', { class: 'opts-note' }, 'Todavía no lo ha visto nadie.'), d.rest.length > 0 && label('Sin confirmar'), d.rest.length > 0 && people(d.rest)].filter(Boolean))));
+    } catch (err) { toast(err.message, true); }
+  }
   const goTo = (m) => (!m.channelId || m.channelId === currentChannel ? jumpTo(m.id) : (location.hash = `#/grupo/${id}/mensaje/${m.id}`));
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMoreMenu }, icon('more'));
   const pinCount = () => channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
@@ -653,14 +666,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   function channelRow(c) {
     const isVoice = c.kind === 'voice';
     const isForum = c.kind === 'forum';
-    const isPlain = !isVoice && !isForum;
     const roster = isVoice ? (voiceRosters.get(c.id) ?? []) : [];
-    const row = h('button', { class: `chanrow${isPlain && unreadChans.has(c.id) ? ' unread' : ''}${isVoice && joinedVoice === c.id ? ' voice-active' : ''}`, type: 'button', role: 'tab', 'aria-current': String(c.id === currentChannel), onClick: () => { switchChannel(c.id); closeSide(); } },
-      isVoice ? icon(c.studyMode ? 'clock' : 'volume', 16) : isForum ? icon('thread', 16) : h('span', { class: 'hash', 'aria-hidden': 'true' }, '#'),
+    const row = h('button', { class: `chanrow${unreadChans.has(c.id) ? ' unread' : ''}${isVoice && joinedVoice === c.id ? ' voice-active' : ''}`, type: 'button', role: 'tab', 'aria-current': String(c.id === currentChannel), onClick: () => { switchChannel(c.id); closeSide(); } },
+      isVoice ? icon(c.studyMode ? 'clock' : 'volume', 20) : isForum ? icon('thread', 20) : h('span', { class: 'hash', 'aria-hidden': 'true' }, '#'),
       h('span', { class: 'name' }, c.name),
-      isPlain && h('i', { class: 'chdot', 'aria-hidden': 'true' }),
-      isVoice && roster.length > 0 && h('span', { class: 'voice-count' }, String(roster.length)),
-      isForum && c.postCount > 0 && h('span', { class: 'voice-count' }, String(c.postCount)));
+      unreadChans.has(c.id) && h('span', { class: 'chan-n', 'aria-label': `${unreadChans.get(c.id)} sin leer` }, unreadChans.get(c.id) > 99 ? '99+' : unreadChans.get(c.id)),
+      isVoice && roster.length > 0 && h('span', { class: 'voice-count' }, String(roster.length)));
     if (!isVoice || !roster.length) return row;
     // data-voice-peer: lo lee el bucle de animación de abajo (voiceLevelLoop) para que el aro de
     // cada persona brille según su volumen real, no solo un on/off fijo como el verde de Discord.
@@ -671,6 +682,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     })));
   }
   const paintChans = () => {
+    chanToggle.classList.toggle('has-new', unreadChans.size > 0);
+    chanToggle.setAttribute('aria-label', unreadChans.size ? 'Canales del grupo, hay mensajes sin leer' : 'Canales del grupo');
     const uncategorized = channels.filter((c) => !c.categoryId);
     const body = uncategorized.map(channelRow);
     for (const cat of categories) {
@@ -718,6 +731,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       firstPaint = true;
       paint('bottom');
       loadPins();
+      markRead();
     } catch (err) {
       toast(err.message, true);
     }
@@ -1105,7 +1119,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     h('header', { class: 'chat-head' },
       h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
-      h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Canales del grupo', onClick: toggleSide }, icon('hashtag', 22)),
+      chanToggle,
       moreBtn),
     h('div', { class: 'gm-shell' },
       backdrop,
@@ -1437,6 +1451,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           if (isPlainText || isPhoto || voiceNoteOf(m.body)) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 22), 'Reenviar'));
           if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 22), 'Ver reacciones'));
           // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".
+          if (m.mine) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openSeen(m); } }, icon('eye', 22), 'Visto por'));
           if (m.mine && isPlainText) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 22), 'Editar'));
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
           // entero, pero nunca un mensaje concreto de alguien (el chat 1 a 1 sí podía).
@@ -1546,13 +1561,14 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   const markRead = () => {
-    if (document.visibilityState === 'visible') api('POST', `/api/groups/${id}/read`).then(() => refreshGroups()).catch(() => {});
+    if (document.visibilityState === 'visible') api('POST', `/api/groups/${id}/read`, { channel: currentChannel }).then(() => refreshGroups()).catch(() => {});
   };
   const reloadGroup = async () => {
     try {
       const d = await api('GET', `/api/groups/${id}`);
       group = d.group;
       channels = d.channels ?? channels;
+      syncUnread();
       categories = d.categories ?? categories;
       myPerms = new Set(d.myPermissions ?? []);
       members = d.members ?? members;
@@ -1600,7 +1616,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const addMessage = (m, liveFx) => {
     if (!m || messages.some((x) => x.id === m.id)) return;
     if (m.channel && m.channel !== currentChannel) {
-      if (m.kind === 'text') { unreadChans.add(m.channel); paintChans(); }
+      if (m.kind === 'text') { unreadChans.set(m.channel, (unreadChans.get(m.channel) ?? 0) + 1); paintChans(); }
       return;
     }
     // Mi propio mensaje de texto llega por tiempo real antes que la respuesta del envío: ocupa el sitio
@@ -1924,7 +1940,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   paintHead();
   paintChans();
   paint();
-  markRead();
+  // Si lo nuevo está en otro canal se abre ese: el número de la lista de grupos era por él.
+  const fresh = focusMessageId == null && !channels[0]?.unread && channels.find((c) => unreadChans.has(c.id));
+  if (fresh) switchChannel(fresh.id); else markRead();
   loadBg();
   loadPins();
   if (matchMedia('(pointer: fine)').matches) input.focus();

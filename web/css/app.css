@@ -2016,17 +2016,18 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .chancat-head.collapsed .chev { transform: rotate(-90deg); }
 .chanrow { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 16px; font-weight: 600; text-align: left; }
 .chanrow:hover { background: var(--surface-2); color: var(--text); }
-.chanrow .hash { opacity: .55; font-weight: 700; }
+.chanrow .hash { width: 20px; opacity: .55; font-size: 18px; font-weight: 700; text-align: center; }
+.chanrow.unread { color: var(--text); font-weight: 600; }
 .chanrow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.chanrow .chdot { display: none; flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--act-text); }
-.chanrow.unread .chdot { display: inline-block; }
+.chan-n { flex: none; min-width: 22px; padding: 0 7px; border-radius: 11px; box-sizing: border-box; background: var(--act); color: var(--on-act); font-size: 13px; font-weight: 600; line-height: 22px; text-align: center; }
+.chantoggle.has-new::after { content: ""; position: absolute; top: 9px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--act); box-shadow: 0 0 0 2px var(--bg); }
 .chantoggle { display: none; }
 .gm-backdrop { display: none; }
 @media (max-width: 719px) {
   .chanside { position: absolute; inset: 0 auto 0 0; z-index: 6; width: min(78vw, 260px); transform: translateX(-100%); transition: transform .22s ease; }
   .chanside.open { transform: translateX(0); box-shadow: 4px 0 24px rgba(0, 0, 0, .25); }
   .chanside-close { display: flex; }
-  .chantoggle { display: flex; }
+  .chantoggle { display: flex; position: relative; }
   /* 23-dic: `.gm-backdrop{display:none}` de la regla base (fuera de esta media query) nunca se
      deshacía aquí — solo se tocaban opacity/position — así que el fondo oscuro que debía atenuar
      los mensajes al abrir el panel de canales en móvil jamás llegaba a pintarse, por mucho que
