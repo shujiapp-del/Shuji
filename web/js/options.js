@@ -36,9 +36,9 @@ export function optSwitch({ label, sub, get, set, off }) {
 export const optGroup = (...rows) => h('div', { class: 'opts' }, ...rows);
 
 /** Hoja para elegir una opción: [{ id, label, sub }]. Al tocarla se elige y se cierra. */
-export function pickOne(root, title, options, current, onPick) {
+export function pickOne(root, title, options, current, onPick, note) {
   const close = openSheet(root, title, h('div', { role: 'radiogroup', 'aria-label': title }, ...options.map((o) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(o.id === current), onClick: () => { close(); onPick(o.id); } },
-    h('span', { class: 'tx' }, o.label, o.sub && h('small', null, o.sub)), o.id === current && h('span', { class: 'ck' }, icon('check', 24))))));
+    h('span', { class: 'tx' }, o.label, o.sub && h('small', null, o.sub)), o.id === current && h('span', { class: 'ck' }, icon('check', 24)))), note && h('p', { class: 'opts-note' }, note)));
 }
 
 /** Hoja a pantalla completa con «Cancelar» a la izquierda y la acción a la derecha, para formularios. */

@@ -176,3 +176,36 @@ describe('vídeos en los mensajes', () => {
     expect((await video(b, token)).status).toBe(404);
   });
 });
+
+describe('mensajes temporales', () => {
+  test('los activa cualquiera de los dos, se ve en la conversación, y al vencer desaparecen para ambos con su archivo', async () => {
+    const [a, b] = [await person('te.a'), await person('te.b')];
+    const say = async (who: any, to: string, body: string) => (await who.call('POST', `/api/chats/${to}/messages`, { body })).body.message;
+    const list = async (who: any, other: string) => (await who.call('GET', `/api/chats/${other}/messages`)).body;
+    const antes = await say(a, 'te.b', 'de siempre');
+    expect((await list(a, 'te.b')).timer).toBe(0);
+    expect((await a.call('PUT', '/api/chats/te.b/timer', { seconds: 60 })).status).toBe(400); // solo 24 horas, 7 días, 90 días o nunca
+    expect((await a.call('PUT', '/api/chats/te.b/timer', { seconds: 86400 })).body).toEqual({ timer: 86400 });
+    const after = await list(b, 'te.a');
+    expect(after.timer).toBe(86400);
+    expect(after.messages.at(-1).body).toBe(':timer:86400:');
+    // nadie puede fingir ese aviso escribiéndolo
+    expect((await b.call('POST', '/api/chats/te.a/messages', { body: ':timer:0:' })).status).toBe(400);
+    const temporal = await say(b, 'te.a', 'esto se irá');
+    const foto = (await a.image('/api/chats/te.b/image')).body.message;
+    app.db.query('UPDATE messages SET expires_at = 1 WHERE id IN (?, ?)').run(temporal.id, foto.id);
+    app.sweepMessages();
+    for (const [who, other] of [[a, 'te.b'], [b, 'te.a']] as const) {
+      const ids = (await list(who, other)).messages.map((m: any) => m.id);
+      expect(ids).toContain(antes.id);
+      expect(ids).not.toContain(temporal.id);
+      expect(ids).not.toContain(foto.id);
+    }
+    expect(await b.see(tokenOf(foto.body))).toBe(404);
+    expect(app.db.query('SELECT body FROM messages WHERE id = ?').get(temporal.id).body).toBe('');
+    // al quitarlos, lo nuevo ya no vence
+    await b.call('PUT', '/api/chats/te.a/timer', { seconds: 0 });
+    const fijo = await say(a, 'te.b', 'esto se queda');
+    expect(app.db.query('SELECT expires_at FROM messages WHERE id = ?').get(fijo.id).expires_at).toBeNull();
+  });
+});

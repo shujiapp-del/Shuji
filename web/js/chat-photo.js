@@ -198,11 +198,12 @@ export const clipHeaders = (shot) => (shot.video ? { 'X-Poster-Bytes': String(sh
 /** Cabeceras de la petición: el pie va codificado porque una cabecera no admite tildes ni emojis. */
 export const photoHeaders = (caption, replyTo) => ({ ...(caption ? { 'X-Caption': encodeURIComponent(caption) } : {}), ...(replyTo ? { 'X-Reply-To': String(replyTo) } : {}) });
 
-/** Tres fotos seguidas o más de la misma persona, sin texto ni cita, se ven juntas en una rejilla. Se mueven
+/** Tres fotos seguidas o más de la misma persona, sin cita, se ven juntas en una rejilla. Se mueven
  *  los propios mensajes, así que cada foto conserva su menú, sus reacciones y su sitio al saltar a ella. */
 export function groupAlbums(list) {
   const bubble = (el) => (el.classList.contains('msg') ? el : el.classList.contains('gm') ? el.querySelector('.msg') : null);
-  const plain = (el) => { const b = bubble(el); return b?.classList.contains('photo') && !b.querySelector('.mcap, .mquote') && !el.querySelector('.thread-preview'); };
+  // El texto de un envío va en su primera foto: puede empezar una rejilla, y entonces se lee debajo de ella.
+  const plain = (el, start) => { const b = bubble(el); return b?.classList.contains('photo') && !b.querySelector(start ? '.mquote' : '.mcap, .mquote') && !el.querySelector('.thread-preview'); };
   const close = (run) => {
     if (run.length < 3) return;
     const [first] = run;
@@ -210,15 +211,15 @@ export function groupAlbums(list) {
     const album = h('div', { class: `album ${mine ? 'mine' : 'them'}${bubble(run.at(-1)).classList.contains('more') ? ' more' : ''}` });
     const row = first.classList.contains('gm') ? h('div', { class: `gm album-row${mine ? ' mine' : ''}` }, first.querySelector(':scope > .gm-av-btn, :scope > .gm-gap'), album) : album;
     first.before(row);
-    album.append(...[bubble(first).querySelector('.gm-name-btn'), ...run].filter(Boolean));
+    album.append(...[bubble(first).querySelector('.gm-name-btn'), ...run, bubble(first).querySelector('.mcap')].filter(Boolean));
     for (const el of run) el.querySelector(':scope > .gm-gap')?.remove();
   };
   let run = [];
   for (const el of [...list.children]) {
     const follows = run.length && bubble(run.at(-1)).classList.contains('more');
-    if (plain(el) && (!run.length || follows)) { run.push(el); continue; }
+    if (follows && plain(el, false)) { run.push(el); continue; }
     close(run);
-    run = plain(el) ? [el] : [];
+    run = plain(el, true) ? [el] : [];
   }
   close(run);
 }

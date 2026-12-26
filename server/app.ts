@@ -341,6 +341,13 @@ export function openDb(path: string): Database {
       until INTEGER, -- hasta cuándo; vacío = siempre
       PRIMARY KEY (owner_id, other_id)
     );
+    -- Mensajes temporales: cuánto duran los nuevos de un chat (segundos). Sin fila, no vencen.
+    CREATE TABLE IF NOT EXISTS chat_timers (
+      a INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      b INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      seconds INTEGER NOT NULL,
+      PRIMARY KEY (a, b)
+    );
     -- Fijar, archivar y marcar como no leído (26-dic): preferencias de cada persona sobre SU lista de
     -- chats 1 a 1. La otra persona no se entera de nada. Sin fila = chat normal.
     CREATE TABLE IF NOT EXISTS chat_prefs (
@@ -494,6 +501,7 @@ export function openDb(path: string): Database {
   // "Entregado": un tercer estado entre "Enviado" y "Visto", para bases creadas antes de que existiera.
   if (!(db.query("PRAGMA table_info(chat_mutes)").all() as Row[]).some((c) => c.name === "until")) db.exec("ALTER TABLE chat_mutes ADD COLUMN until INTEGER");
   const msgCols = (db.query("PRAGMA table_info(messages)").all() as Row[]).map((c) => c.name);
+  if (!msgCols.includes("expires_at")) db.exec("ALTER TABLE messages ADD COLUMN expires_at INTEGER; CREATE INDEX IF NOT EXISTS idx_messages_expires ON messages (expires_at) WHERE expires_at IS NOT NULL;");
   if (!msgCols.includes("delivered_at")) db.exec("ALTER TABLE messages ADD COLUMN delivered_at INTEGER");
   // Responder a un mensaje concreto (la cita que sale encima de la burbuja). Sin FK: si el original
   // desaparece, la respuesta sigue viva y la cita se muestra como "mensaje no disponible".
@@ -866,6 +874,10 @@ export function createApp(opts: AppOptions) {
   const VOICE_NOTE_BYTES = 1.5 * 1024 * 1024; // más generoso que el sonido de un sticker (dura más)
   const VOICE_NOTE_MS_MAX = 120_000; // 2 minutos
   const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
+  /** Aviso dentro de la conversación: alguien cambió los mensajes temporales. */
+  const TIMER_RE = /^:timer:\d{1,8}:$/;
+  const TIMERS = [0, 86_400, 604_800, 7_776_000]; // nunca, 24 horas, 7 días, 90 días
+  const timerOf = (a: number, b: number) => ((db.query("SELECT seconds FROM chat_timers WHERE a = ? AND b = ?").get(a, b) as Row | null)?.seconds as number) ?? 0;
   const voiceTokenRe = /^[a-z0-9]{16}$/;
   // Autoriza lo que se mandó a un grupo (audio o foto): solo mientras sigas dentro. Se asigna al registrar groups.ts.
   let isGroupMember: (groupId: number, userId: number) => boolean = () => false;
@@ -885,6 +897,7 @@ export function createApp(opts: AppOptions) {
    *  abajo — se declara aquí para poder usarlo dentro de sendDirectMessage y la nota de voz. */
   let sendPush: (userId: number, notif: { title: string; body?: string; url?: string; tag?: string }) => void = () => {};
   function checkSticker(msg: string, me: Row) {
+    if (TIMER_RE.test(msg)) throw new HttpError(400, "Ese texto lo usa la app para sus avisos");
     if (SHARE_RE.test(msg)) { checkShare(msg, me); return; }
     const sharedStory = STORY_SHARE_RE.exec(msg);
     if (sharedStory) { if (!canSeeStoryToShare(Number(sharedStory[1]), me)) throw new HttpError(404, "Esa historia ya no está disponible"); return; }
@@ -1076,7 +1089,7 @@ export function createApp(opts: AppOptions) {
     if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
     if (VOICE_RE.test(msg) || IMG_RE.test(msg)) return false;
-    if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
+    if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
 
@@ -1114,6 +1127,21 @@ export function createApp(opts: AppOptions) {
         // el mensaje citado puede haberse borrado entre medias: se manda igual, sin la cita
         sendDirectMessage(sender, other, s.body as string, null);
       }
+    }
+  }
+
+  /** Mensajes temporales vencidos: se borra lo que decían (y su foto, vídeo o audio) y desaparecen para los dos.
+   *  La fila vacía se queda, porque de ella dependen la racha y el vínculo. */
+  function expiredMessagesSweep() {
+    for (const m of db.query("SELECT * FROM messages WHERE expires_at <= ? LIMIT 500").all(Date.now()) as Row[]) {
+      db.transaction(() => {
+        media.drop(m.body as string);
+        db.query("UPDATE messages SET body = '', deleted_at = COALESCE(deleted_at, ?), expires_at = NULL WHERE id = ?").run(Date.now(), m.id);
+        for (const t of ["message_pins", "message_reactions", "message_stars"]) db.query(`DELETE FROM ${t} WHERE message_id = ?`).run(m.id);
+        for (const uid of [m.a, m.b]) db.query("INSERT OR IGNORE INTO message_hides (message_id, user_id) VALUES (?, ?)").run(m.id, uid);
+      })();
+      const [a, b] = [userById(m.a), userById(m.b)];
+      if (a && b) { push(a.id, { t: "msghide", from: b.username, id: m.id }); push(b.id, { t: "msghide", from: a.username, id: m.id }); }
     }
   }
 
@@ -2221,7 +2249,7 @@ export function createApp(opts: AppOptions) {
     const unread = { count: Number(unreadRow.n) || 0, firstId: (unreadRow.first as number | null) ?? null };
     // Abrir el chat quita la marca de "no leído" que se le puso a mano (26-dic).
     db.query("UPDATE chat_prefs SET marked_unread = 0 WHERE owner_id = ? AND other_id = ? AND marked_unread = 1").run(me.id, other.id);
-    return json({ user: publicUser(other, me), unread, messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), starred: starredIdsOf(me.id, a, b), request });
+    return json({ user: publicUser(other, me), unread, messages: rows.map((m) => messageView(m, me, other, pinned)), more: rows.length === limit, link: linkStats(me.id, other.id), blocked: hasBlocked(me.id, other.id), muted: isMuted(me.id, other.id), timer: timerOf(a, b), starred: starredIdsOf(me.id, a, b), request });
   });
 
   /** Núcleo de "mandar un mensaje de chat": lo usan tanto la ruta normal de chat como la respuesta
@@ -2246,7 +2274,7 @@ export function createApp(opts: AppOptions) {
     // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
     // donde no haría falta es si ya se iba a enterar al momento de todas formas.
     if (!deliveredAt && !isMuted(other.id, me.id)) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
-    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to) VALUES (?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo);
+    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo, timerOf(a, bb) ? Date.now() + timerOf(a, bb) * 1000 : null);
     const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     // Si la otra persona tenía este chat archivado, vuelve a su lista en cuanto le llega algo nuevo (26-dic).
     db.query("UPDATE chat_prefs SET archived = 0 WHERE owner_id = ? AND other_id = ? AND archived = 1").run(other.id, me.id);
@@ -2820,6 +2848,28 @@ export function createApp(opts: AppOptions) {
     return json({ messages: [...dms, ...inGroups].sort((x, y) => (y.at as number) - (x.at as number)).slice(0, 60) });
   });
 
+  /** Mensajes temporales: vale para los mensajes nuevos de los dos, y queda dicho en la conversación. */
+  route("PUT", "/api/chats/:username/timer", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    if (hasBlocked(me.id, other.id) || hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo cambiar en este chat");
+    if (requestRowOf(me.id, other.id)?.status === "pending" || !hasChat(me.id, other.id)) throw new HttpError(403, "Podrás usarlos cuando ya estéis hablando");
+    const { seconds } = await body(req);
+    if (!TIMERS.includes(seconds)) throw new HttpError(400, "Elige 24 horas, 7 días, 90 días o nunca");
+    const [a, bb] = pair(me.id, other.id);
+    if (timerOf(a, bb) === seconds) return json({ timer: seconds });
+    const now = Date.now();
+    const id = db.transaction(() => {
+      db.query("INSERT OR REPLACE INTO chat_timers (a, b, seconds) VALUES (?, ?, ?)").run(a, bb, seconds);
+      return Number(db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, `:timer:${seconds}:`, now, now, now).lastInsertRowid);
+    })();
+    const row = db.query("SELECT * FROM messages WHERE id = ?").get(id) as Row;
+    push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
+    push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
+    return json({ timer: seconds });
+  });
+
   /** Silenciar o volver a activar los avisos de una conversación (26-dic). Solo afecta al aviso push
    *  de quien silencia: los mensajes siguen llegando al chat, y la otra persona no se entera. */
   route("PUT", "/api/chats/:username/mute", true, async ({ req, me, params }) => {
@@ -3092,7 +3142,7 @@ export function createApp(opts: AppOptions) {
   // caducadas porque aquí "a tiempo" importa de verdad — a alguien le puede molestar que su mensaje
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
-  const scheduledTimer = setInterval(scheduledMessagesSweep, 15_000);
+  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); }, 15_000);
   media.sweep();
   const mediaTimer = setInterval(media.sweep, 3_600_000);
   (scheduledTimer as any).unref?.();
@@ -3225,6 +3275,7 @@ export function createApp(opts: AppOptions) {
     // Expuesto solo para que las pruebas puedan disparar el barrido de mensajes programados al
     // instante, en vez de esperar de verdad los 15s reales del intervalo (ver scheduledMessagesSweep).
     sweepScheduledMessages: scheduledMessagesSweep,
+    sweepMessages: expiredMessagesSweep,
     stop() {
       clearInterval(scheduledTimer);
       clearInterval(mediaTimer);

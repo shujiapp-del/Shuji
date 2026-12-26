@@ -84,8 +84,8 @@
 .album .msg.photo { align-self: stretch; max-width: none; margin: 0; padding: 0; border-radius: 16px; background: none; }
 .album .mphoto-wrap { width: 100%; }
 .album .mphoto { width: 100% !important; aspect-ratio: 1 !important; border-radius: 12px; }
-.album > div:first-of-type:nth-last-child(odd) { grid-column: 1 / -1; }
-.album > div:first-of-type:nth-last-child(odd) .mphoto { aspect-ratio: 1.6 !important; }
+.album > div:first-of-type:nth-last-child(odd of .msg, .gm) { grid-column: 1 / -1; }
+.album > div:first-of-type:nth-last-child(odd of .msg, .gm) .mphoto { aspect-ratio: 1.6 !important; }
 .album .msg.photo .mmeta { right: 6px !important; bottom: 6px !important; }
 .album .mhover { display: none; }
 
@@ -97,3 +97,5 @@
 .gal button { position: relative; }
 .gal i { position: absolute; right: 6px; top: 6px; color: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
 .gal i svg { fill: currentColor; }
+
+.album > .mcap { grid-column: 1 / -1; padding: 4px 8px 6px; }

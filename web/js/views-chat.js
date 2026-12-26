@@ -10,6 +10,7 @@ import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
+import { pickOne } from './options.js';
 import { toggleMute } from './mute.js';
 import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
@@ -17,7 +18,7 @@ import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel } from './dom.js';
+import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerText } from './dom.js';
 import { optGroup } from './options.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
@@ -127,6 +128,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   let pet = null;
   let greeted = false;
   let blocked = false;
+  let timer = 0; // mensajes temporales: segundos que duran los nuevos (0 = no vencen)
   let muted = false; // avisos de esta conversación silenciados (26-dic)
   let starred = new Set(); // ids de mis mensajes destacados aquí (26-dic)
   let closePanel = null;
@@ -152,6 +154,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   link = data.link;
   blocked = !!data.blocked;
   muted = !!data.muted;
+  timer = data.timer ?? 0;
   starred = new Set(data.starred ?? []);
   // Solicitud de mensaje (24-dic, pedido directo): si `other` tiene activado "requests" o
   // "follows_only" en su Privacidad y no la seguía/seguías cuando escribió (o le escribiste), la
@@ -168,7 +171,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   const paintHead = () => {
     statusEl.className = `st${other.online ? ' on' : ''}${typingTimer ? ' typing-now' : ''}`;
     statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other);
-    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks' }, ...nameWithMarks(other.name, other)), statusEl));
+    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks' }, ...nameWithMarks(other.name, other), timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(timer)}` }, icon('clock', 16))), statusEl));
   };
 
   // Mensajes fijados (23-dic): mismo mecanismo ya probado en los grupos (ver views-groups.js), aquí sin
@@ -346,11 +349,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
           item('Fotos y vídeos', 'image', openGallery)),
         optGroup(
           item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
+          !blocked && item('Mensajes temporales', 'clock', openTimer),
           item('Fondo del chat', 'palette', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } }))),
         optGroup(
           item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
           item('Mensajes destacados', 'star', openStarred),
-          !blocked && item('Mensajes programados', 'clock', openScheduledList),
+          !blocked && item('Mensajes programados', 'calendar', openScheduledList),
           pet && item(`${pet.name}, vuestra mascota`, 'heart', openBond)),
         optGroup(
           item('Vaciar chat', 'trash', clearChat, true),
@@ -901,6 +905,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       toast(err.message, true);
     }
   }
+  const openTimer = () => pickOne(root, 'Mensajes temporales', [
+    { id: 0, label: 'No' },
+    ...[86400, 604800, 7776000].map((s) => ({ id: s, label: timerText(s) })),
+  ], timer, async (seconds) => {
+    try { await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/timer`, { seconds }); } catch (err) { toast(err.message, true); }
+  }, 'Los mensajes que enviéis a partir de ahora desaparecerán para los dos cuando pase ese tiempo.');
   const changeMute = () => toggleMute(root, muted, async (on, hours) => { muted = (await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on, hours })).muted; });
   // Vaciar el chat solo de mi lado (26-dic): los mensajes se ocultan para mí; la otra persona conserva los suyos.
   function clearChat() {
@@ -926,6 +936,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   }
 
   function msgEl(m, cls) {
+    const timed = timerOf(m.body);
+    if (timed != null) return h('div', { class: 'sys', role: 'status', 'data-id': m.id }, h('b', null, m.mine ? 'Tú' : other.name), timed ? ` ${m.mine ? 'activaste' : 'activó'} los mensajes temporales: ${timerText(timed)}` : ` ${m.mine ? 'desactivaste' : 'desactivó'} los mensajes temporales`);
     // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
     if (m.deleted) {
       return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, deletedNote(deletedLabel(m.mine ? 'me' : 'sender')), metaLine(m));
@@ -962,6 +974,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
   function paint(mode) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
+    const lastTimer = messages.findLast((m) => timerOf(m.body) != null);
+    if (lastTimer && timerOf(lastTimer.body) !== timer) { timer = timerOf(lastTimer.body); paintHead(); }
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 120;
     const prevHeight = list.scrollHeight;
     const prevTop = list.scrollTop;
@@ -976,7 +990,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const sepFirst = unreadSep && (messages.some((x) => x.id === unreadSep.firstId) ? unreadSep.firstId : messages[0]?.id);
     for (const [i, m] of messages.entries()) {
       const next = messages[i + 1];
-      const near = (a, b) => a && b && a.mine === b.mine && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
+      const near = (a, b) => a && b && timerOf(a.body) == null && timerOf(b.body) == null && a.mine === b.mine && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
       const sepHere = !!unreadSep && m.id === sepFirst;
       const sepNext = !!unreadSep && next?.id === sepFirst;
       const cls = `${near(prev, m) && !sepHere ? ' cont' : ''}${near(m, next) && !sepNext ? ' more' : ''}`;
