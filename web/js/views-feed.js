@@ -835,7 +835,7 @@ export function feedView(root) {
   function showEmpty() {
     const [title, text, href, action] = tab === 'people'
       ? ['Aún no sigues a nadie', 'Aquí aparecerán las publicaciones de las personas que sigues.', '#/buscar', 'Buscar personas']
-      : ['Todavía no hay publicaciones', 'Aquí verás fotos y vídeos de la gente que sigues. Sé la primera persona en publicar algo.', '#/crear', 'Publicar'];
+      : ['Todavía no hay publicaciones para ti', 'Cuando otras personas publiquen, sus fotos y vídeos aparecerán aquí. Tus propias publicaciones están en\u00A0Siguiendo.', '#/crear', 'Publicar'];
     feed.replaceChildren(h('div', { class: 'empty feed-empty' }, emptyArt(), h('h2', null, title), h('p', null, text), h('a', { class: 'btn primary', href }, action)));
   }
 
