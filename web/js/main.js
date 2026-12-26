@@ -120,17 +120,18 @@ function paintNav(active) {
 // todo) sin apretar ni competir con las cinco pestañas reales.
 const createFab = h('a', { class: 'create-fab', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 24));
 
+/** Quien abre un enlace sin sesión (un perfil por su QR, una publicación, una invitación) va allí tras entrar. */
+function rememberTarget(hash) {
+  if (!hash || /^#\/?($|entrar|registro)/.test(hash)) return;
+  try { sessionStorage.setItem('pendingHash', hash); } catch {}
+}
+
 // Cada ruta dice qué pestaña resalta y si lleva la barra inferior.
 function resolve(hash) {
   const parts = hash.replace(/^#\/?/, '').split('/').filter(Boolean).map(decodeURIComponent);
   const [a, b] = parts;
   if (!store.me) {
-    // si abren un enlace de invitación sin sesión, se recuerda para volver tras entrar
-    if (a === 'grupos' && b === 'unirse' && parts[2]) {
-      try {
-        sessionStorage.setItem('pendingHash', location.hash);
-      } catch {}
-    }
+    rememberTarget(hash);
     return { tab: null, nav: false, mount: (root) => authView(root, a === 'registro' ? 'registro' : 'entrar'), guest: true, ok: a === 'entrar' || a === 'registro' };
   }
   if (!a) return { tab: 'chats', nav: true, mount: wideQuery.matches ? placeholderView : chatsView };
@@ -330,7 +331,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     }
     store.me = null;
   }
-  if (!store.me && !/^#\/(entrar|registro)/.test(location.hash)) location.hash = '#/entrar';
+  if (!store.me && !/^#\/(entrar|registro)/.test(location.hash)) { rememberTarget(location.hash); location.hash = '#/entrar'; }
   start();
   if (store.me?.suspended) app.replaceChildren(suspendedScreen(store.me.suspendedReason));
   hideSplash();

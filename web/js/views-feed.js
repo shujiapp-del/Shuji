@@ -8,6 +8,7 @@ import { openOverlayEditor } from './overlay-editor.js';
 import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
+import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { openCreator as openStoryCreator, storiesRow } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
@@ -1018,23 +1019,24 @@ export function createPostView(root) {
   const TXT_MAX = 280;
   const CAP_MAX = 300;
 
-  const publish = h('button', { class: 'btn primary cr-pub', type: 'button', disabled: true }, 'Publicar');
+  const publish = h('button', { class: 'txt-btn go', type: 'button', disabled: true }, 'Publicar');
   const error = h('p', { class: 'error', role: 'alert' });
   const text = h('textarea', { class: 'cr-text', rows: '4', placeholder: '¿Qué quieres contar?', 'aria-label': 'Texto de la publicación' });
   const count = h('span', { class: 'cr-count' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
   const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
   const extraInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Añadir otra foto' });
-  const photoBtn = h('button', { class: 'chip cr-photo', type: 'button', onClick: () => file.click() }, icon('image', 18), 'Añadir foto o vídeo');
-  const camBtn = h('button', { class: 'chip cr-photo', type: 'button', onClick: () => camInput.click() }, icon('video', 18), 'Grabar vídeo');
+  const pick = h('div', { class: 'cr-pick' },
+    h('button', { type: 'button', onClick: () => file.click() }, icon('image', 28), 'Foto o vídeo'),
+    h('button', { type: 'button', onClick: () => camInput.click() }, icon('video', 28), 'Grabar'));
   const preview = h('div', { class: 'cr-preview', hidden: true });
   const extraStrip = h('div', { class: 'cr-extra', hidden: true });
-  const audBox = h('div', { class: 'seg cr-aud', role: 'group', 'aria-label': 'Quién puede verlo' });
 
   const maxLen = () => (media ? CAP_MAX : TXT_MAX);
   const paintState = () => {
     const len = text.value.trim().length;
-    count.textContent = `${text.value.length}/${maxLen()}`;
+    // El contador solo aparece cuando queda poco: antes es ruido.
+    count.textContent = text.value.length > maxLen() - 60 ? `${text.value.length}/${maxLen()}` : '';
     count.classList.toggle('over', text.value.length > maxLen());
     publish.disabled = busy || (!media && !len) || text.value.length > maxLen();
   };
@@ -1056,21 +1058,20 @@ export function createPostView(root) {
 
   const paintPreview = () => {
     preview.hidden = !media;
-    photoBtn.hidden = !!media;
-    camBtn.hidden = !!media;
+    pick.hidden = !!media;
     if (media) preview.replaceChildren(
       media.kind === 'video' ? h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }) : h('img', { src: media.url, alt: 'Vista previa de tu foto' }),
-      media.kind === 'image' ? h('button', { class: 'cr-remove cr-edit', type: 'button', 'aria-label': 'Editar foto', style: { left: '10px', right: 'auto' }, onClick: editPhoto }, icon('edit', 18)) : null,
-      h('button', { class: 'cr-remove', type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: () => { if (media.kind === 'video') URL.revokeObjectURL(media.url); media = null; extra = []; paintPreview(); paintExtra(); paintState(); } }, icon('close', 18)));
+      h('div', { class: 'cr-over' },
+        media.kind === 'image' && h('button', { type: 'button', onClick: editPhoto }, icon('edit', 18), 'Editar'),
+        h('button', { type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: () => { if (media.kind === 'video') URL.revokeObjectURL(media.url); media = null; extra = []; paintPreview(); } }, icon('close', 18))));
     paintExtra();
     paintState();
   };
-  const paintAud = () => audBox.replaceChildren(...Object.entries(AUD).map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(audience === id), onClick: () => { audience = id; paintAud(); } }, label)));
-  const toggle = (label, sub, get, set) => {
-    const id = `sw-${Math.random().toString(36).slice(2, 7)}`;
-    const btn = h('button', { class: 'switch', type: 'button', role: 'switch', id, 'aria-checked': String(get()), 'aria-labelledby': `${id}-t`, onClick: () => { set(!get()); btn.setAttribute('aria-checked', String(get())); } }, h('i'));
-    return h('div', { class: 'row setting', style: { cursor: 'default' } }, h('div', { class: 'body' }, h('div', { class: 'name', id: `${id}-t` }, label), h('div', { class: 'sub wrap' }, sub)), btn);
-  };
+  const AUD_SUB = { everyone: 'Cualquiera puede verlo', followers: 'Solo quien te sigue', close: 'Las personas de tu lista de mejores amigos', only_me: 'Nadie más lo ve' };
+  const audRow = optRow({ ic: 'eye', label: 'Quién puede verlo', value: () => AUD[audience], onClick: () => pickOne(root, 'Quién puede verlo', Object.entries(AUD).map(([id, label]) => ({ id, label, sub: AUD_SUB[id] })), audience, (id) => { audience = id; audRow.paint(); }) });
+  const moreRow = optRow({ ic: 'gear', label: 'Comentarios y reacciones', value: () => (commentsOn && !hideReacts ? '' : 'Cambiado'), onClick: () => openSheet(root, 'Comentarios y reacciones', h('div', null,
+    optSwitch({ label: 'Permitir comentarios', get: () => commentsOn, set: (v) => { commentsOn = v; moreRow.paint(); } }),
+    optSwitch({ label: 'Ocultar el número de reacciones', sub: 'Tú lo seguirás viendo; los demás no.', get: () => hideReacts, set: (v) => { hideReacts = v; moreRow.paint(); } }))) });
 
   async function pickVideo(f) {
     if (f.size > VIDEO_MAX_BYTES) throw new Error(`El vídeo pesa demasiado (máximo ${Math.round(VIDEO_MAX_BYTES / 1048576)} MB).`);
@@ -1082,7 +1083,11 @@ export function createPostView(root) {
   // la vista previa va como dato en línea: la política de seguridad no admite blob: en imágenes
   function setPhotoBlob(blob) {
     const reader = new FileReader();
-    reader.onload = () => { media = { kind: 'image', blob, url: String(reader.result), w: 1080, h: 1350 }; paintPreview(); };
+    reader.onload = async () => {
+      const { width, height } = await createImageBitmap(blob); // el tamaño real: con él se reserva su hueco en Inicio
+      media = { kind: 'image', blob, url: String(reader.result), w: width, h: height };
+      paintPreview();
+    };
     reader.readAsDataURL(blob);
   }
 
@@ -1153,23 +1158,20 @@ export function createPostView(root) {
       // miniatura de la cuadrícula: si falla, la publicación ya está hecha y la cuadrícula usa la foto
       if (media && media.kind === 'image') await uploadThumb(result.post.id, await makeThumb(media.blob)).catch(() => {});
       toast('Publicado');
-      // ver la publicación recién hecha
-      location.hash = `#/post/${result.post.id}`;
+      // Al perfil, donde queda la primera. Se reemplaza la pantalla: «atrás» no vuelve a un formulario ya enviado.
+      location.replace('#/perfil');
     } catch (e) {
       error.textContent = e.message; busy = false; publish.textContent = 'Publicar'; paintState();
     }
   });
 
   root.append(
-    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Nueva publicación'), publish),
+    h('header', { class: 'edit-top' }, h('button', { class: 'txt-btn', type: 'button', onClick: () => (history.length > 1 ? history.back() : (location.hash = '#/inicio')) }, 'Cancelar'), h('h1', null, 'Nueva publicación'), publish),
     h('div', { class: 'cr-body' },
       file, camInput, extraInput,
-      h('div', { class: 'cr-card' }, h('div', { class: 'cr-row' }, avatar(store.me, { size: 42 }), text), preview, extraStrip, h('div', { class: 'cr-tools' }, photoBtn, camBtn, count)),
-      error,
-      h('div', { class: 'field' }, h('span', null, 'Quién puede verlo'), audBox, h('p', { class: 'hint' }, 'Mejores amigos son las personas de tu lista en Historias.')),
-      toggle('Permitir comentarios', 'Las personas podrán comentar y responder.', () => commentsOn, (v) => { commentsOn = v; }),
-      toggle('Ocultar el número de reacciones', 'Tú lo seguirás viendo; los demás no.', () => hideReacts, (v) => { hideReacts = v; })));
-  paintAud();
+      h('div', { class: 'cr-row' }, avatar(store.me, { size: 44 }), h('div', { class: 'cr-main' }, h('b', null, store.me.name), text, count)),
+      preview, extraStrip, pick, error,
+      optGroup(audRow, moreRow)));
   paintPreview();
   paintState();
   setTimeout(() => text.focus(), 60);
@@ -1184,7 +1186,7 @@ export function profileSocial(user, self) {
   // visitas, seguidores") — un elemento APARTE de `stats`, nunca metido dentro de la fila de las 3
   // cifras. Solo se pinta si es la propia
   // cuenta (en perfil ajeno no tiene sentido) y si de verdad hubo alguno en los últimos 7 días.
-  const newFollowersHint = h('a', { class: 'chip small accent new-followers-hint', href: `#/u/${enc(user.username)}/seguidores`, hidden: true });
+  const newFollowersHint = h('a', { class: 'ph-new', href: `#/u/${enc(user.username)}/seguidores`, hidden: true });
   // 24-dic, pedido directo: "un verificado distinto según la cantidad de seguidores, para dar más
   // esfuerzo en conseguir seguidores" (ver reachMark en dom.js). Sin este aviso, la insignia nueva
   // sería invisible como meta — nadie sabría cuánto le falta. Chip aparte, discreto (sin `accent`,
@@ -1285,52 +1287,6 @@ function thumb(p) {
   return h('a', { class: 'gitem', href: `#/post/${p.id}`, 'aria-label': p.caption ? `Publicación: ${p.caption}` : 'Publicación' }, media, badge);
 }
 
-// 24-dic, tres vueltas sobre el mismo punto:
-// 1) se probó mezclar las publicaciones de solo texto dentro de la misma cuadrícula cuadrada de
-//    fotos/vídeos — rechazado ("no podemos combinar eso con las publicaciones del perfil").
-// 2) separado en su propia tira horizontal de tarjetas (mismo patrón de "Recuerdos"/`.mem-card`),
-//    primero con un degradado de color por publicación (rechazado: "arruina el perfil", choca con
-//    la Constitución de diseño — fondos puros, nada "chillón"), luego con una tarjeta neutra plana
-//    pero igual con su propio fondo/borde — la persona lo rechazó también: "hiciste carpetas
-//    raras", "no podemos combinar publicaciones con eso". Una tira de cajas con su propio fondo y
-//    borde, aunque monocroma, sigue leyéndose como un contenedor aparte pegado al perfil — un
-//    "cajón" o "carpeta" distinto del resto, en vez de sentirse parte natural de la pantalla.
-// 3) rehecho sin ninguna caja propia: cada publicación de texto es una fila plana (`.row`), el
-//    MISMO componente ya usado en toda la app para listas (chats, ajustes, miembros de un grupo) —
-//    nunca un tipo de tarjeta inventado. Sigue siendo una lista aparte de la cuadrícula (nunca
-//    mezclada con las fotos, eso seguía siendo correcto), pero visualmente es solo más contenido
-//    del perfil, sin ningún marco que la aísle.
-// 24-dic (3ª mejora sobre esta misma fila, a petición de "no convence, es raro" justo
-// tras la 2ª): visto en vivo, el icono de "chat" en un círculo + título en negrita + línea
-// secundaria debajo es, literalmente, el mismo patrón visual que una fila de la lista de
-// Chats (avatar + nombre + vista previa) — una publicación de texto propia se leía como un
-// mensaje recibido en la bandeja, no como algo que la persona escribió y publicó. Quitado
-// el icono (ya era redundante: la pestaña "Textos" ya dice de qué tipo es cada fila) y la
-// hora pasa de línea secundaria (igual que el preview de un chat) a la esquina derecha, en
-// el mismo `.meta` donde ya viven los badges de fijada/privada — así ya no hay ningún
-// "remitente" simulado ni una segunda línea que imite la bandeja de mensajes.
-function textCard(p) {
-  // Recuento de reacciones y comentarios, solo si hay alguno (sin ruido en las publicaciones vacías).
-  // Viene ya en la respuesta del servidor, así que no supone ninguna petición extra.
-  const reacts = p.reactions?.total ?? 0;
-  const comments = p.comments ?? 0;
-  const counts = [];
-  if (reacts > 0) counts.push(h('span', { class: 'pt-count' }, outlineIcon('heart', 13), String(reacts)));
-  if (comments > 0) counts.push(h('span', { class: 'pt-count' }, outlineIcon('chat', 13), String(comments)));
-  return h(
-    'a',
-    { class: 'row ptext-row', href: `#/post/${p.id}`, 'aria-label': `Publicación: ${p.caption}` },
-    h('div', { class: 'body' }, h('div', { class: 'name' }, p.caption)),
-    h(
-      'span',
-      { class: 'meta' },
-      p.pinned ? outlineIcon('pin', 15) : null,
-      p.mine && p.audience !== 'everyone' ? outlineIcon('lock', 15) : null,
-      counts.length ? h('span', { class: 'pt-counts' }, ...counts) : null,
-      h('small', null, ago(p.at)),
-    ),
-  );
-}
 
 /** `awards`: bloque de logros. Va en su propia pestaña, para que lo primero sean las publicaciones. */
 export function postsSection(user, self, awards) {
@@ -1344,7 +1300,7 @@ export function postsSection(user, self, awards) {
   // 24-dic: lista aparte para las publicaciones de solo texto — ver nota larga junto a `textCard`
   // sobre por qué ya no comparten la cuadrícula cuadrada con las fotos/vídeos, y por qué ya no es
   // una tira de tarjetas con caja propia (se veía como "carpetas" pegadas al perfil).
-  const textRow = h('div', { class: 'list ptext-list' });
+  const textRow = h('div', { class: 'feed ptext-list' });
   const moreBtn = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load(true) }, 'Ver más');
   const empty = h('div', { class: 'pempty', hidden: true });
   awards.hidden = true;
@@ -1359,7 +1315,7 @@ export function postsSection(user, self, awards) {
   // contenido, no un tipo, así que no aplica el mismo filtro). Las dos primeras pestañas existen
   // para cualquier perfil, no solo el propio, para que se pueda ver el texto de otra persona sin
   // que sus fotos lo tapen.
-  const tabDefs = () => [['posts', 'Publicaciones', 'grid'], ['texts', 'Textos', 'chat'], ...(self ? [['saved', 'Guardados', 'bookmark']] : []), ...(self || awards.textContent ? [['awards', 'Logros', 'award']] : [])];
+  const tabDefs = () => [['posts', 'Fotos y vídeos', 'grid'], ['texts', 'Textos', 'text'], ['reposts', 'Compartidos', 'repost'], ...(self ? [['saved', 'Guardados', 'bookmark']] : []), ...(self || awards.textContent ? [['awards', 'Logros', 'award']] : [])];
   const paintTabs = () => tabsEl.replaceChildren(...tabDefs().map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
   async function load(more) {
     awards.hidden = tab !== 'awards';
@@ -1371,7 +1327,7 @@ export function postsSection(user, self, awards) {
     try {
       // `kind=media`/`kind=text` filtra en el servidor ANTES de paginar (nuevo, `server/posts.ts`)
       // para que "Ver más" en Textos no gaste páginas enteras trayendo solo fotos descartadas.
-      const kindParam = tab === 'texts' ? 'kind=text' : tab === 'posts' ? 'kind=media' : '';
+      const kindParam = tab === 'reposts' ? 'kind=reposts' : tab === 'texts' ? 'kind=text' : tab === 'posts' ? 'kind=media' : '';
       const path = tab === 'saved'
         ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
         : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
@@ -1390,26 +1346,26 @@ export function postsSection(user, self, awards) {
     // "Guardados" sigue siendo una bolsa mixta (lo que la persona guardó, foto o texto) — ahí sí se
     // muestran ambos bloques, cada uno en el suyo, nunca entrelazados. En "Publicaciones"/"Textos"
     // el servidor ya filtró, así que solo queda pintar lo que corresponde y ocultar el otro bloque.
-    const media = tab === 'texts' ? [] : items.filter((p) => p.kind !== 'text');
-    const texts = tab === 'posts' ? [] : items.filter((p) => p.kind === 'text');
+    // Compartidos se lee como en Inicio (de quién es cada cosa importa); Guardados separa fotos y textos.
+    const media = tab === 'texts' || tab === 'reposts' ? [] : items.filter((p) => p.kind !== 'text');
+    const texts = tab === 'posts' ? [] : tab === 'reposts' ? items : items.filter((p) => p.kind === 'text');
     grid.replaceChildren(...media.map(thumb));
     backfillThumbs(media);
     grid.hidden = media.length === 0;
-    textRow.replaceChildren(...texts.map(textCard));
+    textRow.replaceChildren(...texts.map((p) => postCard(p, { onGone: () => load(false) }).el));
     textRow.hidden = texts.length === 0;
     moreBtn.hidden = next == null;
     empty.hidden = items.length > 0;
     if (!items.length) {
-      const ic = tab === 'saved' ? 'bookmark' : tab === 'texts' ? 'chat' : 'image';
-      const title = tab === 'saved' ? 'Aún no has guardado nada'
-        : tab === 'texts' ? (self ? 'Aún no has escrito nada' : 'Todavía no hay publicaciones de texto')
-        : (self ? 'Aún no has publicado' : 'Todavía no hay publicaciones');
-      const sub = tab === 'saved' ? 'Toca el marcador en una publicación para verla después aquí.'
-        : tab === 'texts' ? (self ? 'Comparte una reflexión o una idea en texto.' : 'Cuando publique un texto, lo verás aquí.')
-        : (self ? 'Comparte tu primera foto o vídeo.' : 'Cuando publique algo, lo verás aquí.');
+      const [ic, title, sub] = {
+        posts: ['image', self ? 'Aún no has publicado' : 'Sin publicaciones', self ? 'Tus fotos y vídeos aparecerán aquí.' : 'Cuando publique algo, lo verás aquí.'],
+        texts: ['text', self ? 'Aún no has escrito nada' : 'Sin textos', self ? 'Comparte una idea o algo que te haya pasado.' : 'Cuando escriba algo, lo verás aquí.'],
+        reposts: ['repost', self ? 'Aún no has compartido nada' : 'Nada compartido', self ? 'Toca las dos flechas de una publicación para enseñarla aquí.' : 'Lo que comparta de otras personas saldrá aquí.'],
+        saved: ['bookmark', 'Aún no has guardado nada', 'Toca el marcador de una publicación para tenerla aquí. Solo lo ves tú.'],
+      }[tab];
       // Como Instagram: el icono va en un círculo de borde fino y la acción es un enlace de texto, no un botón grande.
       empty.replaceChildren(h('span', { class: 'pempty-ic', 'aria-hidden': 'true' }, icon(ic, 26)), h('b', null, title), h('span', null, sub),
-        self && tab !== 'saved' ? h('a', { class: 'pempty-cta', href: '#/crear' }, 'Publicar ahora') : null);
+        self && (tab === 'posts' || tab === 'texts') ? h('a', { class: 'pempty-cta', href: '#/crear' }, 'Publicar ahora') : null);
     }
   }
   paintTabs();

@@ -5,6 +5,7 @@ import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
+import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -447,6 +448,7 @@ export function openDb(path: string): Database {
   createPostsSchema(db);
   neverReuseIds(db, "posts");
   createExtrasSchema(db);
+  createAccountSchema(db);
   createBackgroundsSchema(db);
   // Bases creadas antes de existir los ajustes de privacidad.
   const cols = (db.query("PRAGMA table_info(users)").all() as Row[]).map((c) => c.name);
@@ -829,6 +831,8 @@ export function createApp(opts: AppOptions) {
       username: u.username,
       name: u.name,
       bio: full ? u.bio : "",
+      pronouns: full ? u.pronouns : "",
+      links: full ? linksOf(u) : [],
       premium: isPremium(u),
       sponsored: isPromoted(u),
       official: u.is_official === 1,
@@ -1159,7 +1163,7 @@ export function createApp(opts: AppOptions) {
     const ageMs = Date.now() - bd.getTime();
     const age = ageMs / (365.25 * DAY);
     if (age < 16) throw new HttpError(400, "Tienes que tener al menos 16 años para crear una cuenta");
-    if (userByName(username)) throw new HttpError(409, "Ese usuario ya existe");
+    if (userByName(username) || heldByOther(db, username)) throw new HttpError(409, "Ese usuario ya existe");
     const hash = await Bun.password.hash(password);
     // La primera cuenta que se crea en toda la aplicación es la administradora (quien la está
     // construyendo) — se cuenta sin la cuenta oficial "shuji" (que siempre existe de fábrica,
@@ -1385,6 +1389,10 @@ export function createApp(opts: AppOptions) {
       if (!ACCOUNT_TYPES.includes(b.accountType)) throw new HttpError(400, "Tipo de cuenta no válido");
       accountType = b.accountType;
     }
+    const pronouns = b.pronouns === undefined ? me.pronouns : text(b.pronouns, 20);
+    const links = b.links === undefined ? linksOf(me) : parseLinks(b.links, text);
+    if (!links) throw new HttpError(400, "Revisa los enlaces: hasta 5, y con una dirección web válida (por ejemplo, miweb.es)");
+    db.query("UPDATE users SET pronouns = ?, links = ? WHERE id = ?").run(pronouns, JSON.stringify(links), me.id);
     db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ?, message_policy = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, messagePolicy, me.id);
     if (showOnline !== me.show_online) notifyPresence(me.id);
     return json({ user: selfUser(userById(me.id)!) });
@@ -1430,7 +1438,7 @@ export function createApp(opts: AppOptions) {
     const followers = (db.query("SELECT u.username FROM follows f JOIN users u ON u.id = f.follower_id WHERE f.followed_id = ? ORDER BY u.username").all(me.id) as Row[]).map((r) => r.username);
     const exported = {
       exportedAt: new Date().toISOString(),
-      profile: { username: me.username, name: me.name, bio: me.bio ?? "", createdAt: new Date(me.created_at as number).toISOString() },
+      profile: { username: me.username, name: me.name, bio: me.bio ?? "", pronouns: me.pronouns, links: linksOf(me), createdAt: new Date(me.created_at as number).toISOString() },
       posts,
       highlights,
       following,
@@ -2884,6 +2892,12 @@ export function createApp(opts: AppOptions) {
   groupVoiceAuth = (groupId, me) => groupsApi.isMember(groupId, me.id);
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
+  registerAccount({
+    db, route, json: (d, st) => json(d, st), body, text, HttpError, userByName, userById, selfUser, sha256, usernameRe: USERNAME_RE,
+    sessionToken: (req) => getCookie(req, "session"),
+    limitAttempts: (req, server) => { if (!authLimit(clientIp(req, server as any))) throw new HttpError(429, "Demasiados intentos, espera un minuto"); },
+    closeSockets: (id) => { for (const ws of sockets.get(id) ?? []) try { ws.close(); } catch {} },
+  });
   registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
 
   // ---------- Premium (server/premium.ts) ----------

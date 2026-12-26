@@ -946,6 +946,10 @@ export function registerPosts(c: PostsContext) {
     // mezcladas) — filtrado AQUÍ, antes de paginar, para que "Ver más" en la pestaña de Textos no
     // gaste páginas enteras trayendo solo fotos que luego se descartan sin mostrar nada nuevo.
     const kindFilter = url.searchParams.get("kind");
+    if (kindFilter === "reposts") {
+      const shared = (db.query("SELECT p.* FROM post_reposts r JOIN posts p ON p.id = r.post_id WHERE r.user_id = ? AND p.archived = 0 ORDER BY r.created_at DESC, r.rowid DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+      return json({ posts: shared.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < shared.length ? offset + 18 : null });
+    }
     let all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
     if (kindFilter === "text") all = all.filter((p) => p.kind === "text");
     else if (kindFilter === "media") all = all.filter((p) => p.kind !== "text");

@@ -103,6 +103,8 @@ const ICONS = {
   phone: '<path d="M6.6 10.8c1.4 2.8 3.8 5.2 6.6 6.6l2.2-2.2a1 1 0 0 1 1-.25 11 11 0 0 0 3.5.56 1 1 0 0 1 1 1V20a1 1 0 0 1-1 1A15.5 15.5 0 0 1 4 6.5 1 1 0 0 1 5 5.5h3.5a1 1 0 0 1 1 1 11 11 0 0 0 .56 3.5 1 1 0 0 1-.25 1Z"/>',
   video: '<rect x="3" y="6.5" width="13" height="11" rx="2.5"/><path d="m16.5 10.5 4.2-2.8a.8.8 0 0 1 1.3.66v7.28a.8.8 0 0 1-1.3.66l-4.2-2.8Z"/>',
   pause: '<rect x="7" y="5.5" width="4" height="13" rx="1.2"/><rect x="13" y="5.5" width="4" height="13" rx="1.2"/>',
+  text: '<path d="M4 6h16"/><path d="M4 11h16"/><path d="M4 16h10"/>',
+  gear: '<path d="M4 7h9"/><path d="M19 7h1"/><circle cx="16" cy="7" r="2.5"/><path d="M4 17h1"/><path d="M11 17h9"/><circle cx="8" cy="17" r="2.5"/>',
   repost: '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>',
   hashtag: '<path d="M9.5 3.5 7 20.5"/><path d="M16.5 3.5 14 20.5"/><path d="M4 9h16"/><path d="M3 15h16"/>',
   undo: '<path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>',

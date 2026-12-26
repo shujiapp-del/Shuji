@@ -15,6 +15,8 @@ import { makeJpeg } from './resize.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
 import { clearDrafts } from './drafts.js';
+import { optGroup, optRow, optSwitch, pickOne } from './options.js';
+import { qrEl } from './qr.js';
 import { highlightsRow } from './views-stories.js';
 
 // Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
@@ -68,31 +70,37 @@ function bioBlock(text) {
   return h('div', { class: 'bio-wrap' }, p, more);
 }
 
-/** Cabecera del perfil: foto a la izquierda; a su lado, nombre y cifras; debajo, bio y estado.
+/** Cabecera del perfil: foto y tres cifras centradas; debajo, nombre, biografía y enlace.
  *  El nombre de usuario va en la barra de arriba (ver `bar` en profileView). */
-function headCard(user, self, extras = {}, statsEl) {
-  const status = self || user.presenceHidden ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, h('i'), lastSeenText(user));
-  return h(
-    'div',
-    { class: 'ph-user' },
-    // La nota va ENCIMA de la fila avatar+cifras, en su sitio normal (no flotando superpuesta): con
-    // portadas sin foto propia la franja de arriba mide muy poco y una burbuja flotante se salía de
-    // la pantalla o tapaba las cifras de al lado — aquí nunca puede tapar ni mover nada (19-dic).
+function headCard(root, user, self, extras = {}, statsEl) {
+  const status = self || user.presenceHidden || user.limited ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, lastSeenText(user));
+  return h('div', { class: 'ph-user' },
     extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })),
     h('div', { class: 'ph-top' },
-      h('div', { class: 'avatar-wrap' }, avatar(user, { size: 92, framed: true })),
-      h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#8F7BF6' } }, ...nameWithMarks(user.name, user)),
+      h('div', { class: 'avatar-wrap' }, avatar(user, { size: 88, framed: true }),
+        self && h('button', { class: 'ph-plus', type: 'button', 'aria-label': 'Añadir a tu historia', onClick: () => import('./views-stories.js').then((m) => m.openCreator()) }, icon('plus', 18))),
       statsEl),
-    user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
-    status && h('div', { class: 'pmeta' }, status),
-    extras.newFollowersHint,
-    extras.stickerRow,
-    user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
-  );
+    h('div', { class: 'ph-info' },
+      h('div', { class: 'ph-name' },
+        h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#8F7BF6' } }, ...nameWithMarks(user.name, user)),
+        user.pronouns && h('small', null, user.pronouns)),
+      extras.category && h('span', { class: 'ph-cat' }, extras.category),
+      user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, 'Añadir biografía'),
+      profileLinks(root, user.links ?? []),
+      status, extras.newFollowersHint, extras.stickerRow,
+      user.limited && h('p', { class: 'hint' }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.')));
 }
 
-/** Botón protagonista + tira de datos del propósito de cuenta (negocios, música, gaming, deportes):
- *  no es decoración, de verdad ayuda — abre el enlace principal si hay uno, o muestra una tarjeta con los datos. */
+/** Enlaces del perfil: uno se abre directamente; si hay más, «ejemplo.es y 2 más» abre la lista. */
+function profileLinks(root, links) {
+  if (!links.length) return null;
+  const a = (l, cls) => h('a', { class: cls, href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, icon('link', 18), h('span', null, l.title));
+  if (links.length === 1) return a(links[0], 'ph-link');
+  return h('button', { class: 'ph-link', type: 'button', onClick: () => openSheet(root, 'Enlaces', h('div', null, ...links.map((l) => h('a', { class: 'opt', href: l.url, target: '_blank', rel: 'noopener noreferrer nofollow' }, icon('link', 22), h('span', { class: 'tx' }, l.title, h('small', null, new URL(l.url).hostname.replace(/^www\./, ''))))))) },
+    icon('link', 18), h('span', null, `${links[0].title} y ${links.length - 1} más`));
+}
+
+/** Datos de la categoría (horario, ubicación, género…): una línea que abre el detalle. Sin datos no ocupa nada. */
 function purposeCard(root, user, purposes) {
   const p = (purposes ?? []).find((x) => x.id === user.purpose);
   if (!p) return null;
@@ -101,17 +109,9 @@ function purposeCard(root, user, purposes) {
   const filled = p.custom
     ? (Array.isArray(data.items) ? data.items : []).map((it) => ({ key: it.key, label: it.key, value: it.value }))
     : p.fields.filter((f) => data[f.key]).map((f) => ({ key: f.key, label: f.label, value: data[f.key] }));
-  const strip = filled.length
-    ? h('p', { class: 'hint purpose-strip' }, `${p.emoji} `, filled.map((f, i) => `${i ? ' · ' : ''}${f.value}`).join(''))
-    : null;
-  const openInfo = () => openSheet(root, p.label, h('div', { class: 'stack' },
-    filled.length
-      ? filled.map((f) => h('div', { class: 'row', style: { cursor: 'default' } }, h('div', { class: 'body' }, h('div', { class: 'name' }, f.label), h('div', { class: 'sub' }, f.value))))
-      : h('p', { class: 'hint' }, 'Esta persona todavía no completó los datos.'),
-  ));
-  const btn = h('button', { class: 'btn primary block purpose-cta', type: 'button', onClick: () => openInfo() },
-    h('span', { 'aria-hidden': 'true' }, p.emoji), p.ctaInfo);
-  return h('div', { class: 'purpose-block' }, strip, btn);
+  if (!filled.length) return null;
+  const openInfo = () => openSheet(root, p.label, h('div', null, ...filled.map((f) => h('div', { class: 'opt' }, h('span', { class: 'tx' }, h('small', null, f.label), f.value)))));
+  return h('button', { class: 'ph-data', type: 'button', onClick: openInfo }, h('span', null, filled.map((f) => f.value).join(', ')), icon('back', 16));
 }
 
 const BADGE_LABELS = { pioneer: 'Pionero', voice: 'Voz del grupo', veteran: 'Veterano' };
@@ -243,7 +243,7 @@ export async function profileView(root, username) {
     !self && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')),
     h('h1', null, user.username), menuBtn);
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
+    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { note, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
@@ -339,17 +339,17 @@ export async function profileView(root, username) {
     return box;
   }
 
-  // Botón "Compartir": copia el enlace al perfil (mismo patrón que compartir una publicación, ver
-  // openShare en views-feed.js). Antes este hueco lo ocupaba "Salir", que ahora vive como fila de
-  // ajuste más abajo — así las dos acciones principales quedan simétricas, como se pidió.
-  const shareProfile = async () => {
+  // Compartir perfil: tarjeta con un QR que se lee con la cámara, y debajo copiar o enviar el enlace.
+  const shareProfile = () => {
     const link = `${location.origin}/#/u/${encodeURIComponent(user.username)}`;
-    try {
-      await navigator.clipboard.writeText(link);
-      toast('Enlace del perfil copiado');
-    } catch {
-      toast(`No se pudo copiar. Copia el enlace: ${link}`, true);
-    }
+    openSheet(root, 'Compartir perfil', h('div', { class: 'qr-sheet' },
+      h('div', { class: 'qr-card' }, avatar(user, { size: 64 }), qrEl(link), h('b', null, `@${user.username}`)),
+      h('p', { class: 'hint' }, 'Quien lo escanee con la cámara abre este perfil.'),
+      h('div', { class: 'prof-actions' },
+        h('button', { class: 'btn soft', type: 'button', onClick: async () => {
+          try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast(`No se pudo copiar. El enlace es ${link}`, true); }
+        } }, 'Copiar enlace'),
+        navigator.share && h('button', { class: 'btn soft', type: 'button', onClick: () => navigator.share({ title: user.name, url: link }).catch(() => {}) }, 'Enviar'))));
   };
 
   const actions = self
@@ -454,6 +454,9 @@ export function editView(root) {
     accountType: store.me.accountType ?? 'personal',
     purpose: store.me.purpose ?? '',
     purposeData: { ...(store.me.purposeData ?? {}) },
+    username: store.me.username,
+    pronouns: store.me.pronouns ?? '',
+    links: (store.me.links ?? []).map((l) => ({ ...l })),
   };
   // 25-dic: antes, tocar la flecha de volver con cambios sin guardar los perdía en silencio.
   // Ahora se compara el borrador con cómo estaba al abrir y, si cambió, se pide confirmar antes de salir.
@@ -520,21 +523,25 @@ export function editView(root) {
   };
   let paintRows = () => {}; // se asigna más abajo, en cuanto existe la lista de filas
 
-  const preview = h('div');
-  const coverBox = h('div');
-  const headBox = h('div');
+  // Vista previa del aspecto: se enseña dentro de cada hoja que lo cambia (portada, marco, nombre…).
+  const preview = h('div', { class: 'edit-look' });
+  const coverBox = h('div', { style: { width: '100%' } });
+  const headBox = h('div', { class: 'edit-look' });
   preview.append(coverBox, headBox);
+  const photoBox = h('div', { class: 'edit-photo' });
   const paintCover = () => coverBox.replaceChildren(plate(styledCover({ cover: draft.cover, effect: draft.effect })));
-  // Tocar la foto cambia la foto directamente (como Instagram/TikTok), con una insignia de cámara
-  // superpuesta — en vez de depender solo del botón de texto "Elegir foto" de la tarjeta de abajo
-  // (11-dic, modernización pedida, sin quitar ese botón: sigue ahí para "Quitar foto" y por claridad).
-  const paintHead = () => headBox.replaceChildren(h('div', { class: 'profile-head' },
-    h('button', { class: 'avatar-edit', type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => fileInput.click() },
-      avatar({ ...store.me, ...draft, name: draft.name || store.me.username }, { size: 96, framed: true }),
-      h('span', { class: 'cam', 'aria-hidden': 'true' }, icon('image', 15))),
-    h('div', { class: 'pid' }, h('h2', { class: `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`, style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, draft.name || ' '), h('div', { class: 'handle' }, `@${store.me.username}`)), stickerRow(draft.stickers, catalog.stickers)));
+  const nameClass = () => `name${draft.nameStyle !== 'none' ? ` ns-${draft.nameStyle}` : ''}`;
+  const me = () => ({ ...store.me, ...draft, name: draft.name || store.me.username });
+  const paintHead = () => {
+    headBox.replaceChildren(avatar(me(), { size: 96, framed: true }), h('h2', { class: nameClass(), style: { '--tint': draft.nameColor || draft.cover.color || '#8F7BF6' } }, draft.name || ' '));
+    photoBox.replaceChildren(
+      h('button', { type: 'button', disabled: photoBtn.disabled || null, 'aria-label': 'Cambiar foto de perfil', onClick: () => openPhotoSheet() }, avatar(me(), { size: 96, framed: true })),
+      h('button', { class: 'txt-btn go', type: 'button', style: { 'justify-self': 'center' }, onClick: () => openPhotoSheet() }, store.me.photo ? 'Cambiar foto' : 'Añadir foto'));
+    paintSave();
+  };
   const paintPreview = () => {
     paintCover();
+    coverBox.hidden = draft.cover.style === 'aurora'; // sin portada elegida no se enseña ninguna
     paintHead();
   };
 
@@ -552,10 +559,33 @@ export function editView(root) {
       ),
     );
 
-  const nameInput = h('input', { class: 'input', id: 'e-name', maxlength: '40', value: draft.name, onInput: (e) => { draft.name = e.target.value; paintHead(); } });
-  const bio = h('textarea', { class: 'input', id: 'e-bio', maxlength: '160', rows: '3', onInput: (e) => { draft.bio = e.target.value; counter.textContent = `${e.target.value.length}/160`; } });
+  const nameInput = h('input', { id: 'e-name', maxlength: '40', value: draft.name, placeholder: 'Tu nombre', autocomplete: 'name', onInput: (e) => { draft.name = e.target.value; paintHead(); } });
+  const counter = h('span', { class: 'cnt' }, `${draft.bio.length}/160`);
+  const growBio = () => { bio.style.height = 'auto'; bio.style.height = `${bio.scrollHeight}px`; };
+  const bio = h('textarea', { id: 'e-bio', maxlength: '160', rows: '1', placeholder: 'Cuenta algo sobre ti', onInput: (e) => { draft.bio = e.target.value; counter.textContent = `${e.target.value.length}/160`; growBio(); paintSave(); } });
   bio.value = draft.bio;
-  const counter = h('p', { class: 'hint' }, `${draft.bio.length}/160`);
+  // Usuario: se comprueba mientras se escribe, con una pausa corta.
+  const userMsg = h('p', { class: 'opt-msg', role: 'status', hidden: true });
+  let userTimer = null;
+  let userOk = true;
+  const userInput = h('input', { id: 'e-user', maxlength: '20', value: draft.username, autocapitalize: 'none', autocomplete: 'off', spellcheck: 'false', onInput: (e) => {
+    const name = e.target.value.trim().toLowerCase().replace(/^@/, '');
+    draft.username = name;
+    clearTimeout(userTimer);
+    userOk = name === store.me.username;
+    userMsg.hidden = userOk;
+    userMsg.className = 'opt-msg';
+    userMsg.textContent = 'Comprobando…';
+    paintSave();
+    if (!userOk) userTimer = setTimeout(async () => {
+      const res = await api('GET', `/api/me/username?name=${encodeURIComponent(name)}`).catch((err) => ({ ok: false, reason: err.message }));
+      if (draft.username !== name) return;
+      userOk = res.ok;
+      userMsg.className = `opt-msg ${res.ok ? 'ok' : 'bad'}`;
+      userMsg.textContent = res.ok ? 'Está libre. Quien tenga tu enlace antiguo ya no te encontrará con él' : res.reason;
+      paintSave();
+    }, 350);
+  } });
 
   // La foto se sube al elegirla (no espera a "Guardar cambios").
   const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr-only', id: 'e-photo', tabindex: '-1' });
@@ -621,11 +651,16 @@ export function editView(root) {
   };
 
   const error = h('p', { class: 'error', role: 'alert' });
-  const save = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
+  let saving = false;
+  function paintSave() { save.disabled = saving || !isDirty() || !draft.name.trim() || !userOk; }
+  const save = h('button', { class: 'txt-btn go', type: 'button', disabled: true, onClick: async () => {
     error.textContent = '';
-    save.disabled = true;
+    saving = true;
+    paintSave();
     try {
-      const { effect, stickers, nameStyle, nameColor, ...profile } = draft;
+      const { effect, stickers, nameStyle, nameColor, username, ...profile } = draft;
+      profile.links = profile.links.filter((l) => l.url.trim());
+      if (username !== store.me.username) ({ user: store.me } = await api('PUT', '/api/me/username', { username }));
       if (!profile.purpose) delete profile.purposeData; // sin propósito elegido, no hay datos que mandar
       let { user } = await api('PATCH', '/api/me', profile);
       if (effect !== (store.me.effect ?? 'none') || nameStyle !== (store.me.nameStyle ?? 'none') || nameColor !== (store.me.nameColor ?? null) || JSON.stringify(stickers) !== JSON.stringify(store.me.stickers ?? [])) ({ user } = await api('PATCH', '/api/me/decor', { effect, stickers, nameStyle, nameColor }));
@@ -636,9 +671,10 @@ export function editView(root) {
       location.hash = '#/perfil';
     } catch (err) {
       error.textContent = err.message;
-      save.disabled = false;
+      saving = false;
+      paintSave();
     }
-  } }, 'Guardar cambios');
+  } }, 'Listo');
 
   // marcos, efectos, nombres y stickers: el catálogo llega del servidor (así se pueden añadir más sin tocar la app)
   const covers = h('div', { class: 'chips row thumbs', role: 'group', 'aria-label': 'Portada' });
@@ -864,31 +900,10 @@ export function editView(root) {
   };
   getDecor().then((d) => { catalog = d; paintDecor(); paintPreview(); paintPurpose(); }).catch(() => {});
 
-  // ---- tipo de cuenta: Personal o Negocio, solo una etiqueta visual junto al nombre (se puede cambiar cuando quieras) ----
-  const accountTypeChips = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Tipo de cuenta' });
-  const paintAccountType = () => {
-    accountTypeChips.replaceChildren(
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'personal'), onClick: () => { draft.accountType = 'personal'; paintAccountType(); } }, 'Personal'),
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.accountType === 'business'), onClick: () => { draft.accountType = 'business'; paintAccountType(); } }, '💼 Negocio'),
-    );
-    paintRows();
-  };
-  paintAccountType();
-
-  // ---- propósito de cuenta: no es decoración, da datos propios y un botón que ayuda de verdad ----
-  const purposeChips = h('div', { class: 'chips row', role: 'group', 'aria-label': 'Propósito de tu cuenta' });
+  // ---- categoría: da datos propios al perfil y un botón que lleva a ellos ----
   const purposeFields = h('div', { class: 'stack', style: { 'margin-top': '12px' } });
   function paintPurpose() {
     paintRows();
-    purposeChips.replaceChildren(
-      h('button', { class: 'chip', type: 'button', 'aria-pressed': String(!draft.purpose), onClick: () => { draft.purpose = ''; draft.purposeData = {}; paintPurpose(); } }, 'Ninguno'),
-      ...(catalog.purposes ?? []).map((p) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(draft.purpose === p.id), onClick: () => {
-        draft.purpose = p.id;
-        draft.purposeData = {};
-        paintPurpose();
-        toast(`Completa los datos de abajo: aparecerá un botón de "${p.ctaInfo}" en tu perfil.`);
-      } }, `${p.emoji} ${p.label}`)),
-    );
     const p = (catalog.purposes ?? []).find((x) => x.id === draft.purpose);
     if (!p) { purposeFields.replaceChildren(); return; }
     if (p.custom) {
@@ -916,17 +931,7 @@ export function editView(root) {
   paintPhoto();
   paintSwatches();
 
-  // 14-dic: rehecho entero a petición explícita de la persona ("se ve como un formulario viejo,
-  // rehazlo como TikTok o Instagram"). Fuera las pestañas y las tarjetas con todo desplegado a la
-  // vez; en su lugar, una lista simple de ajustes (icono, qué hay puesto ahora, flecha) — el mismo
-  // patrón ya usado y ya aceptado en los ajustes de un grupo — donde cada fila abre UNA sola cosa
-  // en su propia hoja, grande y sin nada alrededor que distraiga. Nada de lógica de guardado
-  // cambia: sigue siendo el mismo botón "Guardar cambios" de siempre.
   const sec = (iconName, text) => h('div', { class: 'section-label with-icon' }, icon(iconName, 14), text);
-  const settingRow = (iconName, title, sub, onClick) => h('button', { class: 'gset-row', type: 'button', onClick },
-    h('span', { class: 'gcard-ic' }, icon(iconName, 17)),
-    h('div', { class: 'body' }, h('div', { class: 'name' }, title), sub && h('div', { class: 'sub' }, sub)),
-    h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)));
   // Se recuerda cómo reabrir la última hoja de selector (marco/efecto/estilo...), para que la hoja
   // de comprar una pieza suelta pueda cerrarla primero y volver a ella después, en vez de apilarse
   // encima (dos hojas a la vez se veían mal: la de abajo se cortaba contra el borde de la de arriba).
@@ -937,77 +942,97 @@ export function editView(root) {
     return activeSheetClose;
   };
 
-  const openPhotoSheet = () => sheet('Foto de perfil',
-    h('div', { class: 'photo-row' }, photoBtn, removeBtn, fileInput),
-    h('p', { class: 'hint' }, 'PNG, JPG o WebP. Se recorta en cuadrado y se reduce sola.'));
-  const openNameSheet = () => sheet('Nombre y biografía',
-    h('label', { class: 'field', for: 'e-name' }, h('span', null, 'Nombre'), nameInput),
-    h('label', { class: 'field', for: 'e-bio', style: { 'margin-top': '14px' } }, h('span', null, 'Sobre ti'), bio, counter));
-  const openAccountTypeSheet = () => sheet('Tipo de cuenta',
-    accountTypeChips,
-    h('p', { class: 'hint' }, 'Negocio solo agrega una etiqueta discreta junto a tu nombre — lo eliges tú, nunca se detecta solo. Puedes cambiarlo cuando quieras.'));
-  const openPurposeSheet = () => sheet('Propósito de tu cuenta',
-    purposeChips,
-    h('p', { class: 'hint' }, 'Si tienes un negocio, haces música, streameas o llevas un equipo, elige qué eres: se agregan tus propios datos y un botón en tu perfil que ayuda de verdad (no solo decoración).'),
-    purposeFields);
+  const openPhotoSheet = () => {
+    const close = sheet('Foto de perfil',
+      h('div', null,
+        h('button', { class: 'opt', type: 'button', onClick: () => { close(); fileInput.click(); } }, icon('image', 24), h('span', { class: 'tx' }, 'Elegir de la galería')),
+        h('button', { class: 'opt', type: 'button', onClick: () => { close(); openFrameSheet(); } }, icon('frame', 24), h('span', { class: 'tx' }, 'Ponerle un marco')),
+        store.me.photo && h('button', { class: 'opt', type: 'button', style: { color: 'var(--danger-text)' }, onClick: () => { close(); removeBtn.click(); } }, icon('trash', 24), h('span', { class: 'tx' }, 'Quitar la foto'))));
+  };
+  const openPronouns = () => {
+    const own = h('input', { class: 'input', maxlength: '20', placeholder: 'Escribe los tuyos', value: ['ella', 'él', 'elle'].includes(draft.pronouns) ? '' : draft.pronouns, onInput: (e) => { draft.pronouns = e.target.value.trim(); paintSave(); } });
+    const close = sheet('Pronombres', h('div', null, ...[['', 'No mostrar'], ['ella', 'ella'], ['él', 'él'], ['elle', 'elle']].map(([id, label]) => h('button', { class: 'opt', type: 'button', onClick: () => { draft.pronouns = id; close(); } }, h('span', { class: 'tx' }, label), draft.pronouns === id && h('span', { class: 'ck' }, icon('check', 24))))), own);
+  };
+  const openLinks = () => {
+    const box = h('div');
+    const paint = () => box.replaceChildren(
+      ...draft.links.map((l, i) => h('div', { class: 'link-edit' },
+        h('div', null, h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'miweb.es', 'aria-label': 'Dirección', value: l.url, onInput: (e) => { l.url = e.target.value; paintSave(); } }),
+          i > 0 && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Subir este enlace', onClick: () => { draft.links.splice(i - 1, 0, ...draft.links.splice(i, 1)); paint(); } }, icon('up', 20)),
+          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar este enlace', onClick: () => { draft.links.splice(i, 1); paint(); paintSave(); } }, icon('trash', 20))),
+        h('input', { class: 'input', maxlength: '40', placeholder: 'Título (opcional)', 'aria-label': 'Título', value: l.title, onInput: (e) => { l.title = e.target.value; paintSave(); } }))),
+      draft.links.length < 5 && h('button', { class: 'opt', type: 'button', onClick: () => { draft.links.push({ title: '', url: '' }); paint(); box.querySelectorAll('input[type=url]')[draft.links.length - 1]?.focus(); } }, icon('plus', 24), h('span', { class: 'tx' }, 'Añadir enlace')));
+    paint();
+    sheet('Enlaces', h('p', { class: 'hint' }, 'Hasta cinco. El primero es el que más se ve.'), box);
+  };
+  const openAccountTypeSheet = () => pickOne(root, 'Tipo de cuenta', [
+    { id: 'personal', label: 'Personal' },
+    { id: 'business', label: 'Negocio', sub: 'Añade la etiqueta «Negocio» junto a tu nombre' },
+  ], draft.accountType, (id) => { draft.accountType = id; paintRows(); });
+  const openPurposeData = () => sheet('Datos de tu categoría', h('p', { class: 'hint' }, 'Salen en tu perfil, con un botón para verlos. Lo que dejes vacío no se muestra.'), purposeFields);
+  const openPurposeSheet = () => pickOne(root, 'Categoría', [{ id: '', label: 'Ninguna' }, ...(catalog.purposes ?? []).map((x) => ({ id: x.id, label: x.label }))], draft.purpose ?? '', (id) => {
+    if (id === (draft.purpose ?? '')) return;
+    draft.purpose = id;
+    draft.purposeData = {};
+    paintPurpose();
+    if (id) openPurposeData();
+  });
   const openThemeSheet = () => sheet('Temática',
-    themes,
+    preview, themes,
     h('p', { class: 'hint' }, 'Según lo que elijas, verás antes portadas y efectos que combinan con eso.'));
   const openCoverSheet = () => sheet('Portada',
-    covers,
+    preview, covers,
     h('div', { class: 'chips', style: { 'margin-top': '10px' } }, coverBtn, coverVideoBtn, coverDel, coverVideoDel, coverFile, coverVideoFile, moreCoversBtn),
     h('p', { class: 'hint', style: { 'margin-top': '6px' } }, 'Puedes usar una foto tuya o un vídeo corto propio: se recorta y se reduce solo.'),
     sec('gem', 'Color'),
     swatches);
   const openFrameSheet = () => sheet('Marco de la foto',
-    frames,
+    preview, frames,
     h('div', { class: 'chips', style: { 'margin-top': '10px' } }, frameBtn, frameDel, frameFile),
     h('p', { class: 'hint' }, 'También puedes usar tu propio diseño (PNG, JPG o WebP) como marco: se recorta en cuadrado y se pinta como anillo alrededor de tu foto.'));
-  const openEffectSheet = () => sheet('Efecto del perfil', effects);
+  const openEffectSheet = () => sheet('Efecto del perfil', preview, effects);
   const openNameStyleSheet = () => sheet('Estilo del nombre',
-    nameStyles,
+    preview, nameStyles,
     h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Por defecto, un estilo con color usa el mismo color que tu portada. Con Premium Plus puedes elegir un color distinto solo para tu nombre.'),
     nameColorRow);
   const openStickersSheet = () => sheet('Stickers', picker, stickCount);
 
-  // Antes solo 4px separaban la lista del bloque de arriba (avatar/nombre/stickers) — la persona lo
-  // notó "súper pegado" mirándolo de verdad en su móvil. 24px da aire real sin mover nada más.
-  const rows = h('div', { class: 'gsettings', style: { 'margin-top': '24px' } });
-  paintRows = () => {
-    const coverLabel = catalog.covers.find((c) => c.id === draft.cover.style)?.label ?? 'Aurora';
-    const frameLabel = catalog.frames.find((f) => f.id === draft.frame)?.label ?? 'Sin marco';
-    const effectLabel = catalog.effects.find((e) => e.id === draft.effect)?.label ?? 'Sin efecto';
-    const nameStyleLabel = catalog.nameStyles.find((n) => n.id === draft.nameStyle)?.label ?? 'Normal';
-    const themeLabel = (catalog.themes ?? []).find((t) => t.id === draft.theme)?.label ?? 'Sin temática';
-    const purposeLabel = (catalog.purposes ?? []).find((p) => p.id === draft.purpose)?.label ?? 'Ninguno';
-    rows.replaceChildren(
-      settingRow('image', 'Foto de perfil', store.me.photo ? 'Puesta' : 'Sin foto', openPhotoSheet),
-      settingRow('user', 'Nombre y biografía', draft.name || store.me.username, openNameSheet),
-      settingRow('compass', 'Tipo de cuenta', draft.accountType === 'business' ? '💼 Negocio' : 'Personal', openAccountTypeSheet),
-      settingRow('flag', 'Propósito de tu cuenta', purposeLabel, openPurposeSheet),
-      settingRow('theme', 'Temática', themeLabel, openThemeSheet),
-      settingRow('cover', 'Portada', coverLabel, openCoverSheet),
-      settingRow('frame', 'Marco de la foto', frameLabel, openFrameSheet),
-      settingRow('boost', 'Efecto del perfil', effectLabel, openEffectSheet),
-      settingRow('font', 'Estilo del nombre', nameStyleLabel, openNameStyleSheet),
-      // "Stickers · 0 de 5" solo, sin más, confundía ("no entiendo la función de eso, parecen
-      // GIFs") — se añade qué son en pocas palabras, igual que ya se explica dentro de la hoja.
-      settingRow('sticker', 'Stickers', `Se ven en tu perfil · ${draft.stickers.length} de ${catalog.maxStickers}`, openStickersSheet),
-    );
+  const labelOf = (list, id, none) => list?.find((x) => x.id === id)?.label ?? none;
+  const field = (id, label, input, extra) => h('label', { class: 'opt field', for: id }, h('span', { class: 'lb' }, label), input, extra);
+  const row = (ic, label, value, onClick) => optRow({ ic, label, value, onClick });
+  const about = [
+    row(null, 'Pronombres', () => draft.pronouns || 'No se muestran', openPronouns),
+    row(null, 'Enlaces', () => (draft.links.length ? (draft.links.length === 1 ? '1 enlace' : `${draft.links.length} enlaces`) : 'Añadir'), openLinks),
+    row(null, 'Categoría', () => labelOf(catalog.purposes, draft.purpose, 'Ninguna'), openPurposeSheet),
+    row(null, 'Datos de tu categoría', () => { const n = Array.isArray(draft.purposeData.items) ? draft.purposeData.items.filter((x) => x.value).length : Object.values(draft.purposeData).filter(Boolean).length; return n ? `${n} ${n === 1 ? 'dato' : 'datos'}` : 'Añadir'; }, openPurposeData),
+    row(null, 'Tipo de cuenta', () => (draft.accountType === 'business' ? 'Negocio' : 'Personal'), openAccountTypeSheet),
+  ];
+  const look = [
+    row('cover', 'Portada', () => labelOf(catalog.covers, draft.cover.style === 'aurora' ? '' : draft.cover.style, 'Sin portada'), openCoverSheet),
+    row('frame', 'Marco de la foto', () => labelOf(catalog.frames, draft.frame, 'Sin marco'), openFrameSheet),
+    row('font', 'Estilo del nombre', () => labelOf(catalog.nameStyles, draft.nameStyle, 'Normal'), openNameStyleSheet),
+    row('sparkle', 'Efecto', () => labelOf(catalog.effects, draft.effect, 'Sin efecto'), openEffectSheet),
+    row('theme', 'Temática', () => labelOf(catalog.themes, draft.theme, 'Sin temática'), openThemeSheet),
+    row('sticker', 'Stickers en tu perfil', () => `${draft.stickers.length} de ${catalog.maxStickers}`, openStickersSheet),
+  ];
+  paintRows = () => { for (const x of [...about, ...look]) x.paint(); about[3].hidden = !draft.purpose; paintSave(); };
+  // Los interruptores se guardan al tocarlos, como en los ajustes del teléfono.
+  const privacy = async (change) => {
+    try { ({ user: store.me } = await api('PATCH', '/api/me', { privacy: change })); } catch (err) { toast(err.message, true); }
   };
-  paintRows();
-
   root.append(
-    h('header', { class: 'top has-back float', style: { position: 'absolute', 'z-index': '2', left: '0', top: '0' } }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil', style: { background: 'rgba(11,11,15,.6)' } }, icon('back'))),
-    preview,
-    h(
-      'div',
-      { class: 'pad', style: { 'padding-bottom': '32px' } },
-      rows,
-      error,
-      h('div', { style: { 'margin-top': '16px' } }, save),
-    ),
-  );
+    h('header', { class: 'edit-top' }, h('a', { class: 'txt-btn', href: '#/perfil' }, 'Cancelar'), h('h1', null, 'Editar perfil'), save),
+    h('div', { class: 'edit-body' },
+      fileInput, photoBox, error,
+      optGroup(field('e-name', 'Nombre', nameInput), field('e-user', 'Usuario', userInput), userMsg, field('e-bio', 'Biografía', bio, counter)),
+      h('div', { style: { height: '20px' } }), optGroup(...about),
+      h('h2', { class: 'opts-title' }, 'Aspecto'), optGroup(...look),
+      h('h2', { class: 'opts-title' }, 'Privacidad'),
+      optGroup(
+        optSwitch({ label: 'Perfil privado', sub: 'Solo quien ya habla contigo ve tus publicaciones, foto y biografía.', get: () => store.me.privacy.profile !== 'everyone', set: (on) => privacy({ profile: on ? 'contacts' : 'everyone' }) }),
+        optSwitch({ label: 'Mostrar cuándo estoy en línea', get: () => store.me.privacy.showOnline !== false, set: (on) => privacy({ showOnline: on }) }))));
+  paintRows();
+  requestAnimationFrame(growBio);
 }
 
 // ---------- privacidad ----------

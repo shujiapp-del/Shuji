@@ -1,0 +1,35 @@
+// Filas de opciones (etiqueta, valor, flecha) y elección de una entre varias. Ver css/profile.css.
+import { h, icon } from './dom.js';
+import { openSheet } from './sheet.js';
+
+const chev = () => h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18));
+
+/** Fila que abre algo. `value` puede ser una función: así la fila se repinta sola con `row.paint()`. */
+export function optRow({ ic, label, value, onClick }) {
+  const v = h('span', { class: 'vl' });
+  const row = h('button', { class: 'opt', type: 'button', onClick }, ic && icon(ic, 24), h('span', { class: 'lb' }, label), v, chev());
+  row.paint = () => { v.textContent = typeof value === 'function' ? value() : value ?? ''; };
+  row.paint();
+  return row;
+}
+
+/** Fila con interruptor. `set` puede devolver una promesa: si falla, el interruptor vuelve a su sitio. */
+export function optSwitch({ label, sub, get, set }) {
+  const btn = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': label, onClick: async () => {
+    const want = !get();
+    btn.setAttribute('aria-checked', String(want));
+    btn.disabled = true;
+    try { await set(want); } finally { btn.disabled = false; btn.setAttribute('aria-checked', String(get())); }
+  } }, h('i'));
+  btn.setAttribute('aria-checked', String(get()));
+  // Vale tocar cualquier punto de la fila, no solo el interruptor.
+  return h('div', { class: 'opt sw', onClick: (e) => { if (!btn.contains(e.target)) btn.click(); } }, h('span', { class: 'tx' }, label, sub && h('small', null, sub)), btn);
+}
+
+export const optGroup = (...rows) => h('div', { class: 'opts' }, ...rows);
+
+/** Hoja para elegir una opción: [{ id, label, sub }]. Al tocarla se elige y se cierra. */
+export function pickOne(root, title, options, current, onPick) {
+  const close = openSheet(root, title, h('div', { role: 'radiogroup', 'aria-label': title }, ...options.map((o) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(o.id === current), onClick: () => { close(); onPick(o.id); } },
+    h('span', { class: 'tx' }, o.label, o.sub && h('small', null, o.sub)), o.id === current && h('span', { class: 'ck' }, icon('check', 24))))));
+}

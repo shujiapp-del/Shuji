@@ -48,6 +48,71 @@ async function register(username: string, name = username) {
 }
 
 describe("cuentas", () => {
+  test("cambiar la contraseña pide la actual y cierra las demás sesiones", async () => {
+    const c = await register("clave.a1");
+    const otroAparato = client();
+    await otroAparato.call("POST", "/api/login", { username: "clave.a1", password: "contraseña-segura" });
+    expect((await c.call("POST", "/api/me/password", { current: "no-es-esta", next: "otra-contraseña" })).status).toBe(403);
+    expect((await c.call("POST", "/api/me/password", { current: "contraseña-segura", next: "corta" })).status).toBe(400);
+    expect((await c.call("POST", "/api/me/password", { current: "contraseña-segura", next: "otra-contraseña" })).status).toBe(200);
+    expect((await c.call("GET", "/api/me")).body.user.username).toBe("clave.a1");
+    expect((await otroAparato.call("GET", "/api/me")).body.user).toBeNull();
+    expect((await client().call("POST", "/api/login", { username: "clave.a1", password: "contraseña-segura" })).status).toBe(401);
+    expect((await client().call("POST", "/api/login", { username: "clave.a1", password: "otra-contraseña" })).status).toBe(200);
+  });
+
+  test("con el código de recuperación se entra sin la contraseña antigua, y el código sirve una sola vez", async () => {
+    const c = await register("codigo.a1");
+    expect((await c.call("GET", "/api/me/recovery")).body).toEqual({ active: false });
+    expect((await c.call("POST", "/api/me/recovery", { password: "no-es-esta" })).status).toBe(403);
+    const { code } = (await c.call("POST", "/api/me/recovery", { password: "contraseña-segura" })).body;
+    expect(code).toMatch(/^[A-Z2-9]{4}(-[A-Z2-9]{4}){3}$/);
+    expect((await c.call("GET", "/api/me/recovery")).body).toEqual({ active: true });
+    const fuera = client();
+    const mal = await fuera.call("POST", "/api/recover", { username: "codigo.a1", code: "AAAA-BBBB-CCCC-DDDD", password: "nueva-contraseña" });
+    const nadie = await fuera.call("POST", "/api/recover", { username: "no.existe", code, password: "nueva-contraseña" });
+    expect([mal.status, nadie.status]).toEqual([401, 401]);
+    expect(mal.body.error).toBe(nadie.body.error); // no dice si la cuenta existe
+    // se acepta en minúsculas y sin guiones
+    const ok = await fuera.call("POST", "/api/recover", { username: "codigo.a1", code: code.toLowerCase().replaceAll("-", " "), password: "nueva-contraseña" });
+    expect(ok.status).toBe(200);
+    expect((await c.call("GET", "/api/me")).body.user).toBeNull(); // las sesiones de antes se cierran
+    expect((await fuera.call("POST", "/api/login", { username: "codigo.a1", password: "nueva-contraseña" })).status).toBe(200);
+    expect((await client().call("POST", "/api/recover", { username: "codigo.a1", code, password: "tercera-contraseña" })).status).toBe(401);
+  });
+
+  test("cambiar de nombre de usuario: comprueba si está libre y guarda el antiguo para que nadie lo ocupe", async () => {
+    const a = await register("nombre.a1");
+    const b = await register("nombre.b1");
+    await b.call("POST", "/api/follow/nombre.a1", { on: true });
+    expect((await a.call("GET", "/api/me/username?name=nombre.b1")).body).toEqual({ ok: false, reason: "Ese usuario no está disponible" });
+    expect((await a.call("GET", "/api/me/username?name=Nombre.Nuevo")).body.ok).toBe(true);
+    expect((await a.call("GET", "/api/me/username?name=a!")).body.ok).toBe(false);
+    expect((await a.call("PUT", "/api/me/username", { username: "nombre.b1" })).status).toBe(409);
+    const r = await a.call("PUT", "/api/me/username", { username: "nombre.nuevo" });
+    expect(r.body.user.username).toBe("nombre.nuevo");
+    expect((await b.call("GET", "/api/users/nombre.nuevo")).status).toBe(200);
+    expect((await b.call("GET", "/api/users/nombre.nuevo/followers")).body.people.map((p: any) => p.username)).toEqual(["nombre.b1"]);
+    expect((await b.call("PUT", "/api/me/username", { username: "nombre.a1" })).status).toBe(409);
+    expect((await client().call("POST", "/api/register", { username: "nombre.a1", name: "x", password: "contraseña-segura", acceptedTerms: true, birthDate: ADULT_BIRTH })).status).toBe(409);
+    expect((await a.call("PUT", "/api/me/username", { username: "nombre.a1" })).status).toBe(200); // quien lo tenía sí puede volver
+  });
+
+  test("pronombres y enlaces del perfil: hasta cinco, solo direcciones web, y ocultos en un perfil privado", async () => {
+    const a = await register("enlace.a1");
+    const b = await register("enlace.b1");
+    const r = await a.call("PATCH", "/api/me", { pronouns: "ella", links: [{ title: "Mi web", url: "ejemplo.es/hola" }, { title: "", url: "https://musica.example.com" }] });
+    expect(r.body.user.pronouns).toBe("ella");
+    expect(r.body.user.links).toEqual([{ title: "Mi web", url: "https://ejemplo.es/hola" }, { title: "musica.example.com", url: "https://musica.example.com/" }]);
+    expect((await a.call("PATCH", "/api/me", { links: [{ title: "x", url: "javascript:alert(1)" }] })).status).toBe(400);
+    expect((await a.call("PATCH", "/api/me", { links: Array(6).fill({ title: "x", url: "a.es" }) })).status).toBe(400);
+    expect((await b.call("GET", "/api/users/enlace.a1")).body.user.links.length).toBe(2);
+    await a.call("PATCH", "/api/me", { privacy: { profile: "contacts" } });
+    const visto = (await b.call("GET", "/api/users/enlace.a1")).body.user;
+    expect([visto.limited, visto.links, visto.pronouns]).toEqual([true, [], ""]);
+    expect((await a.call("PATCH", "/api/me", { name: "Otra" })).body.user.links.length).toBe(2); // guardar otra cosa no los borra
+  });
+
   test("registro, sesión y salida", async () => {
     const c = await register("lucia");
     const me = await c.call("GET", "/api/me");
@@ -4220,6 +4285,21 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
     await a.call("DELETE", `/api/stories/${s1.id}`);
     const s2 = (await a.call("POST", "/api/stories", { text: "dos", bg: "noche" })).body.story;
     expect(s2.id).toBeGreaterThan(s1.id);
+  });
+
+  test("perfil: lo que alguien comparte sale en su pestaña Compartidos, solo si quien mira puede verlo", async () => {
+    const autora = await register("rpt.a1");
+    const quien = await register("rpt.b1");
+    const otra = await register("rpt.c1");
+    const uno = await publish(autora);
+    const dos = await publish(autora);
+    await quien.call("POST", `/api/posts/${uno.id}/repost`, { on: true });
+    await quien.call("POST", `/api/posts/${dos.id}/repost`, { on: true });
+    const lista = (await otra.call("GET", "/api/users/rpt.b1/posts?kind=reposts")).body.posts;
+    expect(lista.map((p: any) => p.id)).toEqual([dos.id, uno.id]); // lo último que compartió, arriba
+    expect(lista[0].user.username).toBe("rpt.a1");
+    await autora.call("POST", "/api/users/rpt.c1/block");
+    expect((await otra.call("GET", "/api/users/rpt.b1/posts?kind=reposts")).body.posts).toEqual([]);
   });
 
   test("estadísticas de alcance: solo quien publicó las ve", async () => {

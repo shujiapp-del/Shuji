@@ -283,7 +283,7 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   // la caja de .estage trae una altura fija en CSS (pensada para el 9:16 de las historias), así que aquí se
   // sobreescribe a "automática" para que la relación de aspecto real de la foto (cuadrada, apaisada, lo que sea)
   // mande de verdad y no se vea estirada ni aplastada mientras se edita
-  const stage = h('div', { class: 'estage', style: { 'aspect-ratio': `${LW} / ${LH}`, height: 'auto', 'max-height': '62vh', width: '100%' } }, canvas, trash);
+  const stage = h('div', { class: 'estage', style: { 'aspect-ratio': `${LW} / ${LH}`, flex: 'none', height: 'auto', 'min-height': '0', 'max-height': 'none', width: `min(100% - 24px, ${(54 * LW / LH).toFixed(2)}vh)` } }, canvas, trash);
 
   function redraw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);

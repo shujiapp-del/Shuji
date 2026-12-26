@@ -147,8 +147,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
    Orden: título y acción de nuevo mensaje → buscador → historias y notas → Todos/No leídos/Solicitudes → lista. */
 /* Las cinco pestañas comparten la misma cabecera: mismo alto, mismo título, mismo borde izquierdo. */
 .top:not(.has-back) { min-height: 64px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: 10px; }
-.top:not(.has-back) h1, .ph-bar h1 { font-size: 26px; letter-spacing: -0.02em; }
-.ph-bar { min-height: 64px; }
+.top:not(.has-back) h1 { font-size: 26px; letter-spacing: -0.02em; }
+
 .chats-search-wrap { padding: 8px 16px; }
 .chat-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
 .chat-search .icon { color: var(--muted); flex: none; }
@@ -175,7 +175,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .top.has-back { padding-top: 16px; padding-bottom: 8px; }
 .chats-search-wrap { padding-bottom: 12px; }
 .trend-wrap > .list-title { padding-inline: 0; }
-.pempty { text-wrap: balance; }
+
 .chat-segments-wrap { padding-top: 4px; padding-bottom: 16px; }
 .rail { padding-top: 8px; padding-bottom: 24px; }
 
@@ -283,7 +283,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .view.feedv > header.top.has-back .icon-btn { margin-left: -3px; }
 @media (min-width: 900px) {
   .view.feedv > header.top, .feedv > .feed-tabbar { max-width: 520px; margin: 0 auto; width: 100%; }
-  .view.feedv > .pcbar { max-width: 520px; width: 100%; margin-inline: auto; }
+
   .view.feedv > header.top.has-back { max-width: 520px; margin: 0 auto; width: 100%; }
 }
 

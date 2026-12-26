@@ -71,7 +71,6 @@
   color-scheme: light;
 }
 
-
 @font-face { font-family: 'Poppins'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Regular.woff') format('woff'); }
 @font-face { font-family: 'Poppins'; font-weight: 500; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Medium.woff') format('woff'); }
 @font-face { font-family: 'Poppins'; font-weight: 700; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Bold.woff') format('woff'); }
@@ -202,7 +201,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* Marco "Tu imagen": la foto propia se pinta como anillo con una máscara circular (un agujero transparente
    en el centro), igual que el resto de marcos — nunca tapa la cara, solo se ve el borde que sobresale. */
 .avatar .ring-img { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); object-fit: cover; border-radius: 50%; -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 7px)); mask: radial-gradient(farthest-side, transparent calc(100% - 7px), #000 calc(100% - 7px)); pointer-events: none; }
-.avatar.f-ring .ring { animation: spin 7s linear infinite; }
+/* El anillo de serie es neutro: un aro de color alrededor de una foto significa «tiene historia». */
+.avatar.f-ring .ring { background: var(--line); inset: -3px; }
 .avatar.f-pulse .ring { background: transparent; box-shadow: 0 0 0 3px var(--tint, var(--accent)); animation: pulse 2.2s ease-in-out infinite; }
 .avatar.f-orbit .ring { background: conic-gradient(var(--tint, var(--accent)), transparent 28%, #98A4FF 52%, transparent 78%, var(--tint, var(--accent))); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); mask: radial-gradient(farthest-side, transparent calc(100% - 3px), #000 calc(100% - 3px)); animation: spin 4s linear infinite; }
 .avatar .presence { position: absolute; right: -1px; bottom: -1px; width: 14px; height: 14px; border-radius: 50%; background: var(--ok); border: 3px solid var(--bg); }
@@ -313,13 +313,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .profile-head .status.on i { background: var(--ok); }
 .actions { display: flex; gap: 8px; padding: 16px; }
 .actions .btn { flex: 1; }
-/* Propósito de cuenta: botón protagonista de verdad (negocios, música, gaming, deportes), no un chip más. */
-.purpose-block { padding: 0 16px; margin-top: 4px; }
-.purpose-strip { margin: 0 0 8px; font-size: 13px; }
-/* background/box-shadow de aquí (degradado de marca) y el :hover de abajo quedan enteros
- * pisados por el rediseño neutro de más abajo (29-nov) — solo font-size sigue vivo aquí (19-dic). */
-.purpose-cta.btn.primary { font-size: 15px; }
-.purpose-cta span { font-size: 18px; }
+
 .stats { display: flex; margin: 4px 16px 0; padding: 14px 0; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
 .stats div { flex: 1; text-align: center; }
 .stats b { display: block; font-size: 18px; }
@@ -1668,7 +1662,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
    independientemente del tema claro/oscuro de la app: una foto se ve mejor rodeada de negro que
    de un fondo claro), pero ahora la "repisa" de herramientas es una sola tarjeta agrupada con
    borde y color de acento de verdad en vez de botones sueltos sin relación entre sí. */
-.sview.editor { display: flex; flex-direction: column; background: #0A0A0F; overflow-y: auto; }
+.sview.editor { display: flex; flex-direction: column; background: #000; overflow-y: auto; }
 .editor .ctop { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .editor .ctop h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: .1px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor .icon-btn { color: #fff; }
@@ -1884,14 +1878,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .anon-area { width: 100%; resize: none; padding: 14px; line-height: 1.45; }
 .anon-foot { display: flex; justify-content: flex-end; }
 
-/* ---- destacadas y archivo ---- */
-.hl-row { flex: none; display: flex; gap: 16px; overflow-x: auto; padding: 14px 16px 6px; scrollbar-width: none; }
-.hl-row::-webkit-scrollbar { display: none; }
-.hl { flex: none; width: 80px; display: grid; justify-items: center; gap: 6px; border: none; background: transparent; color: inherit; padding: 0; text-decoration: none; }
-.hl small { font-size: 14px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
-.hl-ring { width: 72px; height: 72px; border-radius: 50%; padding: 3px; border: 1.5px solid var(--line); overflow: hidden; display: grid; place-items: center; background: var(--surface); }
-.hl-ring img, .hl-ring video, .hl-ring .hl-bg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
-.hl-ring.plain { color: var(--muted); }
 .arc-bar { margin-top: 16px; }
 .arc-actions { display: flex; gap: 12px; justify-content: flex-end; }
 .arc-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 16px; }
@@ -2039,13 +2025,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cmt-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 36px 0; color: var(--muted); }
 .cmt-empty b { color: var(--text); font-size: 16px; }
 .cmt-compose { position: relative; padding-top: 10px; border-top: 1px solid var(--line-soft); }
-/* Página de una publicación: los comentarios debajo y el campo de escribir fijo al pie. */
-.post-cmts { padding: 8px 16px 24px; border-top: 1px solid var(--line-soft); }
-.post-cmts .cmt-list { max-height: none; overflow: visible; }
-.post-cmts .hint { padding: 24px 0; text-align: center; }
-.pcbar .cmt-compose { flex: 1; min-width: 0; padding: 0; border: 0; }
-.feedv:has(> .pcbar) > .feed.single { flex: 1 0 auto; max-width: 520px; }
-.pcbar { margin-top: auto; position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--feed-bg) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-top: 1px solid var(--line-soft); }
+
 .cmt-row { display: flex; align-items: center; gap: 8px; }
 .cmt-row .input { flex: 1; min-width: 0; border-radius: 24px; }
 .cmt-send { color: var(--act-text); }
@@ -2062,97 +2042,14 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .act-row.danger { color: var(--danger); }
 .act-row.danger .name { color: var(--danger); }
 
-/* ---------- crear publicación (texto primero, foto opcional) ---------- */
-.cr-body { padding: 8px 16px calc(env(safe-area-inset-bottom, 0px) + 28px); display: flex; flex-direction: column; gap: 20px; max-width: 520px; width: 100%; margin: 0 auto; }
-.cr-pub { margin-right: 8px; min-height: 40px; padding: 0 18px; }
-.cr-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 20px; padding: 14px 16px; display: flex; flex-direction: column; gap: 10px; }
-.cr-row { display: flex; gap: 12px; align-items: flex-start; }
-.cr-row .avatar { flex: none; }
-.cr-text { flex: 1; min-width: 0; border: 0; background: none; color: var(--text); font-size: 17px; line-height: 1.5; resize: none; min-height: 96px; padding: 8px 0 0; font-family: inherit; }
-.cr-text:focus { outline: none; }
-.cr-text::placeholder { color: var(--muted); }
-.cr-tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; border-top: 1px solid var(--line-soft); padding-top: 10px; }
-.cr-tools .cr-photo { flex: none; }
-.cr-photo { gap: 8px; }
-.cr-photo[hidden] { display: none; }
-.cr-count { font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; margin-left: auto; }
-.cr-count.over { color: var(--danger); font-weight: 700; }
-.cr-preview { position: relative; border-radius: 16px; overflow: hidden; max-width: 240px; margin-left: 54px; }
-.cr-preview[hidden] { display: none; }
-.cr-preview img, .cr-preview video { width: 100%; display: block; }
-.cr-remove { position: absolute; top: 8px; right: 8px; width: 34px; height: 34px; border-radius: 17px; border: 0; background: rgba(0,0,0,.55); color: #fff; display: flex; align-items: center; justify-content: center; }
-/* Tira de miniaturas del carrusel de fotos (la portada ya se ve grande en .cr-preview arriba):
- * cada foto extra con su propio quitar, y al final una miniatura "+" para seguir añadiendo. */
-.cr-extra { display: flex; gap: 8px; margin: 10px 0 0 54px; overflow-x: auto; }
-.cr-extra[hidden] { display: none; }
-.cr-thumb { position: relative; flex: none; width: 64px; height: 64px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line-soft); }
-.cr-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
-.cr-thumb-x { position: absolute; top: 2px; right: 2px; width: 20px; height: 20px; border-radius: 10px; border: 0; background: rgba(0,0,0,.6); color: #fff; display: flex; align-items: center; justify-content: center; }
-.cr-thumb-add { background: var(--chip-bg, color-mix(in srgb, var(--text) 6%, transparent)); color: var(--muted); display: flex; align-items: center; justify-content: center; }
-.cr-aud button { font-size: 13px; }
 .sub.wrap { white-space: normal; }
 
 /* publicación de solo texto */
 .ftext { margin: 0; padding: 2px 16px 6px; font-size: 16.5px; line-height: 1.5; word-break: break-word; white-space: pre-wrap; }
 .sc-thumb.txt { display: flex; align-items: center; justify-content: center; color: var(--muted); }
-/* 24-dic, tercera vuelta: lista aparte de "publicaciones de texto" en el perfil (ver nota larga
- * junto a `textCard` en views-feed.js). Dos diseños anteriores (tira de tarjetas con degradado,
- * luego con fondo neutro) fueron rechazados por la persona — el segundo con "hiciste carpetas
- * raras": cualquier tarjeta con su propia caja (fondo + borde) se leía como un contenedor aparte
- * pegado al perfil, por neutra que fuera. Ahora cada publicación es una fila `.row` normal y
- * corriente (el mismo componente de lista de todo el resto de la app) dentro de un `.list`, sin
- * ninguna caja, fondo ni borde propios — solo más contenido del perfil, no una "carpeta" distinta. */
-.ptext-list { margin-top: 4px; }
-.ptext-list[hidden] { display: none; }
-/* 24-dic, mejora sobre lo anterior: `.row .name` trunca a una sola línea (correcto para un
- * nombre), pero aquí el "nombre" es el propio texto de la publicación — una sola línea se
- * quedaba corta para algo pensado para leerse. Se deja crecer hasta dos líneas con elipsis. */
-.ptext-row .name { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.32; }
-.ptext-row { min-height: 76px; align-items: flex-start; padding-top: 12px; padding-bottom: 12px; }
-/* 24-dic, 3ª vuelta ("no convence, es raro"): sin icono propio — el texto ocupa todo el
- * ancho de la fila — y la hora vive en `.meta`, a la derecha, igual que ya hace la hora de
- * un chat en su propia lista; nunca como línea secundaria bajo el texto (eso es justo lo
- * que hacía que una publicación se leyera como un mensaje recibido). */
-.ptext-row .meta { align-self: flex-start; margin-top: 2px; }
-.ptext-row .meta small { font-size: 14px; }
-/* 25-dic: el texto puede leerse en hasta tres líneas (antes dos cortaban ideas a medias), y los
- * recuentos de reacciones y comentarios van en gris, pequeños, junto a la hora — sin cajas ni
- * líneas nuevas bajo el texto, que es lo que la persona ya rechazó. */
-.ptext-row .name { -webkit-line-clamp: 3; }
+
 .pt-counts { display: inline-flex; gap: 8px; color: var(--muted); font-size: 12px; }
 .pt-count { display: inline-flex; align-items: center; gap: 3px; }
-/* Publicaciones de texto: se leen como texto (peso medio, sin aire de titular) y van separadas por una línea fina. */
-.ptext-row, .list > .row.ptext-row { border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; box-shadow: none; }
-.ptext-row .name { font-weight: 400; font-size: 17px; line-height: 1.45; color: var(--text); }
-
-/* ---------- perfil: números y cuadrícula ---------- */
-/* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla
- * con tres celdas…") y en su variante .inline — antes había tres rediseños de esto apilados aquí
- * (19px, luego 16px, luego 20px), todos con las mismas clases sin aislar entre sí: por pura
- * suerte de especificidad CSS no se notaba hoy, pero cualquier toque futuro podía hacer que el
- * mismo número saliera con tamaños distintos según la pantalla (justo lo que se pidió revisar). */
-.soc { color: var(--text); }
-a.soc:active { opacity: .6; }
-/* .psec margin: igual patrón que arriba — este valor y el de más abajo (16px) quedan pisados
- * por el último de los tres (19-dic), que es el que de verdad se pinta. */
-/* .ptabs/.pgrid/.gitem: igual que arriba con .soc — el tamaño/disposición "de verdad" vive una
- * sola vez, en el rediseño final más abajo ("Perfil: pestañas y cuadrícula estilo Instagram,
- * 13-dic"). Aquí solo quedan las propiedades que ese rediseño no toca (19-dic). */
-.ptabs { display: flex; }
-.ptabs button { flex: 1; border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; }
-.ptabs button[aria-selected="true"] { color: var(--text); }
-.pgrid { display: grid; grid-template-columns: repeat(3, 1fr); }
-.pgrid:empty { display: none; }
-.gitem { position: relative; background: var(--surface); overflow: hidden; display: block; }
-.gitem img, .gitem video { width: 100%; height: 100%; object-fit: cover; display: block; pointer-events: none; }
-.gbadge2 { position: absolute; right: 6px; top: 6px; color: #fff; display: flex; flex-direction: column; align-items: flex-end; gap: 5px; filter: drop-shadow(0 1px 3px rgba(0,0,0,.65)); }
-.gbadge2 svg { fill: currentColor; }
-.pempty { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 36px 24px; color: var(--muted); font-size: 15px; line-height: 1.45; }
-.pempty[hidden] { display: none; }
-.pempty b { color: var(--text); font-size: 18px; }
-.pempty-ic { width: 64px; height: 64px; border-radius: 50%; border: 1.5px solid var(--text); display: grid; place-items: center; margin-bottom: 6px; color: var(--text); }
-.pempty-cta { color: var(--act-text); font-size: 14px; font-weight: 600; text-decoration: none; margin-top: 4px; }
-.psec > .btn { margin: 14px 16px 0; width: calc(100% - 32px); }
 
 /* ---------- publicación compartida en un chat ---------- */
 .sharecard { display: flex; align-items: center; gap: 12px; width: 240px; max-width: 100%; padding: 8px; border-radius: 18px; background: var(--surface-2); color: var(--text); }
@@ -2588,15 +2485,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .profile-head .bio { margin-top: 12px; font-size: 15px; line-height: 1.45; }
 .profile-head .status { margin-top: 10px; font-size: 12.5px; }
 
-a.soc:hover span { color: var(--text); }
-
-/* ---- perfil: una fila de acciones con jerarquía ---- */
-.prof-actions { gap: 8px; padding: 16px 16px 6px; }
-.prof-actions .btn { min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 16px; white-space: nowrap; }
-@media (max-width: 374px) { .prof-actions .btn { font-size: 15px; } }
-.prof-actions .btn.icon-only { flex: none; width: 44px; padding: 0; }
-.prof-actions .btn.compact { flex: none; }
-.prof-actions .btn.gift { color: var(--gold); }
 .prof-more { display: flex; flex-direction: column; padding: 4px 0 6px; }
 .menu-item.danger { color: var(--danger-text); }
 
@@ -3028,19 +2916,9 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 :root[data-theme="light"] { --feed-bg: #FFFFFF; }
 
 /* acción principal de estas pantallas: relleno plano en morado profundo, sin degradado ni halo */
-.auth-card .btn.primary, .prof-actions .btn.primary { background: var(--act); color: var(--on-act); box-shadow: none; border-radius: 14px; }
-.auth-card .btn.primary:hover, .prof-actions .btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, var(--bg)); }
+.auth-card .btn.primary { background: var(--act); color: var(--on-act); box-shadow: none; border-radius: 14px; }
+.auth-card .btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, var(--bg)); }
 
-/* ---------- Perfil: la placa ---------- */
-.pplate { position: relative; padding: 10px 10px 0; }
-/* Botón de ajustes (☰) y, junto a él, el de publicar (+) — igual que en Inicio — sobre la
- * portada, arriba a la derecha — así la lista larga de ajustes (antes pegada al final del
- * perfil) vive en su propio menú y el perfil en sí queda corto, y siempre hay un sitio arriba
- * para publicar aunque ya existan publicaciones (antes solo estaba en el estado vacío). */
-/* 15-dic: la portada pasa de bloque protagonista (150px) a franja discreta detrás del avatar — se
-   pidió explícitamente "serio y moderno", no un cartel de color a todo ancho. Sigue siendo
-   personalizable (color/foto/vídeo/efecto); solo ocupa mucho menos sitio. */
-.pplate > .cover { height: 84px; border-radius: 16px; }
 /* En el perfil real (no en la vista previa de "Editar perfil"), el relleno de color por defecto
  * (ninguna foto ni vídeo propios) deja de pintarse — se pidió varias veces, y la referencia que
  * se pasó no tiene portada de color en absoluto. Una foto, un vídeo o una portada animada (las de
@@ -3060,25 +2938,6 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .profile-head:not(.ginfo-head) .pmeta .status { margin: 0; }
 .profile-head:not(.ginfo-head) .note-float { left: 128px; top: -30px; }
 
-/* cifras: una regla con tres celdas, cifra encima y palabra debajo, separadas por filos finos */
-.soc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 18px 16px 0; padding: 0; }
-.soc { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 2px 12px; border-left: 1px solid var(--line); text-align: left; }
-.soc:first-child { border-left: 0; padding-left: 2px; }
-.soc b { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
-.soc span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-a.soc:hover b { color: var(--accent-text); }
-
-.prof-actions { padding: 18px 16px 6px; }
-.prof-actions .btn { border-radius: 14px; }
-/* propósito de cuenta: deja el degradado (era el de otra app conocida) y pasa a tono de marca suave */
-.purpose-block { margin-top: 14px; }
-.purpose-cta.btn.primary, .purpose-cta.btn.primary:hover { background: var(--accent-soft); color: var(--accent-text); box-shadow: none; border-radius: 14px; min-height: 46px; }
-.purpose-cta.btn.primary:hover { background: color-mix(in srgb, var(--accent) 24%, var(--surface)); }
-
-/* publicaciones / guardados: el mismo control de pestañas que en Entrar, no un subrayado
- * (este diseño de pestaña-píldora quedó luego sustituido por el de "estilo Instagram" del 13-dic,
- * más abajo — de ahí que ya no quede casi nada que fijar aquí, 19-dic). */
-.psec { margin: 18px 0 8px; }
 /* filas de ajustes al final del perfil propio: un solo filo entre fila y fila (antes eran dos) */
 .view > .row.setting + .row.setting { border-top: 0; }
 
@@ -3132,20 +2991,6 @@ a.soc:hover b { color: var(--accent-text); }
   .auth > .auth-hero, .auth > .auth-card { width: 100%; max-width: 420px; margin-left: auto; margin-right: auto; }
 }
 
-/* ---------- Perfil (6-dic): tarjeta que agrupa cifras y acciones ---------- */
-/* Queja: "hay que expandir las cosas y mejorar el perfil, se ve muy feo" — demasiado espacio
-   vacío/negro entre la portada y las publicaciones, con las cifras y los botones flotando sueltos
-   sin nada que los agrupe. Se junta todo en una sola tarjeta con fondo propio (como una tarjeta de
-   LinkedIn), y se añade un hueco para la biografía cuando está vacía (antes esa línea desaparecía
-   del todo, dejando un hueco sin usar y sin invitar a rellenarla). */
-.bio-add { text-decoration: none; }
-/* 14-dic: sin ningún color de por medio, --surface/--line-soft/--bg quedaban casi iguales entre sí
-   (sobre todo en claro) y la tarjeta se perdía contra la página, apagada. Un borde con más
-   presencia y una sombra muy suave le dan peso propio sin usar color. */
-/* Sin caja: los botones van sueltos bajo la cabecera, como el resto del perfil (sin tarjetas). */
-.profile-card { margin: 0; padding: 0 16px; background: none; border: 0; border-radius: 0; box-shadow: none; }
-.profile-card .purpose-block { padding: 0; margin-top: 12px; }
-.profile-card .prof-actions, .profile-card .actions { padding: 4px 0 0; }
 .edit-card > .section-label:not(:first-child) { padding-top: 18px; }
 .section-label.with-icon { display: flex; align-items: center; gap: 7px; }
 .section-label.with-icon .icon { width: 15px; height: 15px; color: var(--muted); }
@@ -3298,70 +3143,6 @@ a.soc:hover b { color: var(--accent-text); }
 .auth.v2 .switch-mode a { color: var(--text); font-weight: 700; text-decoration: none; }
 .auth.v2 .switch-mode a:hover { text-decoration: underline; }
 
-/* acciones del perfil propio: dos botones iguales ("Editar perfil" / "Compartir"); antes el
-   segundo hueco era "Salir", mucho más chico — ahora esa opción vive en los ajustes de abajo. */
-.prof-actions.symmetric .btn { flex: 1 1 0; }
-
-/* ---------- Perfil: pestañas y cuadrícula estilo Instagram (13-dic, "que el perfil se vea como IG") ---------- */
-/* Pestañas solo con icono (antes icono+texto en una píldora segmentada, pasada del 29-nov) y
-   cuadrícula de fotos en cuadrados perfectos, pegada de borde a borde y sin esquinas redondeadas —
-   como la cuadrícula real de Instagram, en vez de los tiles redondeados con espacio alrededor. */
-.ptabs { margin: 0; padding: 0; gap: 0; border: 0; border-radius: 0; background: none; border-top: 1px solid var(--line-soft); border-bottom: 1px solid var(--line-soft); }
-.ptabs button { border-radius: 0; min-height: 50px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
-.ptabs button[aria-selected="true"] { background: none; color: var(--text); border-bottom-color: var(--text); }
-.ptabs button svg { width: 24px; height: 24px; }
-.psec > .pgrid:first-child { border-top: 0; padding-top: 0; }
-.pgrid { gap: 2px; padding: 0; }
-.gitem { border-radius: 0; aspect-ratio: 3 / 4; }
-
-/* ---------- Perfil: cabecera ----------
-   Barra con el nombre de usuario y las acciones; foto con nombre y cifras al lado; bio debajo.
-   Sin foto o vídeo de portada, la barra va sobre el fondo de la app. */
-.pplate.bare { padding: 0; }
-.pplate.bare > .cover { display: none; }
-.pplate.bare > .cover.cover-photo, .pplate.bare > .cover.cover-video { display: block; height: 150px; border-radius: 0; }
-.ph-bar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px 16px; }
-.ph-bar:has(> .icon-btn) { padding-left: 4px; }
-.ph-bar h1 { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ph-top-actions { flex: none; display: flex; gap: 4px; }
-.pplate.bare > .cover.cover-photo ~ .ph-bar, .pplate.bare > .cover.cover-video ~ .ph-bar { position: absolute; inset: 0 0 auto; z-index: 2; color: #fff; background: linear-gradient(rgba(0, 0, 0, .55), transparent); }
-.pplate.bare > .cover.cover-photo ~ .ph-bar .icon-btn, .pplate.bare > .cover.cover-video ~ .ph-bar .icon-btn { color: #fff; }
-
-.ph-user { padding: 10px 16px 4px; }
-.ph-top { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; row-gap: 6px; }
-.ph-top .avatar-wrap { grid-row: 1 / 3; position: relative; }
-.ph-top .name { align-self: end; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
-.ph-top .soc-stats { align-self: start; display: flex; justify-content: space-between; gap: 8px; margin: 0; max-width: 340px; }
-.ph-top .soc { flex: none; min-height: 44px; padding: 0; border: 0; gap: 0; }
-.ph-top .soc b { font-family: inherit; font-size: 18px; line-height: 1.25; }
-.ph-top .soc span { font-size: 14px; line-height: 1.3; color: var(--text); }
-@media (max-width: 429px) {
-  .ph-top { column-gap: 14px; }
-  .ph-top .avatar { --s: 84px !important; }
-  .ph-top .soc-stats { gap: 6px; }
-  .ph-top .soc span { font-size: 13px; }
-}
-/* Por debajo de 375 px las cifras no caben junto a la foto: bajan a su propia línea. */
-@media (max-width: 374px) {
-  .ph-top .avatar-wrap { grid-row: 1; }
-  .ph-top .name { align-self: center; }
-  .ph-top .soc-stats { grid-column: 1 / -1; margin-top: 10px; max-width: none; }
-}
-/* La nota, en su propia línea encima de la foto: así nunca tapa las cifras. */
-.note-above { display: flex; margin-bottom: 10px; }
-.note-above .note { box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 10%, transparent); text-align: left; }
-.ph-user .bio-wrap { margin-top: 14px; }
-.ph-user .bio.clamp { margin: 0; font-size: 16px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.ph-user .bio.clamp.open { -webkit-line-clamp: unset; overflow: visible; }
-.ph-user .bio-more { min-height: 32px; border: 0; background: none; padding: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
-.ph-user .bio-add { display: flex; align-items: center; min-height: 44px; margin: 6px 0 -8px; font-size: 16px; font-weight: 400; color: var(--muted); }
-.ph-user .pmeta { margin-top: 10px; }
-.ph-user .pmeta .status { font-size: 14px; color: var(--muted); }
-.ph-user .new-followers-hint { display: flex; width: fit-content; margin-top: 12px; }
-.pawards .reach-hint { padding: 20px 16px 0; font-size: 15px; text-align: center; }
-.pawards .ach { border-top: 0; }
-.pawards .ach + .ach { border-top: 1px solid var(--line-soft); }
-
 @keyframes msgFlash { 0%, 35% { box-shadow: 0 0 0 3px var(--accent-line); filter: brightness(1.18); } }
 
 @keyframes gmFlash { 0%, 35% { background: color-mix(in srgb, var(--accent) 18%, transparent); } }
@@ -3447,13 +3228,6 @@ a.soc:hover b { color: var(--accent-text); }
   .mmenu, .mmenu-back, .reply-bar, .cmt.flash { animation: none; }
   .swipe-back, .swipe-ic, .mmenu-bar button { transition: none; }
 }
-
-/* Progreso hacia la siguiente insignia: una línea de texto discreta, no una pastilla con fondo. */
-
-/* Crear publicación: el redactor va sin caja (como el resto de la app) y las opciones de audiencia no se parten en dos líneas. En pantallas de hasta 370 px pasan a cuadrícula 2×2 para que ninguna se recorte. */
-.cr-card { background: none; border: 0; border-radius: 0; padding: 0; }
-.cr-aud button { white-space: nowrap; font-size: 13px; padding: 0 6px; min-width: max-content; }
-@media (max-width: 370px) { .cr-aud { display: grid; grid-template-columns: 1fr 1fr; } }
 
 /* Aviso de mensajes nuevos cuando estás más arriba en el chat (26-dic): píldora centrada sobre el cuadro de escribir. */
 .jump-new { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 auto 8px; min-height: 36px; padding: 0 16px; border: 1px solid var(--act-text); border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--act-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }

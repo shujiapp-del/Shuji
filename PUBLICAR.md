@@ -40,6 +40,8 @@ Más adelante, si hiciera falta algo que la web no permite bien (por ejemplo, ll
 | Borrar cuenta y datos | Hecho (`DELETE /api/me`, con confirmación de contraseña) |
 | Grupos, comunidades, insignias, notas y efectos de perfil | Hecho (canales de texto/voz, roles, hilos, mejoras); el panel de administración cubre denuncias de grupos también |
 | Premium y regalos | En modo prueba: no cobra. Falta Google Play Billing (en el servidor, llamar a `grantPremium` tras validar la compra) |
+| Copias de seguridad | Hecho en el propio equipo: una al día en `data/copias` (últimas 7) con fotos y vídeos. Para recuperar: parar la app, cambiar `data/app.db` por la copia (borrando `app.db-wal` y `app.db-shm`) y volver a abrir. Falta llevarlas a otro sitio cuando haya servidor |
+| Cambiar y recuperar la contraseña | Hecho (`server/account.ts`): código de recuperación de un solo uso, sin correo |
 | Registro de errores y métricas | Hecho (`errores.bat`, `metrics.bat`) |
 | Cuenta de Google Play y Bubblewrap | Pendiente |
 
