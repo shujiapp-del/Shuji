@@ -100,6 +100,27 @@ export function storiesRow({ ownNote = null } = {}) {
   return { el, reload, destroy: () => offs.forEach((f) => f()) };
 }
 
+/** Foto de alguien con el aro de sus historias, como en la bandeja: al tocarla se abren.
+ *  `state`: «new» (alguna sin ver), «seen» (vistas) o null (sin historias: devuelve la foto tal cual). */
+export function storyRing(pic, user, state) {
+  if (!state) return pic;
+  const btn = h('button', { class: `story-ring ${state}`, type: 'button', 'aria-label': `Ver la historia de ${user.name}`, onClick: async (e) => {
+    e.stopPropagation();
+    btn.disabled = true;
+    try {
+      const { stories } = await api('GET', `/api/users/${encodeURIComponent(user.username)}/stories`);
+      if (!stories.length) { toast('Esa historia ya no está disponible'); btn.replaceWith(pic); return; }
+      openViewer([{ user, stories }], 0, () => {
+        if (user.username === store.me.username || stories.some((s) => !s.seen)) return;
+        for (const el of document.querySelectorAll(`.story-ring[data-u="${CSS.escape(user.username)}"]`)) el.classList.replace('new', 'seen');
+        bus.emit('storiesreload');
+      });
+    } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
+  } }, pic);
+  btn.dataset.u = user.username;
+  return btn;
+}
+
 // ---------------- visor ----------------
 export function openViewer(groups, startGroup, onClose) {
   let g = startGroup;

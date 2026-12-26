@@ -7,7 +7,7 @@ import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers-ambient.js';
 import { avatar, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, nameWithMarks, toast, verifiedMark } from './dom.js';
 import './time-limit.js';
-import { effectLayer, noteBubble, stickerEl, stickerRow } from './decor.js';
+import { effectLayer, noteBubble, richText, stickerEl, stickerRow } from './decor.js';
 import './push.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
@@ -17,7 +17,7 @@ import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './the
 import './drafts.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { qrEl } from './qr.js';
-import { highlightsRow } from './views-stories.js';
+import { highlightsRow, storyRing } from './views-stories.js';
 
 // Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
 // persona), y luego un dúo vivo (violeta) de entrada que seguía sin convencer ("los colores la
@@ -60,7 +60,7 @@ const EFFECT_EMOJI = { none: '✦', sparkles: '✨', hearts: '💗', snow: '❄�
 /** Bio limpia a máximo 3 líneas, con "Ver más/Ver menos" si no entra — nunca un muro de texto
  *  debajo del nombre. Se mide después de montar, porque el recorte depende del ancho real. */
 function bioBlock(text) {
-  const p = h('p', { class: 'bio clamp' }, text);
+  const p = h('p', { class: 'bio clamp' }, richText(text, [...text.matchAll(/@([a-z0-9._]{3,20})/gi)].map((m) => m[1])));
   const more = h('button', { class: 'bio-more', type: 'button', hidden: true }, 'Ver más');
   more.addEventListener('click', () => {
     const open = p.classList.toggle('open');
@@ -77,7 +77,7 @@ function headCard(root, user, self, extras = {}, statsEl) {
   return h('div', { class: 'ph-user' },
     extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })),
     h('div', { class: 'ph-top' },
-      h('div', { class: 'avatar-wrap' }, avatar(user, { size: 88, framed: true }),
+      h('div', { class: 'avatar-wrap' }, storyRing(avatar(user, { size: 88, framed: true }), user, extras.story),
         self && h('button', { class: 'ph-plus', type: 'button', 'aria-label': 'Añadir a tu historia', onClick: () => import('./views-stories.js').then((m) => m.openCreator()) }, icon('plus', 18))),
       statsEl),
     h('div', { class: 'ph-info' },
@@ -228,7 +228,8 @@ export async function profileView(root, username) {
 
   const head = h('div');
   const purposeBox = h('div');
-  const social = profileSocial(user, self);
+  let story = null;
+  const social = profileSocial(user, self, (d) => { if (d.story) { story = d.story; paint(); } });
   social.stats.classList.add('inline');
   let note = null;
   let catalog = [];
@@ -243,7 +244,7 @@ export async function profileView(root, username) {
     !self && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')),
     h('h1', null, user.username), menuBtn);
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { note, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
+    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { note, story, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();

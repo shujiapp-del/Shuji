@@ -2987,10 +2987,12 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- historias de 24 h (server/stories.ts) ----------
+  let storyState: ReturnType<typeof registerStories>["storyState"];
   {
     const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir, reportReasons: REPORT_REASONS });
     canSeeStoryToShare = storiesApi.canSeeStory;
     storyForReply = storiesApi.storyForReply;
+    storyState = storiesApi.storyState;
   }
 
   // ---------- mensajes anónimos (server/anon.ts) ----------
@@ -3001,7 +3003,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
   {
-    const postsApi = registerPosts({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
+    const postsApi = registerPosts({ storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
   }

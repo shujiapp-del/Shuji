@@ -47,6 +47,7 @@ export function parseHashtags(text: string): string[] {
 }
 
 export interface PostsContext {
+  storyState: (ownerId: number, me: Row) => "new" | "seen" | null;
   db: Database;
   route: (method: string, path: string, auth: boolean, fn: (c: any) => Promise<Response> | Response) => void;
   json: (data: unknown, status?: number) => Response;
@@ -431,6 +432,7 @@ export function registerPosts(c: PostsContext) {
     return {
       id: p.id,
       user: c.publicUser(owner, me),
+      story: c.storyState(owner.id, me),
       kind: p.kind,
       media: p.kind === "text" ? null : `/api/posts/${p.id}/media`,
       imageCount: p.kind === "image" ? num("SELECT COUNT(*) AS n FROM post_images WHERE post_id = ?", p.id) : 0,
@@ -510,6 +512,7 @@ export function registerPosts(c: PostsContext) {
       following: num("SELECT COUNT(*) AS n FROM follows WHERE follower_id = ?", u.id),
       posts: visible,
       iFollow: u.id === me.id ? null : iFollow(me.id, u.id),
+      story: c.storyState(u.id, me),
       followsMe: u.id === me.id ? null : iFollow(u.id, me.id),
       // 24-dic, pedido pendiente "más cosas de información... como visitas, seguidores": un resumen
       // de seguidores NUEVOS (no solo el total de siempre, que ya se mostraba) — solo tiene sentido

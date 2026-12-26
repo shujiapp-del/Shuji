@@ -380,13 +380,14 @@ export function registerStories(c: StoriesContext) {
 
   route("GET", "/api/stories/options", true, () => json({ backgrounds: STORY_BACKGROUNDS, reactions: STORY_REACTIONS, audiences: STORY_AUDIENCES, imageMaxKb: IMAGE_MAX_BYTES / 1024, videoMaxMb: Math.round(VIDEO_MAX_BYTES / 1048576), videoMaxSecs: STORY_VIDEO_MAX_SECS, maxActive: MAX_ACTIVE }));
 
-  /** Bandeja: tus historias y las de la gente con quien hablas. */
+  /** Bandeja: tus historias, las de la gente con quien hablas y las de quien sigues (si te dejan verlas). */
   route("GET", "/api/stories", true, ({ me }) => {
     sweep();
     const partners = (db.query("SELECT DISTINCT CASE WHEN a = ?1 THEN b ELSE a END AS other FROM messages WHERE a = ?1 OR b = ?1").all(me.id) as Row[]).map((r) => r.other as number);
     const mine = activeOf(me.id).map((s) => view(s, me));
     const mentioners = (db.query("SELECT DISTINCT s.user_id AS id FROM story_mentions m JOIN stories s ON s.id = m.story_id WHERE m.user_id = ? AND s.expires_at > ?").all(me.id, Date.now()) as Row[]).map((r) => r.id as number);
-    const people = [...new Set([...partners, ...mentioners])]
+    const followed = (db.query("SELECT DISTINCT f.followed_id AS id FROM follows f JOIN stories s ON s.user_id = f.followed_id WHERE f.follower_id = ? AND s.expires_at > ?").all(me.id, Date.now()) as Row[]).map((r) => r.id as number);
+    const people = [...new Set([...partners, ...followed, ...mentioners])]
       .map((id) => userById(id))
       .filter((u): u is Row => !!u && u.id !== me.id && !c.blockedEither(u.id, me.id))
       .map((u) => ({ user: publicUser(u, me), stories: activeOf(u.id).filter((s) => canSee(s, me)).map((s) => view(s, me)) }))
@@ -961,5 +962,11 @@ export function registerStories(c: StoriesContext) {
     if (!s || s.user_id === me.id || !canSee(s, me) || !s.allow_replies) return null;
     return userById(s.user_id as number);
   };
-  return { canSeeStory, storyForReply };
+  /** Para el aro alrededor de la foto de alguien: «new» si tiene alguna sin ver, «seen» si ya las vi, null si no hay. */
+  const storyState = (ownerId: number, me: Row): "new" | "seen" | null => {
+    const live = activeOf(ownerId).filter((s) => canSee(s, me));
+    if (!live.length) return null;
+    return ownerId === me.id || live.some((s) => !db.query("SELECT 1 FROM story_views WHERE story_id = ? AND viewer_id = ?").get(s.id, me.id)) ? "new" : "seen";
+  };
+  return { canSeeStory, storyForReply, storyState };
 }

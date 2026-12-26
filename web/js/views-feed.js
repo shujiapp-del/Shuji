@@ -9,7 +9,7 @@ import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
-import { openCreator as openStoryCreator, storiesRow } from './views-stories.js';
+import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
 const enc = encodeURIComponent;
@@ -347,11 +347,13 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       h('img', { class: 'fslide', src: i === 0 ? post.media : `${post.media}?i=${i}`, alt: i === 0 ? (post.caption || `Foto de ${post.user.name}`) : '', decoding: 'async', draggable: 'false', loading: i === 0 ? 'eager' : 'lazy' }));
     const track = h('div', { class: 'ftrack' }, ...slides);
     const dots = h('div', { class: 'fdots', 'aria-hidden': 'true' }, ...slides.map((_, i) => h('i', { class: i === 0 ? 'on' : '' })));
+    const counter = h('span', { class: 'fcounter', 'aria-hidden': 'true' }, `1/${slides.length}`);
     track.addEventListener('scroll', () => {
       const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      counter.textContent = `${i + 1}/${slides.length}`;
       dots.querySelectorAll('i').forEach((d, n) => d.classList.toggle('on', n === i));
     }, { passive: true });
-    media = h('div', { class: 'fmain fcarousel' }, track, dots);
+    media = h('div', { class: 'fmain fcarousel' }, track, dots, counter);
   } else if (!isText) {
     // carga diferida: en el feed casi todas las fotos están bajo el pliegue; sin esto, el feed
     // baja cada foto completa (hasta 1,5 MB) al abrirse
@@ -667,7 +669,8 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     h('header', { class: 'fhead' },
       // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
       // piezas separadas por aire (sin la cadena "@usuario · hora")
-      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, isText && h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('pin', 12), post.location) : null)),
+      post.story && storyRing(avatar(post.user, { size: 40 }), post.user, post.story),
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, isText && h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('pin', 12), post.location) : null)),
       followChip, moreBtn),
     isText ? [cap, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
@@ -1180,7 +1183,7 @@ export function createPostView(root) {
 }
 
 // ---------- perfil: números, seguir y cuadrícula ----------
-export function profileSocial(user, self) {
+export function profileSocial(user, self, onLoad = () => {}) {
   let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null, newFollowers7d: null, reachNext: null };
   const stats = h('div', { class: 'soc-stats' });
   const btn = h('button', { class: 'btn primary', type: 'button' });
@@ -1219,7 +1222,7 @@ export function profileSocial(user, self) {
     } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   });
   paint();
-  api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; paint(); }).catch(() => {});
+  api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; paint(); onLoad(d); }).catch(() => {});
   return { stats, followBtn: btn, newFollowersHint, reachHint };
 }
 

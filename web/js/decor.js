@@ -90,7 +90,7 @@ export function richText(text, mentions = []) {
   const set = new Set(mentions.map((m) => m.toLowerCase()));
   const out = [];
   let last = 0;
-  for (const m of text.matchAll(/(?:^|[^\p{L}\p{N}_])([@#])([\p{L}\p{N}_]{2,30})/gu)) {
+  for (const m of text.matchAll(/(?:^|[^\p{L}\p{N}_])(@|#)((?<=@)[a-z0-9._]{2,29}[a-z0-9_]|[\p{L}\p{N}_]{2,30})/giu)) {
     const sign = m[1];
     const word = m[2];
     const start = m.index + m[0].indexOf(sign);

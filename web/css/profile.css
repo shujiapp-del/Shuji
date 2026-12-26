@@ -224,3 +224,15 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 /* Textos sueltos dentro de una hoja: legibles, no letra pequeña */
 .sheet .hint { font-size: 15px; line-height: 1.45; }
 .sheet .opts-menu > .hint { margin: 0; padding: 0 16px; }
+
+/* Aro de historias alrededor de una foto (publicaciones y perfil) */
+.story-ring { position: relative; flex: none; display: grid; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
+.story-ring::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(from 200deg, #FF8FB8, #FFC98F, #8FD0FF, #C3A3FF, #FF8FB8); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px)); }
+.story-ring.seen::before { background: var(--line); }
+.ph-top .story-ring::before { inset: -6px; }
+.story-ring .avatar.f-ring .ring { display: none; } /* el aro gris de siempre deja sitio al de la historia */
+.story-ring:has(.avatar:not(.f-ring) .ring, .ring-img)::before { inset: -11px; }
+.fhead .story-ring { margin: 0 2px; }
+
+/* Varias fotos en una publicación: «2/5» arriba a la derecha */
+.fcounter { position: absolute; top: 12px; right: 12px; z-index: 2; padding: 0 10px; border-radius: 13px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 13px; line-height: 26px; font-variant-numeric: tabular-nums; pointer-events: none; }

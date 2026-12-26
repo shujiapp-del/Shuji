@@ -2627,6 +2627,27 @@ describe("historias de 24 horas", () => {
     fetch(base + "/api/stories" + q, { method: "PUT", headers: { "Content-Type": "image/png", cookie: c.cookie() }, body: bytes });
   const talk = async (x: ReturnType<typeof client>, to: string) => expect((await x.call("POST", `/api/chats/${to}/messages`, { body: "hola" })).status).toBe(201);
 
+  test("las historias de quien sigo salen en mi bandeja, y sus publicaciones dicen si tiene una sin ver", async () => {
+    const a = await register("aro.a");
+    const b = await register("aro.b");
+    await b.call("POST", "/api/follow/aro.a", { on: true });
+    const pub = (await a.call("PUT", "/api/posts?kind=text&caption=hola")).body.post;
+    const state = async (who: typeof a) => (await who.call("GET", `/api/posts/${pub.id}`)).body.post.story;
+    expect(await state(b)).toBeNull();
+    const priv = (await a.call("POST", "/api/stories", { text: "solo contactos", bg: "sunset", audience: "contacts" })).body.story;
+    expect((await b.call("GET", "/api/stories")).body.people).toHaveLength(0); // seguir no da acceso a lo que es para contactos
+    expect(await state(b)).toBeNull();
+    const pubS = (await a.call("POST", "/api/stories", { text: "para todos", bg: "sunset", audience: "everyone" })).body.story;
+    const people = (await b.call("GET", "/api/stories")).body.people;
+    expect(people.map((x: any) => [x.user.username, x.stories.map((s: any) => s.id)])).toEqual([["aro.a", [pubS.id]]]);
+    expect(await state(b)).toBe("new");
+    await b.call("POST", `/api/stories/${pubS.id}/view`);
+    expect(await state(b)).toBe("seen");
+    expect(await state(a)).toBe("new");
+    expect((await b.call("GET", "/api/users/aro.a/social")).body.story).toBe("seen");
+    expect(priv.id).not.toBe(pubS.id);
+  });
+
   test("se publica texto y aparece en la bandeja de quien habla con la persona", async () => {
     const a = await register("hist.a");
     const b = await register("hist.b");
