@@ -8,6 +8,7 @@ import { coverThumb } from './covers-ambient.js';
 import { openAccounts } from './accounts.js';
 import { emptyArt, avatar, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, nameWithMarks, toast, verifiedMark } from './dom.js';
 import './time-limit.js';
+import { sendProfile } from './person-card.js';
 import { effectLayer, noteBubble, richText, stickerEl, stickerRow } from './decor.js';
 import './push.js';
 import { confirmSheet, openSheet } from './sheet.js';
@@ -321,6 +322,7 @@ export async function profileView(root, username) {
       close = openSheet(root, user.name, h('div', { class: 'opts-menu' },
         ...(user.blocked ? [] : [optGroup(...[
           anonOpen && item('mail', 'Mensaje anónimo', () => openAnonSend(root, user)),
+          item('share', 'Enviar su perfil', () => sendProfile(root, user)),
           item('gift', 'Regalar Premium', () => import('./views-premium.js').then((m) => m.openGiftSheet(root, user))),
           item(storyHidden ? 'eye' : 'eyeoff', storyHidden ? 'Volver a enseñarle tu historia' : 'Ocultarle tu historia', toggleStoryHide)].filter(Boolean))]),
         optGroup(item('flag', 'Denunciar', () => openReport(root, user), true), item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked))));
@@ -343,14 +345,15 @@ export async function profileView(root, username) {
   // Compartir perfil: tarjeta con un QR que se lee con la cámara, y debajo copiar o enviar el enlace.
   const shareProfile = () => {
     const link = `${location.origin}/#/u/${encodeURIComponent(user.username)}`;
-    openSheet(root, 'Compartir perfil', h('div', { class: 'qr-sheet' },
+    const closeShare = openSheet(root, 'Compartir perfil', h('div', { class: 'qr-sheet' },
       h('div', { class: 'qr-card' }, avatar(user, { size: 64 }), qrEl(link), h('b', null, `@${user.username}`)),
       h('p', { class: 'hint' }, 'Quien lo escanee con la cámara abre este perfil.'),
       h('div', { class: 'prof-actions' },
         h('button', { class: 'btn soft', type: 'button', onClick: async () => {
           try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast(`No se pudo copiar. El enlace es ${link}`, true); }
         } }, 'Copiar enlace'),
-        navigator.share && h('button', { class: 'btn soft', type: 'button', onClick: () => navigator.share({ title: user.name, url: link }).catch(() => {}) }, 'Enviar'))));
+        h('button', { class: 'btn primary', type: 'button', onClick: () => { closeShare(); sendProfile(root, user); } }, 'Enviar en un chat'),
+        navigator.share && h('button', { class: 'btn soft', type: 'button', onClick: () => navigator.share({ title: user.name, url: link }).catch(() => {}) }, 'Otras apps'))));
   };
 
   const actions = self

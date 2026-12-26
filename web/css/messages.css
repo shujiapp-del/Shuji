@@ -184,3 +184,10 @@ button.sharecard { border: 0; font: inherit; text-align: left; cursor: pointer; 
 a.mention { text-decoration: none; }
 .msg.mine .mention { color: inherit; background: color-mix(in srgb, currentColor 14%, transparent); }
 .gm:not(.mine) .msg.jumbo .mmeta { justify-content: flex-start; }
+
+/* Ficha de una persona */
+.pc-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.sharecard.person.big .pc-who { padding: 12px; }
+.sharecard.person .sc-body b { font-size: 16px; font-weight: 600; }
+.sharecard.person .sc-body small { font-size: 14px; color: var(--muted); }
+.pc-go { display: block; min-height: 44px; border-top: 1px solid var(--line-soft); color: var(--act-text); font-size: 15px; font-weight: 600; line-height: 44px; text-align: center; }

@@ -1,6 +1,5 @@
 // Fotos y vídeos en los mensajes: elegirlas, la pantalla previa con pie de foto, cómo se ven en la burbuja y el visor.
 import { dayLabel, h, hour, icon, toast } from './dom.js';
-import { optRow } from './options.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet } from './sheet.js';
 
@@ -66,8 +65,9 @@ export function attachButton(root, { extra = [], onSend }) {
   const gallery = input({ multiple: true, accept: 'image/*,video/*', 'aria-label': 'Elegir fotos o vídeos' });
   const camera = input({ capture: 'environment', 'aria-label': 'Hacer una foto' });
   const btn = h('button', { class: 'icon-btn plus-btn', type: 'button', 'aria-label': 'Adjuntar', onClick: () => {
-    const row = (ic, label, run) => optRow({ ic, label, onClick: () => { close(); run(); } });
-    const close = openSheet(root, 'Enviar', h('div', null, row('image', 'Fotos y vídeos', () => gallery.click()), row('camera', 'Hacer una foto', () => camera.click()), ...extra.map((x) => row(...x))));
+    // Una bandeja de botones redondos, como la de WhatsApp: se ve de un vistazo todo lo que se puede mandar.
+    const tile = ([ic, label, run]) => h('button', { type: 'button', onClick: () => { close(); run(); } }, h('i', { 'aria-hidden': 'true' }, icon(ic, 26)), h('span', null, label));
+    const close = openSheet(root, 'Enviar', h('div', { class: 'att-tray' }, ...[['image', 'Galería', () => gallery.click()], ['camera', 'Cámara', () => camera.click()], ...extra].map(tile)));
   } }, icon('plus', 26), gallery, camera);
   return btn;
 }

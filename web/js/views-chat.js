@@ -8,6 +8,7 @@ import { SHARE_RE, sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
 import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
+import { USER_RE, pickPersonToSend, sharedUserEl } from './person-card.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
@@ -202,7 +203,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     composerEl.replaceChildren(
       ...(blocked
         ? [h('p', { class: 'blocked-note' }, `Has bloqueado a ${other.name}.`), h('button', { class: 'btn line', type: 'button', onClick: toggleBlock }, 'Desbloquear')]
-        : [attachButton(root, { extra: [['grid', 'Retar a 3 en raya', challengeToGame]], onSend: sendPhotos }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
+        : [attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
     );
   }
   paintComposer();
@@ -302,11 +303,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     if (stickerOf(body, stickers) || customToken(body)) return 'Sticker';
     if (SHARE_RE.test(body ?? '')) return 'Publicación compartida';
     if (STORY_SHARE_RE.test(body ?? '')) return 'Historia compartida';
+    if (USER_RE.test(body ?? '')) return `Perfil de @${USER_RE.exec(body)[1]}`;
     if (TTT_RE.test(body ?? '')) return 'Reto: 3 en raya';
     return body ?? '';
   };
-  const canForward = (m) => isPlainText(m) || !!photoOf(m.body) || !!voiceNoteOf(m.body);
-  const isPlainText = (m) => !photoOf(m.body) && !m.photoPreview && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !TTT_RE.test(m.body);
+  const canForward = (m) => isPlainText(m) || USER_RE.test(m.body) || !!photoOf(m.body) || !!voiceNoteOf(m.body);
+  const isPlainText = (m) => !photoOf(m.body) && !m.photoPreview && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !USER_RE.test(m.body) && !TTT_RE.test(m.body);
   const canAct = (m) => typeof m.id === 'number' && !m.pending && !m.failed;
 
   // Reenviar un mensaje (23-dic, "conectar lo que existe"): mismo alcance ya fijado para "Copiar"
@@ -643,9 +645,9 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const myReact = reacts.find((r) => r.mine);
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || USER_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, previewOf(m.replyTo.body), jumpTo),
-      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
+      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
       metaLine(m, { status: true }),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && messageHover({ menu: () => openMsgMenu(m, el), reply: !blocked && (() => startReply(m)) }),
@@ -764,8 +766,10 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     paint('bottom');
     deliver(temp);
   }
-  function sendSticker(st) {
-    const temp = { id: `t${++tempId}`, mine: true, body: stickerBody(st), at: Date.now(), seen: false, pending: true, replyTo: takeReply(), reactions: [] };
+  const sendSticker = (st) => sendCard(stickerBody(st));
+  /** Algo que no se escribe: un sticker o la ficha de alguien. */
+  function sendCard(body) {
+    const temp = { id: `t${++tempId}`, mine: true, body, at: Date.now(), seen: false, pending: true, replyTo: takeReply(), reactions: [] };
     messages.push(temp);
     paint('bottom');
     deliver(temp);

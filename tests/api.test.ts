@@ -6860,3 +6860,17 @@ describe("elegir de qué avisar", () => {
     } finally { mock.stop(true); }
   });
 });
+
+describe("mandar el perfil de alguien en un chat", () => {
+  test("tiene que existir y no haber bloqueo; no se puede editar", async () => {
+    const [a, b, d] = [await register("tarj.a"), await register("tarj.b"), await register("tarj.d")];
+    await b.call("POST", "/api/follow/tarj.a", { on: true });
+    const send = (body: string) => a.call("POST", "/api/chats/tarj.b/messages", { body });
+    const ok = await send(":user:tarj.d:");
+    expect(ok.status).toBe(201);
+    expect((await send(":user:nadie.asi:")).status).toBe(404);
+    expect((await a.call("PATCH", `/api/chats/tarj.b/messages/${ok.body.message.id}`, { body: "otro" })).status).toBe(400);
+    await d.call("POST", "/api/users/tarj.a/block");
+    expect((await send(":user:tarj.d:")).status).toBe(404);
+  });
+});

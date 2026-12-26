@@ -5,8 +5,8 @@ import { optGroup, optRow } from './options.js';
 import { openSheet } from './sheet.js';
 
 /** `skip`: usuarios que no deben salir. `onPick(user)` se llama al tocar a alguien. */
-export function openTagPeople(root, skip, onPick, title = 'Etiquetar a alguien') {
-  const out = new Set([store.me.username, ...skip]);
+export function openTagPeople(root, skip, onPick, title = 'Etiquetar a alguien', withMe = false) {
+  const out = new Set([...(withMe ? [] : [store.me.username]), ...skip]);
   const list = h('div', { class: 'ct-list' });
   const q = h('input', { type: 'search', placeholder: 'Buscar por nombre o usuario', 'aria-label': 'Buscar persona', autocomplete: 'off', autocapitalize: 'none' });
   const row = (u) => h('div', { class: 'ct-row' }, h('button', { type: 'button', onClick: () => { close(); onPick(u); } }, avatar(u, { size: 44 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(u.name, u)), h('span', { class: 'ct-body' }, `@${u.username}`))));

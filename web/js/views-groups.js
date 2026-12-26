@@ -7,6 +7,7 @@ import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
 import { SHARE_RE, sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
+import { USER_RE, pickPersonToSend, sharedUserEl } from './person-card.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
@@ -457,7 +458,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // canal actual, siempre visible debajo de la cabecera. Por canal, como el propio fijado de grupo.
   let pins = [];
   const pinBanner = h('div', { class: 'pin-banner', hidden: true });
-  const pinPreviewEl = (m) => stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions);
+  const pinPreviewEl = (m) => stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? sharedUserEl(m.body) ?? mentionBody(m.body, m.mentions);
   function paintPinBanner() {
     const top = pins[0];
     pinBanner.hidden = !top;
@@ -641,7 +642,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
   const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
   const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
-  composer.append(attachButton(root, { extra: [['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption) => sendPhotos(shots, caption) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
+  composer.append(attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption) => sendPhotos(shots, caption) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
   wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !composer.hidden && composer.isConnected);
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
@@ -1287,12 +1288,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (photo) return photoEl(photo, { onOpen: () => openPhotos(m) });
     return voice ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voice.token}`, voice.ms, !!m.voicePreview && m.pending)
       : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true })
-        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
+        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
   };
   /** Una fila: lo tuyo a la derecha; lo de los demás a la izquierda, con su foto al lado y su nombre dentro. */
   function rowEl(m, { cont = false, more: hasNext = false, thread = true } = {}) {
     const mine = m.mine ?? m.sender.username === store.me.username;
-    const flat = !m.deleted && (stickerOf(m.body, stickers) || customToken(m.body) || POLL_RE.test(m.body ?? '') || SHARE_RE.test(m.body ?? '') || STORY_SHARE_RE.test(m.body ?? ''));
+    const flat = !m.deleted && (stickerOf(m.body, stickers) || customToken(m.body) || POLL_RE.test(m.body ?? '') || SHARE_RE.test(m.body ?? '') || STORY_SHARE_RE.test(m.body ?? '') || USER_RE.test(m.body ?? ''));
     const voice = !m.deleted && (m.voicePreview || voiceNoteOf(m.body));
     const photo = !m.deleted && (m.photoPreview || photoOf(m.body));
     const reacts = m.deleted ? [] : m.reactions ?? [];
@@ -1311,7 +1312,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         thread && m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 18), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))));
   }
 
-  const plainText = (m) => !photoOf(m.body) && !voiceNoteOf(m.body) && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
+  const plainText = (m) => !photoOf(m.body) && !voiceNoteOf(m.body) && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '') && !USER_RE.test(m.body ?? '');
   const eraseMany = (ms, stop = () => {}) => {
     const forAll = ms.every((m) => m.mine) || myPerms.has('messages');
     openErase(root, { count: ms.length, all: forAll,
@@ -1387,7 +1388,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       // 23-dic: "Copiar" el texto — el chat 1 a 1 ya lo tenía, nunca había llegado a los grupos.
       // Solo para texto de verdad, nunca el token crudo de un sticker/encuesta/nota de voz/etc.
       const isPhoto = !!photoOf(m.body);
-      const isPlainText = !isPhoto && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
+      const isPlainText = !isPhoto && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '') && !USER_RE.test(m.body ?? '');
       if (typeof m.id === 'number' && !m.deleted) {
         const togglePin = async () => {
           // 25-dic: bug real encontrado auditando fijar/editar mensajes — el aviso de group
@@ -1421,7 +1422,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
             { ic: 'reply', label: 'Responder', run: () => startReply(m) },
             { ic: 'thread', label: m.thread ? 'Ver el hilo' : 'Abrir un hilo', run: () => (m.thread ? openThread(m) : createThread(m)) },
             isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
-            (isPlainText || isPhoto || voiceNoteOf(m.body)) && { ic: 'share', label: 'Reenviar', run: openForward },
+            (isPlainText || isPhoto || voiceNoteOf(m.body) || USER_RE.test(m.body)) && { ic: 'share', label: 'Reenviar', run: openForward },
             canPin && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
             (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers) },
             m.mine && { ic: 'eye', label: 'Visto por', run: () => openSeen(m) },
@@ -1454,7 +1455,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       list.append(h('button', { class: `forum-card${m.thread.closed ? ' closed' : ''}`, type: 'button', onClick: () => openThread(m) },
         h('div', { class: 'forum-card-head' }, h('b', null, m.thread.name), m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
         m.thread.tags.length > 0 && h('div', { class: 'forum-tags' }, ...m.thread.tags.map((t) => h('span', { class: 'forum-tag' }, t))),
-        h('div', { class: 'forum-card-body' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions)),
+        h('div', { class: 'forum-card-body' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? sharedUserEl(m.body) ?? mentionBody(m.body, m.mentions)),
         h('div', { class: 'forum-card-foot' },
           avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 20 }),
           h('span', { class: 'n' }, m.sender.name),

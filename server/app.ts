@@ -913,6 +913,12 @@ export function createApp(opts: AppOptions) {
     if (SHARE_RE.test(msg)) { checkShare(msg, me); return; }
     const sharedStory = STORY_SHARE_RE.exec(msg);
     if (sharedStory) { if (!canSeeStoryToShare(Number(sharedStory[1]), me)) throw new HttpError(404, "Esa historia ya no está disponible"); return; }
+    const person = /^:user:([a-z0-9._]{3,20}):$/.exec(msg); // la tarjeta de una persona
+    if (person) {
+      const u = userByName(person[1]);
+      if (!u || blockedEither(u.id, me.id)) throw new HttpError(404, "Esa cuenta ya no está disponible");
+      return;
+    }
     const custom = CUSTOM_STICKER_RE.exec(msg);
     if (custom) {
       if (!db.query("SELECT 1 FROM user_stickers WHERE token = ? AND hidden = 0").get(custom[1])) throw new HttpError(400, "Ese sticker ya no está disponible");
@@ -1099,7 +1105,7 @@ export function createApp(opts: AppOptions) {
    *  en texto literal y lo rompería en silencio, así que no se puede editar lo que no se puede copiar. */
   function isEditableMessageBody(msg: string): boolean {
     if (!msg) return false;
-    if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg)) return false;
+    if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
     if (VOICE_RE.test(msg) || IMG_RE.test(msg)) return false;
     if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;

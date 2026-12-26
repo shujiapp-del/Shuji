@@ -828,7 +828,7 @@ export function registerGroups(c: GroupsContext) {
    *  contenido compartido — editar uno de esos lo rompería en silencio. */
   function isEditableMessageBody(msg: string): boolean {
     if (!msg) return false;
-    if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg)) return false;
+    if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
     if (/^:stk:[a-z0-9]{2,20}:$/.test(msg) || /^:cs:[a-z0-9]{16}:$/.test(msg)) return false;
     if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg)) return false;
     if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
