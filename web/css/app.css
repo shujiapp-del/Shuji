@@ -24,7 +24,8 @@
      propio color (--g) y los marcos/efectos Premium (--tint) se quedan intactos porque ya son
      personalización elegida, y la pantalla de un grupo sigue con su paleta propia de Discord. */
   --accent: var(--text);
-  --accent-deep: color-mix(in srgb, var(--text) 80%, var(--bg));
+  /* neutro: el botón principal es sólido (blanco en oscuro, negro en claro), igual que los filtros seleccionados */
+  --accent-deep: var(--text);
   --accent-text: var(--text);
   --accent-soft: color-mix(in srgb, var(--text) 20%, var(--surface));
   --accent-line: color-mix(in srgb, var(--text) 45%, var(--line));
@@ -67,10 +68,10 @@
   --danger-text: #D3333A;
   color-scheme: light;
 }
-:root[data-accent="rosa"] { --accent: #E0529C; --accent-deep: #A83670; }
-:root[data-accent="verde"] { --accent: #2FAE68; --accent-deep: #1F7A47; }
-:root[data-accent="naranja"] { --accent: #E07A2F; --accent-deep: #A6551C; }
-:root[data-accent="azul"] { --accent: #2E8FE0; --accent-deep: #1F63A6; }
+:root[data-accent="rosa"] { --accent: #E0529C; --accent-deep: #A83670; --shadow-tint: var(--accent-deep); }
+:root[data-accent="verde"] { --accent: #2FAE68; --accent-deep: #1F7A47; --shadow-tint: var(--accent-deep); }
+:root[data-accent="naranja"] { --accent: #E07A2F; --accent-deep: #A6551C; --shadow-tint: var(--accent-deep); }
+:root[data-accent="azul"] { --accent: #2E8FE0; --accent-deep: #1F63A6; --shadow-tint: var(--accent-deep); }
 
 /* Dentro de un grupo (12-dic): la persona pidió, varias veces y cada vez más molesta, que esto se
    viera "como Discord, de verdad, no solo la forma" — no bastaba con la misma estructura (canales,
@@ -3254,7 +3255,9 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
      de gris genérico, Poppins para lo que identifica (nombre, cifras).
    ===================================================================================== */
 :root {
-  --shadow-brand: 0 1px 2px color-mix(in srgb, var(--accent-deep) 10%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--accent-deep) 38%, transparent);
+  /* sombra neutra en negro; con un acento de color, la sombra toma ese tono (ver data-accent arriba) */
+  --shadow-tint: #000;
+  --shadow-brand: 0 1px 2px color-mix(in srgb, var(--shadow-tint) 10%, transparent), 0 14px 34px -18px color-mix(in srgb, var(--shadow-tint) 38%, transparent);
 }
 /* Modo claro: fondo blanco puro (#FFFFFF), como pide la constitución de diseño del proyecto. */
 :root[data-theme="light"] { --feed-bg: #FFFFFF; }
@@ -3305,7 +3308,7 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 
 /* cifras: una regla con tres celdas, cifra encima y palabra debajo, separadas por filos finos */
 .soc-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0; margin: 18px 16px 0; padding: 0; }
-.soc { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0; padding: 2px 12px; border-left: 1px solid var(--line); text-align: left; }
+.soc { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; min-height: 44px; padding: 2px 12px; border-left: 1px solid var(--line); text-align: left; }
 .soc:first-child { border-left: 0; padding-left: 2px; }
 .soc b { display: block; font-family: var(--font-display); font-size: 20px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; }
 .soc span { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
