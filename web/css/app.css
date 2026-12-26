@@ -2186,6 +2186,12 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cmt-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 36px 0; color: var(--muted); }
 .cmt-empty b { color: var(--text); font-size: 16px; }
 .cmt-compose { position: relative; padding-top: 10px; border-top: 1px solid var(--line-soft); }
+/* Página de una publicación: barra de comentarios al pie. Abre la misma hoja que el icono de la tarjeta.
+ * Cristal y línea de 1px como las cabeceras; `margin-top: auto` la deja abajo aunque la publicación sea corta,
+ * y `sticky` la mantiene abajo al desplazarse. */
+.pcbar { margin-top: auto; position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--feed-bg) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-top: 1px solid var(--line-soft); }
+.pcbar-field { flex: 1; min-width: 0; min-height: 40px; display: flex; align-items: center; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-align: left; }
+.pcbar-field:disabled { opacity: .7; }
 .cmt-row { display: flex; align-items: center; gap: 8px; }
 .cmt-row .input { flex: 1; min-width: 0; border-radius: 24px; }
 .cmt-send { color: var(--accent-text); }

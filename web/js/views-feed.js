@@ -682,6 +682,8 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     follow(username, on) {
       if (username === post.user.username) { following = on; paintFollow(); }
     },
+    // La página de una publicación abre la misma hoja de comentarios que el icono de la tarjeta.
+    openComments() { openCommentsNow(); },
     destroy() { this.pause(); cards.delete(ctl); clearTimeout(tapTimer); },
   };
   cards.add(ctl);
@@ -937,10 +939,21 @@ export async function postView(root, id, { focusCommentId = null } = {}) {
     return;
   }
   const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); }, focusCommentId });
-  root.append(h('div', { class: 'feed single' }, c.el));
+  root.append(h('div', { class: 'feed single' }, c.el), commentBar(post, c));
   c.play();
   api('POST', `/api/posts/${post.id}/view`).catch(() => {});
   return () => c.destroy();
+}
+
+/** Barra de comentarios al pie de la página de una publicación: tu avatar y «Añade un comentario…». */
+function commentBar(post, card) {
+  const off = !post.commentsOn;
+  return h(
+    'div',
+    { class: 'pcbar' },
+    avatar(store.me, { size: 32 }),
+    h('button', { class: 'pcbar-field', type: 'button', disabled: off || null, onClick: () => card.openComments() }, h('span', null, off ? 'Los comentarios están desactivados' : 'Añade un comentario…')),
+  );
 }
 
 /** Publicaciones con una #etiqueta (se llega aquí al tocar cualquier #etiqueta de un pie de foto). */
