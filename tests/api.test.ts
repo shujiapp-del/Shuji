@@ -676,6 +676,23 @@ describe("listas de seguidores largas", () => {
   });
 });
 
+describe("solo vídeos en el inicio", () => {
+  test("kind=video deja fuera fotos y textos, y pagina sobre los vídeos", async () => {
+    const [a, b] = [await register("solov.a"), await register("solov.b")];
+    await b.call("POST", "/api/follow/solov.a", { on: true });
+    const uid = (app.db.query("SELECT id FROM users WHERE username = 'solov.a'").get() as any).id;
+    for (let i = 0; i < 24; i++) app.db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, created_at) VALUES (?, ?, ?, 'everyone', 1, 0, 'video/mp4', 9, 16, ?)").run(uid, i % 2 ? "video" : "text", `v${i}`, Date.now() - i * 1000);
+    const seen: string[] = [];
+    for (let next: number | null = 0; next != null; ) {
+      const d: any = (await b.call("GET", `/api/feed?tab=people&kind=video&offset=${next}`)).body;
+      expect(d.posts.every((p: any) => p.kind === "video")).toBe(true);
+      seen.push(...d.posts.map((p: any) => p.caption));
+      next = d.next;
+    }
+    expect(seen).toEqual(Array.from({ length: 12 }, (_, i) => `v${i * 2 + 1}`));
+  });
+});
+
 describe("quitar a un seguidor", () => {
   test("deja de seguirme sin bloquearla y sin que se entere; solo puedo quitar a los míos", async () => {
     const [a, b, c] = [await register("quita.a"), await register("quita.b"), await register("quita.c")];

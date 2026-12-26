@@ -288,7 +288,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
 }
 
 // ---------- tarjeta de publicación (limpia, estilo tarjeta) ----------
-export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {}, onComments = null } = {}) {
+export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {}, onComments = null, onVideo = null } = {}) {
   let saved = post.saved;
   let following = post.following;
   let ncom = post.comments;
@@ -591,6 +591,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     lastTap = now;
     tapTimer = setTimeout(() => {
       if (!isVideo) return;
+      if (onVideo) return onVideo(post);
       if (media.paused) { media.play().catch(() => {}); paused.classList.remove('on'); } else { media.pause(); paused.classList.add('on'); }
     }, 300);
   });
@@ -793,9 +794,16 @@ export function feedView(root) {
     seenTimer = setTimeout(() => { if (current === c) api('POST', `/api/posts/${c.post.id}/view`).catch(() => {}); }, 1500);
   }
 
+  // Tocar un vídeo lo abre a pantalla completa, y desde ahí se sigue con los demás.
+  const watch = async (post) => {
+    current?.pause();
+    const { openVideos } = await import('./video-viewer.js');
+    openVideos(st.items.filter((p) => p.kind === 'video'), post, tab);
+  };
+  const offVideos = bus.on('videosclosed', () => current?.play());
   function addCards(posts) {
     for (const p of posts) {
-      const c = postCard(p, { root, onGone: (what) => { if (what === 'refresh') return reload(); remove(p.id); } });
+      const c = postCard(p, { root, onVideo: watch, onGone: (what) => { if (what === 'refresh') return reload(); remove(p.id); } });
       ctls.set(c.el, c);
       feed.append(c.el);
       io.observe(c.el);
@@ -906,6 +914,7 @@ export function feedView(root) {
     moreIO.disconnect();
     bell.stop();
     stories.destroy();
+    offVideos();
     for (const c of ctls.values()) c.destroy();
     ctls.clear();
   };

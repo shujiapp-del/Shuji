@@ -959,6 +959,7 @@ export function registerPosts(c: PostsContext) {
       list = scored.map((x) => x.p);
       if (snapKey) rememberForYou(snapKey, list.map((p) => p.id), now);
     }
+    if (url.searchParams.get("kind") === "video") list = list.filter((p) => p.kind === "video"); // el visor de vídeos
     const page = list.slice(offset, offset + PAGE);
     return json({ posts: page.map((p) => view(p, me, repostedBy?.get(p.id) ?? null)), next: offset + PAGE < list.length ? offset + PAGE : null, tab });
   });

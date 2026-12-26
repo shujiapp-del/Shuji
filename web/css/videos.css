@@ -1,0 +1,30 @@
+/* Vídeos a pantalla completa. Cada pantalla es la tarjeta de siempre, colocada sobre el vídeo. */
+.vfull { position: fixed; inset: 0; z-index: 60; background: #000; color: #fff; animation: fade .16s ease-out; }
+.vfeed { height: 100%; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+.vfeed::-webkit-scrollbar { display: none; }
+.vfull .vclose { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); z-index: 6; color: #fff; filter: drop-shadow(0 1px 4px rgba(0, 0, 0, .6)); }
+.vslide { position: relative; height: 100%; max-width: 560px; margin: 0 auto; scroll-snap-align: start; scroll-snap-stop: always; overflow: hidden; }
+.vslide .fpost { position: static; height: 100%; margin: 0; padding: 0; border: 0; background: none; --text: #fff; --muted: rgba(255, 255, 255, .85); color: #fff; }
+.vslide .fmediabox { position: absolute; inset: 0; max-height: none; aspect-ratio: auto !important; }
+.vslide .fmain { object-fit: contain; }
+.vslide .fmediabox::after { content: ""; position: absolute; inset: auto 0 0; height: 260px; background: linear-gradient(transparent, rgba(0, 0, 0, .7)); pointer-events: none; }
+.vslide .fsound { top: calc(env(safe-area-inset-top, 0px) + 10px); right: 12px; bottom: auto; }
+.vslide .fbar { bottom: 0; }
+.vslide .fhead { position: absolute; left: 16px; right: 80px; bottom: calc(env(safe-area-inset-bottom, 0px) + 76px); z-index: 4; padding: 0; }
+.vslide .fhead .fuser { flex: 0 1 auto; }
+.vslide .fhead .ffollow { background: rgba(255, 255, 255, .2); color: #fff; }
+.vslide .fhead .fmore { color: #fff; }
+.vslide .fsound { width: 44px; height: 44px; border-radius: 22px; }
+.vslide .fsound svg { width: 24px; height: 24px; }
+.vslide .fpost > .fcap { position: absolute; left: 16px; right: 80px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); z-index: 4; padding: 0; -webkit-line-clamp: 2; }
+.vslide .fpost > .fcap.open { max-height: 50%; overflow-y: auto; }
+.vslide .fcap .fcap-user { display: none; }
+.vslide a.at { color: #fff; font-weight: 600; }
+.vslide .facts { position: absolute; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); z-index: 5; flex-direction: column; gap: 10px; padding: 0; }
+.vslide .fbtn { flex-direction: column; min-width: 56px; padding: 4px; gap: 4px; margin: 0; font-size: 14px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); }
+.vslide .fbtn > svg { width: 30px; height: 30px; }
+.vslide .freact-wrap { display: flex; flex-direction: column; align-items: center; }
+.vslide .freact-quick { left: auto; right: 60px; bottom: 0; }
+.vslide :is(.finfo, .frepost-banner, .fedited, .fcomments) { display: none; }
+@media (max-aspect-ratio: 62/100) { .vslide.tall .fmain { object-fit: cover; } }
+.vfull .sheet { color: var(--text); }
