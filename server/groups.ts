@@ -1,9 +1,9 @@
 // Grupos estilo Discord: se crean, se entra con un código de invitación, con insignias y
 // avisos de entrada y salida.
 import type { ChatMedia } from "./chat-media";
-import { IMG_RE } from "./chat-media";
+import { IMG_RE, searchHit } from "./chat-media";
 import type { Database } from "bun:sqlite";
-import { foldText } from "./fold";
+import { foldSql, foldText } from "./fold";
 import { mutedNow, muteUntil } from "./mute";
 import { TIMERS } from "./timers";
 import { neverReuseIds, nextId } from "./ids";
@@ -1325,6 +1325,27 @@ export function registerGroups(c: GroupsContext) {
     push(target.id, { t: "group", event: "kicked", group: g.id, name: g.name });
     broadcast(g.id, { t: "group", event: "kick", group: g.id, who: { username: target.username, name: target.name }, message: m });
     return json({ ok: true });
+  });
+
+  /** Buscar en todos los canales del grupo, con las mismas exclusiones que al leerlo: ni lo borrado, ni lo que
+   *  oculté, ni lo de quien tengo bloqueado. Los hilos se quedan fuera: no hay cómo saltar a uno de sus mensajes. */
+  const readable = `m.group_id = ?1 AND m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?2)`;
+  const seen = (rows: Row[], me: Row) => rows.filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender as number));
+  const found = (m: Row, me: Row) => ({ id: m.id, channelId: m.channel_id, mine: m.sender === me.id, user: publicUser(userById(m.sender as number)!, me), body: m.body, at: m.created_at });
+  route("GET", "/api/groups/:id/search", true, ({ url, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const q = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80));
+    if (q.length < 2) return json({ messages: [] });
+    const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const rows = db.query(`SELECT m.* FROM group_messages m WHERE ${readable} AND (m.body NOT LIKE ':%' OR m.body LIKE ':img:%: %' OR m.body LIKE ':vid%: %') AND ${foldSql("m.body")} LIKE ?3 ESCAPE '\\' ORDER BY m.id DESC LIMIT 60`).all(g.id, me.id, like) as Row[];
+    return json({ messages: seen(rows, me).flatMap((m) => searchHit(m, q)).map((m) => found(m, me)) });
+  });
+  /** Las fotos y los vídeos del grupo, lo más nuevo primero. */
+  route("GET", "/api/groups/:id/images", true, ({ url, params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+    const rows = db.query(`SELECT m.* FROM group_messages m WHERE ${readable} AND (m.body LIKE ':img:%' OR m.body LIKE ':vid%:%') AND m.id < ?3 ORDER BY m.id DESC LIMIT 61`).all(g.id, me.id, before) as Row[];
+    return json({ images: seen(rows.slice(0, 60), me).filter((m) => IMG_RE.test(m.body as string)).map((m) => found(m, me)), more: rows.length > 60 });
   });
 
   route("GET", "/api/groups/:id/messages", true, ({ url, params, me }) => {

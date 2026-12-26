@@ -99,3 +99,24 @@
 .gal i svg { fill: currentColor; }
 
 .album > .mcap { grid-column: 1 / -1; padding: 4px 8px 6px; }
+
+/* Lo que se abre desde el menú del chat: buscar, fotos, fijados, destacados y programados */
+.ct-tall { display: flex; flex-direction: column; gap: 8px; height: min(76dvh, 720px); }
+.ct-tall > .search-field { flex: none; }
+.ct-tall > .ct-list { flex: 1; min-height: 0; overflow-y: auto; }
+.ct-list { margin: 0 -4px; }
+.ct-list mark { background: none; color: var(--text); font-weight: 700; }
+.ct-row { display: flex; align-items: center; min-height: 68px; }
+.ct-row > button:first-child, .ct-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; padding: 8px 4px; border: 0; border-radius: 12px; background: none; color: inherit; font: inherit; text-align: left; }
+.ct-row > button:first-child { cursor: pointer; }
+.ct-row > button:first-child:active { background: var(--surface); }
+.ct-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.ct-top { display: flex; align-items: baseline; gap: 8px; }
+.ct-t b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+.ct-top time { margin-left: auto; flex: none; color: var(--muted); font-size: 13px; }
+.ct-body { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 15px; }
+.ct-row > .icon-btn { flex: none; color: var(--muted); }
+.ct-ic { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); }
+.ct-gal .opts-title { margin: 16px 0 8px; }
+.ct-gal .opts-title:first-child { margin-top: 0; }
+.empty.ct-empty { padding: 32px 16px; }

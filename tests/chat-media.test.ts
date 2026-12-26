@@ -79,6 +79,22 @@ describe('fotos en un chat', () => {
     expect((await a.call('PATCH', `/api/chats/fo.m/messages/${message.id}`, { body: 'otra cosa' })).status).toBeGreaterThanOrEqual(400);
   });
 
+  test('la galería del grupo junta las de todos sus canales, sin las ocultas, y solo para quien está', async () => {
+    const [a, b, x] = [await person('fo.r'), await person('fo.s'), await person('fo.t')];
+    const g = (await a.call('POST', '/api/groups', { name: 'Fotos' })).body.group;
+    await b.call('POST', '/api/groups/join', { code: g.code });
+    const uno = (await a.call('GET', `/api/groups/${g.id}`)).body.channels[0].id;
+    const dos = (await a.call('POST', `/api/groups/${g.id}/channels`, { name: 'otro' })).body.channels.find((c: any) => c.name === 'otro').id;
+    const ids: number[] = [];
+    for (const ch of [uno, dos, uno]) ids.push((await a.image(`/api/groups/${g.id}/channels/${ch}/image`)).body.message.id);
+    await a.call('POST', `/api/groups/${g.id}/messages`, { body: 'y un texto' });
+    await b.call('DELETE', `/api/groups/${g.id}/messages/${ids[0]}?scope=me`);
+    const r = (await b.call('GET', `/api/groups/${g.id}/images`)).body;
+    expect(r.images.map((i: any) => [i.id, i.channelId, i.user.username])).toEqual([[ids[2], uno, 'fo.r'], [ids[1], dos, 'fo.r']]);
+    expect(r.more).toBe(false);
+    expect((await x.call('GET', `/api/groups/${g.id}/images`)).status).toBe(404);
+  });
+
   test('la galería del chat enseña las fotos, la más nueva primero, sin las ocultas ni las borradas', async () => {
     const [a, b] = [await person('fo.n'), await person('fo.o')];
     const ids: number[] = [];

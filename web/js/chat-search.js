@@ -1,14 +1,7 @@
 // Buscador de Chats: conversaciones, grupos y mensajes, sin salir de la pantalla.
+import { snippet } from './chat-tools.js';
 import { api, store } from './core.js';
 import { avatar, foldText, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
-
-/** El trozo del mensaje donde está lo buscado, con lo buscado resaltado. */
-function snippet(body, q) {
-  const at = foldText(body).indexOf(foldText(q));
-  if (at < 0 || foldText(body).length !== body.length) return [body];
-  const from = at > 28 ? at - 20 : 0;
-  return [`${from ? '…' : ''}${body.slice(from, at)}`, h('mark', null, body.slice(at, at + q.length)), body.slice(at + q.length)];
-}
 
 /** `rest`: lo que se esconde mientras se busca. Devuelve el campo y la lista de resultados. */
 export function chatSearch(rest) {

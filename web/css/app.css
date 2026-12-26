@@ -394,7 +394,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .switch:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 /* ---------- aviso ---------- */
-.toast { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--line); padding: 12px 18px; border-radius: 22px; font-size: 14px; max-width: 90%; z-index: 10; animation: toast .25s ease-out; }
+.toast { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--line); padding: 12px 18px; border-radius: 22px; font-size: 14px; width: max-content; max-width: min(calc(100% - 32px), 440px); box-sizing: border-box; text-align: center; z-index: 10; animation: toast .25s ease-out; }
 .toast.bad { border-color: #5A2A2D; color: #FFB4B7; }
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
@@ -510,14 +510,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .mention { color: var(--act-text); background: color-mix(in srgb, var(--act-text) 16%, transparent); border-radius: 5px; padding: 0 3px; font-weight: 600; }
 
 /* lista de mensajes fijados */
-.pin-list { display: flex; flex-direction: column; gap: 4px; }
-.pin-row { display: flex; gap: 10px; padding: 10px 4px; border-radius: 12px; align-items: flex-start; }
-.pin-row:hover { background: var(--surface); }
-.pin-row > .body { flex: 1; min-width: 0; }
-.pin-row .head { display: flex; align-items: baseline; gap: 8px; }
-.pin-row .head b { font-size: 14px; font-weight: 700; }
-.pin-row .head time { font-size: 12px; color: var(--muted); }
-.pin-row .text { margin-top: 2px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; color: var(--muted); }
 
 /* autocompletado de @menciones en el composer, como en Discord/Telegram */
 .mention-box { display: none; position: absolute; left: 12px; right: 12px; bottom: 100%; margin-bottom: 8px; padding: 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); max-height: 220px; overflow-y: auto; z-index: 5; }
@@ -1610,12 +1602,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .egrid .emo:active { background: var(--surface-2); }
 .egrid.imgs { grid-template-columns: repeat(auto-fill, minmax(64px, 1fr)); gap: 8px; }
 .sheet .pack { margin: 12px 2px 6px; font-size: 12px; font-weight: 700; color: var(--muted); }
-.sched-list { display: grid; gap: 4px; }
-.sched-row { display: flex; align-items: center; gap: 10px; padding: 10px 2px; border-bottom: 1px solid var(--line); }
-.sched-row:last-child { border-bottom: 0; }
-.sched-t { flex: 1; min-width: 0; display: grid; gap: 2px; }
-.sched-t p { font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sched-t span { font-size: 12.5px; color: var(--muted); }
 .rec-box { display: flex; align-items: center; gap: 16px; padding: 8px 0 12px; }
 .rec-btn { width: 64px; height: 64px; border-radius: 50%; border: 3px solid var(--line); background: none; display: grid; place-items: center; padding: 0; }
 .rec-btn i { width: 28px; height: 28px; border-radius: 50%; background: #E5484D; transition: border-radius .15s; }
@@ -2343,9 +2329,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .chan-locked[hidden] { display: none; }
 /* Buscar en el chat (26-dic): filas de resultado en el mismo lenguaje de línea fina de las demás hojas */
 /* Resultados en lista limpia: una línea fina entre filas, sin cajas (como las listas de Instagram). */
-.search-results { display: flex; flex-direction: column; max-height: 56vh; overflow-y: auto; }
-.search-row { display: grid; gap: 2px; width: 100%; padding: 12px 4px; text-align: left; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-.search-row:last-child { border-bottom: 0; }
 /* Lista de reacciones (26-dic): filtro por emoji y filas de personas, sin cajas. */
 .react-filters { display: flex; gap: 8px; overflow-x: auto; padding: 0 0 8px; scrollbar-width: none; }
 .react-filters::-webkit-scrollbar { display: none; }
@@ -2361,10 +2344,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .react-who span { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .react-emoji { flex: none; display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; font-size: 22px; }
 .react-emoji img, .react-emoji svg { width: 28px; height: 28px; }
-.search-row:hover, .search-row:focus-visible { background: color-mix(in srgb, var(--surface-2) 60%, transparent); }
-.search-row b { font-size: 13px; color: var(--muted); font-weight: 600; }
-.search-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
-.search-row time { font-size: 11px; color: var(--muted); }
 
 
 /* compositor: campo en tono suave; con el cuadro vacío, el micrófono es el botón grande */

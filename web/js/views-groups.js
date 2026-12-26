@@ -11,7 +11,7 @@ import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
-import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -23,6 +23,7 @@ import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
 import { openBadges, openFxForm, openMyColor, openPerson, openRoles } from './group-manage.js';
+import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
 import { openChannelManager } from './channel-manage.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
@@ -441,22 +442,21 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const headSub = h('span', { class: 'gsub' });
   const headTitle = h('b');
   const headIcon = h('span', { class: 'hi' });
-  function openMoreMenu() {
-    const previous = document.activeElement;
-    const close = () => { menu.remove(); document.removeEventListener('keydown', onKey); previous?.focus?.(); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const item = (label, ic, fn) => h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 20), label);
-    const menu = h('div', { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Más opciones' },
-        h('div', { class: 'sheet-head' }, h('h2', { style: { 'padding-left': '12px' } }, group.name)),
+  const openMoreMenu = () => {
+    const item = (label, ic, fn) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const close = openSheet(root, group.name, h('div', { class: 'opts-menu' },
+      optGroup(
         item('Información del grupo', 'info', () => { location.hash = `#/grupo/${id}/info`; }),
-        item(pinCount() ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
-        item('Mensajes programados', 'clock', openScheduledList)));
-    root.append(menu);
-    document.addEventListener('keydown', onKey);
-    menu.querySelector('.menu-item')?.focus();
-  }
+        item('Buscar en el grupo', 'search', () => openFind(root, { path: `/api/groups/${id}/search`, who: whoOf, go: goTo })),
+        item('Fotos y vídeos', 'image', () => openGallery(root, { path: `/api/groups/${id}/images`, who: whoOf }))),
+      optGroup(
+        item(group.muted ? 'Activar avisos' : 'Silenciar avisos', group.muted ? 'bell' : 'bell-off', () => toggleMute(root, group.muted, async (on, hours) => { ({ group } = await api('PATCH', `/api/groups/${id}/mute`, { muted: on, hours })); refreshGroups().catch(() => {}); })),
+        item(pinCount() ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', openPins),
+        item('Mensajes programados', 'calendar', openScheduledList))));
+  };
+  const whoOf = (m) => ({ user: m.user ?? m.sender, name: m.mine || (m.user ?? m.sender).username === store.me.username ? 'Tú' : (m.user ?? m.sender).name });
+  // Un mensaje de otro canal se abre por su enlace, que ya sabe cambiar de canal.
+  const goTo = (m) => (!m.channelId || m.channelId === currentChannel ? jumpTo(m.id) : (location.hash = `#/grupo/${id}/mensaje/${m.id}`));
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMoreMenu }, icon('more'));
   const pinCount = () => channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
   // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje" en el chat 1 a 1 y en el
@@ -629,7 +629,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   async function jumpTo(mid) {
     // Si es más antiguo que lo cargado, se piden páginas anteriores (como mucho 20).
-    for (let i = 0; i < 20 && !list.querySelector(`.gm[data-id="${mid}"]`) && more; i += 1) await loadOlder();
+    for (let i = 0; i < 20 && !messages.some((m) => m.id === mid) && more; i += 1) await loadOlder();
+    // En un foro no hay burbujas: se abre la publicación.
+    const post = channels.find((c) => c.id === currentChannel)?.kind === 'forum' && messages.find((m) => m.id === mid && m.thread);
+    if (post) return openThread(post);
     const el = list.querySelector(`.gm[data-id="${mid}"]`);
     if (!el) { toast('Ese mensaje ya no está disponible', true); return; }
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -1023,31 +1026,20 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     });
   }
   // mensajes fijados del canal actual: una vitrina aparte, como en Discord/Telegram
-  async function openPins() {
-    const listEl = h('div', { class: 'pin-list' });
-    const chanName = channels.find((c) => c.id === currentChannel)?.name ?? '';
-    openSheet(root, `Fijados en #${chanName}`, listEl);
-    const row = (m) => h('div', { class: 'pin-row' },
-      avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 32 }),
-      h('div', { class: 'body' },
-        h('div', { class: 'head' }, h('b', null, m.sender.name), h('time', null, hour(m.at))),
-        h('div', { class: 'text' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions))),
-      myPerms.has('messages') && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar de fijados', onClick: async () => {
-        try {
-          await api('DELETE', `/api/groups/${id}/messages/${m.id}/pin`);
-          const own = messages.find((x) => x.id === m.id);
-          if (own) { own.pinned = false; paint(); }
-          const ch = channels.find((c) => c.id === currentChannel);
-          if (ch) ch.pinCount = Math.max(0, (ch.pinCount ?? 1) - 1);
-          await load();
-        } catch (err) { toast(err.message, true); }
-      } }, icon('close', 16)));
-    async function load() {
-      listEl.replaceChildren(h('p', { class: 'hint' }, 'Cargando…'));
-      await loadPins();
-      listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este canal.')]));
-    }
-    load();
+  function openPins() {
+    openMessages(root, {
+      title: `Fijados en #${channels.find((c) => c.id === currentChannel)?.name ?? ''}`, art: 'pin', none: ['Nada fijado', 'Los mensajes que se fijen en este canal aparecerán aquí.'], who: whoOf, go: goTo,
+      load: async () => { await loadPins(); return pins; },
+      removeLabel: 'Quitar de fijados',
+      remove: myPerms.has('messages') && (async (m) => {
+        await api('DELETE', `/api/groups/${id}/messages/${m.id}/pin`);
+        const own = messages.find((x) => x.id === m.id);
+        if (own) { own.pinned = false; paint(); }
+        const ch = channels.find((c) => c.id === currentChannel);
+        if (ch) ch.pinCount = Math.max(0, (ch.pinCount ?? 1) - 1);
+        await loadPins();
+      }),
+    });
   }
 
   // ---------- hilos dentro de un canal (como en Discord) ----------
@@ -1656,96 +1648,19 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // ---------- mensajes programados en el canal (23-dic): mismo patrón del chat 1 a 1 ----------
   function openScheduleSheet() {
     const body = input.value.trim();
-    if (!body) { toast('Escribe algo primero', true); return; }
-    const d = new Date(Date.now() + 3_600_000);
-    d.setSeconds(0, 0);
-    const pad = (n) => String(n).padStart(2, '0');
-    const dt = h('input', { class: 'input', type: 'datetime-local', 'aria-label': 'Fecha y hora', value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` });
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const confirm = async () => {
-      const sendAt = new Date(dt.value).getTime();
-      if (!Number.isFinite(sendAt) || sendAt <= Date.now()) { toast('Elige una fecha y hora futuras', true); return; }
-      try {
-        await api('POST', `/api/groups/${id}/channels/${currentChannel}/schedule`, { body, sendAt });
-        input.value = '';
-        autoGrow();
-        toast('Mensaje programado');
-        close();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-    const wrap = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h(
-        'div',
-        { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Programar mensaje' },
-        h('div', { class: 'sheet-head' }, h('h2', null, 'Programar mensaje')),
-        h(
-          'div',
-          { class: 'stack', style: { padding: '0 16px 16px' } },
-          h('p', { class: 'hint' }, 'Se enviará solo, a esa hora, a este canal — nadie se entera hasta entonces.'),
-          dt,
-          h('button', { class: 'btn primary block', type: 'button', onClick: confirm }, 'Programar'),
-        ),
-      ),
-    );
-    root.append(wrap);
-    document.addEventListener('keydown', onKey);
+    if (!body) return toast('Escribe algo primero', true);
+    openSchedule(root, async (sendAt) => {
+      await api('POST', `/api/groups/${id}/channels/${currentChannel}/schedule`, { body, sendAt });
+      input.value = '';
+      autoGrow();
+    });
   }
 
-  async function openScheduledList() {
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const listEl = h('div', { class: 'stack', style: { padding: '0 16px 16px' } }, h('p', { class: 'hint' }, 'Cargando…'));
-    const wrap = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mensajes programados' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Mensajes programados')), listEl),
-    );
-    root.append(wrap);
-    document.addEventListener('keydown', onKey);
-    const paintList = (items) => {
-      listEl.replaceChildren(
-        items.length
-          ? h(
-              'div',
-              { class: 'sched-list' },
-              ...items.map((s) =>
-                h(
-                  'div',
-                  { class: 'sched-row' },
-                  h('div', { class: 'sched-t' }, h('p', null, previewBody(s.body)), h('span', null, new Date(s.sendAt).toLocaleString())),
-                  h('button', {
-                    class: 'icon-btn',
-                    type: 'button',
-                    'aria-label': 'Cancelar mensaje programado',
-                    onClick: async () => {
-                      try {
-                        await api('DELETE', `/api/groups/${id}/schedule/${s.id}`);
-                        paintList(items.filter((it) => it.id !== s.id));
-                        toast('Cancelado');
-                      } catch (err) {
-                        toast(err.message, true);
-                      }
-                    },
-                  }, icon('trash', 18)),
-                ),
-              ),
-            )
-          : h('p', { class: 'hint' }, 'No tienes ningún mensaje programado en este canal.'),
-      );
-    };
-    try {
-      const { scheduled } = await api('GET', `/api/groups/${id}/channels/${currentChannel}/schedule`);
-      paintList(scheduled);
-    } catch (err) {
-      listEl.replaceChildren(h('p', { class: 'hint' }, err.message));
-    }
+  function openScheduledList() {
+    openScheduled(root, {
+      load: async () => (await api('GET', `/api/groups/${id}/channels/${currentChannel}/schedule`)).scheduled,
+      drop: (sid) => api('DELETE', `/api/groups/${id}/schedule/${sid}`),
+    });
   }
 
   async function send(forced) {

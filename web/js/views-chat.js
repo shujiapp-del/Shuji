@@ -7,6 +7,7 @@ import { customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { SHARE_RE, sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
+import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
@@ -22,7 +23,7 @@ import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
-import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
+import { avatar, dayLabel, h, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
 import { optGroup } from './options.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
@@ -259,7 +260,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         optGroup(
           item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
           item('Buscar en el chat', 'search', openSearch),
-          item('Fotos y vídeos', 'image', openGallery)),
+          item('Fotos y vídeos', 'image', () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf }))),
         optGroup(
           item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
           !blocked && item('Mensajes temporales', 'clock', openTimer),
@@ -427,133 +428,32 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   // ---------- mensajes programados: mantener pulsado "enviar" abre la hoja (como en apps grandes) ----------
   function openScheduleSheet() {
     const body = input.value.trim();
-    if (!body) { toast('Escribe algo primero', true); return; }
-    const replyTo = takeReply();
-    const d = new Date(Date.now() + 3_600_000);
-    d.setSeconds(0, 0);
-    const pad = (n) => String(n).padStart(2, '0');
-    const dt = h('input', { class: 'input', type: 'datetime-local', 'aria-label': 'Fecha y hora', value: `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}` });
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const confirm = async () => {
-      const sendAt = new Date(dt.value).getTime();
-      if (!Number.isFinite(sendAt) || sendAt <= Date.now()) { toast('Elige una fecha y hora futuras', true); return; }
-      try {
-        await api('POST', `/api/chats/${encodeURIComponent(other.username)}/schedule`, { body, replyTo: replyTo?.id ?? null, sendAt });
-        input.value = '';
-        autoGrow();
-        toast('Mensaje programado');
-        close();
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-    const wrap = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h(
-        'div',
-        { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Programar mensaje' },
-        h('div', { class: 'sheet-head' }, h('h2', null, 'Programar mensaje')),
-        h(
-          'div',
-          { class: 'stack', style: { padding: '0 16px 16px' } },
-          h('p', { class: 'hint' }, 'Se enviará solo, a esa hora — nadie se entera hasta entonces.'),
-          dt,
-          h('button', { class: 'btn primary block', type: 'button', onClick: confirm }, 'Programar'),
-        ),
-      ),
-    );
-    root.append(wrap);
-    document.addEventListener('keydown', onKey);
+    if (!body) return toast('Escribe algo primero', true);
+    openSchedule(root, async (sendAt) => {
+      await api('POST', `/api/chats/${encodeURIComponent(other.username)}/schedule`, { body, sendAt });
+      input.value = '';
+      autoGrow();
+    });
   }
 
-  async function openScheduledList() {
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const listEl = h('div', { class: 'stack', style: { padding: '0 16px 16px' } }, h('p', { class: 'hint' }, 'Cargando…'));
-    const wrap = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mensajes programados' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Mensajes programados')), listEl),
-    );
-    root.append(wrap);
-    document.addEventListener('keydown', onKey);
-    const paintList = (items) => {
-      listEl.replaceChildren(
-        items.length
-          ? h(
-              'div',
-              { class: 'sched-list' },
-              ...items.map((s) =>
-                h(
-                  'div',
-                  { class: 'sched-row' },
-                  h('div', { class: 'sched-t' }, h('p', null, previewOf(s.body)), h('span', null, new Date(s.sendAt).toLocaleString())),
-                  h('button', {
-                    class: 'icon-btn',
-                    type: 'button',
-                    'aria-label': 'Cancelar mensaje programado',
-                    onClick: async () => {
-                      try {
-                        await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/schedule/${s.id}`);
-                        paintList(items.filter((it) => it.id !== s.id));
-                        toast('Cancelado');
-                      } catch (err) {
-                        toast(err.message, true);
-                      }
-                    },
-                  }, icon('trash', 18)),
-                ),
-              ),
-            )
-          : h('p', { class: 'hint' }, 'No tienes ningún mensaje programado en este chat.'),
-      );
-    };
-    try {
-      const { scheduled } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/schedule`);
-      paintList(scheduled);
-    } catch (err) {
-      listEl.replaceChildren(h('p', { class: 'hint' }, err.message));
-    }
-  }
+  const openScheduledList = () => openScheduled(root, {
+    load: async () => (await api('GET', `/api/chats/${encodeURIComponent(other.username)}/schedule`)).scheduled,
+    drop: (sid) => api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/schedule/${sid}`),
+  });
 
-  async function openPins() {
-    const listEl = h('div', { class: 'pin-list' });
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const row = (m) => h('div', { class: 'pin-row' },
-      avatar(m.mine ? store.me : other, { size: 32 }),
-      h('button', { class: 'body', type: 'button', style: { background: 'none', border: '0', 'text-align': 'left', padding: '0', cursor: 'pointer' }, onClick: () => { close(); jumpTo(m.id); } },
-        h('div', { class: 'head' }, h('b', null, m.mine ? 'Tú' : other.name), h('time', null, hour(m.at))),
-        h('div', { class: 'text' }, previewOf(m.body)),
-      ),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar de fijados', onClick: async () => {
-        try {
-          await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
-          const own = messages.find((x) => x.id === m.id);
-          if (own) { own.pinned = false; paint(); }
-          await loadPins();
-        } catch (err) {
-          toast(err.message, true);
-        }
-        close();
-        openPins();
-      } }, icon('close', 16)),
-    );
-    const wrap = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mensajes fijados' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Mensajes fijados')), listEl),
-    );
-    root.append(wrap);
-    document.addEventListener('keydown', onKey);
-    await loadPins();
-    listEl.replaceChildren(...(pins.length ? pins.map(row) : [h('p', { class: 'hint' }, 'Todavía no hay mensajes fijados en este chat.')]));
-  }
+  const whoOf = (m) => ({ user: m.mine ? store.me : other, name: m.mine ? 'Tú' : other.name });
+  const goTo = (m) => jumpTo(m.id);
+  const openPins = () => openMessages(root, {
+    title: 'Mensajes fijados', art: 'pin', none: ['Nada fijado', 'Mantén pulsado un mensaje y elige Fijar para tenerlo siempre a mano.'], who: whoOf, go: goTo,
+    load: async () => { await loadPins(); return pins; },
+    removeLabel: 'Quitar de fijados',
+    remove: async (m) => {
+      await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
+      const own = messages.find((x) => x.id === m.id);
+      if (own) { own.pinned = false; paint(); }
+      await loadPins();
+    },
+  });
 
   async function jumpTo(id) {
     // Si es más antiguo que lo cargado, se piden páginas anteriores (como mucho 20).
@@ -759,30 +659,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     );
   }
 
-  // Buscar en el chat (26-dic): solo texto normal. Al tocar un resultado, se carga lo necesario y se va a él.
-  function openSearch() {
-    let timer = null;
-    const input = h('input', { class: 'input', type: 'search', placeholder: 'Buscar en esta conversación', 'aria-label': 'Buscar en esta conversación', autocomplete: 'off', enterkeyhint: 'search' });
-    const results = h('div', { class: 'search-results' }, h('p', { class: 'hint' }, 'Escribe al menos 2 letras.'));
-    const closeSheet = openSheet(root, 'Buscar en el chat', h('div', { class: 'stack' }, h('div', { class: 'search-field' }, input), results));
-    const run = async () => {
-      const q = input.value.trim();
-      if (q.length < 2) { results.replaceChildren(h('p', { class: 'hint' }, 'Escribe al menos 2 letras.')); return; }
-      try {
-        const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/search?q=${encodeURIComponent(q)}`);
-        if (input.value.trim() !== q) return; // llegó tarde: ya hay otra búsqueda en marcha
-        if (!d.messages.length) { results.replaceChildren(h('p', { class: 'hint' }, 'No hay mensajes con eso.')); return; }
-        results.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); jumpTo(m.id); } },
-          h('b', null, m.mine ? 'Tú' : other.name),
-          h('span', null, m.body),
-          h('time', { datetime: new Date(m.at).toISOString() }, `${dayLabel(m.at)} · ${hour(m.at)}`))));
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
-    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 250); });
-    setTimeout(() => input.focus(), 50);
-  }
+  const openSearch = () => openFind(root, { path: `/api/chats/${encodeURIComponent(other.username)}/search`, who: whoOf, go: goTo });
   // Quién reaccionó a un mensaje y con qué emoji (26-dic): hoja compartida con los grupos.
   const openReactionList = (m) => openReactionSheet(root, () => api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/reactions`), stickers);
 
@@ -798,25 +675,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       toast(err.message, true);
     }
   }
-  // Lista de mis mensajes destacados aquí; al tocar uno, se va a él.
-  async function openStarred() {
-    const body2 = h('div', { class: 'search-results' }, h('p', { class: 'hint' }, 'Cargando…'));
-    const closeSheet = openSheet(root, 'Mensajes destacados', body2);
-    try {
-      const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/starred`);
-      if (!d.messages.length) {
-        body2.replaceChildren(h('p', { class: 'hint' }, 'Aún no hay mensajes destacados aquí. Abre el menú de un mensaje y elige Destacar.'));
-        return;
-      }
-      body2.replaceChildren(...d.messages.map((m) => h('button', { class: 'search-row', type: 'button', onClick: () => { closeSheet(); jumpTo(m.id); } },
-        h('b', null, m.mine ? 'Tú' : other.name),
-        h('span', null, m.body),
-        h('time', { datetime: new Date(m.at).toISOString() }, `${dayLabel(m.at)} · ${hour(m.at)}`))));
-    } catch (err) {
-      closeSheet();
-      toast(err.message, true);
-    }
-  }
+  const openStarred = () => openMessages(root, {
+    title: 'Mensajes destacados', art: 'star', none: ['Nada destacado', 'Mantén pulsado un mensaje y elige Destacar. Solo lo ves tú.'], who: whoOf, go: goTo,
+    load: async () => (await api('GET', `/api/chats/${encodeURIComponent(other.username)}/starred`)).messages,
+    removeLabel: 'Quitar de destacados',
+    remove: async (m) => { await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/star`, { on: false }); starred.delete(m.id); },
+  });
   const openTimer = () => pickOne(root, 'Mensajes temporales', timerOptions(), timer, async (seconds) => {
     try { await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/timer`, { seconds }); } catch (err) { toast(err.message, true); }
   }, 'Los mensajes que enviéis a partir de ahora desaparecerán para los dos cuando pase ese tiempo.');
@@ -1022,12 +886,6 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   function openPhotos(m) {
     const all = messages.filter((x) => !x.deleted && (x.photoPreview || photoOf(x.body)));
     openPhotoViewer(all.map((x) => ({ photo: x.photoPreview ?? photoOf(x.body), who: x.mine ? 'Tú' : other.name, at: x.at })), all.indexOf(m));
-  }
-  async function openGallery() {
-    const { images } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/images`).catch((err) => { toast(err.message, true); return { images: null }; });
-    if (!images) return;
-    const list = images.map((x) => ({ photo: photoOf(x.body), who: x.mine ? 'Tú' : other.name, at: x.at }));
-    openSheet(root, 'Fotos y vídeos', list.length ? h('div', { class: 'gal' }, ...list.map((x, i) => h('button', { type: 'button', 'aria-label': `Foto de ${x.who}`, onClick: () => openPhotoViewer(list, i) }, h('img', { src: x.photo.src, alt: '', loading: 'lazy' }), x.photo.secs && h('i', { 'aria-hidden': 'true' }, icon('play', 22))))) : h('p', { class: 'hint' }, 'Las fotos y los vídeos que os mandéis aparecerán aquí.'));
   }
   async function deliverFile(temp, kind, blob, headers, localUrl) {
     try {

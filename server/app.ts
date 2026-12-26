@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
-import { IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
+import { searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -2807,13 +2807,6 @@ export function createApp(opts: AppOptions) {
     return json({ messages: rows.map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });
 
-  /** De una foto solo cuenta el texto que la acompaña, no su código interno. */
-  const hit = (m: Row, q: string): Row[] => {
-    const img = IMG_RE.exec(m.body as string);
-    if (!img) return [m];
-    return img[4] && foldText(img[4]).includes(q) ? [{ ...m, body: img[4] }] : [];
-  };
-
   /** Buscar dentro de una conversación (26-dic). Solo busca texto normal: nunca mensajes borrados,
    *  ocultos para mí, ni stickers, notas de voz o contenido compartido (sus tokens no son texto). */
   route("GET", "/api/chats/:username/search", true, ({ url, me, params }) => {
@@ -2826,7 +2819,7 @@ export function createApp(opts: AppOptions) {
     const rows = db
       .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %' OR body LIKE ':vid%: %') AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
       .all(a, b, like, me.id) as Row[];
-    return json({ messages: rows.flatMap((m) => hit(m, q)).map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
+    return json({ messages: rows.flatMap((m) => searchHit(m, q)).map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });
 
   /** Buscar en todas mis conversaciones, chats y grupos a la vez, con las mismas exclusiones que dentro
@@ -2836,7 +2829,7 @@ export function createApp(opts: AppOptions) {
     if (q.length < 2) return json({ messages: [] });
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const dms = (db.query(`SELECT * FROM messages WHERE (a = ?1 OR b = ?1) AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %' OR body LIKE ':vid%: %') AND ${foldSql("body")} LIKE ?2 ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) ORDER BY id DESC LIMIT 60`).all(me.id, like) as Row[])
-      .flatMap((m) => hit(m, q))
+      .flatMap((m) => searchHit(m, q))
       .flatMap((m) => {
         const other = userById(m.a === me.id ? m.b : m.a);
         const req = other && requestRowOf(me.id, other.id);
@@ -2845,7 +2838,7 @@ export function createApp(opts: AppOptions) {
       });
     const inGroups = (db.query(`SELECT m.*, g.name AS group_name FROM group_messages m JOIN group_members gm ON gm.group_id = m.group_id AND gm.user_id = ?1 JOIN groups g ON g.id = m.group_id
       WHERE m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND (m.body NOT LIKE ':%' OR m.body LIKE ':img:%: %' OR m.body LIKE ':vid%: %') AND ${foldSql("m.body")} LIKE ?2 ESCAPE '\\' AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?1) ORDER BY m.id DESC LIMIT 60`).all(me.id, like) as Row[])
-      .flatMap((m) => hit(m, q))
+      .flatMap((m) => searchHit(m, q))
       .filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender))
       .map((m) => ({ kind: "group", id: m.id, group: { id: m.group_id, name: m.group_name }, who: userById(m.sender)?.name ?? "", mine: m.sender === me.id, body: m.body, at: m.created_at }));
     return json({ messages: [...dms, ...inGroups].sort((x, y) => (y.at as number) - (x.at as number)).slice(0, 60) });

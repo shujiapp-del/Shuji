@@ -705,6 +705,31 @@ describe("quitar a un seguidor", () => {
   });
 });
 
+describe("buscar dentro de un grupo", () => {
+  test("todos sus canales, sin acentos, con quién lo dijo y dónde; ni lo oculto, ni lo borrado, ni lo bloqueado, ni para quien no está", async () => {
+    const [a, b, x] = [await register("bg.a"), await register("bg.b"), await register("bg.x")];
+    const g = (await a.call("POST", "/api/groups", { name: "Montes" })).body.group;
+    await b.call("POST", "/api/groups/join", { code: g.code });
+    const canal = (await a.call("POST", `/api/groups/${g.id}/channels`, { name: "rutas" })).body.channels.find((c: any) => c.name === "rutas");
+    const say = async (who: typeof a, body: string, channel?: number) => (await who.call("POST", `/api/groups/${g.id}/messages`, { body, channel })).body.message.id;
+    const uno = await say(a, "Quedamos en la ESTACIÓN");
+    const dos = await say(b, "la estacion de arriba", canal.id);
+    const oculto = await say(a, "estación oculta");
+    const borrado = await say(a, "estación borrada");
+    await b.call("DELETE", `/api/groups/${g.id}/messages/${oculto}?scope=me`);
+    await a.call("DELETE", `/api/groups/${g.id}/messages/${borrado}?scope=all`);
+    const find = async (who: typeof a, q: string) => (await who.call("GET", `/api/groups/${g.id}/search?q=${encodeURIComponent(q)}`)).body.messages;
+    const r = await find(b, "estacion");
+    expect(r.map((m: any) => m.id)).toEqual([dos, uno]);
+    expect(r[0]).toMatchObject({ mine: true, channelId: canal.id, body: "la estacion de arriba" });
+    expect(r[1]).toMatchObject({ mine: false, user: { username: "bg.a" }, body: "Quedamos en la ESTACIÓN" });
+    expect(await find(b, "e")).toEqual([]);
+    await b.call("POST", "/api/users/bg.a/block");
+    expect((await find(b, "estacion")).map((m: any) => m.id)).toEqual([dos]);
+    expect((await x.call("GET", `/api/groups/${g.id}/search?q=estacion`)).status).toBe(404);
+  });
+});
+
 describe("buscar en todas mis conversaciones", () => {
   test("encuentra en chats y grupos, sin acentos, y nunca lo borrado, lo oculto, lo bloqueado ni lo ajeno", async () => {
     const [a, b, x] = [await register("todo.a"), await register("todo.b"), await register("todo.x")];

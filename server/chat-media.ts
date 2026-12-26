@@ -1,4 +1,5 @@
 import type { Database } from "bun:sqlite";
+import { foldText } from "./fold";
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { VIDEO_MAX_BYTES, compressVideo, videoFileResponse, videoKind } from "./posts";
@@ -6,6 +7,13 @@ import { VIDEO_MAX_BYTES, compressVideo, videoFileResponse, videoKind } from "./
 type Row = Record<string, any>;
 /** Una foto o un vídeo dentro del cuerpo de un mensaje: «:img:código:ancho:alto: pie opcional» y, si es un vídeo,
  *  «:vidSEGUNDOS:código:…». El código es el mismo para la portada del vídeo y para el vídeo. */
+/** Al buscar `q` (ya sin acentos): de una foto o un vídeo solo cuenta su pie, nunca su código. */
+export function searchHit<T extends Record<string, unknown>>(m: T, q: string): T[] {
+  const img = IMG_RE.exec(m.body as string);
+  if (!img) return [m];
+  return img[4] && foldText(img[4]).includes(q) ? [{ ...m, body: img[4] }] : [];
+}
+
 export const IMG_RE = /^:(?:img|vid\d{1,4}):([a-z0-9]{16}):(\d{1,5}):(\d{1,5}):(?: ([\s\S]+))?$/;
 const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
 const MAX_BYTES = 2 * 1024 * 1024; // el cliente la reduce antes a unos 300-500 KB
