@@ -294,3 +294,15 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Hojas en escritorio: columna de 600 px centrada, no a todo el ancho. Con 560 px de contenido, las siete
    herramientas del editor caben en una sola fila. En móvil no cambia nada (la hoja ya ocupa todo el ancho). */
 .sheet { width: 100%; max-width: 600px; margin-left: auto; margin-right: auto; }
+
+/* Cabecera fija con cristal (26-dic): en las pantallas largas la cabecera se queda arriba y el contenido
+   pasa por debajo con desenfoque, como en iOS e Instagram. Inicio no entra: ya tiene sus pestañas fijas. */
+.view:not(:has(.feed-tabbar)) > .top {
+  position: sticky;
+  top: 0;
+  z-index: 6;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(160%);
+  backdrop-filter: blur(18px) saturate(160%);
+  border-bottom: 1px solid var(--line-soft);
+}
