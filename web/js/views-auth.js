@@ -1,6 +1,7 @@
 // Entrar, crear cuenta, recuperar la contraseña y guardar el código al terminar el registro.
+import { switchTo } from './accounts.js';
 import { api, bus, store } from './core.js';
-import { APP_NAME, h, icon } from './dom.js';
+import { APP_NAME, avatar, h, icon, toast } from './dom.js';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -64,8 +65,16 @@ function page(root, cls, ...kids) {
   root.append(h('div', { class: `au ${cls}` }, h('div', { class: 'au-col' }, ...kids)));
 }
 
+/** Si hay otra cuenta guardada en este aparato, una flecha para volver a ella sin escribir nada. */
+async function offerBack(root) {
+  const { accounts } = await api('GET', '/api/accounts').catch(() => ({ accounts: [] }));
+  if (!accounts.length || !root.isConnected) return;
+  root.querySelector('.au-col')?.prepend(h('button', { class: 'au-return', type: 'button', onClick: () => switchTo(accounts[0].username).catch((err) => toast(err.message, true)) }, icon('back', 24), avatar(accounts[0], { size: 28 }), h('span', null, accounts[0].username)));
+}
+
 export function authView(root, mode) {
   if (mode === 'recuperar') return recoverView(root);
+  offerBack(root);
   const user = userInput();
   if (mode !== 'registro') {
     const pass = passwordField('Contraseña');

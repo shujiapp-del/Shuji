@@ -47,6 +47,68 @@ async function register(username: string, name = username) {
   return c;
 }
 
+describe("varias cuentas en el mismo aparato", () => {
+  /** Un navegador de verdad: guarda todas las cookies que le mandan. */
+  function device() {
+    const jar = new Map<string, string>();
+    const call = async (method: string, path: string, data?: unknown) => {
+      const res = await fetch(base + path, { method, headers: { "Content-Type": "application/json", cookie: [...jar].map(([k, v]) => `${k}=${v}`).join("; ") }, body: data === undefined ? undefined : JSON.stringify(data) });
+      for (const c of res.headers.getSetCookie()) { const [k, v] = c.split(";")[0].split("="); if (v) jar.set(k, v); else jar.delete(k); }
+      return { status: res.status, body: (await res.json().catch(() => ({}))) as any, res };
+    };
+    const me = async () => (await call("GET", "/api/me")).body.user?.username ?? null;
+    const others = async () => (await call("GET", "/api/accounts")).body.accounts.map((a: any) => a.username);
+    const enter = (username: string) => call("POST", "/api/login", { username, password: "contraseña-segura" });
+    return { call, me, others, enter, jar };
+  }
+
+  test("se añade otra, se cambia entre ellas y al salir se pasa a la siguiente", async () => {
+    await register("dos.a"); await register("dos.b");
+    const d = device();
+    await d.enter("dos.a");
+    expect(await d.others()).toEqual([]);
+    const add = await d.call("POST", "/api/accounts/add");
+    expect(add.res.headers.getSetCookie().every((c) => c.includes("HttpOnly"))).toBe(true);
+    expect([await d.me(), await d.others()]).toEqual([null, ["dos.a"]]); // sin sesión, pero se puede volver
+    await d.enter("dos.b");
+    expect([await d.me(), await d.others()]).toEqual(["dos.b", ["dos.a"]]);
+    expect((await d.call("POST", "/api/accounts/switch", { username: "dos.a" })).status).toBe(200);
+    expect([await d.me(), await d.others()]).toEqual(["dos.a", ["dos.b"]]);
+    expect((await d.call("POST", "/api/logout")).body).toEqual({ ok: true, next: "dos.b" });
+    expect([await d.me(), await d.others()]).toEqual(["dos.b", []]);
+    expect((await d.call("POST", "/api/logout")).body).toEqual({ ok: true, next: null });
+    expect(await d.me()).toBeNull();
+  });
+
+  test("no se puede saltar a una cuenta que no se abrió aquí, ni a una cuya contraseña cambió", async () => {
+    const otra = await register("tres.a"); await register("tres.b");
+    const d = device();
+    await d.enter("tres.b");
+    expect((await d.call("POST", "/api/accounts/switch", { username: "tres.a" })).status).toBe(404);
+    await d.call("POST", "/api/accounts/add");
+    await d.enter("tres.a");
+    await d.call("POST", "/api/accounts/switch", { username: "tres.b" });
+    expect(await d.others()).toEqual(["tres.a"]);
+    await otra.call("POST", "/api/me/password", { current: "contraseña-segura", next: "otra-contraseña" });
+    expect(await d.others()).toEqual([]);
+    expect((await d.call("POST", "/api/accounts/switch", { username: "tres.a" })).status).toBe(404);
+    expect(await d.me()).toBe("tres.b");
+  });
+
+  test("entrar dos veces con la misma no la repite, y hay un tope", async () => {
+    for (const x of ["a", "b", "c", "d", "e"]) await register(`cinco.${x}`);
+    const d = device();
+    await d.enter("cinco.a");
+    await d.call("POST", "/api/accounts/add");
+    await d.enter("cinco.a");
+    expect(await d.others()).toEqual([]);
+    for (const x of ["b", "c", "d", "e"]) { expect((await d.call("POST", "/api/accounts/add")).status).toBe(200); await d.enter(`cinco.${x}`); }
+    expect((await d.others()).length).toBe(4);
+    expect((await d.call("POST", "/api/accounts/add")).status).toBe(409);
+    expect(await d.me()).toBe("cinco.e");
+  });
+});
+
 describe("cuentas", () => {
   test("cambiar la contraseña pide la actual y cierra las demás sesiones", async () => {
     const c = await register("clave.a1");

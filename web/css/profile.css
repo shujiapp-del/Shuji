@@ -265,3 +265,11 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .opt.cr-place { align-items: center; gap: 14px; }
 .opt.cr-place .lb { width: auto; }
 .opt.cr-place input { text-align: right; }
+
+/* Varias cuentas */
+.ph-name { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; cursor: pointer; }
+.ph-name span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.ph-name svg { flex: none; }
+.acc-row { min-height: 72px; }
+.acc-row .tx b { font-weight: 600; }
+.acc-n { flex: none; min-width: 24px; padding: 0 8px; border-radius: 12px; background: var(--act); color: var(--on-act); font-size: 13px; font-weight: 600; line-height: 24px; text-align: center; box-sizing: border-box; }

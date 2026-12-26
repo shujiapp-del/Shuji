@@ -19,6 +19,7 @@ import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, regist
 import { registerPush } from "./push";
 import { muteUntil } from "./mute";
 import { TIMERS } from "./timers";
+import { createAccounts } from "./accounts";
 import { foldSql, foldText } from "./fold";
 
 export class HttpError extends Error {
@@ -1307,11 +1308,8 @@ export function createApp(opts: AppOptions) {
     return json({ user: selfUser(user) }, 200, { "Set-Cookie": createSession(user.id, isSecure(req)) });
   });
 
-  route("POST", "/api/logout", false, ({ req }) => {
-    const token = getCookie(req, "session");
-    if (token) db.query("DELETE FROM sessions WHERE token_hash = ?").run(sha256(token));
-    return json({ ok: true }, 200, { "Set-Cookie": "session=; HttpOnly; SameSite=Lax; Path=/; Max-Age=0" });
-  });
+  const accounts = createAccounts({ db, route, json, body, HttpError, getCookie, isSecure, publicUser, days: SESSION_DAYS });
+  route("POST", "/api/logout", false, ({ req }) => accounts.leave(req));
 
   route("GET", "/api/me", false, ({ req }) => {
     const me = authUser(req);

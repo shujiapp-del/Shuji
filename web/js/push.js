@@ -43,10 +43,18 @@ export async function enablePush() {
 
 export async function disablePush() {
   if (!supported()) return;
-  const reg = await navigator.serviceWorker.ready;
-  const sub = await reg.pushManager.getSubscription();
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
   if (!sub) return;
   const endpoint = sub.endpoint;
   await sub.unsubscribe().catch(() => {});
   await api('POST', '/api/push/unsubscribe', { endpoint }).catch(() => {});
+}
+
+/** Al cambiar de cuenta, si este aparato ya recibía avisos los pasa a recibir la cuenta en uso. */
+export async function movePush() {
+  if (!supported() || Notification.permission !== 'granted') return;
+  const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription();
+  if (!sub) return;
+  const { endpoint, keys } = sub.toJSON();
+  await api('POST', '/api/push/subscribe', { endpoint, keys });
 }

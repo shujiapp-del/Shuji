@@ -46,3 +46,6 @@
 /* Código de recuperación (registro y Ajustes) */
 .rec-card { display: grid; gap: 12px; }
 .rec-code { display: block; padding: 22px 8px; border-radius: 18px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }
+
+/* Volver a la otra cuenta guardada en el aparato */
+.au-return { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }

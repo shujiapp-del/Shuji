@@ -1,5 +1,6 @@
 // Ajustes: una página de filas cortas; cada fila abre la suya. Privacidad, avisos, contraseña, tiempo y datos.
 import { api, bus, disconnect, store } from './core.js';
+import { leaveAccount, openAccounts } from './accounts.js';
 import { avatar, h, icon, toast } from './dom.js';
 import { clearDrafts } from './drafts.js';
 import { optGroup, optRow, optSwitch, pageHead, pickOne } from './options.js';
@@ -28,7 +29,7 @@ export function settingsView(root) {
   const anonRow = go('mail', 'Mensajes anónimos', '#/perfil/anonimos', () => (anon ? `${anon} ${anon === 1 ? 'nuevo' : 'nuevos'}` : ''));
   const refresh = () => api('GET', '/api/anon/settings').then((d) => { anon = d.unread; anonRow.paint(); }).catch(() => {});
   refresh();
-  const logout = async () => { await api('POST', '/api/logout').catch(() => {}); endSession(); };
+  const logout = async () => { if (!(await leaveAccount())) endSession(); };
   root.append(
     pageHead('Ajustes', '#/perfil'),
     h('div', { class: 'opts-page' },
@@ -56,7 +57,7 @@ export function settingsView(root) {
         go('info', 'Novedades y ayuda', '#/informacion'),
         store.me.isAdmin && go('shield', 'Administración', '#/perfil/admin')),
       h('div', { class: 'opts-gap' }),
-      optGroup(h('button', { class: 'opt danger', type: 'button', onClick: logout }, icon('logout', 24), h('span', { class: 'lb' }, 'Cerrar sesión')))));
+      optGroup(h('button', { class: 'opt', type: 'button', onClick: () => openAccounts(root) }, icon('group', 24), h('span', { class: 'lb' }, 'Cambiar de cuenta')), h('button', { class: 'opt danger', type: 'button', onClick: logout }, icon('logout', 24), h('span', { class: 'lb' }, 'Cerrar sesión')))));
   return bus.on('anon', refresh);
 }
 

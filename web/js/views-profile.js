@@ -5,6 +5,7 @@ import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers-ambient.js';
+import { openAccounts } from './accounts.js';
 import { emptyArt, avatar, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, nameWithMarks, toast, verifiedMark } from './dom.js';
 import './time-limit.js';
 import { effectLayer, noteBubble, richText, stickerEl, stickerRow } from './decor.js';
@@ -242,7 +243,7 @@ export async function profileView(root, username) {
   let menuBtn = null;
   const bar = () => h('div', { class: 'ph-bar' },
     !self && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')),
-    h('h1', null, user.username), menuBtn);
+    self ? h('h1', null, h('button', { class: 'ph-name', type: 'button', 'aria-label': `${user.username}, cambiar de cuenta`, onClick: () => openAccounts(root) }, h('span', null, user.username), icon('down', 20))) : h('h1', null, user.username), menuBtn);
   const paint = () => {
     head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { note, story, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
