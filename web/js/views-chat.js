@@ -1,5 +1,5 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
-import { api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
+import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
@@ -1057,7 +1057,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     } catch (err) {
       temp.pending = false;
       temp.failed = true;
-      toast(err.message, true);
+      temp.offline = err instanceof NetError;
+      if (!temp.offline) toast(err.message, true); // sin conexión ya lo dicen la barra de arriba y el propio mensaje
     }
     paint();
     refreshChats().catch(() => {});
@@ -1360,7 +1361,11 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages`).catch(() => null);
       if (d) {
         other = d.user;
-        messages = [...d.messages, ...messages.filter((m) => m.pending || m.failed)];
+        const left = messages.filter((m) => m.pending || m.failed);
+        // Lo que se quedó sin enviar por falta de conexión sale ahora solo, salvo que sí hubiera llegado.
+        const arrived = (t) => d.messages.some((m) => m.mine && m.body === t.body && m.at >= t.at - 5000);
+        messages = [...d.messages, ...left.filter((t) => !(t.offline && t.body && arrived(t)))];
+        for (const t of messages) if (t.offline && t.failed && t.body) retry(t);
         more = d.more;
         paint();
         paintHead();

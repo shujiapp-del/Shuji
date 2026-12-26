@@ -1,5 +1,5 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
-import { api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
+import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
@@ -1458,7 +1458,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     return h('div', { class: `gm${mine ? ' mine' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null },
       !mine && (cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: openWho }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 36 }))),
       h('div', { class: 'gm-col' },
-        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : flat ? ' sticker' : ''}` },
+        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : flat ? ' sticker' : ''}`, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => m.retry(), onKeydown: (e) => e.key === 'Enter' && m.retry() } : {}) },
           !mine && !cont && h('button', { class: 'gm-name-btn', type: 'button', style: { '--rc': m.sender.roleColor || toneFor(m.sender.username) }, onClick: openWho }, h('b', null, m.sender.name), role && h('span', { class: 'gm-role' }, role)),
           m.replyTo && quoteEl(m.replyTo, m.replyTo.senderName, previewBody(m.replyTo.body), jumpTo),
           m.deleted ? deletedNote(deletedLabel(m.deletedBy)) : contentOf(m),
@@ -1598,6 +1598,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       list.append(gmEl);
     }
     groupAlbums(list);
+    if (messages.at(-1)?.failed) list.append(h('p', { class: 'mfail', role: 'alert' }, 'No se envió. Toca el mensaje para reintentar'));
     if (mode === 'older') list.scrollTop = list.scrollHeight - prev;
     else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; (slide ??= messageSlide(list))(messages.length - animFrom, prevTop); }
     firstPaint = false;
@@ -1714,9 +1715,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     else if (i >= 0) messages[i] = message;
     else messages.push(message);
   };
-  const dropTemp = (temp) => {
-    const i = messages.indexOf(temp);
-    if (i >= 0) messages.splice(i, 1);
+  // Lo que no se pudo enviar se queda a la vista, en rojo, y se reintenta al tocarlo (como en el chat de dos).
+  const failTemp = (temp, err, again) => {
+    Object.assign(temp, { pending: false, failed: true, offline: err instanceof NetError, retry: () => { Object.assign(temp, { failed: false, pending: true }); paint(); again(); } });
+    if (!temp.offline) toast(err.message, true); // sin conexión ya lo dicen la barra de arriba y el propio mensaje
   };
 
   const addMessage = (m, liveFx) => {
@@ -1855,18 +1857,16 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body, at: Date.now(), pending: true, replyTo, sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
     messages.push(temp);
     paint('bottom');
+    deliverText(temp, currentChannel);
+  }
+  async function deliverText(temp, channel) {
     try {
-      const res = await api('POST', `/api/groups/${id}/messages`, { body, channel: currentChannel, replyTo: replyTo?.id ?? null });
+      const res = await api('POST', `/api/groups/${id}/messages`, { body: temp.body, channel, replyTo: temp.replyTo?.id ?? null });
       settleTemp(temp, res.message);
       group = res.group;
       paintHead();
     } catch (err) {
-      dropTemp(temp);
-      if (typed) {
-        input.value = body;
-        autoGrow();
-      }
-      toast(err.message, true);
+      failTemp(temp, err, () => deliverText(temp, channel));
     }
     paint();
     refreshGroups().catch(() => {});
@@ -1904,8 +1904,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       group = res.group;
       paintHead();
     } catch (err) {
-      dropTemp(temp);
-      toast(err.message, true);
+      failTemp(temp, err, () => deliverFile(temp, path, blob, headers, localUrl));
     }
     paint();
     refreshGroups().catch(() => {});
@@ -2154,7 +2153,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     bus.on('reconnected', async () => {
       const d = await api('GET', `/api/groups/${id}/messages${currentChannel ? `?channel=${currentChannel}` : ''}`).catch(() => null);
       if (d) {
-        messages = [...d.messages, ...messages.filter((m) => m.pending)];
+        const left = messages.filter((m) => m.pending || m.failed);
+        // Lo que se quedó sin enviar por falta de conexión sale ahora solo, salvo que sí hubiera llegado.
+        const arrived = (t) => d.messages.some((m) => m.mine && m.body === t.body && m.at >= t.at - 5000);
+        messages = [...d.messages, ...left.filter((t) => !(t.offline && t.body && arrived(t)))];
+        for (const t of messages) if (t.offline && t.failed && t.body) t.retry();
         more = d.more;
         paint();
         reloadGroup();

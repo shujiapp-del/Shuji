@@ -169,6 +169,21 @@ export function connect() {
   };
 }
 
+/** Conecta otra vez ya, sin esperar turno: al volver la red o la app el canal anterior suele estar muerto sin avisar. */
+function reconnectNow() {
+  if (!wanted) return;
+  clearTimeout(timer);
+  if (socket) { socket.onclose = null; socket.onmessage = null; socket.close(); socket = null; }
+  retry = Math.max(1, retry);
+  connect();
+}
+window.addEventListener('online', reconnectNow);
+let hiddenAt = 0;
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') hiddenAt = Date.now();
+  else if (hiddenAt && Date.now() - hiddenAt > 30_000) reconnectNow();
+});
+
 export function disconnect() {
   wanted = false;
   clearTimeout(timer);
