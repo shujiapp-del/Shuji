@@ -870,7 +870,7 @@ export function registerPosts(c: PostsContext) {
       // (repost) aunque no sigas a quien las publicó — igual que un retweet en el inicio de
       // Twitter. Si una publicación llega por las dos vías, manda la más reciente de las dos: casi
       // siempre el repost, que es justo lo que la hace sentir "nueva" otra vez en el feed.
-      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
+      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND (p.user_id = ?1 OR p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1)) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
       const repostRows = db.query(`SELECT pr.post_id AS post_id, pr.user_id AS reposter_id, pr.created_at AS repost_at FROM post_reposts pr WHERE pr.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY pr.created_at DESC LIMIT 300`).all(me.id) as Row[];
       const byId = new Map<number, { p: Row; at: number; by: Row | null }>();
       for (const p of organic) byId.set(p.id, { p, at: p.created_at, by: null });

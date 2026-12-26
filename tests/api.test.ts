@@ -3930,6 +3930,15 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect((await b.call("GET", "/api/feed?tab=people")).body.posts.map((x: any) => x.id)).not.toContain(p1.id);
   });
 
+  test("Siguiendo: tu propia publicación sale en tu pestaña Siguiendo, y no en Para ti", async () => {
+    const a = await register("pst.own1");
+    const p = await publish(a, "kind=image&caption=mi publicacion");
+    // al publicar, la persona la ve al volver a su inicio (antes no salía en ningún sitio de su inicio)
+    expect((await a.call("GET", "/api/feed?tab=people")).body.posts.map((x: any) => x.id)).toContain(p.id);
+    // Para ti sigue mostrando las publicaciones de otras personas
+    expect((await a.call("GET", "/api/feed")).body.posts.map((x: any) => x.id)).not.toContain(p.id);
+  });
+
   test("Actividad: guarda seguir/comentar/mencionar/reaccionar (agrupadas), con conteo y marcar como leído", async () => {
     const a = await register("pst.not1");
     const b = await register("pst.not2");
