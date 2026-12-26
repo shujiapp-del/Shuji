@@ -498,6 +498,10 @@ function removeRecent(username) {
 
 export function searchView(root) {
   const results = h('div', { class: 'list' });
+  // «Recientes» va antes que «Tendencias» y que «Gente que quizás conozcas»: lo que la persona ya
+  // buscó es lo primero que quiere volver a abrir. Por eso vive en su propio bloque, por delante.
+  // Sin la clase «list»: esa lleva un relleno inferior de 96 px pensado para el final de la lista.
+  const recentsBox = h('div', { class: 'recents-box' });
   const trending = h('div', { class: 'pad trend-wrap', hidden: true });
   let timer;
   let token = 0;
@@ -568,15 +572,14 @@ export function searchView(root) {
   function paintSuggestions() {
     const recents = loadRecents();
     const list = (suggestions ?? []).filter((s) => !removed.has(s.user.username) && !recents.some((r) => r.username === s.user.username));
+    recentsBox.replaceChildren(...(recents.length ? [
+      h('div', { class: 'list-title-row' },
+        h('h2', { class: 'list-title' }, 'Recientes'),
+        h('button', { class: 'text-btn', type: 'button', onClick: () => { saveRecents([]); paintSuggestions(); } }, 'Borrar todo')),
+      h('div', { class: 'recents-strip' }, ...recents.map(recentChip)),
+    ] : []));
+    recentsBox.style.display = recents.length ? '' : 'none';
     const blocks = [];
-    if (recents.length) {
-      blocks.push(
-        h('div', { class: 'list-title-row' },
-          h('h2', { class: 'list-title' }, 'Recientes'),
-          h('button', { class: 'text-btn', type: 'button', onClick: () => { saveRecents([]); paintSuggestions(); } }, 'Borrar todo')),
-        h('div', { class: 'recents-strip' }, ...recents.map(recentChip)),
-      );
-    }
     if (list.length) {
       blocks.push(h('h2', { class: 'list-title' }, 'Gente que quizás conozcas'), ...list.map(suggestionRow));
     }
@@ -695,6 +698,8 @@ export function searchView(root) {
     const raw = input.value.trim();
     // El bloque de tendencias se ve con el campo vacío en «Personas» y «Etiquetas»; en «Comunidades» no aplica.
     trending.style.display = raw || scope === 'groups' ? 'none' : '';
+    // «Recientes» solo se ve en la vista de sugerencias de «Personas»: paintSuggestions lo muestra si hay.
+    recentsBox.style.display = 'none';
     if (scope === 'groups') return runGroups(raw);
     if (scope === 'tags') return runTags(raw);
     // Un # al principio busca una etiqueta, no una persona: lleva directo a la pantalla de esa
@@ -770,6 +775,7 @@ export function searchView(root) {
     // repetirla dentro del campo era redundante).
     h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, comunidades o etiquetas'), h('div', { class: 'search-field' }, input)),
     h('div', { class: 'pad' }, h('div', { class: 'seg search-scope', role: 'group', 'aria-label': 'Qué buscar' }, ...scopeBtns)),
+    recentsBox,
     trending,
     results,
   );
