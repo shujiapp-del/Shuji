@@ -19,6 +19,7 @@ import { attachButton, openPhotoViewer, photoEl, photoHeaders, photoOf, wirePast
 import { optGroup, optRow, optSwitch } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
+import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
 import { openReactionSheet } from './reaction-list.js';
 
@@ -89,10 +90,21 @@ export async function groupsView(root) {
   const list = h('div', { class: 'list enter' });
   setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
   const sugg = groupSuggestions(refreshGroups);
+  const search = chatSearch(() => [sugg, list]);
+  // Un solo «+» con cada cosa escrita: tres iconos sueltos no decían qué hacía cada uno.
+  const openAdd = () => {
+    const row = (ic, label, run) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const close = openSheet(root, 'Grupos', h('div', { class: 'opts-menu' }, optGroup(
+      row('group', 'Crear un grupo', () => openCreateSheet(root)),
+      row('link', 'Entrar con un código', () => openJoinSheet(root)),
+      row('compass', 'Ver comunidades', () => { location.hash = '#/comunidades'; }))));
+  };
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Grupos'), h('div', { class: 'top-actions' }, h('a', { class: 'icon-btn', href: '#/comunidades', 'aria-label': 'Comunidades destacadas' }, icon('compass')), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Unirme con un código', onClick: () => openJoinSheet(root) }, icon('link')), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear un grupo', onClick: () => openCreateSheet(root) }, icon('plus')))),
+    h('header', { class: 'top' }, h('h1', null, 'Grupos'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear o unirme a un grupo', onClick: openAdd }, icon('plus'))),
+    search.el,
     sugg,
     list,
+    search.results,
   );
   const paint = () => {
     list.replaceChildren();

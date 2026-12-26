@@ -51,3 +51,4 @@
 .cs-title { margin: 0; padding: 16px 16px 4px; font-size: 15px; font-weight: 600; color: var(--muted); }
 .cs-results mark { background: none; color: var(--text); font-weight: 700; }
 .cs-ic { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--surface-2); }
+.trend-wrap .list { min-height: 0; margin: 0 -16px; padding: 0; }

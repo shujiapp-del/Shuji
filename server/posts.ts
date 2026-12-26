@@ -46,6 +46,13 @@ export function parseHashtags(text: string): string[] {
   return out;
 }
 
+/** La etiqueta tal como la escribió la gente (con tildes y mayúsculas), del texto más reciente que la lleve. */
+function hashtagLabel(tag: string, captions: string[]): string {
+  for (const text of captions)
+    for (const m of text.matchAll(HASHTAG_RE)) if (stripAccents(m[1]).toLowerCase() === tag) return m[1];
+  return tag;
+}
+
 export interface PostsContext {
   storyState: (ownerId: number, me: Row) => "new" | "seen" | null;
   db: Database;
@@ -987,7 +994,7 @@ export function registerPosts(c: PostsContext) {
     ).all(since, since) as (Row & { tag: string })[]).filter((p) => canSee(p, me));
     const counts = new Map<string, number>();
     for (const r of rows) counts.set(r.tag, (counts.get(r.tag) ?? 0) + 1);
-    const trending = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([tag, count]) => ({ tag, count }));
+    const trending = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([tag, count]) => ({ tag, count, label: hashtagLabel(tag, rows.filter((r) => r.tag === tag).map((r) => String(r.caption ?? ""))) }));
     return json({ trending });
   });
 
@@ -1006,7 +1013,7 @@ export function registerPosts(c: PostsContext) {
        ORDER BY id DESC LIMIT 500`
     ).all(tag, tag) as Row[];
     const all = rows.filter((p) => canSee(p, me));
-    return json({ tag, posts: all.slice(offset, offset + PAGE).map((p) => view(p, me)), next: offset + PAGE < all.length ? offset + PAGE : null });
+    return json({ tag, label: hashtagLabel(tag, all.map((p) => String(p.caption ?? ""))), posts: all.slice(offset, offset + PAGE).map((p) => view(p, me)), next: offset + PAGE < all.length ? offset + PAGE : null });
   });
 
   /** "Guardados": sin ?collection=, la lista general (solo lo que no está en ninguna carpeta); con
@@ -1210,8 +1217,10 @@ export function registerPosts(c: PostsContext) {
     const p = postById(Number(params[0]));
     if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
     if (!p.comments_on) return json({ commentsOn: false, comments: [] });
-    // los 400 más recientes, en orden de llegada: con más de 400 se van los más antiguos, no el último que se escribió
-    const rows = (db.query("SELECT * FROM (SELECT * FROM comments WHERE post_id = ? ORDER BY id DESC LIMIT 400) ORDER BY id").all(p.id) as Row[]).filter((r) => r.user_id === me.id || !c.blockedEither(r.user_id, me.id));
+    // los 400 más recientes, en orden de llegada; con `before` se piden los anteriores
+    const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+    const page = db.query("SELECT * FROM (SELECT * FROM comments WHERE post_id = ? AND id < ? ORDER BY id DESC LIMIT 400) ORDER BY id").all(p.id, before) as Row[];
+    const rows = page.filter((r) => r.user_id === me.id || !c.blockedEither(r.user_id, me.id));
     let list = rows.map((r) => commentView(r, me, p));
     if (url.searchParams.get("sort") === "top") {
       const top = list.filter((x) => !x.parentId).sort((a, b) => b.likes - a.likes || a.id - b.id);
@@ -1222,7 +1231,7 @@ export function registerPosts(c: PostsContext) {
       const i = list.findIndex((x) => x.id === p.pinned_comment_id);
       if (i > 0) list = [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
     }
-    return json({ commentsOn: true, comments: list });
+    return json({ commentsOn: true, comments: list, more: page.length === 400, total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) });
   });
   route("POST", "/api/posts/:id/comments", true, async ({ req, params, me }) => {
     if (!commentLimit(String(me.id))) throw new HttpError(429, "Estás comentando muy rápido, espera un momento");

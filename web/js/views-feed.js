@@ -189,6 +189,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
   const catalog = await loadStickerCatalog();
   let sort = 'top';
   let items = [];
+  let older = 0; // cuántos quedan por cargar
   let replyTo = null;
   const open = new Set();
   const list = h('div', { class: 'cmt-list', 'aria-live': 'polite' });
@@ -215,10 +216,10 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
       try { await api('POST', `/api/comments/${c.id}/like`, { on }); } catch (e) { c.liked = !on; c.likes += on ? -1 : 1; paint(); toast(e.message, true); }
     });
     const more = h('button', { class: 'cmt-more', type: 'button', disabled: pending || null, 'aria-label': 'Más opciones del comentario', onClick: () => actionSheet(root, 'Comentario', [
-      c.canDelete && { label: 'Eliminar comentario', danger: true, run: async () => { const r = await api('DELETE', `/api/comments/${c.id}`); onCount(r.total ?? null); toast('Comentario eliminado'); await load(); } },
+      c.canDelete && { ic: 'trash', label: 'Eliminar comentario', danger: true, run: async () => { const r = await api('DELETE', `/api/comments/${c.id}`); onCount(r.total ?? null); toast('Comentario eliminado'); await load(); } },
       // 21-dic: antes era un clic ciego sin motivo ni detalle — ahora el mismo panel completo que
       // denunciar a una persona (motivo + qué pasó), con el comentario como prueba.
-      !c.mine && { label: 'Denunciar comentario', run: () => openReport(root, c.user ?? { username: '', name: 'esta cuenta' }, null, () => {}, { kind: 'comment', id: c.id }) },
+      !c.mine && { ic: 'flag', danger: true, label: 'Denunciar comentario', run: () => openReport(root, c.user ?? { username: '', name: 'esta cuenta' }, null, () => {}, { kind: 'comment', id: c.id }) },
     ]) }, icon('more', 18));
     return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}`, 'data-id': String(c.id) },
       h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
@@ -245,6 +246,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
         if (shown) for (const r of reps) out.push(row(r, true));
       }
     }
+    if (older > 0) out.push(h('button', { class: 'cmt-toggle', type: 'button', onClick: loadOlderComments }, 'Ver comentarios anteriores'));
     list.replaceChildren(...out);
   }
 
@@ -252,9 +254,18 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
     try {
       const d = await api('GET', `/api/posts/${post.id}/comments?sort=${sort}`);
       items = d.comments;
-      onCount(items.length);
+      older = d.more ? d.total - items.length : 0;
+      onCount(d.total ?? items.length);
     } catch (e) { items = []; toast(e.message, true); }
     paint();
+  }
+  async function loadOlderComments() {
+    try {
+      const d = await api('GET', `/api/posts/${post.id}/comments?sort=${sort}&before=${Math.min(...items.map((x) => x.id).filter(Number.isInteger))}`);
+      items.push(...d.comments);
+      older = d.more ? older - d.comments.length : 0;
+      paint();
+    } catch (e) { toast(e.message, true); }
   }
 
   function startReply(c) {
@@ -280,7 +291,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
     stopReply();
     sendBtn.disabled = input.value.trim() === '';
     items.push(temp);
-    onCount(items.length);
+    onCount(items.length + older);
     paint();
     list.scrollTop = replying ? list.scrollTop : 0;
     try {
@@ -291,7 +302,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
       paint();
     } catch (e) {
       items = items.filter((x) => x.id !== temp.id);
-      onCount(items.length);
+      onCount(items.length + older);
       if (body === undefined) input.value = text; // no se pierde lo escrito si falla el envío
       paint();
       toast(e.message, true);
@@ -974,15 +985,17 @@ export async function postView(root, id, { focusCommentId = null } = {}) {
 
 /** Publicaciones con una #etiqueta (se llega aquí al tocar cualquier #etiqueta de un pie de foto). */
 export async function hashtagView(root, tag) {
+  const title = h('h1', null, `#${tag}`);
   root.classList.add('feedv');
-  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), h('h1', null, `#${tag}`)));
+  root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), title));
   const list = h('div', { class: 'feed' });
   const more = h('button', { class: 'btn soft block', type: 'button', hidden: true }, 'Cargar más');
   root.append(h('div', { class: 'feed-list' }, list), more);
   const cards = [];
   let next = 0;
   const loadPage = async () => {
-    const { posts, next: n } = await api('GET', `/api/hashtags/${enc(tag)}?offset=${next}`);
+    const { posts, label, next: n } = await api('GET', `/api/hashtags/${enc(tag)}?offset=${next}`);
+    if (next === 0) title.textContent = `#${label}`;
     for (const post of posts) { const c = postCard(post, { root }); cards.push(c); list.append(c.el); }
     next = n;
     more.hidden = next == null;

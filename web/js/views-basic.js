@@ -330,7 +330,7 @@ export function searchView(root) {
       if (!list.length) return;
       trending.replaceChildren(
         h('h2', { class: 'list-title' }, 'Tendencias'),
-        h('div', { class: 'chips row' }, ...list.map(({ tag, count }) => h('a', { class: 'chip', href: `#/tag/${encodeURIComponent(tag)}` }, `#${tag}`, h('small', null, ` · ${count}`)))),
+        h('div', { class: 'list' }, ...list.slice(0, 5).map(({ tag, label, count }) => tagRow(tag, usesText(count), label))),
       );
       trending.hidden = false;
     } catch { /* si falla, se omite en silencio: no es una pieza crítica de la pantalla */ }
@@ -432,12 +432,12 @@ export function searchView(root) {
   // nombre, línea secundaria y acción a la derecha), para que las tres pestañas se lean igual.
   const usesText = (n) => `${n} ${n === 1 ? 'uso' : 'usos'} esta semana`;
 
-  function tagRow(tag, sub) {
+  function tagRow(tag, sub, label = tag) {
     return h(
       'a',
       { class: 'row', href: `#/tag/${encodeURIComponent(tag)}` },
-      icon('hashtag', 22),
-      h('div', { class: 'body' }, h('div', { class: 'name' }, `#${tag}`), h('div', { class: 'sub' }, sub)),
+      h('span', { class: 'cs-ic' }, icon('hashtag', 22)),
+      h('div', { class: 'body' }, h('div', { class: 'name' }, `#${label}`), h('div', { class: 'sub' }, sub)),
       h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 18)),
     );
   }
@@ -480,9 +480,9 @@ export function searchView(root) {
     results.append(tagRow(tag, 'Ver publicaciones con esta etiqueta'));
     // las etiquetas se guardan sin tildes: «música» también encuentra «musica»
     const key = foldText(tag);
-    for (const { tag: other, count } of trendingList) {
+    for (const { tag: other, count, label } of trendingList) {
       const otherKey = foldText(other);
-      if (otherKey !== key && otherKey.includes(key)) results.append(tagRow(other, usesText(count)));
+      if (otherKey !== key && otherKey.includes(key)) results.append(tagRow(other, usesText(count), label));
     }
   }
 

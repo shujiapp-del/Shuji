@@ -635,6 +635,32 @@ describe("editar un mensaje ya enviado en el chat 1 a 1", () => {
 });
 
 // 26-dic: silenciar avisos y vaciar un chat, solo de mi lado.
+describe("comentarios de una publicación con muchísimos", () => {
+  test("se cargan los más recientes y los anteriores por páginas, con el total de verdad", async () => {
+    const a = await register("mil.a");
+    const pub = (await a.call("PUT", "/api/posts?kind=text&caption=hola")).body.post;
+    const uid = (app.db.query("SELECT id FROM users WHERE username = 'mil.a'").get() as any).id;
+    app.db.transaction(() => { for (let i = 0; i < 450; i++) app.db.query("INSERT INTO comments (post_id, user_id, body, created_at) VALUES (?, ?, ?, ?)").run(pub.id, uid, `c${i}`, Date.now()); })();
+    const one = (await a.call("GET", `/api/posts/${pub.id}/comments?sort=new`)).body;
+    expect([one.comments.length, one.more, one.total]).toEqual([400, true, 450]);
+    const first = Math.min(...one.comments.map((c: any) => c.id));
+    const two = (await a.call("GET", `/api/posts/${pub.id}/comments?sort=new&before=${first}`)).body;
+    expect([two.comments.length, two.more]).toEqual([50, false]);
+    expect(two.comments[0].body).toBe("c0");
+  });
+});
+
+describe("tendencias con su ortografía", () => {
+  test("una etiqueta se enseña como la escribió la gente, aunque se busque sin tildes", async () => {
+    const a = await register("orto.a");
+    const b = await register("orto.b");
+    await a.call("PUT", `/api/posts?kind=text&caption=${encodeURIComponent("Bajo el #Ñandúazul")}`);
+    const t = (await b.call("GET", "/api/hashtags/trending")).body.trending.find((x: any) => x.tag === "nanduazul");
+    expect(t.label).toBe("Ñandúazul");
+    expect((await b.call("GET", "/api/hashtags/nanduazul")).body.label).toBe("Ñandúazul");
+  });
+});
+
 describe("buscar en todas mis conversaciones", () => {
   test("encuentra en chats y grupos, sin acentos, y nunca lo borrado, lo oculto, lo bloqueado ni lo ajeno", async () => {
     const [a, b, x] = [await register("todo.a"), await register("todo.b"), await register("todo.x")];
