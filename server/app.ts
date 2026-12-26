@@ -1907,6 +1907,8 @@ export function createApp(opts: AppOptions) {
           id: r.id as number,
           reporter: reporter ? reporter.username : "(cuenta borrada)",
           target: target ? target.username : "(cuenta borrada)",
+          targetName: target ? (target.name as string) : null,
+          targetPhoto: target ? publicUser(target, me).photo : null,
           targetSuspended: target ? target.suspended === 1 : false,
           targetKind,
           contentId,

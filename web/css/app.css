@@ -2245,25 +2245,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .forum-card-foot .n { font-weight: 600; color: var(--text); }
 .forum-card-foot .dot { opacity: .6; }
 
-/* fila de casilla simple dentro de un formulario de hoja (ej. "sala de estudiar juntos") */
-
-/* ---------- panel de administración: denuncias ---------- */
-.admin-reports { padding: 4px 16px 24px; gap: 12px; }
-/* 24-dic: estas tarjetas/títulos vivían sueltos directamente en la vista (sin ningún
- * contenedor con margen lateral, a diferencia de ".admin-reports" arriba, que sí lo tiene) —
- * tocaban el borde físico de la pantalla sin ningún margen, igual que el texto de ayuda y la
- * fila de búsqueda de Sellos (ver nota en sealsSection(), views-admin.js). Se añade el mismo
- * margen lateral de 16px que ya usa el resto del panel de administración, para que no quede
- * todo "pegado" al borde. */
-.admin-seal-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 4px 16px; margin: 10px 16px; }
-.admin-seal-card .row { padding: 10px 0; border-bottom: 1px solid var(--line-soft); }
-.admin-seal-list-title { font-size: 14px; font-weight: 700; color: var(--muted); margin: 18px 16px 8px; }
-.admin-report { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
-.admin-notice { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 12px 14px; display: flex; align-items: flex-start; gap: 10px; margin: 0 16px 10px; }
-.admin-notice .sub { word-break: break-word; }
-.actions.stacked { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
-.actions.stacked textarea { resize: vertical; font: inherit; }
-
 /* ---------- información: avisos de la cuenta oficial ---------- */
 .notice-card { background: var(--surface); border: 1px solid var(--line); border-radius: 18px; padding: 16px; margin: 0 16px 12px; display: flex; flex-direction: column; gap: 6px; }
 .notice-card.pinned { border-color: color-mix(in srgb, #4F8DFF 45%, var(--line)); }
@@ -2273,20 +2254,8 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .notice-card h3 { font-size: 16px; margin: 0; }
 .notice-card p { color: var(--muted); font-size: 14px; line-height: 1.45; margin: 0; }
 .btn.line.small { align-self: flex-start; min-height: 34px; padding: 0 14px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; }
-.admin-report-top { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.admin-report-top .chip { min-height: 26px; padding: 0 10px; font-size: 12px; display: inline-flex; align-items: center; gap: 4px; background: var(--surface-2); }
-.admin-report-top .chip.alt { background: color-mix(in srgb, var(--accent) 16%, transparent); color: var(--accent-text); }
-.admin-report-top .chip.ok { background: color-mix(in srgb, var(--ok) 18%, transparent); color: var(--ok); }
-.admin-report-top .chip.off { background: rgba(160,160,170,0.18); color: var(--muted); }
-.admin-report-top .sub { font-size: 12px; color: var(--muted); margin-left: auto; }
-.admin-report-who { font-size: 14.5px; margin: 0; }
-.admin-report-reason { font-size: 14px; color: var(--muted); margin: 0; }
-.admin-report-msg { font-size: 13.5px; color: var(--muted); font-style: italic; margin: 0; background: var(--surface-2); border-radius: 10px; padding: 8px 10px; }
-.admin-report .actions.two { margin-top: 4px; }
 /* 21-dic: foto guardada como prueba al denunciar una publicación — tamaño fijo y recortada, como
  * cualquier miniatura de la app, nunca a tamaño real (podría ser enorme). */
-.admin-report-evidence { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 2px; }
-.admin-report > a.sub { margin-top: 2px; }
 
 
 /* ---------- llamadas de voz/video 1 a 1: igual patrón que las de grupo, pero a pantalla casi completa,
@@ -2603,9 +2572,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .award-list .chip.mchip.on { background: var(--surface-2); color: var(--text); }
 
 /* ---- gestionar canales: filas compactas que caben en un móvil ---- */
-.inline-add { display: flex; gap: 8px; }
-.inline-add .input { flex: 1; min-width: 0; }
-.inline-add .btn { flex: none; min-height: 48px; padding: 0 18px; border-radius: 14px; }
 
 /* ---- foro ---- */
 /* el botón se salía por la derecha: `.btn.block` (100 %) ganaba al ancho con margen */

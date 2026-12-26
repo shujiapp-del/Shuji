@@ -63,3 +63,30 @@
 .follow-chip.on { background: var(--surface-2); color: var(--text); }
 
 @media (max-width: 359px) { .follow-chip { min-width: 0; padding: 0 12px; } }
+
+/* Administración: listas como las de chats y fichas como las de ajustes */
+.adm { width: 100%; max-width: 640px; margin: 0 auto; }
+.adm-list { padding: 0 0 24px; }
+.adm-row { width: 100%; min-height: 72px; padding: 0 16px; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.adm-row:active { background: var(--surface); }
+.adm-row .sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.adm-end { flex: none; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; max-width: 40%; color: var(--muted); font-size: 13px; text-align: right; }
+.adm-end small { font-size: 13px; }
+.adm-ic { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); }
+.adm-search { padding: 8px 16px; }
+.adm-title { margin: 16px 16px 4px; }
+.adm-none { margin: 4px 16px 16px; }
+.adm-new { padding: 8px 16px; }
+.adm-new .opts { margin: 0; }
+.adm-form { width: 100%; box-sizing: border-box; }
+.adm-who { display: flex; align-items: center; gap: 12px; margin: 0 16px 16px; }
+.adm-who b { display: block; font-size: 17px; font-weight: 600; }
+.adm-who span { color: var(--muted); font-size: 15px; }
+.adm-quote { margin: 0 16px 16px; padding: 12px 16px; border-radius: 16px; background: var(--surface-2); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.adm-evidence { display: block; width: calc(100% - 32px); max-height: 320px; margin: 0 16px 16px; object-fit: contain; border-radius: 12px; background: var(--surface); }
+.adm-detail { margin: 0 16px 16px; font-size: 15px; line-height: 1.4; }
+.adm-notice { margin: 0 16px 16px; }
+.adm-notice b { font-size: 17px; font-weight: 600; }
+.adm-notice p { margin: 4px 0 0; font-size: 15px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
+.feed-tabs.adm-tabs { gap: 6px; }
+.feed-tabs.adm-tabs button { flex: 1 0 auto; padding: 0 12px; }
