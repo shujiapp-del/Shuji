@@ -352,24 +352,19 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   };
   if (isVideo) media.addEventListener('timeupdate', () => { if (media.duration) bar.style.width = `${(media.currentTime / media.duration) * 100}%`; });
 
-  // reacciones con sticker: única forma de reaccionar a una publicación (sin "me gusta" aparte)
+  // Un toque es «me gusta» (corazón rojo); mantener pulsado enseña más reacciones y los stickers.
   const reactSummary = h('button', { class: 'freact', type: 'button', hidden: true });
   const paintReact = () => {
+    const mine = reactions.mine;
+    const liked = mine === DEFAULT_REACT;
     reactSummary.hidden = !reactions.total;
-    if (reactions.total) {
-      reactSummary.replaceChildren(
-        // si ya reaccionaste, tu sticker ya está en el botón de al lado: aquí basta el número (como el
-        // corazón relleno + número de X); si no, se ven los stickers más usados
-        reactions.mine == null ? h('span', { class: 'freact-icons' }, ...reactions.top.map((r) => reactionIcon(r.sticker, reactCatalog)).filter(Boolean)) : null,
-        h('span', null, num(reactions.total)));
-      reactSummary.setAttribute('aria-label', `${reactions.total} ${plural(reactions.total, 'reacción', 'reacciones')} con sticker. Toca para ver quién reaccionó`);
-    }
-    // el propio botón de reaccionar también muestra con qué reaccionaste (si reaccionaste),
-    // en vez de quedarse con la carita neutra de siempre: así se ve de un vistazo, como en cualquier app moderna
-    const hasMine = reactions.mine != null;
-    reactBtn.classList.toggle('on', hasMine);
-    reactBtn.replaceChildren((hasMine && reactionIcon(reactions.mine, reactCatalog)) || icon('smile', 24));
-    reactBtn.setAttribute('aria-label', hasMine ?'Ya reaccionaste. Toca para cambiar tu reacción' : 'Reaccionar con un sticker');
+    reactSummary.textContent = num(reactions.total);
+    reactSummary.setAttribute('aria-label', `${reactions.total} ${plural(reactions.total, 'reacción', 'reacciones')}. Toca para ver de quién`);
+    reactBtn.classList.toggle('on', mine != null);
+    reactBtn.classList.toggle('liked', liked);
+    reactBtn.setAttribute('aria-pressed', String(mine != null));
+    reactBtn.setAttribute('aria-label', mine != null ? 'Quitar tu reacción' : 'Me gusta. Mantén pulsado para más reacciones');
+    reactBtn.replaceChildren((mine != null && !liked && reactionIcon(mine, reactCatalog)) || icon('heart', 26));
   };
   reactSummary.addEventListener('click', () => openReactions(root, post, reactions, () => setReaction(null)));
   getDecor().then((d) => { reactCatalog = d.stickers ?? []; paintReact(); }).catch(() => {});
@@ -622,37 +617,33 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   });
 
   const factsRow = h('div', { class: 'facts' });
-  const reactBtn = stickerButton(factsRow, (st) => setReaction(stickerBody(st)));
-  reactBtn.classList.remove('icon-btn', 'sticker-btn');
-  reactBtn.classList.add('fbtn', 'react');
-
-  // Mantener pulsado el botón de reaccionar: igual que WhatsApp/Instagram, una fila corta con las
-  // reacciones más usadas, sin tener que abrir el selector completo. Un toque normal (sin mantener
-  // pulsado) sigue abriendo el selector completo de siempre.
-  const QUICK_REACTS = [[':stk:heart:', '💖'], [':stk:fire:', '🔥'], [':stk:joy:', '😂'], [':stk:mindblown:', '🤯'], [':stk:sob:', '😭'], [':stk:clap:', '👏']];
-  const quickRow = h('div', { class: 'freact-quick', role: 'menu', 'aria-label': 'Reacciones rápidas' },
-    ...QUICK_REACTS.map(([code, emoji]) => h('button', { class: 'freact-quick-btn', type: 'button', role: 'menuitem', 'aria-label': emoji, onClick: () => { closeQuick(); setReaction(code); } }, emoji)));
-  quickRow.hidden = true;
-  const awayQuick = (e) => { if (!quickRow.contains(e.target) && e.target !== reactBtn) closeQuick(); };
+  const reactBtn = h('button', { class: 'fbtn react', type: 'button' });
+  const allStickers = stickerButton(factsRow, (st) => setReaction(stickerBody(st))); // se abre desde el «+» de la fila rápida
+  allStickers.hidden = true;
+  const QUICK_REACTS = [[DEFAULT_REACT, '❤️'], [':stk:fire:', '🔥'], [':stk:joy:', '😂'], [':stk:mindblown:', '🤯'], [':stk:sob:', '😭'], [':stk:clap:', '👏']];
+  const quickRow = h('div', { class: 'freact-quick', role: 'menu', 'aria-label': 'Reacciones', hidden: true },
+    ...QUICK_REACTS.map(([code, emoji]) => h('button', { class: 'freact-quick-btn', type: 'button', role: 'menuitem', 'aria-label': `Reaccionar con ${emoji}`, onClick: () => { closeQuick(); setReaction(code); } }, emoji)),
+    h('button', { class: 'freact-quick-btn', type: 'button', role: 'menuitem', 'aria-label': 'Más stickers', onClick: () => { closeQuick(); allStickers.click(); } }, icon('plus', 22)));
+  const awayQuick = (e) => { if (!quickRow.contains(e.target)) closeQuick(); };
   const closeQuick = () => { quickRow.hidden = true; document.removeEventListener('pointerdown', awayQuick, true); };
-  const openQuick = () => { quickRow.hidden = false; document.addEventListener('pointerdown', awayQuick, true); };
+  const openQuick = () => { navigator.vibrate?.(8); quickRow.hidden = false; document.addEventListener('pointerdown', awayQuick, true); };
   let pressTimer = null;
-  let longPressed = false;
+  let held = false; // la pulsación larga ya abrió la fila: el clic que viene después no cuenta
   reactBtn.addEventListener('pointerdown', (e) => {
-    if (e.button && e.button !== 0) return;
-    longPressed = false;
-    pressTimer = setTimeout(() => { longPressed = true; reactBtn.disabled = true; openQuick(); }, 350);
+    if (e.button) return;
+    held = false;
+    pressTimer = setTimeout(() => { held = true; openQuick(); }, 350);
   });
-  const endPress = () => {
-    clearTimeout(pressTimer);
-    if (longPressed) setTimeout(() => { reactBtn.disabled = false; }, 50); // deja pasar el "click" fantasma del toque largo antes de reactivar
-  };
-  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) reactBtn.addEventListener(ev, endPress);
+  for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) reactBtn.addEventListener(ev, () => clearTimeout(pressTimer));
+  reactBtn.addEventListener('contextmenu', (e) => { e.preventDefault(); clearTimeout(pressTimer); held = true; openQuick(); });
+  reactBtn.addEventListener('click', () => {
+    if (held) { held = false; return; }
+    setReaction(reactions.mine != null ? null : DEFAULT_REACT);
+    if (reactions.mine != null) reactBtn.firstElementChild?.animate?.([{ transform: 'scale(.6)' }, { transform: 'scale(1.25)' }, { transform: 'scale(1)' }], { duration: 320, easing: 'cubic-bezier(.3, 1.6, .5, 1)' });
+  });
 
-  // Orden propio (6-dic): la reacción con sticker es lo que distingue a Shuji, así que va primero y
-  // como una pastilla (tu sticker + el total); luego comentar y compartir en tu feed; enviar y
-  // guardar, que son "para después", a la derecha.
-  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, quickRow, reactSummary), comBtn, post.mine ? null : repostBtn, shareBtn, saveBtn);
+  // Reaccionar, comentar, compartir en tu perfil y enviar, juntos; guardar, solo a la derecha.
+  factsRow.append(h('div', { class: 'freact-wrap' }, reactBtn, quickRow, reactSummary), allStickers, comBtn, post.mine ? '' : repostBtn, shareBtn, saveBtn);
 
   const repostBanner = post.repostedBy ? h('a', { class: 'frepost-banner', href: `#/u/${enc(post.repostedBy.username)}` }, icon('repost', 15), `${post.repostedBy.name} compartió esto`) : null;
 
@@ -671,7 +662,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     info);
   // el panel de stickers se abre hacia arriba desde la fila de acciones: mientras esté abierto, la
   // tarjeta deja de recortar su contenido para que no se corte contra la esquina redondeada.
-  new MutationObserver(() => el.classList.toggle('sticker-open', reactBtn.getAttribute('aria-expanded') === 'true')).observe(reactBtn, { attributes: true, attributeFilter: ['aria-expanded'] });
+  new MutationObserver(() => el.classList.toggle('sticker-open', allStickers.getAttribute('aria-expanded') === 'true')).observe(allStickers, { attributes: true, attributeFilter: ['aria-expanded'] });
 
   const ctl = {
     el, post,

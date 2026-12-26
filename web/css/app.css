@@ -1834,7 +1834,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fdots i.on { background: #fff; transform: scale(1.3); }
 .ftap { position: absolute; inset: 0; z-index: 1; -webkit-tap-highlight-color: transparent; }
 .fburstbox { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.fburst { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; color: #FF4D6D; animation: burst .85s ease-out forwards; }
+.fburst { position: absolute; width: 96px; height: 96px; margin: -48px 0 0 -48px; color: #FF3040; animation: burst .85s ease-out forwards; }
 .fburst svg { width: 96px; height: 96px; fill: currentColor; stroke: none; filter: drop-shadow(0 6px 18px rgba(0,0,0,.35)); }
 @keyframes burst { 0% { transform: scale(.3) rotate(-12deg); opacity: 0; } 20% { transform: scale(1.15) rotate(6deg); opacity: 1; } 55% { transform: scale(1) rotate(0); opacity: 1; } 100% { transform: translateY(-60px) scale(1.1); opacity: 0; } }
 .fpaused { position: absolute; inset: 0; z-index: 2; display: flex; align-items: center; justify-content: center; pointer-events: none; opacity: 0; transition: opacity .2s; }
@@ -1854,7 +1854,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fbtn span:empty { display: none; }
 .fbtn.save.on svg { fill: currentColor; }
 .fbtn.off { opacity: .5; }
-.fbtn.react.on { color: #FF4D6D; }
 .fbtn.react .stk { border: 0; background: none; box-shadow: none; }
 .frepost-banner { display: flex; align-items: center; }
 .frepost-banner svg { flex: none; }
@@ -1869,9 +1868,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * ajuste final dentro de .freact-wrap, línea ~3022) no vuelven a fijar. Confirmado con estilos
  * computados reales (Playwright) antes de recortar nada. */
 .freact { display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; border: 0; }
-.freact-icons { display: inline-flex; }
-.freact-icons > * { margin-left: -6px; }
-.freact-icons > *:first-child { margin-left: 0; }
 .freact .stk, .freact .cstk { width: 20px; height: 20px; font-size: 12px; border: 2px solid var(--card); background: var(--surface); box-shadow: none; }
 .freact .cstk { border-radius: 50%; object-fit: cover; }
 .fskel { padding: 48px 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
@@ -2777,17 +2773,18 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .fbtn { min-height: 44px; min-width: 44px; }
 /* Sin pastilla de fondo: los iconos de acción van sueltos, como en Instagram. */
 .freact-wrap { position: relative; min-height: 40px; margin-right: 0; padding: 0; border-radius: 0; background: none; }
-.freact-wrap:has(.fbtn.react.on) { background: none; }
 .freact-wrap .fbtn.react { min-height: 40px; min-width: 40px; padding: 0 8px; border-radius: 999px; }
 .freact-wrap .freact { min-height: 40px; padding: 0 12px 0 0; color: var(--text); }
-.freact-wrap:has(.fbtn.react.on) .freact { color: var(--accent-text); }
 .freact-quick { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 3; display: flex; gap: 2px; padding: 6px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(0,0,0,.28); animation: freact-pop .15s ease-out; }
 .freact-quick[hidden] { display: none; }
-.freact-quick-btn { width: 38px; height: 38px; display: flex; align-items: center; justify-content: center; font-size: 21px; border-radius: 999px; transition: transform .1s; }
+.freact-quick-btn { width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--text); cursor: pointer; display: flex; align-items: center; justify-content: center; font-size: 26px; border-radius: 999px; transition: transform .1s; }
 .freact-quick-btn:active { transform: scale(1.25); }
 @keyframes freact-pop { from { opacity: 0; transform: translateY(6px) scale(.9); } to { opacity: 1; transform: translateY(0) scale(1); } }
-.fbtn.share { margin-left: auto; }
-.fbtn.save { margin-left: 0; }
+.fbtn.save { margin-left: auto; }
+/* El corazón rojo es el único color fijo de una publicación. */
+.fbtn.react > svg { width: 28px; height: 28px; }
+.fbtn.react.liked { color: #FF3040; }
+.fbtn.react.liked svg { fill: currentColor; }
 /* compartir en tu feed: el color de marca, no el verde de otra app */
 .fbtn.repost:hover { color: var(--text); }
 .fbtn.repost.on { color: var(--accent-text); }
