@@ -1,7 +1,9 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
 import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
-import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
+import { fmtVoiceDur, voiceNoteEl, voiceNoteOf } from './voice-note.js';
+import { voiceButton } from './voice-record.js';
+import { customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { SHARE_RE, sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
@@ -24,98 +26,8 @@ import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConve
 import { optGroup } from './options.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
-// ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
-// Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
-// y control de velocidad 1×/1.5×/2× — en vez de la barra de progreso plana anterior.
-const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
-export const voiceNoteOf = (body) => { const m = VOICE_RE.exec(body ?? ''); return m ? { token: m[1], ms: Number(m[2]) } : null; };
-const fmtVoiceDur = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}`; }; // antes daba «0:75» en notas de más de un minuto
-
 // ---------- "reto rápido": «:ttt:id:» dentro del cuerpo apunta a una partida de 3 en raya (23-dic) ----------
 export const TTT_RE = /^:ttt:(\d{1,9}):$/;
-
-const WAVE_BARS = 32;
-const waveCache = new Map(); // src -> Promise<number[] | null>
-
-function fallbackWave(ms) {
-  let seed = Math.max(1, Math.round(ms)) * 2654435761;
-  const bars = [];
-  for (let i = 0; i < WAVE_BARS; i++) {
-    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
-    bars.push(0.2 + (seed / 0x7fffffff) * 0.8);
-  }
-  return bars;
-}
-
-async function decodeWave(src) {
-  if (waveCache.has(src)) return waveCache.get(src);
-  const p = (async () => {
-    try {
-      const buf = await (await fetch(src)).arrayBuffer();
-      const Ctx = window.AudioContext || window.webkitAudioContext;
-      const ctx = new Ctx();
-      const audioBuf = await ctx.decodeAudioData(buf);
-      const data = audioBuf.getChannelData(0);
-      ctx.close().catch(() => {});
-      const step = Math.max(1, Math.floor(data.length / WAVE_BARS));
-      const peaks = [];
-      for (let i = 0; i < WAVE_BARS; i++) {
-        let sum = 0, count = 0;
-        for (let j = i * step; j < Math.min(data.length, (i + 1) * step); j++) { sum += Math.abs(data[j]); count++; }
-        peaks.push(count ? sum / count : 0);
-      }
-      const max = Math.max(...peaks, 0.0001);
-      return peaks.map((p2) => Math.min(1, Math.max(0.14, p2 / max)));
-    } catch {
-      return null;
-    }
-  })();
-  waveCache.set(src, p);
-  return p;
-}
-
-function waveBarsEl(cls, heights) {
-  return h('div', { class: cls }, ...heights.map((v) => h('span', { style: `height:${Math.round(v * 100)}%` })));
-}
-
-export function voiceNoteEl(src, ms, pending) {
-  const audioEl = new Audio(src);
-  let speed = 1;
-  const btn = h('button', { class: 'vn-play', type: 'button', 'aria-label': 'Reproducir nota de voz', disabled: !!pending }, icon('play', 15));
-  const speedBtn = h('button', { class: 'vn-speed', type: 'button', 'aria-label': 'Velocidad de reproducción' }, '1×');
-  const time = h('span', { class: 'vn-time' }, fmtVoiceDur(ms));
-  const initialBars = fallbackWave(ms);
-  const bg = waveBarsEl('vn-wave-bars vn-wave-bg', initialBars);
-  const fgBars = waveBarsEl('vn-wave-bars vn-wave-fg', initialBars);
-  const fgWrap = h('div', { class: 'vn-wave-fg-wrap' }, fgBars);
-  const wave = h('div', { class: 'vn-wave' }, bg, fgWrap);
-  if (!pending) {
-    decodeWave(src).then((real) => {
-      if (!real) return;
-      bg.replaceWith(waveBarsEl('vn-wave-bars vn-wave-bg', real));
-      fgBars.replaceWith(waveBarsEl('vn-wave-bars vn-wave-fg', real));
-    });
-  }
-  audioEl.addEventListener('timeupdate', () => {
-    if (!audioEl.duration) return;
-    fgWrap.style.width = `${(audioEl.currentTime / audioEl.duration) * 100}%`;
-    time.textContent = fmtVoiceDur((audioEl.duration - audioEl.currentTime) * 1000);
-  });
-  audioEl.addEventListener('play', () => { btn.replaceChildren(icon('pause', 15)); wrap.classList.add('played'); });
-  const reset = () => { btn.replaceChildren(icon('play', 15)); fgWrap.style.width = '0%'; time.textContent = fmtVoiceDur(ms); };
-  audioEl.addEventListener('pause', reset);
-  audioEl.addEventListener('ended', reset);
-  btn.addEventListener('click', () => { if (audioEl.paused) audioEl.play().catch(() => toast('No se pudo reproducir', true)); else audioEl.pause(); });
-  // el botón de velocidad, como en WhatsApp, solo aparece una vez que se ha reproducido alguna vez
-  // (si no, con todo visible de golpe se ve apretado y menos limpio)
-  speedBtn.addEventListener('click', () => {
-    speed = speed === 1 ? 1.5 : speed === 1.5 ? 2 : 1;
-    audioEl.playbackRate = speed;
-    speedBtn.textContent = `${speed}×`;
-  });
-  const wrap = h('div', { class: 'voice-note' }, btn, wave, speedBtn, time);
-  return wrap;
-}
 
 /** Mismo set fijo que acepta el servidor (MSG_REACTIONS en server/app.ts). */
 const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
@@ -284,8 +196,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     }
     paintPinBanner();
   }
-  const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
-  wireHoldToRecord(micBtn);
+  const micBtn = voiceButton(() => composerEl, sendVoiceBlob);
   function paintComposer() {
     composerEl.classList.toggle('blocked', blocked);
     composerEl.replaceChildren(
@@ -1095,56 +1006,6 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     deliverVoice(temp, blob, ms);
   }
 
-  // ---------- grabar nota de voz: mantener pulsado el micrófono + deslizar para cancelar ----------
-  // Igual que WhatsApp: pointerdown empieza a grabar (sin modal), deslizar el dedo hacia la
-  // izquierda arma la cancelación, soltar en ese punto cancela sin enviar; soltar en su sitio
-  // para la grabación y la manda. Con mouse (ordenador) funciona igual, pulsando el botón.
-  const VOICE_MAX_MS = 120_000;
-  const CANCEL_PX = 80;
-  function wireHoldToRecord(btn) {
-    let active = null; // { recorder, infoRow, label, hint, startX, armed, pointerId }
-    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    function begin(e) {
-      if (active || e.button != null && e.button !== 0) return;
-      e.preventDefault();
-      btn.setPointerCapture?.(e.pointerId);
-      const dot = h('span', { class: 'rec-dot', 'aria-hidden': 'true' });
-      const label = h('span', { class: 'rec-hold-time' }, '0:00');
-      const hint = h('span', { class: 'rec-hold-hint' }, '◂ Desliza para cancelar');
-      const infoRow = h('div', { class: 'rec-hold-info' }, dot, label, hint);
-      composerEl.classList.add('recording');
-      composerEl.insertBefore(infoRow, btn);
-      btn.classList.add('recording');
-      const recorder = createHoldRecorder(VOICE_MAX_MS, (elapsed) => { label.textContent = fmt(elapsed); });
-      active = { recorder, infoRow, hint, startX: e.clientX, armed: false, pointerId: e.pointerId };
-      recorder.start(); // si falla (sin micrófono), createHoldRecorder ya avisa con un toast
-    }
-    function move(e) {
-      if (!active || e.pointerId !== active.pointerId) return;
-      const dx = Math.min(0, e.clientX - active.startX);
-      active.infoRow.style.transform = `translateX(${dx}px)`;
-      const armed = dx < -CANCEL_PX;
-      if (armed !== active.armed) {
-        active.armed = armed;
-        active.infoRow.classList.toggle('cancel-armed', armed);
-        active.hint.textContent = armed ? 'Suelta para cancelar' : '◂ Desliza para cancelar';
-      }
-    }
-    async function end(e) {
-      if (!active || e.pointerId !== active.pointerId) return;
-      const { recorder, infoRow, armed } = active;
-      active = null;
-      btn.classList.remove('recording');
-      infoRow.remove();
-      composerEl.classList.remove('recording');
-      const clip = await recorder.stop(armed);
-      if (clip) sendVoiceBlob(clip.blob, clip.ms);
-    }
-    btn.addEventListener('pointerdown', begin);
-    btn.addEventListener('pointermove', move);
-    btn.addEventListener('pointerup', end);
-    btn.addEventListener('pointercancel', end);
-  }
   // ---------- fotos ----------
   function sendPhotos(shots, caption) {
     const replyTo = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, body: replyingTo.body } : null;

@@ -1,8 +1,9 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
 import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
-import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
-import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
+import { voiceButton } from './voice-record.js';
+import { customStickerEl, customToken, stickerBody } from './mystickers.js';
+import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
 import { SHARE_RE, sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
@@ -636,14 +637,13 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   const input = h('textarea', { id: 'gmsg', rows: '1', maxlength: '2000', placeholder: 'Mensaje', 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
-  const micBtn = h('button', { class: 'icon-btn mic-hold', type: 'button', 'aria-label': 'Mantén pulsado para grabar una nota de voz' }, icon('mic', 20));
+  const micBtn = voiceButton(() => composer, sendVoiceBlob);
   const composer = h('div', { class: 'composer voice-composer' });
   // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
   const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
   const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
   composer.append(attachButton(root, { extra: [['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption) => sendPhotos(shots, caption) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
   wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !composer.hidden && composer.isConnected);
-  wireHoldToRecord(micBtn);
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
   // ---------- barra lateral de canales, agrupados en categorías (como en Discord) ----------
@@ -1930,52 +1930,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     }
     paint();
     refreshGroups().catch(() => {});
-  }
-  const VOICE_MAX_MS = 120_000;
-  const CANCEL_PX = 80;
-  function wireHoldToRecord(btn) {
-    let active = null;
-    const fmt = (ms) => { const s = Math.floor(ms / 1000); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-    function begin(e) {
-      if (active || (e.button != null && e.button !== 0)) return;
-      e.preventDefault();
-      btn.setPointerCapture?.(e.pointerId);
-      const dot = h('span', { class: 'rec-dot', 'aria-hidden': 'true' });
-      const label = h('span', { class: 'rec-hold-time' }, '0:00');
-      const hint = h('span', { class: 'rec-hold-hint' }, '◂ Desliza para cancelar');
-      const infoRow = h('div', { class: 'rec-hold-info' }, dot, label, hint);
-      composer.classList.add('recording');
-      composer.insertBefore(infoRow, btn);
-      btn.classList.add('recording');
-      const recorder = createHoldRecorder(VOICE_MAX_MS, (elapsed) => { label.textContent = fmt(elapsed); });
-      active = { recorder, infoRow, hint, startX: e.clientX, armed: false, pointerId: e.pointerId };
-      recorder.start();
-    }
-    function move(e) {
-      if (!active || e.pointerId !== active.pointerId) return;
-      const dx = Math.min(0, e.clientX - active.startX);
-      active.infoRow.style.transform = `translateX(${dx}px)`;
-      const armed = dx < -CANCEL_PX;
-      if (armed !== active.armed) {
-        active.armed = armed;
-        active.infoRow.classList.toggle('cancel-armed', armed);
-        active.hint.textContent = armed ? 'Suelta para cancelar' : '◂ Desliza para cancelar';
-      }
-    }
-    async function end(e) {
-      if (!active || e.pointerId !== active.pointerId) return;
-      const { recorder, infoRow, armed } = active;
-      active = null;
-      btn.classList.remove('recording');
-      infoRow.remove();
-      composer.classList.remove('recording');
-      const clip = await recorder.stop(armed);
-      if (clip) sendVoiceBlob(clip.blob, clip.ms);
-    }
-    btn.addEventListener('pointerdown', begin);
-    btn.addEventListener('pointermove', move);
-    btn.addEventListener('pointerup', end);
-    btn.addEventListener('pointercancel', end);
   }
   const draftId = `g:${id}`;
   input.value = draftOf(draftId);

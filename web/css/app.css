@@ -368,6 +368,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* ---------- grabar nota de voz: mantener pulsado + deslizar para cancelar (estilo WhatsApp) ---------- */
 .mic-hold { touch-action: none; user-select: none; -webkit-user-select: none; }
 .mic-hold.recording { background: var(--danger); color: #fff; }
+.mic-hold.recording.locked { width: 44px; height: 44px; border-radius: 22px; background: var(--act); color: var(--on-act); }
+.rec-cancel { flex: 1; min-height: 44px; border: 0; background: none; color: var(--danger-text); font: 600 16px/1 var(--font); cursor: pointer; }
 .composer.recording > .sticker-btn, .composer.recording > textarea, .composer.recording > .send { display: none; }
 .rec-hold-info { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; height: 44px; padding: 0 4px; overflow: hidden; }
 .rec-hold-info .rec-dot { flex: none; }
@@ -2295,18 +2297,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .admin-report-evidence { width: 100%; max-height: 220px; object-fit: cover; border-radius: 12px; margin-top: 2px; }
 .admin-report > a.sub { margin-top: 2px; }
 
-.voice-note { display: flex; align-items: center; max-width: 260px; }
-.vn-play { flex: none; width: 34px; height: 34px; border-radius: 50%; border: 0; display: grid; place-items: center; background: color-mix(in srgb, currentColor 16%, transparent); color: inherit; cursor: pointer; }
-.vn-play:disabled { opacity: .5; cursor: default; }
-.vn-wave { position: relative; flex: 1; height: 26px; min-width: 90px; }
-.vn-wave-bars { position: absolute; inset: 0; display: flex; align-items: center; gap: 2px; }
-.vn-wave-bars span { flex: 0 0 2.5px; width: 2.5px; min-height: 3px; border-radius: 2px; background: currentColor; }
-.vn-wave-bg { opacity: .32; }
-.vn-wave-fg-wrap { position: absolute; inset: 0; width: 0%; overflow: hidden; }
-.vn-wave-fg-wrap .vn-wave-bars { opacity: 1; }
-.vn-speed { display: none; flex: none; font-size: 11px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 7px; border-radius: 999px; border: 0; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; cursor: pointer; }
-.voice-note.played .vn-speed { display: inline-flex; }
-.vn-time { flex: none; font-size: 12px; font-variant-numeric: tabular-nums; opacity: .85; }
 
 /* ---------- llamadas de voz/video 1 a 1: igual patrón que las de grupo, pero a pantalla casi completa,
    como una llamada de teléfono real (suena → se acepta → activa), visible sobre cualquier pantalla de la app ---------- */
@@ -2521,9 +2511,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .search-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
 .search-row time { font-size: 11px; color: var(--muted); }
 
-.voice-note { gap: 10px; }
-.vn-wave { overflow: hidden; }
-.vn-wave-bars { gap: 1.5px; }
 
 /* compositor: campo en tono suave; con el cuadro vacío, el micrófono es el botón grande */
 .composer { padding-top: 8px; gap: 6px; align-items: flex-end; }
@@ -2569,7 +2556,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* ---- planes: si sobran uno (3 planes en 2 columnas), el último ocupa la fila entera ---- */
 .plan-grid > .plan-card:last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-.voice-note { min-width: 0; flex: 1 1 auto; }
 
 /* =====================================================================================
    Rediseño 3 (29-nov): subpantallas de grupos, historias y pantallas pequeñas.

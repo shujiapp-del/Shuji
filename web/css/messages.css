@@ -63,9 +63,22 @@
 .msg.sticker .mmeta { float: none; display: flex; justify-content: flex-end; margin: 4px 2px 0; color: var(--muted); }
 .msg.sticker .mquote { background: var(--bub-them); }
 .msg.sticker .gm-name-btn { margin-bottom: 4px; }
-.msg.voice-msg { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }
-.msg.voice-msg .mquote, .msg.voice-msg .gm-name-btn { flex-basis: 100%; }
-.msg.voice-msg .mmeta { float: none; margin: 0 -2px -3px auto; align-self: flex-end; }
+.msg.voice-msg { width: min(88%, 288px); box-sizing: border-box; }
+.gm .msg.voice-msg { width: 288px; }
+.msg.voice-msg .mmeta { position: absolute; right: 12px; bottom: 8px; float: none; margin: 0; }
+.voice-note { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: center; column-gap: 12px; padding: 4px 0 16px; }
+.vn-play { width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; display: grid; place-items: center; background: var(--act); color: var(--on-act); cursor: pointer; }
+.vn-play svg { fill: currentColor; }
+.vn-play:disabled { opacity: .5; cursor: default; }
+/* La onda es también la barra para avanzar o volver atrás. */
+.vn-wave { position: relative; height: 32px; cursor: pointer; touch-action: none; outline-offset: 4px; }
+.vn-bars { position: absolute; inset: 0; display: flex; align-items: center; justify-content: space-between; opacity: .35; }
+.vn-bars.on { opacity: 1; clip-path: inset(0 calc(100% - var(--p, 0%)) 0 0); }
+.vn-bars span { flex: none; width: 3px; min-height: 4px; border-radius: 2px; background: currentColor; }
+.vn-time { position: absolute; left: 68px; bottom: 8px; font-size: 12px; line-height: 1.3; color: var(--bub-meta); font-variant-numeric: tabular-nums; }
+.vn-speed { position: relative; min-width: 44px; height: 28px; padding: 0 8px; border: 0; border-radius: 14px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; font: 600 13px/1 var(--font); font-variant-numeric: tabular-nums; cursor: pointer; }
+.vn-speed::after { content: ""; position: absolute; inset: -8px 0; }
+.vn-speed[hidden] { display: none; }
 .msg .sharecard, .msg .ttt-card { background: var(--bub-them); }
 .gm .stk.big { font-size: 64px; }
 .gm .cstk { width: 120px; height: 120px; }
