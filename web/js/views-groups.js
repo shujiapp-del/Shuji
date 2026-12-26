@@ -5,7 +5,7 @@ import { createHoldRecorder, customStickerEl, customToken, stickerBody } from '.
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -1728,6 +1728,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   function paint(mode) {
+    sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const curCh = channels.find((c) => c.id === currentChannel);
     if (curCh?.kind === 'forum') return paintForum();
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
@@ -1956,13 +1957,30 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       /* si ya no estás, el aviso de expulsión o borrado te lleva a la lista */
     }
   };
+  // Quitar o sustituir el provisional de un envío propio sin depender de su posición en la lista.
+  // Si la copia real ya llegó por tiempo real, solo se quita el provisional: nunca se borra otro mensaje.
+  const settleTemp = (temp, message) => {
+    const i = messages.indexOf(temp);
+    if (messages.some((m) => m.id === message.id)) { if (i >= 0) messages.splice(i, 1); }
+    else if (i >= 0) messages[i] = message;
+    else messages.push(message);
+  };
+  const dropTemp = (temp) => {
+    const i = messages.indexOf(temp);
+    if (i >= 0) messages.splice(i, 1);
+  };
+
   const addMessage = (m, liveFx) => {
     if (!m || messages.some((x) => x.id === m.id)) return;
     if (m.channel && m.channel !== currentChannel) {
       if (m.kind === 'text') { unreadChans.add(m.channel); paintChans(); }
       return;
     }
-    messages.push(m);
+    // Mi propio mensaje de texto llega por tiempo real antes que la respuesta del envío: ocupa el sitio
+    // de su copia provisional (como en el chat 1 a 1) en vez de salir dos veces hasta que llegue la respuesta.
+    const provisional = m.mine && m.kind === 'text' ? messages.find((x) => x.pending && x.kind === 'text' && !x.voicePreview && x.body === m.body) : null;
+    if (provisional) messages[messages.indexOf(provisional)] = m;
+    else messages.push(m);
     paint();
     // Momento visual de bienvenida/despedida (12-dic): hasta ahora "unirse"/"salir" de un grupo solo
     // dejaba una línea de texto en el chat — el catálogo de animaciones (confeti, globos, corazones,
@@ -2090,13 +2108,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     paint('bottom');
     try {
       const res = await api('POST', `/api/groups/${id}/messages`, { body, channel: currentChannel, replyTo: replyTo?.id ?? null });
-      const i = messages.indexOf(temp);
-      if (messages.some((m) => m.id === res.message.id)) messages.splice(i, 1);
-      else messages[i] = res.message;
+      settleTemp(temp, res.message);
       group = res.group;
       paintHead();
     } catch (err) {
-      messages.splice(messages.indexOf(temp), 1);
+      dropTemp(temp);
       if (typed) {
         input.value = body;
         autoGrow();
@@ -2120,13 +2136,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     try {
       const res = await upload('PUT', `/api/groups/${id}/channels/${currentChannel}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms) });
       URL.revokeObjectURL(temp.voicePreview.url);
-      const i = messages.indexOf(temp);
-      if (messages.some((m) => m.id === res.message.id)) messages.splice(i, 1);
-      else messages[i] = res.message;
+      settleTemp(temp, res.message);
       group = res.group;
       paintHead();
     } catch (err) {
-      messages.splice(messages.indexOf(temp), 1);
+      dropTemp(temp);
       toast(err.message, true);
     }
     paint();

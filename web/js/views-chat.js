@@ -13,7 +13,7 @@ import { openReport, setBlocked } from './safety.js';
 import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
-import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, toast } from './dom.js';
+import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast } from './dom.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -1012,6 +1012,7 @@ export async function chatView(root, username) {
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
   function paint(mode) {
+    sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 120;
     const prevHeight = list.scrollHeight;
     list.replaceChildren();

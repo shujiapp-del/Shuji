@@ -135,6 +135,13 @@ function toneFor(name) {
 // «Pía» y «pia» coinciden (igual que foldText en server/fold.ts).
 export const foldText = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
+// Orden de una conversación: el del servidor (id creciente). Un mensaje aún sin confirmar (id
+// temporal, en texto) va al final, en su orden de envío. Así, aunque un mensaje de la otra persona
+// llegue por tiempo real mientras tu envío espera respuesta, nunca queda por encima de uno guardado antes.
+// Ordena en sitio (sort es estable) y devuelve la misma lista.
+const orderKey = (m) => (typeof m.id === 'number' ? m.id : Infinity);
+export const sortConversation = (list) => list.sort((a, b) => orderKey(a) - orderKey(b));
+
 /** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker».
  *  23-dic: se añaden historia compartida y nota de voz — faltaban, igual que le pasó antes al
  *  reto de 3 en raya, mostraban su texto crudo («:story:4:», «:voice:abc123...:15:») en la lista
