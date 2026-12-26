@@ -168,7 +168,8 @@ async function openReactions(root, post, reactions, onClear) {
 }
 
 // ---------- comentarios ----------
-export async function openComments(root, post, onCount = () => {}, focusCommentId = null) {
+/** Comentarios de una publicación: en una hoja o, si se pasa `page`, dentro de su propia página. Devuelve cómo enfocar el campo. */
+export async function openComments(root, post, onCount = () => {}, focusCommentId = null, page = null) {
   const catalog = await loadStickerCatalog();
   let sort = 'top';
   let items = [];
@@ -213,6 +214,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
   }
 
   function paint() {
+    sorter.hidden = items.length < 2;
     sorter.replaceChildren(...[['top', 'Destacados'], ['new', 'Recientes']].map(([id, label]) => h('button', { class: 'chip small', type: 'button', 'aria-pressed': String(sort === id), onClick: () => { sort = id; load(); } }, label)));
     if (!items.length) { list.replaceChildren(h('div', { class: 'cmt-empty' }, h('b', null, 'Aún no hay comentarios'), h('span', null, 'Escribe el primero.'))); return; }
     const tops = items.filter((x) => !x.parentId);
@@ -284,7 +286,11 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
   sendBtn.addEventListener('click', () => send());
   composer.append(h('div', { class: 'cmt-row' }, avatar(store.me, { size: 34 }), input, stickerButton(composer, (st) => send(st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`)), sendBtn));
 
-  const close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
+  let close = () => {};
+  if (page) {
+    page.append(sorter, list);
+    page.after(h('div', { class: 'pcbar' }, composer));
+  } else close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
   await load();
   // 24-dic: ir directo al comentario denunciado (desde el panel de administración) — mismo patrón
   // ya probado de "ir al mensaje citado" en el chat (jumpTo/.flash), aplicado aquí a comentarios.
@@ -300,10 +306,11 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
       toast('Ese comentario ya no está disponible', true);
     }
   }
+  return () => input.focus();
 }
 
 // ---------- tarjeta de publicación (limpia, estilo tarjeta) ----------
-export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {}, focusCommentId = null } = {}) {
+export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () => {}, onComments = null } = {}) {
   let saved = post.saved;
   let following = post.following;
   let ncom = post.comments;
@@ -379,13 +386,21 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const comBtn = h('button', { class: `fbtn${post.commentsOn ? '' : ' off'}`, type: 'button', 'aria-label': post.commentsOn ? 'Ver comentarios' : 'Comentarios desactivados' }, icon('chat', 25), h('span', null, post.commentsOn && ncom > 0 ? num(ncom) : ''));
   const openCommentsNow = (focusId) => {
     if (!post.commentsOn) return toast('Los comentarios están desactivados en esta publicación');
-    openComments(root, post, (n) => { if (typeof n === 'number') { ncom = n; comBtn.lastChild.textContent = n > 0 ? num(n) : ''; } }, focusId);
+    openComments(root, post, showCount, focusId);
   };
-  comBtn.addEventListener('click', () => openCommentsNow());
+  const showCount = (n) => {
+    if (typeof n !== 'number') return;
+    ncom = n;
+    comBtn.lastChild.textContent = n > 0 ? num(n) : '';
+    allComments.hidden = !!onComments || !post.commentsOn || n < 1;
+    allComments.textContent = n === 1 ? 'Ver 1 comentario' : `Ver los ${num(n)} comentarios`;
+  };
+  const allComments = h('button', { class: 'fcomments', type: 'button', onClick: () => openCommentsNow() });
+  showCount(ncom ?? 0);
+  comBtn.addEventListener('click', () => (onComments ? onComments() : openCommentsNow()));
   // 24-dic, pedido directo ("algo que te lleve y te enfoque directamente a lo que denunciaron"):
   // al llegar desde un enlace de denuncia con un comentario concreto, abrir la hoja de comentarios
   // sola, sin esperar a que la persona toque el botón.
-  if (focusCommentId != null) openCommentsNow(focusCommentId);
 
   // guardar
   const saveBtn = h('button', { class: 'fbtn save', type: 'button' });
@@ -563,10 +578,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   });
   const paintFollow = () => { followChip.hidden = following !== false; };
 
-  // texto primero, como en X: el texto va justo debajo de quien publica y la foto (si hay) debajo del
-  // texto — igual en publicaciones de solo texto y con foto, sin repetir el nombre delante del texto.
-  // Como en Instagram, el nombre va en negrita al inicio del texto (y el texto queda junto a él).
-  // Solo en publicaciones con foto o vídeo: en las de texto el nombre ya está en la cabecera.
+  // Con foto o vídeo, el pie va debajo de las acciones y empieza por el nombre de usuario en negrita.
   const capText = richText(post.caption ?? '', post.mentions);
   const cap = isText
     ? h('p', { class: 'ftext' }, capText)
@@ -649,11 +661,13 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     h('header', { class: 'fhead' },
       // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
       // piezas separadas por aire (sin la cadena "@usuario · hora")
-      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('pin', 12), post.location) : null)),
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, isText && h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('pin', 12), post.location) : null)),
       followChip, moreBtn),
-    cap, editedTag,
+    isText ? [cap, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
     factsRow,
+    isText ? null : [cap, editedTag],
+    allComments,
     info);
   // el panel de stickers se abre hacia arriba desde la fila de acciones: mientras esté abierto, la
   // tarjeta deja de recortar su contenido para que no se corte contra la esquina redondeada.
@@ -682,8 +696,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     follow(username, on) {
       if (username === post.user.username) { following = on; paintFollow(); }
     },
-    // La página de una publicación abre la misma hoja de comentarios que el icono de la tarjeta.
-    openComments() { openCommentsNow(); },
+    showCount,
     destroy() { this.pause(); cards.delete(ctl); clearTimeout(tapTimer); },
   };
   cards.add(ctl);
@@ -938,22 +951,16 @@ export async function postView(root, id, { focusCommentId = null } = {}) {
     root.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No está disponible'), h('p', null, e.status === 404 ? 'Esta publicación se eliminó o no puedes verla.' : e.message), h('a', { class: 'btn primary', href: '#/inicio' }, 'Ir al inicio')));
     return;
   }
-  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); }, focusCommentId });
-  root.append(h('div', { class: 'feed single' }, c.el), commentBar(post, c));
+  // Los comentarios se leen aquí mismo, debajo de la publicación; el icono lleva al campo de escribir.
+  let focusField = () => {};
+  const comments = h('section', { class: 'post-cmts', 'aria-label': 'Comentarios' });
+  const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); }, onComments: () => focusField() });
+  root.append(h('div', { class: 'feed single' }, c.el, comments));
+  if (post.commentsOn) openComments(root, post, c.showCount, focusCommentId, comments).then((f) => { focusField = f; });
+  else comments.append(h('p', { class: 'hint' }, 'Los comentarios están desactivados.'));
   c.play();
   api('POST', `/api/posts/${post.id}/view`).catch(() => {});
   return () => c.destroy();
-}
-
-/** Barra de comentarios al pie de la página de una publicación: tu avatar y «Añade un comentario…». */
-function commentBar(post, card) {
-  const off = !post.commentsOn;
-  return h(
-    'div',
-    { class: 'pcbar' },
-    avatar(store.me, { size: 32 }),
-    h('button', { class: 'pcbar-field', type: 'button', disabled: off || null, onClick: () => card.openComments() }, h('span', null, off ? 'Los comentarios están desactivados' : 'Añade un comentario…')),
-  );
 }
 
 /** Publicaciones con una #etiqueta (se llega aquí al tocar cualquier #etiqueta de un pie de foto). */

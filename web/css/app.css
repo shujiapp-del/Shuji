@@ -2117,7 +2117,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fbtn { padding: 0 10px; border: 0; border-radius: 22px; background: none; display: flex; align-items: center; font-weight: 600; }
 .fbtn svg { transition: transform .15s; }
 .fbtn:active svg { transform: scale(.85); }
-.fbtn span { min-width: 8px; text-align: left; }
+.fbtn span:empty { display: none; }
 .fbtn.save.on svg { fill: currentColor; }
 .fbtn.off { opacity: .5; }
 .fbtn.react.on { color: #FF4D6D; }
@@ -2127,9 +2127,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .finfo { display: flex; flex-direction: column; }
 .fcap { margin: 0; font-size: 14.5px; line-height: 1.45; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; word-break: break-word; cursor: pointer; }
 .fcap.open { -webkit-line-clamp: unset; }
-.fcap .fcap-user { font-weight: 700; color: var(--text); margin-right: 2px; }
+.fcap .fcap-user { font-weight: 700; }
 .fcap[hidden] { display: none; }
-.fcap b { margin-right: 6px; }
 .faud { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); }
 .faud.warn { color: var(--danger); }
 /* .freact: solo lo que las dos generaciones de abajo (rediseño de reacciones, línea ~2625, y el
@@ -2157,6 +2156,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 
 /* ---------- comentarios ---------- */
 .cmts { display: flex; flex-direction: column; gap: 10px; }
+.cmt-sort[hidden] { display: none; }
 .cmt-sort { display: flex; gap: 8px; padding: 2px 0 4px; }
 .chip.small { min-height: 34px; padding: 0 14px; font-size: 13px; }
 .chip.accent { background: var(--accent); color: var(--bg); }
@@ -2167,14 +2167,14 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cmt.pending .ctime { font-style: italic; }
 .cmt .avatar { flex: none; }
 .cbody { flex: 1; min-width: 0; }
-.chead { display: flex; align-items: baseline; gap: 8px; font-size: 14px; flex-wrap: wrap; }
-.ctime { font-size: 12px; color: var(--muted); }
+.chead { display: flex; align-items: baseline; gap: 8px; font-size: 15px; flex-wrap: wrap; }
+.ctime { font-size: 13px; color: var(--muted); }
 .cauthor { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
-.ctext { margin-top: 3px; font-size: 15px; line-height: 1.4; word-break: break-word; white-space: pre-wrap; }
+.ctext { margin-top: 2px; font-size: 16px; line-height: 1.4; word-break: break-word; white-space: pre-wrap; }
 .ctext.stk { margin-top: 6px; }
 .ctext .stk, .ctext .cstk { width: 72px; height: 72px; }
 .cacts { margin-top: 6px; }
-.cacts button, .cmt-toggle { border: 0; background: none; color: var(--muted); font-size: 13px; font-weight: 600; min-height: 32px; padding: 0; }
+.cacts button, .cmt-toggle { border: 0; background: none; color: var(--muted); font-size: 14px; font-weight: 600; min-height: 36px; padding: 0; }
 .cmt-toggle { margin-left: 46px; margin-top: -8px; align-self: flex-start; }
 .cside { display: flex; flex-direction: column; align-items: center; gap: 2px; flex: none; }
 .cmt-like, .cmt-more { min-width: 40px; min-height: 36px; border: 0; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; gap: 4px; font-size: 12px; border-radius: 18px; }
@@ -2183,12 +2183,13 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .cmt-empty { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 36px 0; color: var(--muted); }
 .cmt-empty b { color: var(--text); font-size: 16px; }
 .cmt-compose { position: relative; padding-top: 10px; border-top: 1px solid var(--line-soft); }
-/* Página de una publicación: barra de comentarios al pie. Abre la misma hoja que el icono de la tarjeta.
- * Cristal y línea de 1px como las cabeceras; `margin-top: auto` la deja abajo aunque la publicación sea corta,
- * y `sticky` la mantiene abajo al desplazarse. */
+/* Página de una publicación: los comentarios debajo y el campo de escribir fijo al pie. */
+.post-cmts { padding: 8px 16px 24px; border-top: 1px solid var(--line-soft); }
+.post-cmts .cmt-list { max-height: none; overflow: visible; }
+.post-cmts .hint { padding: 24px 0; text-align: center; }
+.pcbar .cmt-compose { flex: 1; min-width: 0; padding: 0; border: 0; }
+.feedv:has(> .pcbar) > .feed.single { flex: 1 0 auto; max-width: 520px; }
 .pcbar { margin-top: auto; position: sticky; bottom: 0; z-index: 6; display: flex; align-items: center; gap: 12px; padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px)); background: color-mix(in srgb, var(--feed-bg) 82%, transparent); -webkit-backdrop-filter: blur(18px) saturate(160%); backdrop-filter: blur(18px) saturate(160%); border-top: 1px solid var(--line-soft); }
-.pcbar-field { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; padding: 0 16px; border: 0; border-radius: 20px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-align: left; }
-.pcbar-field:disabled { opacity: .7; }
 .cmt-row { display: flex; align-items: center; gap: 8px; }
 .cmt-row .input { flex: 1; min-width: 0; border-radius: 24px; }
 .cmt-send { color: var(--accent-text); }
@@ -2783,8 +2784,8 @@ a.soc:hover span { color: var(--text); }
 .feedv .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 .feed { padding: 2px 0 28px; }
 .fpost { background: var(--card); }
-.fuser b { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; }
-.fuser small { font-size: 13px; margin-top: 1px; }
+.fuser b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+.fuser small { font-size: 14px; }
 
 /* republicación como en X: línea gris pequeña, sin caja, con el icono bajo la columna de la foto
    (termina donde termina el avatar) y el texto alineado con el nombre */
@@ -2793,14 +2794,15 @@ a.soc:hover span { color: var(--text); }
 .frepost-banner:hover { text-decoration: underline; text-underline-offset: 2px; }
 .frepost-banner + .fhead { padding-top: 6px; }
 
-/* texto primero, foto debajo dentro de la tarjeta */
-.fpost > .fcap { padding: 0 16px 12px; font-size: 15.5px; line-height: 1.45; }
-.fpost > .ftext { padding: 0 16px 8px; font-size: 16.5px; line-height: 1.5; }
+.fpost > .fcap { padding: 0 16px 8px; font-size: 16px; line-height: 1.4; }
+.fcomments { display: block; min-height: 36px; margin: -4px 0 8px; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; }
+.fcomments[hidden] { display: none; }
+.fpost > .ftext { padding: 0 16px 8px; font-size: 17px; line-height: 1.45; }
 .fmediabox { margin: 0; border-radius: 0; background: #000; }
 
-/* fila de acciones: iconos en gris, números al lado; cada estado con su color propio */
-.fbtn { gap: 5px; color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; transition: color .15s; }
-.fbtn svg { width: 24px; height: 24px; }
+/* fila de acciones: iconos en el color del texto, números al lado; cada estado con su color propio */
+.fbtn { gap: 6px; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; transition: color .15s; }
+.fbtn svg { width: 26px; height: 26px; }
 .fbtn:hover { color: var(--text); }
 .fbtn.on { color: var(--accent-text); }
 .fbtn.repost:hover, .fbtn.repost.on { color: var(--repost); }
@@ -3316,9 +3318,9 @@ a.soc:hover b { color: var(--accent-text); }
 .fuser > span { display: flex; flex-direction: column; min-width: 0; }
 .fline { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-top: 1px; }
 .fline small { min-width: 0; margin: 0; }
-.ftime { flex: none; font-size: 12.5px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ftime { flex: none; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .floc { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
-.fedited { display: block; margin: -4px 16px 8px; font-size: 12.5px; color: var(--muted); }
+.fedited { display: block; margin: -4px 16px 8px; font-size: 13px; color: var(--muted); }
 .fedited[hidden] { display: none; }
 /* acciones: la reacción con sticker (lo propio de Shuji) va primero y como pastilla;
    comentar y compartir en tu feed después; enviar y guardar a la derecha */
