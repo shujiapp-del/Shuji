@@ -3582,6 +3582,26 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(withSeedA1).not.toEqual(withSeedB); // pero no siempre el mismo orden exacto
   });
 
+  test("Para ti: una misma sesión sigue la misma lista entre páginas, aunque se vean las anteriores", async () => {
+    const a = await register("pst.a4d");
+    const b = await register("pst.b4d"); // quien ve el feed
+    for (let i = 0; i < 10; i++) await publish(a, "kind=image&caption=" + encodeURIComponent(`sesión ${i}`));
+    const url = "/api/feed?tab=foryou&seed=sesion-entre-paginas";
+    const pageAt = async (offset: number) => (await b.call("GET", offset ? `${url}&offset=${offset}` : url)).body as { posts: any[]; next: number | null };
+    // la referencia de la sesión: las páginas tal como salen antes de ver nada
+    const ref1 = await pageAt(0);
+    expect(ref1.next).toBe(8);
+    const ref2 = await pageAt(8);
+    const ref3 = await pageAt(16);
+    // quien lee ve la primera página: esas publicaciones bajan de puesto en la clasificación...
+    for (const p of ref1.posts) await b.call("POST", `/api/posts/${p.id}/view`);
+    // ...pero la misma sesión sigue la misma lista: la segunda y la tercera página no cambian
+    expect((await pageAt(8)).posts.map((p) => p.id)).toEqual(ref2.posts.map((p) => p.id));
+    expect((await pageAt(16)).posts.map((p) => p.id)).toEqual(ref3.posts.map((p) => p.id));
+    const all = [...ref1.posts, ...ref2.posts, ...ref3.posts].map((p) => p.id);
+    expect(new Set(all).size).toBe(all.length); // ni repetidas ni saltadas
+  });
+
   test("comentarios: con más de 400, siguen viéndose los más recientes (el último no desaparece)", async () => {
     const a = await register("cmt.a400");
     const b = await register("cmt.b400");

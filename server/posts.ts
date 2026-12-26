@@ -856,6 +856,19 @@ export function registerPosts(c: PostsContext) {
     return 0.9 + ((h >>> 0) / 4294967296) * 0.2;
   }
 
+  /** "Para ti" se recalcula con la hora actual y con las publicaciones ya vistas: cada petición podría
+   *  ordenar distinto, y entre páginas se repetirían o se saltarían publicaciones. Por eso la primera
+   *  página guarda la lista de esa sesión (`seed`) y las siguientes salen de ahí. Vive en memoria, con
+   *  caducidad y tope; si caduca o el servidor se reinicia, se recalcula como antes. */
+  const FOR_YOU_SNAPSHOT_TTL = 6 * 3_600_000;
+  const FOR_YOU_SNAPSHOT_MAX = 500;
+  const forYouSnapshots = new Map<string, { ids: number[]; at: number }>();
+  function rememberForYou(key: string, ids: number[], at: number) {
+    forYouSnapshots.delete(key); // al volver a guardarla, pasa a ser la más reciente
+    forYouSnapshots.set(key, { ids, at });
+    while (forYouSnapshots.size > FOR_YOU_SNAPSHOT_MAX) forYouSnapshots.delete(forYouSnapshots.keys().next().value as string);
+  }
+
   route("GET", "/api/feed", true, ({ url, me }) => {
     const tab = url.searchParams.get("tab") === "people" ? "following" : "foryou";
     const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
@@ -865,6 +878,8 @@ export function registerPosts(c: PostsContext) {
     let repostedBy: Map<number, Row | null> | null = null;
     // publicaciones que la persona marcó como "No me interesa": no vuelven a salir en ningún feed suyo
     const notInterested = new Set((db.query("SELECT post_id FROM post_not_interested WHERE user_id = ?").all(me.id) as Row[]).map((r) => r.post_id as number));
+    const snapKey = seed ? `${me.id}|${seed}` : "";
+    const snap = tab === "following" || !snapKey || offset === 0 ? undefined : forYouSnapshots.get(snapKey);
     if (tab === "following") {
       // "Siguiendo": publicaciones de quien sigues, más las que alguien que sigues comparte
       // (repost) aunque no sigas a quien las publicó — igual que un retweet en el inicio de
@@ -884,6 +899,9 @@ export function registerPosts(c: PostsContext) {
       const merged = [...byId.values()].sort((a, b) => b.at - a.at || b.p.id - a.p.id);
       list = merged.map((x) => x.p);
       repostedBy = new Map(merged.map((x) => [x.p.id, x.by]));
+    } else if (snap && now - snap.at < FOR_YOU_SNAPSHOT_TTL) {
+      // siguientes páginas de una sesión que ya tiene lista guardada: la misma que la primera página
+      list = snap.ids.map((id) => postById(id)).filter((p): p is Row => !!p && p.hidden === 0 && p.archived === 0 && p.audience === "everyone" && p.user_id !== me.id && canSee(p, me) && !notInterested.has(p.id));
     } else {
       const seen = new Set((db.query("SELECT post_id FROM post_views WHERE user_id = ?").all(me.id) as Row[]).map((r) => r.post_id as number));
       const cand = (db.query("SELECT * FROM posts WHERE hidden = 0 AND archived = 0 AND audience = 'everyone' AND user_id != ? AND created_at > ? ORDER BY id DESC LIMIT 300").all(me.id, now - 30 * DAY) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
@@ -908,6 +926,7 @@ export function registerPosts(c: PostsContext) {
       const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) * (seed ? seededJitter(seed, p.id) : 1) }));
       scored.sort((a, b) => b.s - a.s || b.p.id - a.p.id);
       list = scored.map((x) => x.p);
+      if (snapKey) rememberForYou(snapKey, list.map((p) => p.id), now);
     }
     const page = list.slice(offset, offset + PAGE);
     return json({ posts: page.map((p) => view(p, me, repostedBy?.get(p.id) ?? null)), next: offset + PAGE < list.length ? offset + PAGE : null, tab });
