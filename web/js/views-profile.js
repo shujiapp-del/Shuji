@@ -67,11 +67,8 @@ function bioBlock(text) {
   return h('div', { class: 'bio-wrap' }, p, more);
 }
 
-/** Cabecera del perfil, al estilo de las apps modernas: una sola fila simétrica arriba con el
- *  avatar a la izquierda y las 3 cifras (publicaciones/seguidores/seguidos) a la derecha —
- *  nunca una debajo de la otra en tarjetas sueltas — y debajo, nombre, bio y enlaces.
- *  (15-dic: rehecha a pedido explícito — antes la portada y las cifras quedaban en bloques
- *  separados, con la tira de datos centrada en una tarjeta aparte; ahora es una sola jerarquía.) */
+/** Cabecera del perfil: foto a la izquierda; a su lado, nombre y cifras; debajo, bio y estado.
+ *  El nombre de usuario va en la barra de arriba (ver `bar` en profileView). */
 function headCard(user, self, extras = {}, statsEl) {
   const status = self || user.presenceHidden ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, h('i'), lastSeenText(user));
   return h(
@@ -82,16 +79,12 @@ function headCard(user, self, extras = {}, statsEl) {
     // la pantalla o tapaba las cifras de al lado — aquí nunca puede tapar ni mover nada (19-dic).
     extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })),
     h('div', { class: 'ph-top' },
-      h('div', { class: 'avatar-wrap' },
-        avatar(user, { size: 104, framed: true })),
-      statsEl),
-    h('div', { class: 'pid' },
+      h('div', { class: 'avatar-wrap' }, avatar(user, { size: 92, framed: true })),
       h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#8F7BF6' } }, ...nameWithMarks(user.name, user)),
-      h('div', { class: 'handle' }, `@${user.username}`)),
+      statsEl),
     user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, '+ Añadir biografía'),
     status && h('div', { class: 'pmeta' }, status),
     extras.newFollowersHint,
-    extras.reachHint,
     extras.stickerRow,
     user.limited && h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.'),
   );
@@ -242,9 +235,14 @@ export async function profileView(root, username) {
   // El botón de ajustes (☰) se arma más abajo, junto con la lista que abre — pero vive aquí arriba,
   // sobre la portada, como en TikTok/Instagram. `paint` lo pinta cada vez que repinta la cabecera;
   // antes de que exista todavía (primer pintado) simplemente no se muestra nada en su lugar.
+  // Barra: volver (en perfiles ajenos), nombre de usuario y acciones.
+  const goBack = () => (history.length > 1 ? history.back() : (location.hash = '#/buscar'));
   let menuBtn = null;
+  const bar = () => h('div', { class: 'ph-bar' },
+    !self && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')),
+    h('h1', null, user.username), menuBtn);
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user), menuBtn, true), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint, reachHint: social.reachHint }, social.stats));
+    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(user, self, { note, stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
@@ -420,13 +418,13 @@ export async function profileView(root, username) {
     // entrada para crear publicación en Perfil cuando no había ninguna todavía (el botón grande
     // "Publicar" del estado vacío) — en cuanto había al menos una publicación, no quedaba ningún
     // "+" visible en esta pantalla. Mismo sitio que en Inicio (arriba, junto a los demás iconos).
-    const createBtn = h('a', { class: 'icon-btn ph-create', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 20));
-    menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings-groups' }, ...settingsList)) }, icon('list', 20));
+    const createBtn = h('a', { class: 'icon-btn ph-create', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 26));
+    menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings-groups' }, ...settingsList)) }, icon('list', 26));
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
-  // Logros antes de las publicaciones: primero quién eres (cabecera, destacadas, logros) y luego lo que publicas.
-  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), achBox, postsSection(user, self));
+  const awards = h('div', { class: 'pawards' }, social.reachHint, vitrinaSection(user, self), achBox);
+  root.append(head, card, highlightsRow(user, self), postsSection(user, self, awards));
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {

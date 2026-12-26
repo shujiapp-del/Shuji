@@ -1172,9 +1172,7 @@ export function profileSocial(user, self) {
   const btn = h('button', { class: 'btn primary', type: 'button' });
   // 24-dic: resumen de seguidores nuevos (pedido pendiente "más cosas de información... como
   // visitas, seguidores") — un elemento APARTE de `stats`, nunca metido dentro de la fila de las 3
-  // cifras: esa fila ya tiene su propio ajuste fino de tamaño de letra (`fitStats`, ver arriba),
-  // delicado y ya corregido varias veces en esta sesión por desbordar a 320px — añadirle más texto
-  // ahí habría arriesgado romper ese ajuste para un dato secundario. Solo se pinta si es la propia
+  // cifras. Solo se pinta si es la propia
   // cuenta (en perfil ajeno no tiene sentido) y si de verdad hubo alguno en los últimos 7 días.
   const newFollowersHint = h('a', { class: 'chip small accent new-followers-hint', href: `#/u/${enc(user.username)}/seguidores`, hidden: true });
   // 24-dic, pedido directo: "un verificado distinto según la cantidad de seguidores, para dar más
@@ -1182,53 +1180,14 @@ export function profileSocial(user, self) {
   // sería invisible como meta — nadie sabría cuánto le falta. Chip aparte, discreto (sin `accent`,
   // porque todavía no se ha ganado nada: es una meta, no un logro, a diferencia del de arriba),
   // solo en el propio perfil y solo mientras quede algún nivel por delante.
-  const reachHint = h('span', { class: 'chip small reach-hint', hidden: true });
+  const reachHint = h('p', { class: 'hint reach-hint', hidden: true });
   const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
-  // 21-dic (misma tarde, tercera vuelta): la persona rechazó TODO recorte visual — ni partir la
-  // palabra en dos líneas, ni una elipsis que además rompía el centrado de "publicaciones" frente
-  // a "seguidores"/"siguiendo" (ver más abajo en el CSS). La causa de fondo: el avatar de cabecera
-  // medía 104px fijos en cualquier pantalla, así que en un móvil angosto (320-414px) se comía casi
-  // un tercio del ancho y dejaba a las tres cifras una columna demasiado estrecha para "publicaciones"
-  // entera a 11px, pasara lo que pasara con el texto. Arreglo real, no otro parche de texto: el
-  // avatar ahora se achica un poco en pantallas angostas (CSS, `.ph-top .avatar`, con `clamp()`) para
-  // dejarle más sitio a las cifras — así en casi todos los anchos reales "publicaciones" ya entra
-  // entera sin tocar nada más. Como colchón para el caso más extremo (zoom o pantalla aún más angosta
-  // que 320px), las TRES etiquetas —nunca solo una, para que no queden de tamaños distintos y se vean
-  // descompensadas entre sí— se mantienen juntas a 11px sin encogerlas más;
-  // solo si ni el tamaño mínimo alcanza (caso límite real improbable) se recorta con "…" como último
-  // recurso, nunca partiendo la palabra en dos líneas. Se repite cada vez que cambian los números y
-  // cada vez que cambia el ancho de pantalla (ResizeObserver), para que nunca quede un texto colgando.
-  const BASE_FS = 11, MIN_FS = 11; // 26-dic: nunca se encoge por debajo de 11 px (el suelo de la app); en anchos angostos la fila pasa a su propia línea en CSS (design.css)
-  const fitStats = () => {
-    const spans = [...stats.querySelectorAll('.soc > span')];
-    if (!spans.length) return;
-    spans.forEach((s) => { s.dataset.full = s.dataset.full ?? s.textContent; s.textContent = s.dataset.full; s.style.fontSize = ''; });
-    if (!spans[0].clientWidth) return; // aún no está en el documento; se reintentará con el observer
-    let fs = BASE_FS;
-    for (; fs > MIN_FS; fs -= 0.25) {
-      if (spans.every((s) => s.scrollWidth <= s.clientWidth + 0.5)) break;
-      spans.forEach((s) => { s.style.fontSize = `${fs - 0.25}px`; });
-    }
-    spans.forEach((s) => {
-      if (s.scrollWidth <= s.clientWidth + 0.5) return; // último recurso: ni el tamaño mínimo bastó
-      const full = s.dataset.full;
-      let lo = 0, hi = full.length;
-      while (lo < hi) {
-        const mid = (lo + hi + 1) >> 1;
-        s.textContent = `${full.slice(0, mid)}…`;
-        if (s.scrollWidth <= s.clientWidth + 0.5) lo = mid; else hi = mid - 1;
-      }
-      s.textContent = lo > 0 ? `${full.slice(0, lo)}…` : '…';
-    });
-  };
-  if (typeof ResizeObserver === 'function') new ResizeObserver(fitStats).observe(stats); else setTimeout(fitStats, 0);
   const paint = () => {
     stats.replaceChildren(item(s.posts, plural(s.posts, 'publicación', 'publicaciones')), item(s.followers, plural(s.followers, 'seguidor', 'seguidores'),`#/u/${enc(user.username)}/seguidores`), item(s.following, 'siguiendo', `#/u/${enc(user.username)}/siguiendo`));
-    fitStats();
     newFollowersHint.hidden = !s.newFollowers7d;
     if (s.newFollowers7d) newFollowersHint.textContent = `+${s.newFollowers7d} ${plural(s.newFollowers7d, 'seguidor nuevo', 'seguidores nuevos')} esta semana`;
     reachHint.hidden = !s.reachNext;
-    if (s.reachNext) reachHint.textContent = `Te faltan ${s.reachNext.missing} para tu ${s.reachNext.tier ? 'próxima' : 'primera'} insignia`;
+    if (s.reachNext) reachHint.textContent = `${plural(s.reachNext.missing, 'Te falta 1 seguidor', `Te faltan ${s.reachNext.missing} seguidores`)} para tu ${s.reachNext.tier ? 'próxima' : 'primera'} insignia`;
     if (!self) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
@@ -1363,7 +1322,8 @@ function textCard(p) {
   );
 }
 
-export function postsSection(user, self) {
+/** `awards`: bloque de logros. Va en su propia pestaña, para que lo primero sean las publicaciones. */
+export function postsSection(user, self, awards) {
   let tab = 'posts';
   let items = [];
   let next = null;
@@ -1377,7 +1337,8 @@ export function postsSection(user, self) {
   const textRow = h('div', { class: 'list ptext-list' });
   const moreBtn = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load(true) }, 'Ver más');
   const empty = h('div', { class: 'pempty', hidden: true });
-  box.append(tabsEl, grid, textRow, empty, moreBtn);
+  awards.hidden = true;
+  box.append(tabsEl, grid, textRow, awards, empty, moreBtn);
 
   // 24-dic, pedido directo tras seguir viendo fotos y texto en la misma pantalla: "para no ligar
   // cosas se pueden hacer pestañas especiales para cada cosa" / "que queden bien con todo lo que
@@ -1388,9 +1349,15 @@ export function postsSection(user, self) {
   // contenido, no un tipo, así que no aplica el mismo filtro). Las dos primeras pestañas existen
   // para cualquier perfil, no solo el propio, para que se pueda ver el texto de otra persona sin
   // que sus fotos lo tapen.
-  const tabDefs = () => [['posts', 'Publicaciones', 'grid'], ['texts', 'Textos', 'chat'], ...(self ? [['saved', 'Guardados', 'bookmark']] : [])];
+  const tabDefs = () => [['posts', 'Publicaciones', 'grid'], ['texts', 'Textos', 'chat'], ...(self ? [['saved', 'Guardados', 'bookmark']] : []), ...(self || awards.textContent ? [['awards', 'Logros', 'award']] : [])];
   const paintTabs = () => tabsEl.replaceChildren(...tabDefs().map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
   async function load(more) {
+    awards.hidden = tab !== 'awards';
+    if (tab === 'awards') {
+      for (const el of [grid, textRow, empty, moreBtn]) el.hidden = true;
+      return;
+    }
+    const asked = tab;
     try {
       // `kind=media`/`kind=text` filtra en el servidor ANTES de paginar (nuevo, `server/posts.ts`)
       // para que "Ver más" en Textos no gaste páginas enteras trayendo solo fotos descartadas.
@@ -1399,6 +1366,13 @@ export function postsSection(user, self) {
         ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
         : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
       const d = await api('GET', path);
+      if (tab !== asked) return; // se cambió de pestaña mientras cargaba
+      const first = !loaded;
+      if (first && tab === 'posts' && !d.posts.length) {
+        // Quien solo publica textos abre directamente en ellos, en vez de en una cuadrícula vacía.
+        const t = await api('GET', `/api/users/${enc(user.username)}/posts?kind=text`).catch(() => null);
+        if (tab === 'posts' && t?.posts?.length) { loaded = true; tab = 'texts'; paintTabs(); return load(false); }
+      }
       items = more ? [...items, ...d.posts] : d.posts;
       next = d.next ?? null;
       loaded = true;
@@ -1426,23 +1400,10 @@ export function postsSection(user, self) {
       // Como Instagram: el icono va en un círculo de borde fino y la acción es un enlace de texto, no un botón grande.
       empty.replaceChildren(h('span', { class: 'pempty-ic', 'aria-hidden': 'true' }, icon(ic, 26)), h('b', null, title), h('span', null, sub),
         self && tab !== 'saved' ? h('a', { class: 'pempty-cta', href: '#/crear' }, 'Publicar ahora') : null);
-      // Pestaña de fotos vacía pero con textos publicados (antes el perfil decía "Aún no has publicado"
-      // aunque el contador marcara 2): se mira si hay textos y se ofrece ir a su pestaña.
-      if (tab === 'posts') {
-        try {
-          const t = await api('GET', `/api/users/${enc(user.username)}/posts?kind=text`);
-          if (tab === 'posts' && t.posts?.length) {
-            const n = t.posts.length;
-            empty.replaceChildren(icon('chat', 34),
-              h('b', null, self ? 'Tus publicaciones son de texto' : 'Solo tiene publicaciones de texto'),
-              h('span', null, `${n === 1 ? 'Hay 1 texto publicado' : `Hay ${n} textos publicados`}. Están en la pestaña Textos.`),
-              h('button', { class: 'btn primary', type: 'button', onClick: () => { tab = 'texts'; paintTabs(); load(false); } }, 'Ver textos'));
-          }
-        } catch { /* si falla, queda el mensaje general */ }
-      }
     }
   }
   paintTabs();
+  new MutationObserver(paintTabs).observe(awards, { childList: true, subtree: true }); // los logros llegan después
   load(false);
   return box;
 }

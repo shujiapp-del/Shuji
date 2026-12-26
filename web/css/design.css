@@ -197,7 +197,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .efab.hint { animation: none; box-shadow: none; }
 /* la pista de la primera vez: una píldora compacta de cristal, no una caja ancha */
 .efab-row .efab-wrap { min-width: 0; flex: 0 1 auto; }
-.efab-row .btn.primary.block { flex: none; width: auto; min-width: 116px; padding: 0 24px; background: #F5F5F7; color: #000000; }
+.efab-row .btn.primary.block { flex: none; width: auto; margin-left: auto; min-width: 116px; padding: 0 24px; background: #F5F5F7; color: #000000; }
 /* El marco del editor de historias es oscuro en los dos temas: el botón Publicar usa los colores del
    modo oscuro también en claro (en claro quedaba casi negro sobre negro en escritorio). */
 .efab-row .btn.primary.block:hover { background: #E4E4EA; }
@@ -323,19 +323,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
  * el objetivo grande para la misma acción: abrir la ficha. */
 .gm-name-btn { position: relative; }
 .gm-name-btn::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: 0; }
-/* «+ Añadir biografía» solo amplía hacia arriba, sobre el margen de 12 px que lo separa del nombre: por debajo
- * va el aviso «Te faltan…», que no debe quedar bajo su zona. Llega a 29 px de alto (WCAG AA: 24 px). */
-.bio-add { position: relative; }
-.bio-add::after { content: ""; position: absolute; left: -8px; right: -8px; top: -12px; bottom: 0; }
-
-/* Cabecera del perfil en pantallas angostas (26-dic): junto al avatar, la columna de cada cifra es tan
- * estrecha que «publicaciones» apenas cabe a 11 px (a 360 px: 72 px de texto en 73 px de columna), sin
- * margen para variaciones de la fuente. Por debajo de 390 px la fila de cifras baja a su propia línea. */
-@media (max-width: 389px) {
-  .ph-top { flex-wrap: wrap; row-gap: 14px; }
-  .ph-top .soc-stats.inline { flex: 1 1 100%; }
-}
-
 /* Miniaturas del archivo (26-dic): el texto de cada historia salía a 9,2 px porque <small> hereda el tamaño
  * «smaller» del navegador. Ahora ocupa el tamaño de la miniatura (11 px). */
 /* El texto de la miniatura va en una píldora translúcida, igual que las fechas de la esquina (26-dic): una sombra

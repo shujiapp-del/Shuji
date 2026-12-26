@@ -5,6 +5,7 @@ import { createHoldRecorder, customStickerEl, customToken, stickerBody } from '.
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
+import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
@@ -1727,12 +1728,14 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (wasPinned) loadPins();
   }
 
+  let slide = null;
   function paint(mode) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const curCh = channels.find((c) => c.id === currentChannel);
     if (curCh?.kind === 'forum') return paintForum();
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
     const prev = list.scrollHeight;
+    const prevTop = list.scrollTop;
     list.replaceChildren();
     if (more) list.append(h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores'));
     let lastDay = '';
@@ -1759,11 +1762,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       const deletedWho = deletedLabel(m.deletedBy);
       const gmEl = h(
         'div',
-        { class: `gm${cont ? ' cont' : ''}${m.deleted ? ' deleted' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}${fresh}`, 'data-id': typeof m.id === 'number' ? m.id : null },
+        { class: `gm${cont ? ' cont' : ''}${m.deleted ? ' deleted' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null },
         cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
         h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), m.edited && h('span', { class: 'medited' }, 'editado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))),
-          m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewBody(m.replyTo.body))),
-          h('div', { class: 'gm-text' }, m.deleted ? h('span', { class: 'mdeleted' }, icon('block', 14), deletedWho) : ((m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions))), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
+          h('div', { class: 'gm-text' }, m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewBody(m.replyTo.body))), m.deleted ? h('span', { class: 'mdeleted' }, icon('block', 14), deletedWho) : ((m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions))), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
           (() => { const reacts = m.reactions ?? []; const total = reacts.reduce((n, r) => n + r.count, 0); const myReact = reacts.find((r) => r.mine); return total > 0 && h('button', { class: `gm-reacts${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.value, stickers)?.label ?? r.value} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) }, ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.value, stickers) ?? r.value)), total > 1 && h('span', { class: 'n' }, String(total))); })()),
       );
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
@@ -1838,9 +1840,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           const close = openSheet(root, 'Mensaje', h('div', { class: 'stack' }, ...buttons));
         };
         gmEl.addEventListener('contextmenu', (e) => { e.preventDefault(); openActions(); });
-        gmEl.addEventListener('touchstart', () => { pressTimer = setTimeout(openActions, 600); }, { passive: true });
+        const cancelSwipe = swipeToReply(gmEl, () => h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)), () => true, () => startReply(m));
+        gmEl.addEventListener('touchstart', () => { pressTimer = setTimeout(() => { cancelSwipe(); openActions(); }, 500); }, { passive: true });
         gmEl.addEventListener('touchend', () => clearTimeout(pressTimer));
-        gmEl.addEventListener('touchmove', () => clearTimeout(pressTimer));
+        gmEl.addEventListener('touchmove', () => clearTimeout(pressTimer), { passive: true });
         // doble toque: reacciona con ❤️ al momento, igual que en el chat 1 a 1 (23-dic)
         gmEl.addEventListener('dblclick', (e) => {
           if (e.target.closest('button, a, .voice-note')) return;
@@ -1851,7 +1854,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       list.append(gmEl);
     }
     if (mode === 'older') list.scrollTop = list.scrollHeight - prev;
-    else if (mode === 'bottom' || nearBottom) list.scrollTop = list.scrollHeight;
+    else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; (slide ??= messageSlide(list))(messages.length - animFrom, prevTop); }
     firstPaint = false;
   }
 

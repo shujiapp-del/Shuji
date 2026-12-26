@@ -13,6 +13,7 @@ import { openReport, setBlocked } from './safety.js';
 import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
+import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast, deletedLabel } from './dom.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
@@ -775,42 +776,18 @@ export async function chatView(root, username) {
   /** Gestos de una burbuja: menú (pulsación larga / clic derecho), deslizar para responder, doble toque ❤️. */
   function wireMsg(el, m) {
     let timer = null;
-    let sx = 0, sy = 0, dx = 0, mode = null; // mode: null | 'swipe' | 'scroll'
-    let ic = null;
-    const SWIPE_AT = 56;
+    let sx = 0, sy = 0;
+    const cancelSwipe = swipeToReply(el, () => h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)), () => !blocked, () => startReply(m));
     el.addEventListener('contextmenu', (e) => { e.preventDefault(); openMsgMenu(m, el); });
     el.addEventListener('touchstart', (e) => {
       const t = e.touches[0];
-      sx = t.clientX; sy = t.clientY; dx = 0; mode = null;
-      timer = setTimeout(() => { timer = null; mode = 'scroll'; navigator.vibrate?.(8); openMsgMenu(m, el); }, 450);
+      sx = t.clientX; sy = t.clientY;
+      timer = setTimeout(() => { timer = null; cancelSwipe(); navigator.vibrate?.(8); openMsgMenu(m, el); }, 450);
     }, { passive: true });
-    el.addEventListener('touchmove', (e) => {
-      const t = e.touches[0];
-      const mx = t.clientX - sx, my = t.clientY - sy;
-      if (timer && Math.hypot(mx, my) > 8) { clearTimeout(timer); timer = null; }
-      if (mode === null && Math.hypot(mx, my) > 10) mode = mx > 0 && Math.abs(mx) > Math.abs(my) * 1.4 && !blocked ? 'swipe' : 'scroll';
-      if (mode !== 'swipe') return;
-      dx = Math.min(Math.max(mx, 0), 90);
-      const shown = dx < 60 ? dx : 60 + (dx - 60) * 0.3; // resistencia al final, como WhatsApp
-      el.style.transform = `translateX(${shown}px)`;
-      if (!ic) { ic = h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)); el.append(ic); el.classList.add('swiping'); }
-      const armed = dx >= SWIPE_AT;
-      if (armed !== el.classList.contains('swipe-armed')) { el.classList.toggle('swipe-armed', armed); if (armed) navigator.vibrate?.(6); }
-    }, { passive: true });
-    const end = () => {
-      clearTimeout(timer); timer = null;
-      if (mode === 'swipe') {
-        const fire = dx >= SWIPE_AT;
-        el.classList.remove('swiping', 'swipe-armed');
-        el.classList.add('swipe-back');
-        el.style.transform = '';
-        setTimeout(() => { el.classList.remove('swipe-back'); ic?.remove(); ic = null; }, 230);
-        if (fire) startReply(m);
-      }
-      mode = null;
-    };
-    el.addEventListener('touchend', end);
-    el.addEventListener('touchcancel', end);
+    const stop = () => { clearTimeout(timer); timer = null; };
+    el.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (timer && Math.hypot(t.clientX - sx, t.clientY - sy) > 8) stop(); }, { passive: true });
+    el.addEventListener('touchend', stop);
+    el.addEventListener('touchcancel', stop);
     el.addEventListener('dblclick', (e) => {
       if (e.target.closest('button, a, .voice-note')) return;
       window.getSelection?.()?.removeAllRanges();
@@ -970,7 +947,6 @@ export async function chatView(root, username) {
   function msgEl(m, cls) {
     // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
     if (m.deleted) {
-      // 26-dic: el eliminado es una burbuja más (mismo lado, misma agrupación), con el aviso dentro.
       return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, h('span', { class: 'mdeleted' }, icon('block', 14), deletedLabel(m.mine ? 'me' : 'sender')), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
@@ -1010,6 +986,7 @@ export async function chatView(root, username) {
   }
 
   let typingEl = null;
+  const slide = messageSlide(list);
   let firstPaint = true;
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
@@ -1017,6 +994,7 @@ export async function chatView(root, username) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 120;
     const prevHeight = list.scrollHeight;
+    const prevTop = list.scrollTop;
     list.replaceChildren();
     if (more) list.append(h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores'));
     const animFrom = seenLen === null || mode === 'older' ? messages.length : seenLen;
@@ -1028,10 +1006,10 @@ export async function chatView(root, username) {
     const sepFirst = unreadSep && (messages.some((x) => x.id === unreadSep.firstId) ? unreadSep.firstId : messages[0]?.id);
     for (const [i, m] of messages.entries()) {
       const next = messages[i + 1];
-      const near = (a, b) => a && b && a.mine === b.mine && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
+      const near = (a, b) => a && b && a.mine === b.mine && !a.deleted === !b.deleted && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
       const sepHere = !!unreadSep && m.id === sepFirst;
       const sepNext = !!unreadSep && next?.id === sepFirst;
-      const cls = `${near(prev, m) && !sepHere ? ' cont' : ''}${near(m, next) && !sepNext ? ' more' : ''}${i >= animFrom ? ' new' : ''}`;
+      const cls = `${near(prev, m) && !sepHere ? ' cont' : ''}${near(m, next) && !sepNext ? ' more' : ''}`;
       const before = prev;
       prev = m;
       const label = dayLabel(m.at);
@@ -1060,7 +1038,7 @@ export async function chatView(root, username) {
     list.append(typingEl);
     if (mode === 'older') list.scrollTop = list.scrollHeight - prevHeight;
     else if (firstPaint && sepEl) list.scrollTop += sepEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; // al abrir, se ve el primer no leído (como WhatsApp)
-    else if (mode === 'bottom' || nearBottom) list.scrollTop = list.scrollHeight;
+    else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; slide(messages.length - animFrom, prevTop); }
     firstPaint = false;
   }
 

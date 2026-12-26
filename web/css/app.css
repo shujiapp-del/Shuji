@@ -394,19 +394,9 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
  * allí con valores distintos — las de aquí nunca llegaban a pintarse, tapadas por las de más
  * abajo, puro peso muerto que solo podía confundir a quien tocara esto después). */
 .day { align-self: center; }
-.msg { max-width: 78%; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg { max-width: 84%; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.them { align-self: flex-start; background: var(--surface-2); border-bottom-left-radius: 6px; }
 .msg.mine { align-self: flex-end; background: var(--accent); color: var(--bg); border-bottom-right-radius: 6px; }
-.msg.cont { margin-top: -1px; }
-/* Antes, el mensaje que seguía a otro del mismo remitente se cuadraba por arriba (para "unirse" al
- * de encima, como una sola pieza continua). Con burbujas de ancho variable (lo normal, cada mensaje
- * mide lo que mida su texto) eso se veía mal: si el segundo mensaje era más ancho que el primero, su
- * esquina plana quedaba flotando en el aire en vez de tocar nada, y el conjunto parecía "doblado" o
- * desordenado en vez de agrupado. Cada burbuja conserva su redondeo completo siempre (con el pico
- * inferior ya de por sí un poco más recto, como un detalle fijo de toda burbuja); lo que de verdad
- * agrupa visualmente los mensajes seguidos del mismo remitente es solo la separación más pequeña
- * entre ellos (justo debajo), no las esquinas. */
-.msg:not(.more) { margin-bottom: 4px; }
 .row[aria-current="page"] { background: var(--surface-2); }
 .msg.failed { background: #3A1B1D; }
 .msg time { text-align: right; }
@@ -1140,10 +1130,7 @@ a.at { color: var(--accent-text); font-weight: 600; text-decoration: none; }
 .profile-head .note-float .note::after { left: 0; margin-left: -16px; bottom: -2px; }
 
 /* ---------- capa de pulido: más vivo y moderno, sin repetir animaciones ---------- */
-@keyframes msgIn { from { opacity: 0; transform: translateY(10px) scale(.96); } }
-.msg.new, .gm.new { animation: msgIn .34s cubic-bezier(.2, 1.1, .35, 1); }
 .sys.new { animation: sysIn .5s cubic-bezier(.2, .9, .3, 1) backwards; }
-.msg.mine { background: var(--accent); box-shadow: 0 6px 16px -8px color-mix(in srgb, var(--accent) 55%, transparent); }
 .msg.them { background: linear-gradient(180deg, color-mix(in srgb, var(--surface-2) 100%, #fff 4%), var(--surface-2)); }
 @keyframes rowIn { from { opacity: 0; transform: translateY(12px); } }
 .list.enter > .row, .list.enter > a.row { animation: rowIn .5s cubic-bezier(.2, .9, .3, 1) backwards; }
@@ -1635,7 +1622,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sbar b { display: block; height: 100%; background: #fff; border-radius: 3px; }
 .shead { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 18px); left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; z-index: 3; }
 .shead .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.shead .who small { color: rgba(255, 255, 255, .75); }
+.shead .who small { color: rgba(255, 255, 255, .9); }
 .shead .icon-btn { color: #fff; background: rgba(0, 0, 0, .3); }
 .sfoot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: center; gap: 8px; padding: 14px 12px calc(env(safe-area-inset-bottom, 0px) + 18px); background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent); }
 .sfoot .react { width: 48px; height: 48px; border-radius: 50%; border: none; font-size: 24px; background: rgba(255, 255, 255, .16); backdrop-filter: blur(8px); transition: transform .15s; }
@@ -1654,6 +1641,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sbg-rose { background: linear-gradient(160deg, #E0487E, #FF8FB8 60%, #FFC2D8); }
 .sbg-night { background: linear-gradient(160deg, #0B0F2A, #1B2A5A 60%, #3A2A7A); }
 .sstage.photo { background: #000; }
+/* Velo arriba y abajo: el nombre, la hora y los botones se leen también sobre un cielo claro. */
+.sstage.photo::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(0, 0, 0, .5), transparent 130px), linear-gradient(to top, rgba(0, 0, 0, .35), transparent 160px); }
 .spost-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 28px; }
 .spost-label { display: flex; align-items: center; gap: 6px; margin: 0; color: rgba(255,255,255,.85); font-size: 13px; font-weight: 600; }
 .spost-wrap .sharecard { width: min(84vw, 320px); padding: 16px; border-radius: 24px; background: rgba(20, 14, 34, .55); backdrop-filter: blur(6px); box-shadow: 0 18px 50px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.08); }
@@ -1860,11 +1849,12 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
    foto a los 1280px de la ventana la deja enorme y los botones de abajo absurdamente anchos. */
 .epill { flex: none; display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 17px; border: 1px solid rgba(255,255,255,.22); background: rgba(10,10,15,.45); color: #fff; font-size: 13px; font-weight: 700; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
 @media (max-width: 699px) {
-  /* Historias: el lienzo mantiene 9:16, el mismo marco que ve quien mira la historia. Antes el .estage crecía a
-     toda la altura del móvil (390×844, proporción 0,46) y el lienzo de 720×1280 se estiraba un 22 % en vertical:
-     la foto y lo escrito se veían deformados mientras se editaba. Ahora el marco se centra y las franjas de
-     arriba y abajo van en negro, como en el visor, y lo que se ve al editar coincide con lo publicado. */
-  .editor.story .estage { flex: none; height: auto; margin: auto 0; max-height: 100%; max-width: 100%; border-radius: 0; }
+  /* Historias a pantalla completa: el lienzo 9:16 cubre la pantalla y lo que sobra a los lados queda fuera, sin
+     estirar la foto. El visor hace lo mismo (.sframe), así que se publica lo que se ve. Con vídeo se ve entero. */
+  .sview.editor.story { overflow: hidden; }
+  .editor.story .estage { flex: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100vw, 100dvh * 9 / 16); height: auto; margin: 0; max-width: none; max-height: none; border-radius: 0; }
+  .editor.story .estage:has(video:not([hidden])) { width: min(100vw, 100dvh * 9 / 16); }
+  .sframe:not(:has(.svideo)) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: max(100cqh, 100cqw * 16 / 9); }
   .editor.story .ctop { position: absolute; top: 0; left: 0; right: 0; z-index: 3; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 24px; border-bottom: none; background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent); pointer-events: none; }
   .editor.story .ctop .icon-btn, .editor.story .ctop .epill { pointer-events: auto; }
   .editor.story .ctop h2 { display: none; }
@@ -2042,7 +2032,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .hl-row { flex: none; display: flex; gap: 16px; overflow-x: auto; padding: 14px 16px 6px; scrollbar-width: none; }
 .hl-row::-webkit-scrollbar { display: none; }
 .hl { flex: none; width: 80px; display: grid; justify-items: center; gap: 6px; border: none; background: transparent; color: inherit; padding: 0; text-decoration: none; }
-.hl small { font-size: 12px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
+.hl small { font-size: 14px; max-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); }
 .hl-ring { width: 72px; height: 72px; border-radius: 50%; padding: 3px; border: 1.5px solid var(--line); overflow: hidden; display: grid; place-items: center; background: var(--surface); }
 .hl-ring img, .hl-ring video, .hl-ring .hl-bg { width: 100%; height: 100%; border-radius: 50%; object-fit: cover; display: block; }
 .hl-ring.plain { color: var(--muted); }
@@ -2267,7 +2257,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * un chat en su propia lista; nunca como línea secundaria bajo el texto (eso es justo lo
  * que hacía que una publicación se leyera como un mensaje recibido). */
 .ptext-row .meta { align-self: flex-start; margin-top: 2px; }
-.ptext-row .meta small { font-size: 12px; }
+.ptext-row .meta small { font-size: 14px; }
 /* 25-dic: el texto puede leerse en hasta tres líneas (antes dos cortaban ideas a medias), y los
  * recuentos de reacciones y comentarios van en gris, pequeños, junto a la hora — sin cajas ni
  * líneas nuevas bajo el texto, que es lo que la persona ya rechazó. */
@@ -2276,7 +2266,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .pt-count { display: inline-flex; align-items: center; gap: 3px; }
 /* Publicaciones de texto: se leen como texto (peso medio, sin aire de titular) y van separadas por una línea fina. */
 .ptext-row, .list > .row.ptext-row { border: 0; border-bottom: 1px solid var(--line-soft); border-radius: 0; background: none; box-shadow: none; }
-.ptext-row .name { font-weight: 500; font-size: 15px; line-height: 1.45; color: var(--text); }
+.ptext-row .name { font-weight: 400; font-size: 17px; line-height: 1.45; color: var(--text); }
 
 /* ---------- perfil: números y cuadrícula ---------- */
 /* Las reglas de tamaño/disposición de verdad viven una sola vez, más abajo ("cifras: una regla
@@ -2758,7 +2748,8 @@ a.soc:hover span { color: var(--text); }
 
 /* ---- perfil: una fila de acciones con jerarquía ---- */
 .prof-actions { gap: 8px; padding: 16px 16px 6px; }
-.prof-actions .btn { min-height: 44px; padding: 0 14px; border-radius: 12px; font-size: 14.5px; }
+.prof-actions .btn { min-height: 44px; padding: 0 10px; border-radius: 12px; font-size: 16px; white-space: nowrap; }
+@media (max-width: 374px) { .prof-actions .btn { font-size: 15px; } }
 .prof-actions .btn.icon-only { flex: none; width: 44px; padding: 0; }
 .prof-actions .btn.compact { flex: none; }
 .prof-actions .btn.gift { color: var(--gold); }
@@ -2954,9 +2945,7 @@ a.soc:hover span { color: var(--text); }
 .chat-head.dm .pet-btn { min-width: 40px; min-height: 40px; }
 
 /* burbujas: la hora va dentro de la última línea (como WhatsApp/Telegram), no en una fila propia */
-.messages { gap: 2px; }
-.msg { padding: 7px 12px 7px 13px; border-radius: 19px; line-height: 1.38; }
-.msg time { display: inline-block; float: right; margin: 8px -3px -6px 10px; font-size: 11px; line-height: 1.3; opacity: .62; font-variant-numeric: tabular-nums; }
+.msg time { display: inline-block; float: right; margin: 6px -3px -4px 10px; font-size: 12px; line-height: 1.3; opacity: .62; font-variant-numeric: tabular-nums; }
 /* La hora de una burbuja enviada va en el color del texto de la burbuja (var(--bg)) y no en el gris
    «muted»: sobre el fondo de acento el gris daba unos 2:1 de contraste. Con el acento neutro por defecto
    supera 4,5:1 en los dos temas. */
@@ -2966,12 +2955,9 @@ a.soc:hover span { color: var(--text); }
 .msg.mine.sticker time, .msg.mine.deleted time { color: var(--muted); opacity: 1; }
 /* 24-dic: "editado" junto a la hora, como WhatsApp/Telegram — nunca su propia fila, para no romper
    el patrón ya establecido de "la hora va dentro de la última línea". */
-.msg .medited { display: inline-block; float: right; margin: 8px 4px -6px 0; font-size: 11px; line-height: 1.3; opacity: .62; font-style: italic; }
+.msg .medited { display: inline-block; float: right; margin: 6px 4px -4px 0; font-size: 12px; line-height: 1.3; opacity: .62; font-style: italic; }
 .msg.mine .medited { opacity: .78; }
 .msg.sticker .medited, .msg.voice-msg .medited { display: none; } /* un sticker/nota de voz no se puede editar, nunca llevará esta marca, pero por si acaso */
-/* Mensaje borrado para todos (26-dic): burbuja vacía y discreta, sin el color de la conversación */
-/* Mensaje eliminado (26-dic): una línea discreta, sin caja ni cursiva, como WhatsApp.
- * El texto dice quién lo borró; la hora va a la derecha, en la misma línea. */
 /* Canal de solo anuncios (26-dic): aviso en lugar del cuadro de escribir, mismo lenguaje de línea fina */
 .chan-locked { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); padding: 14px 16px; border: 1px solid var(--line); border-radius: 16px; color: var(--muted); font-size: 14px; }
 .chan-locked[hidden] { display: none; }
@@ -3001,11 +2987,6 @@ a.soc:hover span { color: var(--text); }
 .search-row time { font-size: 11px; color: var(--muted); }
 .msg.sticker time, .msg.voice-msg time { float: none; margin: 0; }
 .msg.sticker time { display: block; text-align: right; }
-/* Entre grupos de mensajes (cuando cambia quién escribe, o el último de una racha propia) el hueco
- * es bastante más grande que entre mensajes seguidos del mismo remitente (casi pegados, ver
- * `.msg.cont` más arriba) — así se nota de un vistazo, como en WhatsApp, quién dijo cada cosa sin
- * tener que leer con cuidado. */
-.msg:not(.more) { margin-bottom: 10px; }
 .day { margin: 14px 0 8px; padding: 4px 12px; font-size: 12px; font-weight: 600; color: var(--muted); background: color-mix(in srgb, var(--surface-2) 70%, transparent); border-radius: 999px; }
 .receipt { font-size: 11.5px; font-weight: 600; margin-top: -2px; }
 .voice-note { gap: 10px; }
@@ -3015,7 +2996,7 @@ a.soc:hover span { color: var(--text); }
 /* compositor: campo en tono suave; con el cuadro vacío, el micrófono es el botón grande */
 .composer { padding-top: 8px; gap: 6px; align-items: flex-end; }
 .composer textarea { border-color: transparent; background: var(--surface-2); padding: 11px 16px; }
-.composer textarea:focus { background: var(--bg); border-color: var(--accent-line); }
+.composer textarea:focus { border-color: var(--line); }
 /* 23-dic: antes solo el chat 1 a 1 (.dm) tenía el micrófono que se intercambia por enviar — ahora
    un canal de grupo también puede grabar notas de voz. Clase propia (.voice-composer) en vez de
    .composer a secas, para no afectar a otros cuadros de "enviar" que no tienen micrófono (como el
@@ -3279,9 +3260,6 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
  * portada, arriba a la derecha — así la lista larga de ajustes (antes pegada al final del
  * perfil) vive en su propio menú y el perfil en sí queda corto, y siempre hay un sitio arriba
  * para publicar aunque ya existan publicaciones (antes solo estaba en el estado vacío). */
-.ph-top-actions { position: absolute; top: 18px; right: 18px; z-index: 2; display: flex; gap: 8px; }
-.ph-menu, .ph-create { background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
-.ph-menu:hover, .ph-create:hover { background: color-mix(in srgb, #000 46%, transparent); }
 /* 15-dic: la portada pasa de bloque protagonista (150px) a franja discreta detrás del avatar — se
    pidió explícitamente "serio y moderno", no un cartel de color a todo ancho. Sigue siendo
    personalizable (color/foto/vídeo/efecto); solo ocupa mucho menos sitio. */
@@ -3290,15 +3268,7 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
  * (ninguna foto ni vídeo propios) deja de pintarse — se pidió varias veces, y la referencia que
  * se pasó no tiene portada de color en absoluto. Una foto, un vídeo o una portada animada (las de
  * Premium) sí se siguen viendo normal: eso es contenido de verdad, no un relleno. */
-.pplate.bare > .cover:not(.cover-photo):not(.cover-video) { height: 48px; background: transparent !important; }
-.pplate.bare > .cover:not(.cover-photo):not(.cover-video) > * { display: none; }
-.pplate.bare .ph-top-actions { top: 4px; }
-.pplate.bare .ph-menu, .pplate.bare .ph-create { background: transparent; backdrop-filter: none; color: var(--muted); }
-.pplate.bare .ph-menu:hover, .pplate.bare .ph-create:hover { background: color-mix(in srgb, var(--text) 8%, transparent); color: var(--text); }
-.pplate.bare > .cover.cover-photo, .pplate.bare > .cover.cover-video { height: 84px; }
-.pplate.bare > .cover.cover-photo ~ .ph-top-actions, .pplate.bare > .cover.cover-video ~ .ph-top-actions { top: 18px; }
-.pplate.bare > .cover.cover-photo ~ .ph-top-actions .ph-menu, .pplate.bare > .cover.cover-photo ~ .ph-top-actions .ph-create,
-.pplate.bare > .cover.cover-video ~ .ph-top-actions .ph-menu, .pplate.bare > .cover.cover-video ~ .ph-top-actions .ph-create { background: color-mix(in srgb, #000 32%, transparent); color: #fff; backdrop-filter: blur(6px); }
+
 /* la cabecera: foto y nombre forman un bloque (la foto a la izquierda, montada sobre el borde de
    la portada; el nombre a su lado, siempre por debajo de la portada); el resto, a todo lo ancho */
 .profile-head:not(.ginfo-head) { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; align-items: end; padding: 0 16px; margin-top: -26px; }
@@ -3391,8 +3361,7 @@ a.soc:hover b { color: var(--accent-text); }
    sin nada que los agrupe. Se junta todo en una sola tarjeta con fondo propio (como una tarjeta de
    LinkedIn), y se añade un hueco para la biografía cuando está vacía (antes esa línea desaparecía
    del todo, dejando un hueco sin usar y sin invitar a rellenarla). */
-.bio-add { display: inline-block; margin-top: 12px; font-size: 14.5px; font-weight: 600; color: var(--accent-text); text-decoration: none; }
-.bio-add:hover { text-decoration: underline; }
+.bio-add { text-decoration: none; }
 /* 14-dic: sin ningún color de por medio, --surface/--line-soft/--bg quedaban casi iguales entre sí
    (sobre todo en claro) y la tarjeta se perdía contra la página, apagada. Un borde con más
    presencia y una sombra muy suave le dan peso propio sin usar color. */
@@ -3565,100 +3534,56 @@ a.soc:hover b { color: var(--accent-text); }
 .ptabs button[aria-selected="true"] { background: none; color: var(--text); border-bottom-color: var(--text); }
 .ptabs button svg { width: 24px; height: 24px; }
 .psec > .pgrid:first-child { border-top: 0; padding-top: 0; }
-.pgrid { gap: 1px; padding: 0; }
-.gitem { border-radius: 0; aspect-ratio: 1 / 1; }
+.pgrid { gap: 2px; padding: 0; }
+.gitem { border-radius: 0; aspect-ratio: 3 / 4; }
 
-/* ---------- Perfil: cabecera real (15-dic, rediseño pedido explícito) ----------
-   Una sola fila arriba (avatar + las 3 cifras, a la derecha, con el mismo peso), nombre y bio
-   debajo, enlaces, y los botones de acción fuera de esta caja (ver .profile-card). La portada
-   personalizable queda como franja discreta detrás, nunca protagonista ni "arcoíris": los colores
-   los elige la persona en Editar perfil, aquí solo se le da menos sitio. Clase propia (.ph-user),
-   sin tocar .profile-head que todavía usan la vista previa de Editar perfil y la cabecera de grupos. */
-.ph-user { padding: 0 16px 4px; margin-top: -30px; position: relative; z-index: 1; }
-.ph-top { display: flex; align-items: center; gap: 16px; }
-.ph-top .avatar-wrap { flex: none; position: relative; }
-/* 21-dic: el avatar de cabecera se pedía con 104px fijos (`avatar(user, { size: 104 })`, en
- * views-profile.js) en CUALQUIER ancho de pantalla. En un móvil angosto de verdad (320-414px) eso
- * se comía casi un tercio del ancho total y no dejaba sitio real a las tres cifras de al lado —
- * por más que se intentara arreglar el texto de las cifras (letra más chica, elipsis, recorte a
- * mano por JS...), la causa de fondo era esta: la columna de cifras era demasiado angosta porque el
- * avatar de al lado era demasiado ancho. Con `clamp()` el avatar se achica un poco en pantallas
- * angostas (mínimo 60px) y se queda en su tamaño de siempre en pantallas anchas (máximo 104px,
- * donde sobra sitio de todos modos) — el `!important` es necesario porque `avatar()` fija el
- * tamaño con un estilo en línea (`style="--s: 104px"`), que gana a cualquier regla normal de hoja
- * de estilos salvo que esta lleve `!important`. */
-.ph-top .avatar { --s: clamp(60px, 18vw, 104px) !important; }
-.ph-top .soc-stats.inline { flex: 1; min-width: 0; }
-/* Fallo real encontrado (19-dic): esta cabecera (`.ph-user`/`.ph-top`, del 15-dic) nunca tuvo su
- * propia regla para la burbuja de "Mi nota" — todas las reglas de `.note-float` que ya existían
- * eran para la vista previa de Editar perfil (`.profile-head`), una clase que esta cabecera no usa.
- * Sin posición propia, la burbuja se colaba en el flujo normal y empujaba o tapaba las cifras de
- * publicaciones/seguidores/seguidos de al lado. Probar a hacerla flotar (posición absoluta, por
- * encima o al lado del avatar) se topó siempre con el mismo límite real: con portada sin foto
- * propia la franja de arriba mide muy poco a propósito (`.pplate.bare`, decisión ya tomada antes),
- * así que cualquier cosa flotando ahí se sale de la pantalla o tapa las cifras. La solución robusta:
- * la nota va en su sitio normal, su propia línea justo encima de avatar+cifras — nunca flota sobre
- * nada, así que nunca puede tapar ni mover otra cosa, en cualquier pantalla y con cualquier nota. */
+/* ---------- Perfil: cabecera ----------
+   Barra con el nombre de usuario y las acciones; foto con nombre y cifras al lado; bio debajo.
+   Sin foto o vídeo de portada, la barra va sobre el fondo de la app. */
+.pplate.bare { padding: 0; }
+.pplate.bare > .cover { display: none; }
+.pplate.bare > .cover.cover-photo, .pplate.bare > .cover.cover-video { display: block; height: 150px; border-radius: 0; }
+.ph-bar { display: flex; align-items: center; gap: 4px; min-height: 56px; padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px 16px; }
+.ph-bar:has(> .icon-btn) { padding-left: 4px; }
+.ph-bar h1 { flex: 1; min-width: 0; font-family: var(--font-display); font-size: 22px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-top-actions { flex: none; display: flex; gap: 4px; }
+.pplate.bare > .cover.cover-photo ~ .ph-bar, .pplate.bare > .cover.cover-video ~ .ph-bar { position: absolute; inset: 0 0 auto; z-index: 2; color: #fff; background: linear-gradient(rgba(0, 0, 0, .55), transparent); }
+.pplate.bare > .cover.cover-photo ~ .ph-bar .icon-btn, .pplate.bare > .cover.cover-video ~ .ph-bar .icon-btn { color: #fff; }
+
+.ph-user { padding: 10px 16px 4px; }
+.ph-top { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 18px; row-gap: 6px; }
+.ph-top .avatar-wrap { grid-row: 1 / 3; position: relative; }
+.ph-top .name { align-self: end; margin: 0; font-size: 18px; font-weight: 700; line-height: 1.25; }
+.ph-top .soc-stats { align-self: start; display: flex; justify-content: space-between; gap: 8px; margin: 0; max-width: 340px; }
+.ph-top .soc { flex: none; min-height: 44px; padding: 0; border: 0; gap: 0; }
+.ph-top .soc b { font-family: inherit; font-size: 18px; line-height: 1.25; }
+.ph-top .soc span { font-size: 14px; line-height: 1.3; color: var(--text); }
+@media (max-width: 429px) {
+  .ph-top { column-gap: 14px; }
+  .ph-top .avatar { --s: 84px !important; }
+  .ph-top .soc-stats { gap: 6px; }
+  .ph-top .soc span { font-size: 13px; }
+}
+/* Por debajo de 375 px las cifras no caben junto a la foto: bajan a su propia línea. */
+@media (max-width: 374px) {
+  .ph-top .avatar-wrap { grid-row: 1; }
+  .ph-top .name { align-self: center; }
+  .ph-top .soc-stats { grid-column: 1 / -1; margin-top: 10px; max-width: none; }
+}
+/* La nota, en su propia línea encima de la foto: así nunca tapa las cifras. */
 .note-above { display: flex; margin-bottom: 10px; }
 .note-above .note { box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 10%, transparent); text-align: left; }
-/* El error real que señaló la persona: con el aro de 4px separando las tres cifras, "publicaciones"
- * no cabía en su columna y se partía a la mitad ("publicacione" + "s"). Más aire entre columnas,
- * letra un pelín más chica y SIN forzar el corte a mitad de palabra.
- * 21-dic: ese arreglo dejó un fallo nuevo, peor que el original — con `overflow: visible` y sin
- * ningún corte permitido, "publicaciones" (la más larga de las tres) no cabía en su columna de
- * verdad y el texto se desbordaba POR ENCIMA de la columna vecina, fundiéndose visualmente con
- * "seguidores" ("publicacionesseguidores", pegadas, sin espacio) — medido con getBoundingClientRect:
- * la caja de cada columna no se solapa (el `gap` se respeta), pero el texto en sí se pinta fuera de
- * su caja porque no tiene dónde partirse. Letra más pequeña para que quepa en una sola línea en los
- * anchos reales de columna, y `overflow-wrap: break-word` como red de seguridad (nunca corta una
- * palabra que sí cabe entera; solo entra en juego si de verdad no hay otra forma de que quepa, y
- * entonces pasa a una segunda línea en vez de desbordarse sobre el texto de al lado).
- * 21-dic (misma tarde): en un móvil real de pantalla pequeña (320px) ese arreglo con `hyphens: auto`
- * seguía fallando — la persona lo vio enseguida ("publi caci ones, se gui do res"): a 320px de ancho
- * "publicaciones" no cabía ni en dos líneas con guion, así que el navegador seguía partiendo por
- * cada sílaba posible y la etiqueta se desparramaba en 3 líneas ("publi-" / "cacio-" / "nes"),
- * irreconocible. Un tope de 2 líneas con guion arregló ese caso concreto, pero la persona dejó claro
- * que NINGÚN corte de palabra es aceptable, ni siquiera uno "limpio" con guion ("no pongas publi y
- * después caciones, ni segui y después dore"): partir una palabra en dos trozos en líneas distintas
- * siempre se lee como roto, así que no se debe hacer nunca. Arreglo definitivo: una sola línea
- * siempre (`white-space: nowrap`), sin ningún corte de palabra (`hyphens: none`, `word-break: keep-all`),
- * y puntos suspensivos (`text-overflow: ellipsis`) si de verdad no cabe entera — nunca parte una
- * palabra, solo la recorta entera al final con "…", el patrón estándar y reconocible de cualquier
- * app. De paso, la tercera etiqueta pasó de "seguidos" a "siguiendo" (ya usado como título de esa
- * misma lista en `views-feed.js`): con "seguidos" y "seguidores" compartiendo el mismo prefijo largo
- * ("segui-"), en 320px ambas se recortaban al mismo texto visible y eran indistinguibles — con
- * "siguiendo" ya se diferencian por la segunda letra (seg- / sig-) incluso recortadas del todo.
- * Verificado en 320/360/390/414px y escritorio (1280px), perfil propio y ajeno, oscuro y claro: una
- * sola línea siempre, nunca una palabra partida, nunca ambigüedad entre "seguidores" y "siguiendo". */
-/* 21-dic (misma tarde, cuarta vuelta): aquí estaba la causa real de que "publicaciones" nunca
- * terminara de entrar entera por más que se achicara la letra o se achicara el avatar — esta regla
- * nunca reseteaba el `margin: 18px 16px 0` que `.soc-stats` (la base, pensada para un uso en
- * tarjeta suelta y centrada, sin avatar al lado) le deja puesto. Dentro de `.ph-top` el espaciado ya
- * lo da el `gap: 16px` del flex contenedor — ese margen de 16px a cada lado era puro sobrante que
- * le robaba 32px de ancho real a la fila de cifras sin que se viera por qué (medido con
- * getBoundingClientRect: la fila medía 172px en vez de los 204px que le tocaban a ese ancho de
- * pantalla). Con esto más el avatar adaptable de arriba, las tres cifras entran enteras, sin
- * recortar ni encoger la letra, en los anchos reales de un móvil. */
-.soc-stats.inline { display: flex; gap: 10px; margin: 0; }
-.soc-stats.inline .soc { flex: 1; min-width: 0; border-left: 0; align-items: center; text-align: center; padding: 0; }
-.soc-stats.inline .soc b { font-size: 18px; }
-.soc-stats.inline .soc span { font-size: 11px; white-space: nowrap; line-height: 1.25; min-width: 0; width: 100%; overflow: hidden; text-overflow: ellipsis; hyphens: none; word-break: keep-all; overflow-wrap: normal; }
-.ph-user .pid { margin-top: 22px; }
-.ph-user .pid .name { margin: 0; font-family: var(--font-display); font-size: 23px; font-weight: 700; line-height: 1.2; letter-spacing: -0.01em; }
-.ph-user .pid .handle { margin-top: 5px; font-size: 14px; color: var(--muted); }
-.ph-user .bio-wrap { margin-top: 16px; }
-.ph-user .bio.clamp { margin: 0; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.ph-user .bio-wrap { margin-top: 14px; }
+.ph-user .bio.clamp { margin: 0; font-size: 16px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .ph-user .bio.clamp.open { -webkit-line-clamp: unset; overflow: visible; }
-.ph-user .bio-more { margin-top: 2px; border: 0; background: none; padding: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
-.ph-user .pmeta { margin-top: 12px; }
-/* `.chip` es `inline-flex` por defecto (para convivir en una fila con otros chips) — aquí, en
-   cambio, cada uno debe quedar en su propia línea aunque los dos estén presentes a la vez (p.ej.
-   alguien con seguidores nuevos Y que todavía no llega a su primera insignia). `display: flex`
-   (en vez de inline-flex) los vuelve cajas de bloque, así que no comparten línea por sí solos, sin
-   tocar la clase `.chip` general que sí se usa en filas horizontales en el resto de la app. */
-.ph-user .new-followers-hint, .ph-user .reach-hint { display: flex; width: fit-content; margin-top: 12px; }
-.ph-user .reach-hint { color: var(--muted); }
-.ph-user .new-followers-hint + .reach-hint { margin-top: 8px; }
+.ph-user .bio-more { min-height: 32px; border: 0; background: none; padding: 0; font-size: 15px; font-weight: 600; color: var(--muted); }
+.ph-user .bio-add { display: flex; align-items: center; min-height: 44px; margin: 6px 0 -8px; font-size: 16px; font-weight: 400; color: var(--muted); }
+.ph-user .pmeta { margin-top: 10px; }
+.ph-user .pmeta .status { font-size: 14px; color: var(--muted); }
+.ph-user .new-followers-hint { display: flex; width: fit-content; margin-top: 12px; }
+.pawards .reach-hint { padding: 20px 16px 0; font-size: 15px; text-align: center; }
+.pawards .ach { border-top: 0; }
+.pawards .ach + .ach { border-top: 1px solid var(--line-soft); }
 
 /* ---------- chat 1 a 1: responder y reaccionar a mensajes (20-dic) ----------
    Cita encima de la burbuja, pastilla de reacciones en su esquina, menú del mensaje en cristal
@@ -3677,9 +3602,9 @@ a.soc:hover b { color: var(--accent-text); }
    fila que .gm.flash (un comentario tampoco es una burbuja única como .msg). */
 .cmt.flash { animation: gmFlash 1.3s ease-out; border-radius: 10px; }
 
-.mquote { box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; width: calc(100% + 6px); min-width: 140px; margin: 1px -3px 6px; padding: 6px 10px 7px 11px; border: none; border-left: 3px solid currentColor; border-radius: 12px; background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer; }
-.mquote b { font-size: 12.5px; font-weight: 700; line-height: 1.3; }
-.mquote span { font-size: 13px; line-height: 1.35; opacity: .72; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mquote { box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; width: calc(100% + 6px); min-width: 140px; margin: 1px -3px 6px; padding: 6px 10px 7px 11px; border: none; border-radius: 2px 8px 8px 2px; box-shadow: inset 3px 0 0 currentColor; background: color-mix(in srgb, currentColor 11%, transparent); color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer; }
+.mquote b { font-size: 14px; font-weight: 700; line-height: 1.3; }
+.mquote span { font-size: 14px; line-height: 1.35; opacity: .72; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .msg.sticker .mquote { color: var(--text); background: var(--surface-2); max-width: 240px; }
 .msg.sticker.mine .mquote { margin-left: auto; }
 .msg.voice-msg.has-quote { flex-wrap: wrap; }
@@ -3696,10 +3621,10 @@ a.soc:hover b { color: var(--accent-text); }
 .mreacts.pop { animation: reactPop .38s cubic-bezier(.2, 1.5, .4, 1); }
 @keyframes reactPop { from { transform: scale(.3); opacity: 0; } }
 
-.msg.swipe-back { transition: transform .22s cubic-bezier(.2, 1.2, .4, 1); }
+.swipe-back { transition: transform .22s cubic-bezier(.2, 1.2, .4, 1); }
 .swipe-ic { position: absolute; top: 50%; left: -38px; width: 28px; height: 28px; margin-top: -14px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); color: var(--text); opacity: 0; transform: scale(.5); transition: opacity .15s, transform .18s cubic-bezier(.2, 1.4, .4, 1); pointer-events: none; }
-.msg.swiping .swipe-ic { opacity: .55; transform: scale(.8); }
-.msg.swipe-armed .swipe-ic { opacity: 1; transform: scale(1); }
+.swiping .swipe-ic { opacity: .55; transform: scale(.8); }
+.swipe-armed .swipe-ic { opacity: 1; transform: scale(1); }
 
 .mhover { display: none; }
 @media (hover: hover) and (pointer: fine) {
@@ -3770,11 +3695,10 @@ a.soc:hover b { color: var(--accent-text); }
 
 @media (prefers-reduced-motion: reduce) {
   .mreacts.pop, .mmenu, .mmenu-back, .reply-bar, .msg.flash, .gm.flash, .cmt.flash { animation: none; }
-  .msg.swipe-back, .swipe-ic, .mmenu-bar button { transition: none; }
+  .swipe-back, .swipe-ic, .mmenu-bar button { transition: none; }
 }
 
 /* Progreso hacia la siguiente insignia: una línea de texto discreta, no una pastilla con fondo. */
-.chip.reach-hint { background: none; border: 0; box-shadow: none; padding: 0; min-height: 0; color: var(--muted); font-size: 13px; font-weight: 500; border-radius: 0; }
 
 /* Crear publicación: el redactor va sin caja (como el resto de la app) y las opciones de audiencia no se parten en dos líneas. En pantallas de hasta 370 px pasan a cuadrícula 2×2 para que ninguna se recorte. */
 .cr-card { background: none; border: 0; border-radius: 0; padding: 0; }
@@ -3785,10 +3709,6 @@ a.soc:hover b { color: var(--accent-text); }
 .jump-new { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 auto 8px; min-height: 36px; padding: 0 16px; border: 1px solid var(--accent-line); border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--accent); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
 .jump-new[hidden] { display: none; }
 
-/* Separación entre mensajes (26-dic): una línea de "eliminado" y una burbuja con reacciones tienen aire propio,
- * para que la chip de reacciones no se pegue a la burbuja siguiente. */
-.msg.has-reacts { margin-bottom: 26px; }
-
 /* Burbujas al estilo WhatsApp (26-dic): los mensajes seguidos del mismo autor se juntan. Las esquinas
    del lado del autor se cierran dentro del grupo, y el último mensaje lleva la "cola" en su esquina. */
 .msg.them { border-radius: 18px 18px 18px 4px; }
@@ -3797,24 +3717,39 @@ a.soc:hover b { color: var(--accent-text); }
 .msg.them.more { border-bottom-left-radius: 6px; }
 .msg.mine.cont { border-top-right-radius: 6px; }
 .msg.mine.more { border-bottom-right-radius: 6px; }
-.msg.more { margin-bottom: 2px; }
-
-/* Mensaje eliminado (26-dic): una burbuja más, del mismo lado y con la misma agrupación, con el aviso dentro. */
-.msg.deleted { background: transparent !important; box-shadow: none; border: 1px solid var(--line); color: var(--muted); }
-.msg.deleted .mdeleted { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-style: normal; vertical-align: -2px; }
-.msg.deleted time { opacity: .7; }
-
-/* Mensaje eliminado en grupos (26-dic): sigue en su fila (avatar, nombre, hora) y el aviso va en la caja de texto, apagado. */
-.gm.deleted .gm-text { display: inline-flex; align-items: center; gap: 6px; background: transparent !important; box-shadow: none; border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
-.gm.deleted .gm-text .mdeleted { display: inline-flex; align-items: center; gap: 6px; }
 
 /* Separador de mensajes sin leer (26-dic): una píldora discreta con el acento, como el de WhatsApp */
 .unread-sep { align-self: center; margin: 14px 0 10px; padding: 5px 12px; font-size: 12.5px; font-weight: 600; color: var(--accent); background: color-mix(in srgb, var(--accent) 10%, transparent); border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent); border-radius: 999px; }
 
-/* Separación entre mensajes (26-dic), como WhatsApp e Instagram: los del mismo autor casi pegados;
-   entre un autor y otro, aire de una cuadrícula de 8px; y una hora discreta cuando pasa un buen rato. */
-.msg.more { margin-bottom: 3px; }
-.msg:not(.more) { margin-bottom: 14px; }
-.msg.has-reacts { margin-bottom: 26px; }
+/* ---- Mensajes: tamaño y separación (única definición, chat individual y grupos) ----
+   Tres distancias: 4 px dentro de una racha, 16 px entre autores y 12 px alrededor de un eliminado. */
+.msg, .gm-text { font-size: 17px; line-height: 1.35; padding: 9px 14px; }
+.msg { margin-bottom: 16px; }
+.msg.more { margin-bottom: 4px; }
+.msg.has-reacts { margin-bottom: 28px; }
+.gm { position: relative; margin-top: 14px; padding: 2px 4px; }
+.gm.cont { margin-top: 2px; padding-top: 1px; padding-bottom: 1px; }
+.gm-av-btn { align-self: flex-start; }
+.gm-head b { font-size: 16px; }
+.gm-head time { font-size: 12px; }
+
+/* Mensaje eliminado: un aviso sin caja, para que no se confunda con un mensaje. Nunca forma racha con uno normal. */
+.msg.deleted, .gm.deleted .gm-text { background: none; border: 0; box-shadow: none; color: var(--muted); font-size: 15px; }
+.msg.deleted { display: flex; align-items: center; gap: 8px; padding: 2px 6px; }
+.gm.deleted .gm-text { padding: 2px 0; }
+.mdeleted { display: inline-flex; align-items: center; gap: 6px; }
+.msg.deleted time { flex: none; }
+.msg.deleted time { float: none; margin: 0; }
+.gm.deleted + .gm.cont:not(.deleted), .gm:not(.deleted) + .gm.cont.deleted { margin-top: 10px; }
+
+/* Cita: siempre dentro de su mensaje, con la barra recta. */
+.gm-text > .mquote { width: 100%; margin: 1px 0 6px; }
+@media (min-width: 900px) {
+  .msg, .gm-text { font-size: 16px; }
+  .msg, .gm-text { max-width: min(84%, 620px); }
+  /* El chat de un grupo usa todo el ancho, igual que el individual, y no una columna con vacío a los lados. */
+  .shell .view.fixed.group-view { max-width: none; border-right: 0; }
+  .shell:has(> .view.fixed.group-view) { max-width: 1320px; }
+}
 .time-gap { align-self: center; margin: 16px 0 10px; font-size: 12px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
 
