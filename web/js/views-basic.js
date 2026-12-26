@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, refreshGroups, store } from './core.js';
-import { APP_NAME, avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { APP_NAME, avatar, businessMark, foldText, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { noteBubble } from './decor.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
@@ -660,8 +660,11 @@ export function searchView(root) {
       return;
     }
     results.append(tagRow(tag, 'Ver publicaciones con esta etiqueta'));
+    // las etiquetas se guardan sin tildes: «música» también encuentra «musica»
+    const key = foldText(tag);
     for (const { tag: other, count } of trendingList) {
-      if (other.toLowerCase() !== tag && other.toLowerCase().includes(tag)) results.append(tagRow(other, usesText(count)));
+      const otherKey = foldText(other);
+      if (otherKey !== key && otherKey.includes(key)) results.append(tagRow(other, usesText(count)));
     }
   }
 

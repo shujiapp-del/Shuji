@@ -131,6 +131,10 @@ function toneFor(name) {
   return TONES[n % TONES.length];
 }
 
+// Quita tildes y mayúsculas para comparar lo que escribe la persona con nombres y etiquetas:
+// «Pía» y «pia» coinciden (igual que foldText en server/fold.ts).
+export const foldText = (s) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 /** Texto corto de un mensaje para listas: los stickers se muestran como «Sticker».
  *  23-dic: se añaden historia compartida y nota de voz — faltaban, igual que le pasó antes al
  *  reto de 3 en raya, mostraban su texto crudo («:story:4:», «:voice:abc123...:15:») en la lista

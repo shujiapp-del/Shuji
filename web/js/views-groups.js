@@ -5,7 +5,7 @@ import { createHoldRecorder, customStickerEl, customToken, stickerBody } from '.
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, setFittingPlaceholder, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -2194,9 +2194,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   function mentionQuery() {
     const pos = input.selectionStart ?? input.value.length;
     const upto = input.value.slice(0, pos);
-    const m = /(^|\s)@([a-z0-9._]{0,20})$/i.exec(upto);
+    // letras con tilde incluidas: «@pí» también abre el selector, y la búsqueda ignora tildes
+    const m = /(^|\s)@([\p{L}\p{N}._]{0,20})$/iu.exec(upto);
     if (!m) return null;
-    return { query: m[2].toLowerCase(), atIndex: pos - m[2].length - 1 };
+    return { query: m[2], atIndex: pos - m[2].length - 1 };
   }
   function closeMention() {
     mentionMatches = [];
@@ -2216,10 +2217,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   function renderMention() {
     const ctx = mentionQuery();
     if (!ctx) return closeMention();
-    const q = ctx.query;
+    const q = foldText(ctx.query);
     mentionMatches = members
       .filter((mm) => mm.user.username !== store.me.username)
-      .filter((mm) => !q || mm.user.username.toLowerCase().startsWith(q) || mm.user.name.toLowerCase().startsWith(q))
+      .filter((mm) => !q || foldText(mm.user.username).startsWith(q) || foldText(mm.user.name).startsWith(q))
       .slice(0, 6);
     if (!mentionMatches.length) return closeMention();
     mentionActive = Math.min(mentionActive, mentionMatches.length - 1);
