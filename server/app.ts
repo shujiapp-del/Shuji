@@ -14,6 +14,7 @@ import { createPostsSchema, registerPosts, SHARE_RE } from "./posts";
 import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, byId, byPurpose, sortByTheme } from "./catalog";
 import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
 import { registerPush } from "./push";
+import { foldSql, foldText } from "./fold";
 
 export class HttpError extends Error {
   constructor(public status: number, message: string) {
@@ -1564,11 +1565,11 @@ export function createApp(opts: AppOptions) {
   });
 
   route("GET", "/api/users", true, ({ url, me }) => {
-    const q = text(url.searchParams.get("q"), 30).toLowerCase().replace(/[%_\\]/g, "");
+    const q = foldText(text(url.searchParams.get("q"), 30)).replace(/[%_\\]/g, "");
     if (q.length < 2) return json({ users: [] });
     const rows = db
       .query(
-        `SELECT * FROM users WHERE id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR lower(name) LIKE ?3 ESCAPE '\\')
+        `SELECT * FROM users WHERE id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR ${foldSql("name")} LIKE ?3 ESCAPE '\\')
          AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1) AND id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
          ORDER BY (promoted_until IS NOT NULL AND promoted_until > ?4) DESC, username LIMIT 12`,
       )
@@ -2731,12 +2732,12 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/chats/:username/search", true, ({ url, me, params }) => {
     const other = userByName(decodeURIComponent(params[0]));
     if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
-    const q = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
+    const q = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80));
     if (q.length < 2) return json({ messages: [] });
     const [a, b] = pair(me.id, other.id);
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const rows = db
-      .query("SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND body NOT LIKE ':%' AND LOWER(body) LIKE LOWER(?) ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40")
+      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND body NOT LIKE ':%' AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
       .all(a, b, like, me.id) as Row[];
     return json({ messages: rows.map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });

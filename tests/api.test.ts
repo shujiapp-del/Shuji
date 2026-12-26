@@ -6299,3 +6299,45 @@ describe("fijar, archivar y marcar como no leído un chat 1 a 1 (26-dic)", () =>
   });
 });
 
+describe("búsqueda sin acentos", () => {
+  const mk = async (c: ReturnType<typeof client>, name: string) => (await c.call("POST", "/api/groups", { name })).body.group;
+  const join = async (c: ReturnType<typeof client>, code: string) => (await c.call("POST", "/api/groups/join", { code })).body.group;
+
+  test("personas: «jose», «JOSÉ», «pena» y «peñ» encuentran a «José Peñaloza»; el usuario sigue encontrándose", async () => {
+    await register("acc.jose", "José Peñaloza");
+    const yo = await register("acc.yo");
+    const hallados = async (q: string) => (await yo.call("GET", `/api/users?q=${encodeURIComponent(q)}`)).body.users.map((u: any) => u.username);
+    expect(await hallados("jose")).toContain("acc.jose");
+    expect(await hallados("JOSÉ")).toContain("acc.jose");
+    expect(await hallados("pena")).toContain("acc.jose");
+    expect(await hallados("peñ")).toContain("acc.jose");
+    expect(await hallados("acc.jose")).toContain("acc.jose");
+    expect(await hallados("zzqx")).toEqual([]);
+  });
+
+  test("comunidades: «cafe» y «CAFÉ» encuentran «Café de domingo»; «cafeteria» no", async () => {
+    const owner = await register("acc.go");
+    const g = await mk(owner, "Café de domingo");
+    await join(await register("acc.ga"), g.code);
+    await join(await register("acc.gb"), g.code);
+    expect((await owner.call("PATCH", `/api/groups/${g.id}`, { discoverable: true })).body.group.discoverable).toBe(true);
+    const fuera = await register("acc.gfuera");
+    const ids = async (q: string) => (await fuera.call("GET", `/api/groups/discover?q=${encodeURIComponent(q)}`)).body.groups.map((x: any) => x.id);
+    expect(await ids("cafe")).toContain(g.id);
+    expect(await ids("CAFÉ")).toContain(g.id);
+    expect(await ids("de domingo")).toContain(g.id);
+    expect(await ids("cafeteria")).not.toContain(g.id);
+  });
+
+  test("mensajes del chat: «cafe» y «CAFÉ» encuentran «¿Nos vemos en el café?»; el comodín % no encuentra nada", async () => {
+    const a = await register("acc.ca");
+    await register("acc.cb");
+    await a.call("POST", "/api/chats/acc.cb/messages", { body: "¿Nos vemos en el café?" });
+    const buscar = async (q: string) => (await a.call("GET", `/api/chats/acc.cb/search?q=${encodeURIComponent(q)}`)).body.messages.map((m: any) => m.body);
+    expect(await buscar("cafe")).toContain("¿Nos vemos en el café?");
+    expect(await buscar("CAFÉ")).toContain("¿Nos vemos en el café?");
+    expect(await buscar("cafeteria")).toEqual([]);
+    expect(await buscar("%%")).toEqual([]);
+  });
+});
+

@@ -1,6 +1,7 @@
 // Grupos estilo Discord: se crean, se entra con un código de invitación, con insignias y
 // avisos de entrada y salida.
 import type { Database } from "bun:sqlite";
+import { foldText } from "./fold";
 import { isPremium, premiumTier } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { GROUP_FX, WELCOME_MAX, allowed, byId, TIER_NAMES, THEME_IDS, byBoard, type FxKind } from "./catalog";
@@ -966,10 +967,10 @@ export function registerGroups(c: GroupsContext) {
 
   // --- comunidades destacadas (solo grupos verificados que sus dueños quieren listar) ---
   route("GET", "/api/groups/discover", true, ({ url, me }) => {
-    const q = text(url.searchParams.get("q") ?? "", 30).toLowerCase();
+    const q = foldText(text(url.searchParams.get("q") ?? "", 30));
     const rows = db.query("SELECT * FROM groups WHERE discoverable = 1").all() as Row[];
     const list = rows
-      .filter((g) => isVerified(g) && !isMember(g.id, me.id) && (!q || g.name.toLowerCase().includes(q)))
+      .filter((g) => isVerified(g) && !isMember(g.id, me.id) && (!q || foldText(g.name).includes(q)))
       .map((g) => {
         const boost = boostInfo(g, me);
         return { id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: GROUP_BOOST_COVERS[g.cover_style] && boost.tier < GROUP_BOOST_COVERS[g.cover_style] ? "aurora" : g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, members: countMembers(g.id), verified: true, boostTier: boost.tier, full: countMembers(g.id) >= MAX_MEMBERS, sponsored: isPromoted(g) };
