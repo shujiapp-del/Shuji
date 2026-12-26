@@ -580,6 +580,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 
 /* ---------- animaciones de celebración (fx.js) ---------- */
 .fx-layer { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; overflow: hidden; background: rgba(6, 6, 10, .72); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); animation: fxIn .35s ease backwards; cursor: pointer; }
+/* Siempre sobre fondo oscuro: sus letras son claras también en el tema claro. */
+.fx-layer { --text: #F5F5F5; --muted: #C7C7C7; --bg: #000; color: #F5F5F5; }
 .fx-layer.out { animation: fxOut .38s ease forwards; }
 .fx-p { position: absolute; pointer-events: none; will-change: transform, opacity; }
 .fx-p.star { background: #fff; }

@@ -274,7 +274,7 @@ function start() {
   startTimeLimit();
   startGroupAlerts();
   startCallAlerts();
-  bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Perfil → Premium`));
+  bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Ajustes → Premium`));
   bus.on('mention', (ev) => toast(`${ev.from.name} te mencionó en su nota`));
   bus.on('groupmention', (ev) => toast(`${ev.from.name} te mencionó en #${ev.channelName} · ${ev.groupName}`));
   bus.on('login', async () => {

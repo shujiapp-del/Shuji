@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
+import { IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -449,6 +450,7 @@ export function openDb(path: string): Database {
   neverReuseIds(db, "posts");
   createExtrasSchema(db);
   createAccountSchema(db);
+  createChatMediaSchema(db);
   createBackgroundsSchema(db);
   // Bases creadas antes de existir los ajustes de privacidad.
   const cols = (db.query("PRAGMA table_info(users)").all() as Row[]).map((c) => c.name);
@@ -862,7 +864,10 @@ export function createApp(opts: AppOptions) {
   const VOICE_NOTE_MS_MAX = 120_000; // 2 minutos
   const VOICE_RE = /^:voice:([a-z0-9]{16}):(\d{1,6}):$/;
   const voiceTokenRe = /^[a-z0-9]{16}$/;
+  // Autoriza lo que se mandó a un grupo (audio o foto): solo mientras sigas dentro. Se asigna al registrar groups.ts.
+  let isGroupMember: (groupId: number, userId: number) => boolean = () => false;
   const newVoiceToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("");
+  const media = createChatMedia({ db, HttpError, text, imageInfo, newToken: newVoiceToken, limiter: makeLimiter(120, 3_600_000), isMember: (gid, uid) => isGroupMember(gid, uid) });
 
   /** Un mensaje «:stk:id:» es un sticker: debe existir y estar al alcance de quien lo envía. */
   let checkShare: (msg: string, me: Row) => void = () => {};
@@ -1067,7 +1072,7 @@ export function createApp(opts: AppOptions) {
     if (!msg) return false;
     if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
-    if (VOICE_RE.test(msg)) return false;
+    if (VOICE_RE.test(msg) || IMG_RE.test(msg)) return false;
     if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
@@ -2263,7 +2268,7 @@ export function createApp(opts: AppOptions) {
    *  RECIBE (`other.message_policy`), nunca de quien escribe. Nunca corta una conversación que ya
    *  existía antes de que se activara este ajuste (o antes de que la otra persona lo endureciera) —
    *  solo aplica a una conversación nueva de verdad. */
-  function messageGate(me: Row, other: Row): { pending: boolean } {
+  function messageGate(me: Row, other: Row, ask = true): { pending: boolean } {
     const policy = (other.message_policy as string) || "everyone";
     if (policy === "everyone") return { pending: false };
     if (isFollowing(me.id, other.id) || isFollowing(other.id, me.id)) return { pending: false };
@@ -2277,6 +2282,7 @@ export function createApp(opts: AppOptions) {
     // solicitud pero este resguardo la volvería a saltar en silencio, por los mensajes ya existentes.
     if (!existing && db.query("SELECT 1 FROM messages WHERE a = ? AND b = ?").get(a, bb)) return { pending: false };
     if (policy === "follows_only") throw new HttpError(403, `${other.name} solo acepta mensajes de personas que sigue`);
+    if (!ask) return { pending: true }; // solo comprobar, sin dejar una solicitud
     if (!existing) db.query("INSERT INTO chat_requests (a, b, requester_id, status, created_at) VALUES (?, ?, ?, 'pending', ?)").run(a, bb, me.id, Date.now());
     else if (existing.status !== "pending") db.query("UPDATE chat_requests SET status = 'pending', requester_id = ?, created_at = ?, responded_at = NULL WHERE a = ? AND b = ?").run(me.id, Date.now(), a, bb);
     return { pending: true };
@@ -2293,8 +2299,10 @@ export function createApp(opts: AppOptions) {
     const msg = text(b.body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
     checkSticker(msg, me);
+    const replyTo = replyIdOf(b.replyTo);
     const gate = messageGate(me, other);
-    return json({ ...sendDirectMessage(me, other, msg, replyIdOf(b.replyTo)), requestPending: gate.pending }, 201);
+    const [a, bb] = pair(me.id, other.id);
+    return json({ ...sendDirectMessage(me, other, media.rehome(msg, me, { a, b: bb }), replyTo), requestPending: gate.pending }, 201);
   });
 
   /** Solicitudes de mensaje pendientes dirigidas a mí (nunca las que yo mismo mandé — esas se ven
@@ -2385,12 +2393,11 @@ export function createApp(opts: AppOptions) {
     if (scope !== "all") throw new HttpError(400, "Elige si lo borras solo para ti o para todos");
     if (m.sender !== me.id) throw new HttpError(403, "Solo quien lo escribió puede borrarlo para todos");
     if (m.deleted_at != null) return json({ ok: true, scope: "all" });
-    const voice = VOICE_RE.exec(m.body as string);
     db.transaction(() => {
       db.query("UPDATE messages SET body = '', deleted_at = ? WHERE id = ?").run(Date.now(), m.id);
       db.query("DELETE FROM message_pins WHERE message_id = ?").run(m.id);
       db.query("DELETE FROM message_reactions WHERE message_id = ?").run(m.id);
-      if (voice) db.query("DELETE FROM voice_notes WHERE token = ?").run(voice[1]);
+      media.drop(m.body as string);
     })();
     push(other.id, { t: "msgdel", from: me.username, id: m.id });
     push(me.id, { t: "msgdel", from: other.username, id: m.id, echo: true });
@@ -2557,6 +2564,7 @@ export function createApp(opts: AppOptions) {
     if (other.id === me.id) throw new HttpError(400, "No puedes retarte a ti mismo");
     if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
     if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar el reto");
+    messageGate(me, other);
     const [a, bb] = pair(me.id, other.id);
     const info = db
       .query("INSERT INTO chat_games (a, b, starter, turn, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)")
@@ -2637,21 +2645,45 @@ export function createApp(opts: AppOptions) {
     // la cita se valida antes de guardar el audio, para no dejar notas de voz huérfanas si falla
     const replyTo = replyIdOf(req.headers.get("x-reply-to"));
     if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    const gate = messageGate(me, other);
     const token = newVoiceToken();
     db.query("INSERT INTO voice_notes (token, a, b, sender, mime, data, duration_ms, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(token, a, bb, me.id, ctype, bytes, Math.round(dur), Date.now());
     const msg = `:voice:${token}:${Math.round(dur)}:`;
-    return json(sendDirectMessage(me, other, msg, replyTo), 201);
+    return json({ ...sendDirectMessage(me, other, msg, replyTo), requestPending: gate.pending }, 201);
   });
-  /** Se asigna tras registrar groups.ts (más abajo): autoriza una nota de voz de un canal de
-   *  grupo (`group_id` no nulo) comprobando que quien pide el audio sigue siendo miembro. */
-  let groupVoiceAuth: (groupId: number, me: Row) => boolean = () => false;
+
+  /** Una foto, con pie opcional. Pasa por las mismas puertas que un mensaje escrito. */
+  route("PUT", "/api/chats/:username/image", true, async ({ req, me, params }) => {
+    if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    if (other.id === me.id) throw new HttpError(400, "No puedes escribirte a ti mismo");
+    if (hasBlocked(me.id, other.id)) throw new HttpError(403, "Desbloquea a esta persona para escribirle");
+    if (hasBlocked(other.id, me.id)) throw new HttpError(403, "No se pudo enviar la foto");
+    const [a, bb] = pair(me.id, other.id);
+    const replyTo = replyIdOf(req.headers.get("x-reply-to"));
+    if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    const gate = messageGate(me, other);
+    const msg = await media.store(req, me, { a, b: bb });
+    return json({ ...sendDirectMessage(me, other, msg, replyTo), requestPending: gate.pending }, 201);
+  });
+  route("GET", "/api/chat-image/:token", true, ({ params, me }) => media.serve(params[0], me));
+  /** Las fotos de esta conversación, de la más nueva a la más antigua. */
+  route("GET", "/api/chats/:username/images", true, ({ url, me, params }) => {
+    const other = userByName(decodeURIComponent(params[0]));
+    if (!other) throw new HttpError(404, "No encontramos a esa persona");
+    const [a, bb] = pair(me.id, other.id);
+    const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+    const rows = db.query("SELECT id, body, sender, created_at FROM messages WHERE a = ? AND b = ? AND id < ? AND deleted_at IS NULL AND body LIKE ':img:%' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 61").all(a, bb, before, me.id) as Row[];
+    return json({ images: rows.slice(0, 60).map((r) => ({ id: r.id, body: r.body, mine: r.sender === me.id, at: r.created_at })), more: rows.length > 60 });
+  });
   /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación
    *  (o, si es de un grupo, quien siga siendo miembro de ese grupo). */
   route("GET", "/api/voice-note/:token", true, ({ params, me }) => {
     if (!voiceTokenRe.test(params[0])) throw new HttpError(404, "No encontramos esa nota de voz");
     const v = db.query("SELECT * FROM voice_notes WHERE token = ?").get(params[0]) as Row | null;
     if (!v) throw new HttpError(404, "No encontramos esa nota de voz");
-    const allowed = v.group_id != null ? groupVoiceAuth(v.group_id as number, me) : v.a === me.id || v.b === me.id;
+    const allowed = v.group_id != null ? isGroupMember(v.group_id as number, me.id) : v.a === me.id || v.b === me.id;
     if (!allowed) throw new HttpError(404, "No encontramos esa nota de voz");
     return new Response(v.data as Uint8Array, { headers: { "Content-Type": v.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   });
@@ -2664,6 +2696,7 @@ export function createApp(opts: AppOptions) {
     if (!other) throw new HttpError(404, "No encontramos a esa persona");
     if (other.id === me.id) throw new HttpError(400, "No puedes llamarte a ti misma");
     if (blockedEither(me.id, other.id)) throw new HttpError(403, "No podéis llamaros");
+    if (messageGate(me, other, false).pending) throw new HttpError(403, `${other.name} tiene que aceptar tu solicitud antes de que puedas llamar`);
     if (hasActiveCall(me.id)) throw new HttpError(409, "Ya tienes una llamada en curso");
     if (hasActiveCall(other.id)) throw new HttpError(409, `${other.name} ya está en otra llamada`);
     const b = await body(req);
@@ -2889,8 +2922,8 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- grupos (server/groups.ts) ----------
-  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken } });
-  groupVoiceAuth = (groupId, me) => groupsApi.isMember(groupId, me.id);
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken }, media });
+  isGroupMember = groupsApi.isMember;
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
   registerAccount({

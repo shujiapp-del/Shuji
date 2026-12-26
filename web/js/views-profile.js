@@ -421,7 +421,7 @@ export function editView(root) {
   });
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };
   const myTier = store.me.tier ?? 0;
-  const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Perfil → Premium', true);
+  const lockedMsg = (tier) => toast('Esto es de Premium. Lo ves en Ajustes → Premium', true);
   // Qué hoja de selector (marco/efecto/estilo...) está abierta ahora mismo y cómo volver a abrirla
   // — lo usa openBuyItemSheet para no dejar dos hojas apiladas a la vez (se asignan en sheet(), más
   // abajo, la primera vez que se abre alguna).
@@ -464,7 +464,7 @@ export function editView(root) {
       }
     } }, `Comprar por ${price}`);
     const close = openSheet(root, it.label, h('div', { class: 'stack' },
-      h('p', { class: 'hint' }, `Se queda contigo para siempre, sin suscripción — no hace falta llevar Premium activo. Si prefieres tenerlo todo de una vez, mira los paquetes completos en Perfil → Premium.`),
+      h('p', { class: 'hint' }, `Se queda contigo para siempre, sin suscripción — no hace falta llevar Premium activo. Si prefieres tenerlo todo de una vez, mira los paquetes completos en Ajustes → Premium.`),
       err, buyBtn,
     ), { onClose: () => reopen?.() });
   };

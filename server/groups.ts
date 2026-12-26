@@ -1,5 +1,7 @@
 // Grupos estilo Discord: se crean, se entra con un código de invitación, con insignias y
 // avisos de entrada y salida.
+import type { ChatMedia } from "./chat-media";
+import { IMG_RE } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldText } from "./fold";
 import { isPremium, premiumTier } from "./premium";
@@ -134,6 +136,8 @@ export interface GroupsContext {
     maxMs: number;
     newToken: () => string;
   };
+  /** Fotos en los mensajes (server/chat-media.ts). */
+  media: ChatMedia;
   /** Fondos de chat compartidos (server/backgrounds.ts), ya creados en app.ts. */
   bg: {
     getView: (scope: string, skey: string) => Record<string, any>;
@@ -811,7 +815,7 @@ export function registerGroups(c: GroupsContext) {
     if (!msg) return false;
     if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg)) return false;
     if (/^:stk:[a-z0-9]{2,20}:$/.test(msg) || /^:cs:[a-z0-9]{16}:$/.test(msg)) return false;
-    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg)) return false;
+    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg)) return false;
     if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
@@ -1369,7 +1373,7 @@ export function registerGroups(c: GroupsContext) {
     c.checkSticker(msg, me);
     const replyTo = replyIdOf(b.replyTo);
     if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, cid)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
-    const row = postChannelMessage(g, me, cid, msg, replyTo);
+    const row = postChannelMessage(g, me, cid, c.media.rehome(msg, me, { groupId: g.id }), replyTo);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 
@@ -1443,6 +1447,19 @@ export function registerGroups(c: GroupsContext) {
     db.query("UPDATE group_members SET last_read_id = ? WHERE group_id = ? AND user_id = ?").run(row.id, g.id, me.id);
     broadcast(g.id, { t: "gmsg", group: g.id, message: row }, me.id);
     notifyGroupMessage(g, me, ch0.name as string, new Set());
+    return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
+  });
+
+  route("PUT", "/api/groups/:id/channels/:cid/image", true, async ({ req, params, me }) => {
+    if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+    const g = mustBeMember(params[0], me);
+    const ch = channelOf(g.id, Number(params[1]));
+    if (!ch) throw new HttpError(404, "Ese canal no existe");
+    if (ch.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    assertCanPost(g, ch, me.id);
+    const replyTo = replyIdOf(req.headers.get("x-reply-to"));
+    if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, ch.id)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
+    const row = postChannelMessage(g, me, ch.id as number, await c.media.store(req, me, { groupId: g.id }), replyTo);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 
@@ -1969,6 +1986,7 @@ export function registerGroups(c: GroupsContext) {
     if (m.sender !== me.id && !hasPerm(g, me.id, "messages")) throw new HttpError(403, "No tienes permiso para borrar mensajes de otras personas");
     const thread = m.thread_id as number | null;
     const ownThread = threadByRoot(m.id); // si el mensaje borrado era la raíz de un hilo, el hilo entero se borra en cascada
+    c.media.drop(m.body as string);
     if (ownThread) {
       db.query("DELETE FROM group_messages WHERE id = ?").run(m.id);
       broadcast(g.id, { t: "group", event: "msgdel", group: g.id, id: m.id, channel: m.channel_id, thread, gone: true });

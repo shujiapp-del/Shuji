@@ -1,0 +1,71 @@
+/* Fotos en los mensajes */
+.msg.photo { padding: 4px; }
+.msg.photo > .mquote { margin: 0 0 4px; }
+.msg.photo > .gm-name-btn { padding: 4px 8px 2px; }
+.mphoto-wrap { display: grid; width: min-content; max-width: 100%; }
+.mphoto { position: relative; display: block; max-width: 100%; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
+.mphoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.mphoto-gone { display: grid; justify-items: center; align-content: center; gap: 6px; height: 100%; font-size: 14px; color: var(--muted); }
+.mcap { padding: 6px 8px 0; font-size: 17px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
+.msg.photo:has(.mcap) .mmeta { padding: 0 6px 2px; }
+/* Sin texto, la hora va sobre la foto, como en WhatsApp. */
+.msg.photo:not(:has(.mcap)) .mmeta { position: absolute; right: 10px; bottom: 10px; margin: 0; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .5); color: #fff; float: none; }
+.msg.photo:not(:has(.mcap)) .mmeta .mtick { color: #fff; }
+.msg.photo:not(:has(.mcap)) .mmeta .mtick.read { color: #7CC4FF; }
+.msg.photo.pending .mphoto img { opacity: .6; }
+
+/* Barra de escribir: «+», campo con las caritas dentro, y micrófono o enviar. */
+.cfield { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; background: var(--surface-2); }
+.composer .cfield textarea { flex: 1; min-width: 0; background: none; border: 0; padding-right: 0; }
+.cfield .sticker-btn { flex: none; width: 44px; height: 44px; color: var(--muted); }
+.composer .plus-btn { flex: none; width: 40px; height: 44px; margin-left: -4px; }
+.composer.recording > .cfield, .composer.recording > .plus-btn { display: none; }
+
+/* Antes de enviar */
+.ps, .pv { position: fixed; inset: 0; z-index: 70; display: flex; flex-direction: column; background: #000; color: #fff; animation: fade .16s ease-out; }
+.ps .icon-btn, .pv .icon-btn { color: #fff; }
+.ps-top { flex: none; display: flex; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px; }
+.ps-top > div { display: flex; gap: 4px; }
+.ps-stage, .pv-stage { flex: 1; min-height: 0; display: grid; place-items: center; }
+.ps-stage img, .pv-stage img { max-width: 100%; max-height: 100%; object-fit: contain; min-height: 0; }
+.ps-stage { grid-template: minmax(0, 1fr) / minmax(0, 1fr); padding: 8px 0; }
+.ps-strip { flex: none; display: flex; justify-content: safe center; gap: 8px; overflow-x: auto; padding: 8px 16px; scrollbar-width: none; }
+.ps-strip[hidden] { display: none; }
+.ps-strip button { flex: none; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 10px; overflow: hidden; opacity: .55; cursor: pointer; }
+.ps-strip button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
+.ps-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ps-bar { flex: none; display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
+.ps-bar textarea { flex: 1; min-width: 0; min-height: 48px; padding: 13px 18px; border: 0; border-radius: 24px; background: #262626; color: #fff; font: inherit; font-size: 16px; line-height: 22px; resize: none; outline: none; }
+.ps-bar textarea::placeholder { color: #A8A8A8; }
+.ps-send { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--act); color: var(--on-act); cursor: pointer; }
+
+/* Visor */
+.pv-stage { grid-template: minmax(0, 1fr) / minmax(0, 1fr); touch-action: none; }
+.pv-top { flex: none; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px; }
+.pv-who { flex: 1; min-width: 0; display: grid; }
+.pv-who b { font-size: 17px; }
+.pv-who small { font-size: 14px; color: #A8A8A8; }
+.pv-cap { flex: none; max-height: 30vh; overflow-y: auto; margin: 0; padding: 14px 20px calc(env(safe-area-inset-bottom, 0px) + 18px); font-size: 17px; line-height: 1.4; text-align: center; white-space: pre-wrap; }
+.pv-cap[hidden], .pv-nav[hidden] { display: none; }
+.pv-nav { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .pv-nav { position: absolute; top: 50%; display: grid; place-items: center; width: 48px; height: 48px; margin-top: -24px; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .16); color: #fff; cursor: pointer; }
+  .pv-nav.l { left: 16px; } .pv-nav.r { right: 16px; transform: rotate(180deg); }
+}
+
+/* Galería del chat */
+.gal { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px; margin: 4px -20px 0; }
+.gal button { aspect-ratio: 1; padding: 0; border: 0; background: var(--surface); cursor: pointer; }
+.gal img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+/* Emojis y stickers sobre la barra de escribir */
+.composer > .sticker-panel { left: 0; right: 0; bottom: 100%; padding: 12px 12px 0; border: 0; border-top: 1px solid var(--line-soft); border-radius: 20px 20px 0 0; background: var(--bg); box-shadow: 0 -10px 30px rgba(0, 0, 0, .18); }
+.composer > .sticker-panel .grid, .emoji-grid { max-height: min(300px, 42vh); overflow-y: auto; padding-bottom: 12px; }
+.composer > .sticker-panel .grid[hidden], .emoji-grid[hidden] { display: none; }
+.panel-tabs { display: flex; gap: 8px; margin-bottom: 8px; }
+.panel-tabs button { flex: 1; min-height: 40px; border: 0; border-radius: 12px; background: none; color: var(--muted); font: 600 16px/1 var(--font); cursor: pointer; }
+.panel-tabs button[aria-selected="true"] { background: var(--surface-2); color: var(--text); }
+.emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
+.emoji-grid button { height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; font-size: 27px; line-height: 1; cursor: pointer; }
+.emoji-grid button:hover { background: var(--surface-2); }
+.emoji-grid .pack { grid-column: 1 / -1; margin: 8px 4px 4px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--muted); }

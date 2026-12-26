@@ -1,0 +1,131 @@
+// Fotos en los chats y grupos, y que la privacidad de «quién puede escribirme» valga para todo lo que se manda.
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import { createApp } from '../server/app';
+
+const PNG = Uint8Array.from(atob('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg=='), (c) => c.charCodeAt(0));
+let app: any;
+let base = '';
+
+beforeAll(() => {
+  app = createApp({ dbPath: ':memory:', webDir: 'web', port: 0, authAttemptsPerMinute: 10_000 } as any);
+  base = `http://localhost:${app.port}`;
+});
+afterAll(() => app.stop());
+
+async function person(username: string) {
+  const res = await fetch(`${base}/api/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, name: username, password: 'claveSegura123', birthDate: '1995-04-02', acceptedTerms: true }) });
+  const cookie = res.headers.get('set-cookie')!.split(';')[0];
+  const call = async (method: string, path: string, body?: unknown) => {
+    const r = await fetch(base + path, { method, headers: { cookie, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    return { status: r.status, body: (await r.json().catch(() => null)) as any };
+  };
+  const image = async (path: string, bytes: Uint8Array = PNG, headers: Record<string, string> = {}) => {
+    const r = await fetch(base + path, { method: 'PUT', headers: { cookie, 'Content-Type': 'image/png', ...headers }, body: bytes });
+    return { status: r.status, body: (await r.json().catch(() => null)) as any };
+  };
+  const see = async (token: string) => (await fetch(`${base}/api/chat-image/${token}`, { headers: { cookie } })).status;
+  return { username, call, image, see };
+}
+const IMG = /^:img:([a-z0-9]{16}):(\d+):(\d+):(?: ([\s\S]+))?$/;
+const tokenOf = (body: string) => IMG.exec(body)![1];
+
+describe('fotos en un chat', () => {
+  test('llega como mensaje, con su texto, y solo la ven quienes hablan', async () => {
+    const [a, b, c] = [await person('fo.a'), await person('fo.b'), await person('fo.c')];
+    const sent = await a.image('/api/chats/fo.b/image', PNG, { 'X-Caption': encodeURIComponent('Mira qué día ☀️') });
+    expect(sent.status).toBe(201);
+    const m = IMG.exec(sent.body.message.body)!;
+    expect([m[2], m[3], m[4]]).toEqual(['1', '1', 'Mira qué día ☀️']);
+    expect((await b.call('GET', '/api/chats/fo.a/messages')).body.messages.at(-1).body).toBe(sent.body.message.body);
+    expect([await a.see(m[1]), await b.see(m[1]), await c.see(m[1])]).toEqual([200, 200, 404]);
+  });
+
+  test('rechaza lo que no es una imagen y lo que pesa demasiado', async () => {
+    const [a] = [await person('fo.d'), await person('fo.e')];
+    expect((await a.image('/api/chats/fo.e/image', new Uint8Array([1, 2, 3]))).status).toBe(415);
+    expect((await a.image('/api/chats/fo.e/image', new Uint8Array(3 * 1024 * 1024))).status).toBe(413);
+  });
+
+  test('al borrarla para todos desaparece también el archivo', async () => {
+    const [a, b] = [await person('fo.f'), await person('fo.g')];
+    const { message } = (await a.image('/api/chats/fo.g/image')).body;
+    await a.call('DELETE', `/api/chats/fo.g/messages/${message.id}?scope=all`);
+    expect(await b.see(tokenOf(message.body))).toBe(404);
+  });
+
+  test('reenviarla crea una copia que ve la persona nueva; con un código ajeno no se puede', async () => {
+    const [a, b, c, d] = [await person('fo.h'), await person('fo.i'), await person('fo.j'), await person('fo.k')];
+    const { message } = (await a.image('/api/chats/fo.i/image')).body;
+    const fwd = await b.call('POST', '/api/chats/fo.j/messages', { body: message.body });
+    expect(fwd.status).toBe(201);
+    const copy = tokenOf(fwd.body.message.body);
+    expect(copy).not.toBe(tokenOf(message.body));
+    expect([await c.see(copy), await a.see(copy)]).toEqual([200, 404]);
+    // quien no la recibió no puede colarse mandando el código
+    expect((await d.call('POST', '/api/chats/fo.j/messages', { body: message.body })).status).toBe(404);
+  });
+
+  test('si alguien borra su cuenta se van también las fotos que le mandaron', async () => {
+    const [a, b] = [await person('fo.p'), await person('fo.q')];
+    const token = tokenOf((await a.image('/api/chats/fo.q/image')).body.message.body);
+    expect((await b.call('DELETE', '/api/me', { password: 'claveSegura123' })).status).toBe(200);
+    expect(await a.see(token)).toBe(404);
+  });
+
+  test('no se puede editar', async () => {
+    const [a] = [await person('fo.l'), await person('fo.m')];
+    const { message } = (await a.image('/api/chats/fo.m/image')).body;
+    expect((await a.call('PATCH', `/api/chats/fo.m/messages/${message.id}`, { body: 'otra cosa' })).status).toBeGreaterThanOrEqual(400);
+  });
+
+  test('la galería del chat enseña las fotos, la más nueva primero, sin las ocultas ni las borradas', async () => {
+    const [a, b] = [await person('fo.n'), await person('fo.o')];
+    const ids: number[] = [];
+    for (let i = 0; i < 3; i++) ids.push((await a.image('/api/chats/fo.o/image')).body.message.id);
+    await a.call('POST', '/api/chats/fo.o/messages', { body: 'y un texto' });
+    await b.call('DELETE', `/api/chats/fo.n/messages/${ids[0]}?scope=me`);
+    expect((await b.call('GET', '/api/chats/fo.n/images')).body.images.map((x: any) => x.id)).toEqual([ids[2], ids[1]]);
+    expect((await a.call('GET', '/api/chats/fo.o/images')).body.images).toHaveLength(3);
+  });
+});
+
+describe('fotos en un grupo', () => {
+  test('la ven los miembros, nadie más, y al borrarla se va el archivo', async () => {
+    const [a, b, c] = [await person('fg.a'), await person('fg.b'), await person('fg.c')];
+    const { group } = (await a.call('POST', '/api/groups', { name: 'Fotos', description: '', icon: '💬', color: '#8F7BF6', theme: '', cover: 'aurora' })).body;
+    await b.call('POST', '/api/groups/join', { code: group.code });
+    const ch = (await a.call('GET', `/api/groups/${group.id}`)).body.channels[0].id;
+    const sent = await a.image(`/api/groups/${group.id}/channels/${ch}/image`);
+    expect(sent.status).toBe(201);
+    const token = tokenOf(sent.body.message.body);
+    expect([await a.see(token), await b.see(token), await c.see(token)]).toEqual([200, 200, 404]);
+    expect((await c.image(`/api/groups/${group.id}/channels/${ch}/image`)).status).toBeGreaterThanOrEqual(403);
+    await a.call('DELETE', `/api/groups/${group.id}/messages/${sent.body.message.id}`);
+    expect(await b.see(token)).toBe(404);
+    // y si se borra el grupo entero, no queda ninguna foto guardada
+    await a.image(`/api/groups/${group.id}/channels/${ch}/image`);
+    const kept = () => (app.db.query('SELECT COUNT(*) AS n FROM chat_images WHERE group_id = ?').get(Number(group.id)) as any).n;
+    expect(kept()).toBe(1);
+    await a.call('DELETE', `/api/groups/${group.id}`);
+    expect(kept()).toBe(0);
+  });
+});
+
+describe('«solo quien sigo» vale para todo', () => {
+  test('ni voz, ni fotos, ni retos, ni llamadas de quien no sigues', async () => {
+    const [a, b] = [await person('po.a'), await person('po.b')];
+    await b.call('PATCH', '/api/me', { privacy: { messagePolicy: 'follows_only' } });
+    expect((await a.image('/api/chats/po.b/image')).status).toBe(403);
+    expect((await a.image('/api/chats/po.b/voice', new Uint8Array([1, 2]), { 'Content-Type': 'audio/webm', 'X-Voice-Duration-Ms': '900' })).status).toBe(403);
+    expect((await a.call('POST', '/api/chats/po.b/games', {})).status).toBe(403);
+    expect((await a.call('POST', '/api/chats/po.b/call', {})).status).toBe(403);
+    expect((await b.call('GET', '/api/chats/po.a/messages')).body.messages).toHaveLength(0);
+  });
+
+  test('con solicitud, una foto espera como cualquier mensaje y no se puede llamar hasta que acepte', async () => {
+    const [a, b] = [await person('po.c'), await person('po.d')];
+    await b.call('PATCH', '/api/me', { privacy: { messagePolicy: 'requests' } });
+    expect((await a.image('/api/chats/po.d/image')).body.requestPending).toBe(true);
+    expect((await a.call('POST', '/api/chats/po.d/call', {})).status).toBe(403);
+  });
+});

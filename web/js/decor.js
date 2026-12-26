@@ -6,6 +6,7 @@ import { getDecor, store } from './core.js';
 import { toast } from './dom.js';
 import { buddy } from './buddies.js';
 import { openExternal } from './external-link.js';
+import { EMOJI_GROUPS, recentEmojis, rememberEmoji } from './emojis.js';
 
 const mount = () => document.getElementById('app') ?? document.body;
 
@@ -156,14 +157,21 @@ export function stickerPanel(catalog, tier, onPick) {
     grid.append(h('p', { class: 'pack' }, pack));
     for (const st of catalog.filter((x) => x.pack === pack)) {
       const locked = st.tier > tier;
-      grid.append(stickerEl(st, { locked, onClick: () => (locked ? toast('Este sticker es de Premium. Lo ves en Perfil → Premium', true) : onPick(st)) }));
+      grid.append(stickerEl(st, { locked, onClick: () => (locked ? toast('Este sticker es de Premium. Lo ves en Ajustes → Premium', true) : onPick(st)) }));
     }
   }
   return h('div', { class: 'sticker-panel', role: 'dialog', 'aria-label': 'Stickers' }, grid);
 }
 
-/** Botón del compositor que abre el panel de stickers. `composer` debe tener position: relative. */
-export function stickerButton(composer, onPick) {
+/** Emojis para escribir: los que más usas primero y el resto por grupos. */
+function emojiGrid(onEmoji) {
+  const btn = (e) => h('button', { type: 'button', 'aria-label': `Emoji ${e}`, onClick: () => { rememberEmoji(e); onEmoji(e); } }, e);
+  const recent = recentEmojis();
+  return h('div', { class: 'emoji-grid' }, ...[...(recent.length ? [['Recientes', recent]] : []), ...EMOJI_GROUPS].flatMap(([name, list]) => [h('p', { class: 'pack' }, name), ...list.map(btn)]));
+}
+
+/** Botón de la barra de escribir: emojis (si se pasa `onEmoji`) y stickers. `composer` debe tener position: relative. */
+export function stickerButton(composer, onPick, { onEmoji } = {}) {
   let panel = null;
   const close = () => {
     panel?.remove();
@@ -174,7 +182,7 @@ export function stickerButton(composer, onPick) {
   const away = (e) => {
     if (panel && !panel.contains(e.target) && !btn.contains(e.target)) close();
   };
-  const btn = h('button', { class: 'icon-btn sticker-btn', type: 'button', 'aria-label': 'Stickers', 'aria-expanded': 'false', onClick: async () => {
+  const btn = h('button', { class: 'icon-btn sticker-btn', type: 'button', 'aria-label': onEmoji ? 'Emojis y stickers' : 'Stickers', 'aria-expanded': 'false', onClick: async () => {
     if (panel) return close();
     try {
       const { stickers } = await getDecor();
@@ -182,6 +190,19 @@ export function stickerButton(composer, onPick) {
         close();
         onPick(st);
       });
+      if (onEmoji) {
+        const grid = panel.querySelector('.grid');
+        const emojis = emojiGrid(onEmoji);
+        const show = (which) => {
+          grid.hidden = which !== 'stickers';
+          emojis.hidden = which !== 'emojis';
+          tabs.replaceChildren(...[['emojis', 'Emojis'], ['stickers', 'Stickers']].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === which), onClick: () => show(id) }, label)));
+        };
+        const tabs = h('div', { class: 'panel-tabs', role: 'tablist' });
+        panel.setAttribute('aria-label', 'Emojis y stickers');
+        panel.prepend(tabs, emojis);
+        show('emojis');
+      }
       composer.append(panel);
       btn.setAttribute('aria-expanded', 'true');
       document.addEventListener('pointerdown', away, true);
@@ -190,4 +211,11 @@ export function stickerButton(composer, onPick) {
     }
   } }, icon('smile', 24));
   return btn;
+}
+
+/** Mete un texto donde está el cursor, como si se hubiera tecleado. */
+export function insertAtCursor(input, text) {
+  const at = input.selectionStart ?? input.value.length;
+  input.setRangeText(text, at, input.selectionEnd ?? at, 'end');
+  input.dispatchEvent(new Event('input', { bubbles: true }));
 }

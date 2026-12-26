@@ -1,6 +1,6 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
 import { api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
-import { reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
+import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
@@ -17,6 +17,8 @@ import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel } from './dom.js';
+import { optGroup } from './options.js';
+import { attachButton, openPhotoViewer, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -283,10 +285,11 @@ export async function chatView(root, username) {
     composerEl.replaceChildren(
       ...(blocked
         ? [h('p', { class: 'blocked-note' }, `Has bloqueado a ${other.name}.`), h('button', { class: 'btn line', type: 'button', onClick: toggleBlock }, 'Desbloquear')]
-        : [stickerButton(composerEl, (st) => sendSticker(st)), input, micBtn, sendBtn]),
+        : [attachButton(root, { extra: [['grid', 'Retar a 3 en raya', challengeToGame]], onSend: sendPhotos }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
     );
   }
   paintComposer();
+  wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !blocked);
 
   // Barra de solicitud de mensaje: se ve ARRIBA del cuadro de escribir, no en lugar de él — responder
   // directo también acepta la solicitud (como en Instagram), sin obligar a tocar "Aceptar" primero.
@@ -333,41 +336,25 @@ export async function chatView(root, username) {
 
   // ---------- menú: denunciar y bloquear ----------
   function openMenu() {
-    const previous = document.activeElement;
-    const close = () => {
-      menu.remove();
-      document.removeEventListener('keydown', onKey);
-      previous?.focus?.();
-    };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const item = (label, ic, fn, danger = false) => h('button', { class: `menu-item${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 20), label);
-    const menu = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h(
-        'div',
-        { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones' },
-        h('div', { class: 'sheet-head' }, h('h2', { style: { 'padding-left': '12px' } }, other.name)),
-        // Orden: primero la persona (perfil, llamada, retar), luego los mensajes (buscar, fijados,
-        // destacados, programados), luego los ajustes del chat, y al final lo destructivo en rojo.
-        item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
-        pet && item(`${pet.name}, vuestra mascota`, 'heart', openBond),
-        !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
-        item('Buscar en el chat', 'search', openSearch),
-        item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
-        item('Mensajes destacados', 'star', openStarred),
-        !blocked && item('Mensajes programados', 'clock', openScheduledList),
-        item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
-        item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
-        item('Vaciar chat', 'trash', clearChat, true),
-        item('Denunciar', 'flag', () => openReport(root, other), true),
-        item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock, !blocked),
-      ),
-    );
-    root.append(menu);
-    document.addEventListener('keydown', onKey);
-    menu.querySelector('.menu-item')?.focus();
+    const item = (label, ic, fn, danger = false) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const close = openSheet(root, other.name, h('div', { class: 'opts-menu' },
+        // Por grupos: la persona, lo que hay en el chat, cómo se comporta, lo vuestro y, al final, lo delicado.
+        optGroup(
+          item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
+          item('Buscar en el chat', 'search', openSearch),
+          item('Fotos', 'image', openGallery)),
+        optGroup(
+          item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
+          item('Fondo del chat', 'palette', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } }))),
+        optGroup(
+          item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
+          item('Mensajes destacados', 'star', openStarred),
+          !blocked && item('Mensajes programados', 'clock', openScheduledList),
+          pet && item(`${pet.name}, vuestra mascota`, 'heart', openBond)),
+        optGroup(
+          item('Vaciar chat', 'trash', clearChat, true),
+          item('Denunciar', 'flag', () => openReport(root, other), true),
+          item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock, !blocked))));
   }
 
   function callOther(video) {
@@ -392,13 +379,16 @@ export async function chatView(root, username) {
   const previewOf = (body) => {
     const v = voiceNoteOf(body);
     if (v) return `Nota de voz · ${fmtVoiceDur(v.ms)}`;
+    const p = photoOf(body);
+    if (p) return p.caption || 'Foto';
     if (stickerOf(body, stickers) || customToken(body)) return 'Sticker';
     if (SHARE_RE.test(body ?? '')) return 'Publicación compartida';
     if (STORY_SHARE_RE.test(body ?? '')) return 'Historia compartida';
     if (TTT_RE.test(body ?? '')) return 'Reto: 3 en raya';
     return body ?? '';
   };
-  const isPlainText = (m) => !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !TTT_RE.test(m.body);
+  const canForward = (m) => isPlainText(m) || !!photoOf(m.body) || !!voiceNoteOf(m.body);
+  const isPlainText = (m) => !photoOf(m.body) && !m.photoPreview && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !SHARE_RE.test(m.body) && !STORY_SHARE_RE.test(m.body) && !TTT_RE.test(m.body);
   const canAct = (m) => typeof m.id === 'number' && !m.pending && !m.failed;
 
   // Reenviar un mensaje (23-dic, "conectar lo que existe"): mismo alcance ya fijado para "Copiar"
@@ -742,8 +732,8 @@ export async function chatView(root, username) {
         !blocked && item('Responder', 'reply', () => startReply(m)),
         !blocked && item(m.pinned ? 'Quitar de fijados' : 'Fijar mensaje', m.pinned ? 'close' : 'pin', togglePin),
         isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
-        isPlainText(m) && item('Reenviar', 'share', () => openForward(m)),
-        isPlainText(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
+        canForward(m) && item('Reenviar', 'share', () => openForward(m)),
+        canForward(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
         (m.reactions ?? []).length > 0 && item('Ver reacciones', 'heart', () => openReactionList(m)),
         m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
@@ -954,15 +944,16 @@ export async function chatView(root, username) {
       return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, deletedNote(deletedLabel(m.mine ? 'me' : 'sender')), metaLine(m));
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
+    const photo = m.photoPreview ?? photoOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
     const reacts = m.reactions ?? [];
     const total = reacts.reduce((n, r) => n + r.count, 0);
     const myReact = reacts.find((r) => r.mine);
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, previewOf(m.replyTo.body), jumpTo),
-      voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
+      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
       metaLine(m, { status: true }),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && h(
@@ -1145,16 +1136,40 @@ export async function chatView(root, username) {
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointercancel', end);
   }
-  async function deliverVoice(temp, blob, ms) {
+  // ---------- fotos ----------
+  function sendPhotos(shots, caption) {
+    const replyTo = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, body: replyingTo.body } : null;
+    replyingTo = null;
+    paintReplyBar();
+    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '' }, photoBlob: s.blob, replyTo: i === 0 ? replyTo : null, at: Date.now(), seen: false, pending: true }));
+    messages.push(...temps);
+    paint('bottom');
+    // De una en una: así llegan en el orden en que se eligieron.
+    temps.reduce((before, t) => before.then(() => deliverPhoto(t)), Promise.resolve());
+  }
+  const deliverPhoto = (temp) => deliverFile(temp, 'image', temp.photoBlob, photoHeaders(temp.photoPreview.caption, temp.replyTo?.id), temp.photoPreview.src);
+  const deliverVoice = (temp, blob, ms) => deliverFile(temp, 'voice', blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) }, temp.voicePreview.url);
+  /** Abre la foto tocada y deja pasar por las demás de la conversación. */
+  function openPhotos(m) {
+    const all = messages.filter((x) => !x.deleted && (x.photoPreview || photoOf(x.body)));
+    openPhotoViewer(all.map((x) => ({ photo: x.photoPreview ?? photoOf(x.body), who: x.mine ? 'Tú' : other.name, at: x.at })), all.indexOf(m));
+  }
+  async function openGallery() {
+    const { images } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/images`).catch((err) => { toast(err.message, true); return { images: null }; });
+    if (!images) return;
+    const list = images.map((x) => ({ photo: photoOf(x.body), who: x.mine ? 'Tú' : other.name, at: x.at }));
+    openSheet(root, 'Fotos del chat', list.length ? h('div', { class: 'gal' }, ...list.map((x, i) => h('button', { type: 'button', 'aria-label': `Foto de ${x.who}`, onClick: () => openPhotoViewer(list, i) }, h('img', { src: x.photo.src, alt: '', loading: 'lazy' })))) : h('p', { class: 'hint' }, 'Las fotos que os mandéis aparecerán aquí.'));
+  }
+  async function deliverFile(temp, kind, blob, headers, localUrl) {
     try {
-      const { message, link: l, level, levelUp } = await upload('PUT', `/api/chats/${encodeURIComponent(other.username)}/voice`, blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) });
+      const { message, link: l, level, levelUp } = await upload('PUT', `/api/chats/${encodeURIComponent(other.username)}/${kind}`, blob, headers);
       link = l;
       paintLink();
       loadPet();
       if (store.me && level) store.me.level = level;
       if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
       else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
-      URL.revokeObjectURL(temp.voicePreview.url);
+      URL.revokeObjectURL(localUrl);
       const i = messages.indexOf(temp);
       if (messages.some((m) => m.id === message.id)) {
         if (i >= 0) messages.splice(i, 1);
@@ -1174,6 +1189,7 @@ export async function chatView(root, username) {
     m.pending = true;
     paint();
     if (m.voiceBlob) deliverVoice(m, m.voiceBlob, m.voicePreview.ms);
+    else if (m.photoBlob) deliverPhoto(m);
     else deliver(m);
   }
 

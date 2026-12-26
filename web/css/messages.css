@@ -5,7 +5,7 @@
    Tres distancias: 3 px en una racha de la misma persona, 12 px al cambiar de persona,
    20 px alrededor de un cambio de día. Nada de esto se redefine en otro archivo.
    ===================================================================================== */
-.messages { flex: 1; min-height: 0; overflow-y: auto; padding: 12px 12px 8px; display: flex; flex-direction: column; }
+.messages { flex: 1; min-height: 0; overflow: hidden auto; padding: 12px 12px 8px; display: flex; flex-direction: column; }
 
 /* ---------- burbuja ---------- */
 .msg { position: relative; max-width: min(88%, 560px); margin-bottom: 12px; padding: 8px 12px; border-radius: 20px; font-size: 17px; line-height: 1.35; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; -webkit-touch-callout: none; }
