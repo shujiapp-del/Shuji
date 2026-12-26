@@ -201,6 +201,19 @@ export function drawStrokes(ctx, strokes, S) {
  * todo compuesto, igual que "lo que ves es lo que se publica" en historias. `onCancel` se llama si cierra sin
  * aplicar nada.
  */
+/** Lápiz: deshacer, tres grosores (cada uno es su propio trazo) y «Listo»; debajo, los colores. */
+export function drawControls({ get, set, undo, done }) {
+  const colors = h('div', { class: 'chips ecolors', role: 'group', 'aria-label': 'Color del lápiz' });
+  const sizes = h('div', { class: 'draw-sizes', role: 'group', 'aria-label': 'Grosor' });
+  const paint = () => {
+    const now = get();
+    colors.replaceChildren(...COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(now.color === c), onClick: () => { set({ color: c }); paint(); } })));
+    sizes.replaceChildren(...[['Fino', 3], ['Medio', 7], ['Grueso', 14]].map(([l, v]) => h('button', { type: 'button', 'aria-label': l, 'aria-pressed': String(now.size === v), onClick: () => { set({ size: v }); paint(); } }, h('i', { style: { width: `${v + 3}px`, height: `${v + 3}px`, background: now.color } }))));
+  };
+  paint();
+  return [colors, h('div', { class: 'draw-row' }, h('button', { class: 'draw-undo', type: 'button', 'aria-label': 'Deshacer el último trazo', onClick: undo }, icon('undo', 24)), sizes, h('button', { class: 'btn primary', type: 'button', onClick: done }, 'Listo'))];
+}
+
 export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'Listo', filters = true, imageMaxKb = 1400, round = false, onDone, onCancel } = {}) {
   const previous = document.activeElement;
   const LW = 360;
@@ -437,15 +450,7 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     // deshacer fuera de este modo vuelve de un golpe a como estaba la foto antes de empezar a dibujar
     commitNow();
     mode = 'draw'; sel = null; redraw(); setMode();
-    const colors = h('div', { class: 'chips ecolors', role: 'group', 'aria-label': 'Color del lápiz' });
-    const sizes = h('div', { class: 'chips', role: 'group', 'aria-label': 'Grosor' });
-    const paint = () => {
-      colors.replaceChildren(...COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(drawColor === c), onClick: () => { drawColor = c; paint(); } })));
-      sizes.replaceChildren(...[['Fino', 3], ['Medio', 7], ['Grueso', 14]].map(([l, v]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(drawSize === v), onClick: () => { drawSize = v; paint(); } }, l)),
-        h('button', { class: 'chip', type: 'button', onClick: () => { strokes.pop(); redraw(); } }, 'Deshacer'));
-    };
-    paint();
-    ctl.replaceChildren(sizes, colors, h('button', { class: 'btn primary block', type: 'button', onClick: () => { mode = 'main'; paintContext(); redraw(); } }, 'Listo'));
+    ctl.replaceChildren(...drawControls({ get: () => ({ color: drawColor, size: drawSize }), set: (v) => { drawColor = v.color ?? drawColor; drawSize = v.size ?? drawSize; }, undo: () => { strokes.pop(); redraw(); }, done: () => { mode = 'main'; paintContext(); redraw(); } }));
   }
 
   // texto

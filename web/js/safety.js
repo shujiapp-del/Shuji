@@ -1,6 +1,7 @@
 // Bloquear y denunciar: panel para elegir el motivo y enviar.
 import { api } from './core.js';
 import { h, toast } from './dom.js';
+import { optGroup, textBox } from './options.js';
 import { openSheet } from './sheet.js';
 
 export const REASONS = [
@@ -14,6 +15,7 @@ export const REASONS = [
 ];
 
 const PATHS = {
+  background: (c) => `${c.base}/background/report`,
   post: (c) => `/api/posts/${c.id}/report`,
   comment: (c) => `/api/comments/${c.id}/report`,
   story: (c) => `/api/stories/${c.id}/report`,
@@ -27,7 +29,7 @@ const PATHS = {
 export function openReport(root, user, message = null, onDone = () => {}, content = null) {
   let reason = null;
   const error = h('p', { class: 'error', role: 'alert' });
-  const detail = h('textarea', { class: 'input', rows: '3', maxlength: '300', placeholder: 'Cuéntanos qué pasó (opcional)', 'aria-label': 'Detalles' });
+  const detail = textBox({ label: 'Detalles', placeholder: 'Cuéntanos qué pasó (opcional)', max: 300, rows: 3 });
   const send = h('button', { class: 'btn primary block', type: 'button', disabled: true, onClick: async () => {
     send.disabled = true;
     error.textContent = '';
@@ -44,7 +46,7 @@ export function openReport(root, user, message = null, onDone = () => {}, conten
   } }, 'Enviar denuncia');
 
   // Una lista para elegir, como al denunciar en otras apps; el detalle aparece al elegir el motivo.
-  const more = h('div', { hidden: true }, detail, error, h('p', { class: 'hint', style: { margin: '8px 0 16px' } }, content?.kind === 'group' ? 'El grupo no sabrá quién la envió.' : 'La otra persona no sabrá que la has denunciado. Si quieres, también puedes bloquearla.'), send);
+  const more = h('div', { class: 'opts-menu', hidden: true }, detail.el, error, h('p', { class: 'opts-note' }, content?.kind === 'group' ? 'El grupo no sabrá quién la envió.' : content?.kind === 'background' ? 'Nadie en el chat sabrá quién la envió.' : 'La otra persona no sabrá que la has denunciado. Si quieres, también puedes bloquearla.'), send);
   const rows = REASONS.map(([id, label]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': 'false', onClick: () => {
     reason = id;
     send.disabled = false;
@@ -53,10 +55,11 @@ export function openReport(root, user, message = null, onDone = () => {}, conten
     more.scrollIntoView({ block: 'end', behavior: 'smooth' });
   } }, h('span', { class: 'tx' }, label), h('span', { class: 'radio', 'aria-hidden': 'true' })));
 
-  const close = openSheet(root, `Denunciar ${content?.kind === 'group' ? '' : 'a '}${user.name}`, h('div', null,
-    message && h('p', { class: 'quote' }, message.body),
-    h('div', { class: 'opts', role: 'radiogroup', 'aria-label': 'Motivo de la denuncia', style: { margin: '4px 0 16px' } }, ...rows),
-    more));
+  const group = optGroup(...rows);
+  group.setAttribute('role', 'radiogroup');
+  group.setAttribute('aria-label', 'Motivo de la denuncia');
+  const title = content?.kind === 'background' ? 'Denunciar este fondo' : `Denunciar ${content?.kind === 'group' ? '' : 'a '}${user.name}`;
+  const close = openSheet(root, title, h('div', { class: 'opts-menu' }, message && h('p', { class: 'quote' }, message.body), group, more));
   return close;
 }
 

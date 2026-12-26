@@ -317,14 +317,13 @@ export async function profileView(root, username) {
     };
     const openMore = () => {
       let close = () => {};
-      const item = (ic, label, run, danger = false) => h('button', { class: `menu-item${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); run(); } }, icon(ic, 20), label);
-      close = openSheet(root, user.name, h('div', { class: 'prof-more' },
-        !user.blocked && anonOpen && item('lock', 'Mensaje anónimo', () => openAnonSend(root, user)),
-        !user.blocked && item('gift', 'Regalar Premium', () => import('./views-premium.js').then((m) => m.openGiftSheet(root, user))),
-        !user.blocked && item('eyeoff', storyHidden ? 'Dejar de ocultar tu historia' : 'Ocultar tu historia a esta persona', toggleStoryHide),
-        item('flag', 'Denunciar', () => openReport(root, user), true),
-        item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked),
-      ));
+      const item = (ic, label, run, danger = false) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+      close = openSheet(root, user.name, h('div', { class: 'opts-menu' },
+        ...(user.blocked ? [] : [optGroup(...[
+          anonOpen && item('mail', 'Mensaje anónimo', () => openAnonSend(root, user)),
+          item('gift', 'Regalar Premium', () => import('./views-premium.js').then((m) => m.openGiftSheet(root, user))),
+          item(storyHidden ? 'eye' : 'eyeoff', storyHidden ? 'Volver a enseñarle tu historia' : 'Ocultarle tu historia', toggleStoryHide)].filter(Boolean))]),
+        optGroup(item('flag', 'Denunciar', () => openReport(root, user), true), item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked))));
     };
     const paint = () => {
       box.replaceChildren(
@@ -969,7 +968,7 @@ export async function visitsView(root) {
 // ---------- personas bloqueadas ----------
 export async function blockedView(root) {
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Personas bloqueadas')));
-  const list = h('div', { class: 'list' });
+  const list = h('div', { class: 'ct-list people' });
   root.append(list);
   let data;
   try {
@@ -984,26 +983,18 @@ export async function blockedView(root) {
       list.append(h('div', { class: 'empty' }, emptyArt('lock'), h('h2', null, 'No has bloqueado a nadie'), h('p', null, 'Las personas que bloquees aparecerán aquí y podrás desbloquearlas cuando quieras.')));
       return;
     }
-    for (const u of data.blocks) {
-      list.append(
-        h(
-          'div',
-          { class: 'row' },
-          avatar(u, { size: 48 }),
-          h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)),
-          h('button', { class: 'chip', type: 'button', onClick: async () => {
-            try {
-              await setBlocked(u, false);
-              data.blocks = data.blocks.filter((x) => x.username !== u.username);
-              toast(`Has desbloqueado a ${u.name}`);
-              paint();
-            } catch (err) {
-              toast(err.message, true);
-            }
-          } }, 'Desbloquear'),
-        ),
-      );
-    }
+    list.append(...data.blocks.map((u) => h('div', { class: 'ct-row' },
+      h('a', { class: 'ct-item', href: `#/u/${encodeURIComponent(u.username)}` }, avatar(u, { size: 48 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(u.name, u)), h('span', { class: 'ct-body' }, `@${u.username}`))),
+      h('button', { class: 'btn soft small', type: 'button', onClick: async () => {
+        try {
+          await setBlocked(u, false);
+          data.blocks = data.blocks.filter((x) => x.username !== u.username);
+          toast(`Has desbloqueado a ${u.name}`);
+          paint();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      } }, 'Desbloquear'))));
   };
   paint();
 }
@@ -1011,8 +1002,8 @@ export async function blockedView(root) {
 // ---------- personas a las que ocultas tu historia ----------
 export async function hiddenStoriesView(root) {
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Sin acceso a tus historias')));
-  const list = h('div', { class: 'list' });
-  root.append(h('p', { class: 'hint pad', style: { 'padding-bottom': '0' } }, 'Estas personas no ven ninguna de tus historias, ni las que ya publicaste ni las nuevas, aunque las menciones en ellas.'), list);
+  const list = h('div', { class: 'ct-list people' });
+  root.append(list);
   let data;
   try {
     data = await api('GET', '/api/stories/hidden');
@@ -1026,26 +1017,18 @@ export async function hiddenStoriesView(root) {
       list.append(h('div', { class: 'empty' }, emptyArt('eyeoff'), h('h2', null, 'No le ocultas tu historia a nadie'), h('p', null, 'Desde el perfil de cualquier persona puedes ocultarle tu historia, y aparecerá aquí.')));
       return;
     }
-    for (const u of data.people) {
-      list.append(
-        h(
-          'div',
-          { class: 'row' },
-          avatar(u, { size: 48 }),
-          h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)),
-          h('button', { class: 'chip', type: 'button', onClick: async () => {
-            try {
-              await api('DELETE', `/api/stories/hidden/${encodeURIComponent(u.username)}`);
-              data.people = data.people.filter((x) => x.username !== u.username);
-              toast(`${u.name} ya puede ver tu historia`);
-              paint();
-            } catch (err) {
-              toast(err.message, true);
-            }
-          } }, 'Dejar de ocultar'),
-        ),
-      );
-    }
+    list.append(h('p', { class: 'opts-note' }, 'No ven ninguna de tus historias, ni las que ya publicaste ni las nuevas, aunque las menciones.'), ...data.people.map((u) => h('div', { class: 'ct-row' },
+      h('a', { class: 'ct-item', href: `#/u/${encodeURIComponent(u.username)}` }, avatar(u, { size: 48 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(u.name, u)), h('span', { class: 'ct-body' }, `@${u.username}`))),
+      h('button', { class: 'btn soft small', type: 'button', onClick: async () => {
+        try {
+          await api('DELETE', `/api/stories/hidden/${encodeURIComponent(u.username)}`);
+          data.people = data.people.filter((x) => x.username !== u.username);
+          toast(`${u.name} ya puede ver tu historia`);
+          paint();
+        } catch (err) {
+          toast(err.message, true);
+        }
+      } }, 'Dejar de ocultar'))));
   };
   paint();
 }

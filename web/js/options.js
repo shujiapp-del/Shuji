@@ -49,3 +49,14 @@ export function pageSheet(root, title, action, content) {
   wrap.querySelector('.sheet-head').replaceWith(h('header', { class: 'edit-top' }, h('button', { class: 'txt-btn', type: 'button', onClick: close }, 'Cancelar'), h('h1', null, title), action));
   return close;
 }
+
+/** Texto largo dentro de una tarjeta, con la cuenta abajo cuando queda poco. `.value` da lo escrito. */
+export function textBox({ label, placeholder, max, rows = 4, onInput }) {
+  const left = h('span', { class: 'cnt', 'aria-live': 'polite' });
+  const input = h('textarea', { rows: String(rows), maxlength: String(max), placeholder, 'aria-label': label, onInput: () => {
+    const n = max - input.value.length;
+    left.textContent = n <= 50 ? String(n) : '';
+    onInput?.();
+  } });
+  return { input, el: h('label', { class: 'opts text-box' }, input, left), get value() { return input.value.trim(); } };
+}

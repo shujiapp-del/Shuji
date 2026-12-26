@@ -3,7 +3,7 @@
 import { api, upload } from './core.js';
 import { cover, h, icon, toast } from './dom.js';
 import { optGroup } from './options.js';
-import { REASONS } from './safety.js';
+import { openReport } from './safety.js';
 import { openSheet } from './sheet.js';
 
 let presetsCache = null;
@@ -41,8 +41,6 @@ export function openBackgroundPicker(root, { title, base, canSet, onChanged }) {
   let current = null;
   let presets = [];
   let busy = false;
-  let reportOpen = false;
-  let reason = null;
 
   const fileImg = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif', class: 'sr-only', tabindex: '-1' });
   const fileVid = h('input', { type: 'file', accept: 'video/mp4,video/webm,video/quicktime', class: 'sr-only', tabindex: '-1' });
@@ -100,45 +98,18 @@ export function openBackgroundPicker(root, { title, base, canSet, onChanged }) {
     }
   }
 
-  async function doReport(detail) {
-    try {
-      await api('POST', `${base}/background/report`, { reason, detail });
-      toast('Gracias. Revisaremos tu denuncia.');
-      reportOpen = false;
-      paint();
-    } catch (err) {
-      error.textContent = err.message;
-    }
-  }
-
   fileImg.addEventListener('change', () => { const f = fileImg.files[0]; fileImg.value = ''; if (f) doUpload(f, 'image'); });
   fileVid.addEventListener('change', () => { const f = fileVid.files[0]; fileVid.value = ''; if (f) doUpload(f, 'video'); });
 
   const tile = (label, on, art, run) => h('button', { class: 'bg-tile', type: 'button', 'aria-pressed': String(on), 'aria-label': label, disabled: busy || null, onClick: run }, h('span', { class: 'bg-art' }, art, on && h('i', { 'aria-hidden': 'true' }, icon('check', 18))), h('small', null, label));
   const upl = (ic, label, input) => h('button', { class: 'opt', type: 'button', disabled: busy, onClick: () => input.click() }, icon(ic, 24), h('span', { class: 'lb' }, label));
 
-  function reportBox() {
-    const detail = h('textarea', { class: 'input', rows: '3', maxlength: '300', placeholder: 'Cuéntanos qué pasó (opcional)', 'aria-label': 'Detalles' });
-    const send = h('button', { class: 'btn primary block', type: 'button', disabled: true, onClick: () => doReport(detail.value) }, 'Enviar denuncia');
-    const chips = h('div', { class: 'chips', role: 'group', 'aria-label': 'Motivo' },
-      ...REASONS.map(([id, label]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(reason === id), onClick: (e) => {
-        reason = id;
-        send.disabled = false;
-        for (const b of chips.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-      } }, label)));
-    return h('div', { class: 'stack' }, h('div', { class: 'section-label tight' }, 'Motivo'), chips, detail, send);
-  }
-
   function paint() {
     const children = [];
     if (!canSet) {
       children.push(h('p', { class: 'hint' }, 'Solo quien tiene permiso puede cambiar este fondo.'));
       if (current && current.kind !== 'default') {
-        children.push(
-          reportOpen
-            ? reportBox()
-            : h('button', { class: 'btn line block', type: 'button', onClick: () => { reportOpen = true; paint(); } }, icon('flag', 18), 'Denunciar este fondo'),
-        );
+        children.push(optGroup(h('button', { class: 'opt danger', type: 'button', onClick: () => { close(); openReport(root, {}, null, () => {}, { kind: 'background', base }); } }, icon('flag', 24), h('span', { class: 'lb' }, 'Denunciar este fondo'))));
       }
     } else {
       const plain = !current || current.kind === 'default';
@@ -167,5 +138,6 @@ export function openBackgroundPicker(root, { title, base, canSet, onChanged }) {
     }
   })();
 
-  return openSheet(root, title, body);
+  const close = openSheet(root, title, body);
+  return close;
 }

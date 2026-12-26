@@ -8,11 +8,10 @@ import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
 import { makeJpeg } from './resize.js';
-import { EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
+import { EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawControls, drawStrokes } from './overlay-editor.js';
 import { optGroup, optRow, optSwitch } from './options.js';
 import { openTagPeople } from './people-pick.js';
 import { openSheet } from './sheet.js';
-import { COLORS } from './text-styles.js';
 import { openTextTool } from './text-tool.js';
 
 const LW = 360;
@@ -453,15 +452,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   // dibujar a mano
   function openDraw() {
     mode = 'draw'; sel = null; redraw();
-    const colors = h('div', { class: 'chips ecolors', role: 'group', 'aria-label': 'Color del lápiz' });
-    const sizes = h('div', { class: 'chips', role: 'group', 'aria-label': 'Grosor' });
-    const paint = () => {
-      colors.replaceChildren(...COLORS.map((c) => h('button', { class: 'swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(drawColor === c), onClick: () => { drawColor = c; paint(); } })));
-      sizes.replaceChildren(...[['Fino', 3], ['Medio', 7], ['Grueso', 14]].map(([l, v]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(drawSize === v), onClick: () => { drawSize = v; paint(); } }, l)),
-        h('button', { class: 'chip', type: 'button', onClick: () => { strokes.pop(); redraw(); } }, 'Deshacer'));
-    };
-    paint();
-    ctl.replaceChildren(sizes, colors, h('button', { class: 'btn primary block', type: 'button', onClick: () => { mode = 'main'; paintContext(); redraw(); } }, 'Listo'));
+    ctl.replaceChildren(...drawControls({ get: () => ({ color: drawColor, size: drawSize }), set: (v) => { drawColor = v.color ?? drawColor; drawSize = v.size ?? drawSize; }, undo: () => { strokes.pop(); redraw(); }, done: () => { mode = 'main'; paintContext(); redraw(); } }));
   }
 
   // pegatinas interactivas: encuesta, pregunta y cuenta atrás (la gente interactúa al ver la historia)
@@ -569,51 +560,60 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
     for (const old of items.filter((i) => i.type === 'song')) removeItem(old);
     addItem({ type: 'song', ...data });
   }
+  /** Música: se pega el enlace y la canción sale sola, lista para añadir. */
   function openSong() {
-    const body = h('div', { class: 'songbody' });
-    const sheetRef = { close: () => {} };
-    const done = () => { sheetRef.close(); };
-
-    const url = h('input', { class: 'input', type: 'url', inputmode: 'url', placeholder: 'https://open.spotify.com/track/…', 'aria-label': 'Enlace de la canción', autocomplete: 'off' });
-    const out = h('div', { class: 'linkout' });
-    const find = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-      if (!url.value.trim()) return;
-      find.disabled = true;
+    const out = h('div', { class: 'opts-menu' });
+    const add = h('button', { class: 'btn primary block', type: 'button', disabled: true }, 'Añadir');
+    const url = h('input', { type: 'url', inputmode: 'url', placeholder: 'Pega el enlace de la canción', 'aria-label': 'Enlace de la canción', autocomplete: 'off', autocapitalize: 'none' });
+    let seq = 0; let timer = 0;
+    const find = async () => {
+      const my = ++seq;
+      const v = url.value.trim();
+      add.disabled = true;
+      if (!/^https?:\/\/\S+\.\S+/.test(v)) { out.replaceChildren(); return; }
+      out.replaceChildren(h('p', { class: 'opts-note' }, 'Buscando…'));
       try {
-        const { song } = await api('GET', `/api/song-link?url=${encodeURIComponent(url.value.trim())}`);
-        show(song);
-      } catch (e) { toast(e.message, true); } finally { find.disabled = false; }
-    } }, 'Buscar canción');
+        const { song } = await api('GET', `/api/song-link?url=${encodeURIComponent(v)}`);
+        if (my === seq) show(song);
+      } catch (e) { if (my === seq) out.replaceChildren(h('p', { class: 'error', role: 'alert' }, e.message)); }
+    };
+    url.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(find, 350); });
     function show(song) {
-      const title = h('input', { class: 'input', maxlength: '60', placeholder: 'Título de la canción', 'aria-label': 'Título', value: song.title });
-      const artist = h('input', { class: 'input', maxlength: '40', placeholder: 'Artista (opcional)', 'aria-label': 'Artista', value: song.artist });
+      const check = () => { add.disabled = !title.value.trim(); };
+      const field = (label, value, max, placeholder) => { const input = h('input', { maxlength: String(max), placeholder, value, onInput: check }); return { input, el: h('label', { class: 'opt field' }, h('span', { class: 'lb' }, label), input) }; };
+      const t = field('Título', song.title, 60, 'Nombre de la canción'); const a = field('Artista', song.artist, 40, 'Opcional');
+      const title = t.input; const artist = a.input;
       out.replaceChildren(
-        h('div', { class: 'picked' }, h('span', { class: 'tcover big' }, song.thumb ? h('img', { src: song.thumb, alt: '' }) : '♪'), h('div', { class: 'stack' }, title, artist)),
-        !song.title && h('p', { class: 'hint' }, `No pudimos leer el título desde ${song.label}. Escríbelo tú.`),
-        h('p', { class: 'hint' }, `Quien vea tu historia podrá tocarla para escucharla en ${song.label}.`),
-        h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-          if (!title.value.trim()) { toast('Escribe el título de la canción', true); return; }
-          let bmp = null;
-          if (song.thumb) { try { bmp = await bitmapFrom(song.thumb); } catch { /* sin portada */ } }
-          link = { url: song.url, label: `${title.value.trim()}${artist.value.trim() ? ` — ${artist.value.trim()}` : ''}`.slice(0, 100) };
-          setSongItem({ title: title.value.trim(), artist: artist.value.trim() || song.label, bmp });
-          paintContext();
-          done();
-        } }, 'Añadir a la historia'));
+        h('div', { class: 'song-pick' }, h('span', { class: 'tcover big' }, song.thumb ? h('img', { src: song.thumb, alt: '' }) : icon('music', 28)), optGroup(t.el, a.el)),
+        h('p', { class: 'opts-note' }, `Al tocarla se abre en ${song.label}.`));
+      add.onclick = async () => {
+        add.disabled = true;
+        let bmp = null;
+        if (song.thumb) { try { bmp = await bitmapFrom(song.thumb); } catch { /* sin portada */ } }
+        const name = title.value.trim(); const by = artist.value.trim();
+        link = { url: song.url, label: `${name}${by ? ` — ${by}` : ''}`.slice(0, 100) };
+        setSongItem({ title: name, artist: by || song.label, bmp });
+        paintContext();
+        close();
+      };
+      check();
+      if (!song.title) title.focus();
     }
-    body.replaceChildren(h('p', { class: 'hint', style: { margin: '2px 0 8px' } }, 'Pega el enlace de una canción de Spotify, YouTube, SoundCloud, Deezer o Apple Music. Su audio no se sube: se escucha en su plataforma.'), url, find, out);
-
-    const { close } = sheetOf('Música', body, link ? h('button', { class: 'btn line block', type: 'button', style: { marginTop: '12px' }, onClick: () => { link = null; for (const i of items.filter((x) => x.type === 'song')) removeItem(i); paintContext(); done(); } }, 'Quitar la canción') : null);
-    sheetRef.close = close;
+    const drop = () => { link = null; for (const i of items.filter((x) => x.type === 'song')) removeItem(i); paintContext(); close(); };
+    const { close } = sheetOf('Música', h('div', { class: 'opts-menu' },
+      optGroup(h('label', { class: 'opt field' }, url)), out,
+      h('p', { class: 'opts-note' }, 'Sirven los enlaces de Spotify, YouTube, SoundCloud, Deezer y Apple Music.'),
+      link && optGroup(h('button', { class: 'opt danger', type: 'button', onClick: drop }, icon('trash', 24), h('span', { class: 'lb' }, 'Quitar la canción'))), add));
+    url.focus();
   }
 
   // audio original
   function openAudio() {
     let rec = null; let chunks = []; let t0 = 0; let tick = null; let stream = null;
-    const label = h('div', { class: 'rec-time', 'aria-live': 'polite' }, audio ? `${audio.secs} s grabados` : '0:00');
+    const label = h('div', { class: 'rec-time', 'aria-live': 'polite' }, audio ? `0:${String(audio.secs).padStart(2, '0')}` : '0:00');
     const player = h('audio', { controls: true, preload: 'metadata' });
     const recBtn = h('button', { class: 'rec-btn', type: 'button', 'aria-label': 'Grabar audio' }, h('i'));
-    const del = h('button', { class: 'chip', type: 'button', onClick: () => { audio = null; player.hidden = true; label.textContent = '0:00'; paintContext(); paintBtns(); } }, 'Quitar audio');
+    const del = optGroup(h('button', { class: 'opt danger', type: 'button', onClick: () => { audio = null; player.hidden = true; label.textContent = '0:00'; paintContext(); paintBtns(); } }, icon('trash', 24), h('span', { class: 'lb' }, 'Quitar el audio')));
     const stop = () => { clearInterval(tick); if (rec && rec.state !== 'inactive') rec.stop(); stream?.getTracks().forEach((t) => t.stop()); };
     function paintBtns() { del.hidden = !audio; recBtn.classList.toggle('on', !!rec && rec.state === 'recording'); player.hidden = !audio; if (audio) player.src = audio.url; }
     recBtn.addEventListener('click', async () => {
@@ -630,7 +630,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
       rec.onstop = () => {
         const blob = new Blob(chunks, { type: rec.mimeType || 'audio/webm' });
         const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
-        if (blob.size > 390 * 1024) { toast('El audio es demasiado largo, graba uno más corto', true); } else { audio = { blob, url: URL.createObjectURL(blob), secs }; label.textContent = `${secs} s grabados`; }
+        if (blob.size > 390 * 1024) { toast('El audio es demasiado largo, graba uno más corto', true); } else { audio = { blob, url: URL.createObjectURL(blob), secs }; label.textContent = `0:${String(secs).padStart(2, '0')}`; }
         rec = null; paintBtns(); paintContext();
       };
       t0 = Date.now();
@@ -638,9 +638,10 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
       tick = setInterval(() => { const s = Math.round((Date.now() - t0) / 1000); label.textContent = `0:${String(s).padStart(2, '0')}`; if (s >= 15) stop(); }, 250);
       paintBtns();
     });
-    const { sheet, close } = sheetOf('Audio original',
-      h('p', { class: 'hint', style: { margin: '2px 0 12px' } }, 'Graba hasta 15 segundos. Se oirá cuando alguien vea tu historia. Usa solo audios tuyos: tu voz, tus sonidos o música que hayas creado tú. No subas canciones de otras personas.'),
-      h('div', { class: 'rec-box' }, recBtn, label), player, h('div', { class: 'chips', style: { marginTop: '12px' } }, del), h('button', { class: 'btn primary block', type: 'button', style: { marginTop: '14px' }, onClick: () => { stop(); close(); } }, 'Listo'));
+    const { sheet, close } = sheetOf('Audio original', h('div', { class: 'opts-menu' },
+      h('div', { class: 'rec-box' }, label, recBtn, h('span', { class: 'rec-hint' }, 'Hasta 15 segundos')), player, del,
+      h('p', { class: 'opts-note' }, 'Se oirá al ver tu historia. Graba solo sonidos tuyos, no canciones de otras personas.'),
+      h('button', { class: 'btn primary block', type: 'button', onClick: () => { stop(); close(); } }, 'Listo')));
     sheet.addEventListener('remove', stop);
     paintBtns();
   }

@@ -302,3 +302,12 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .stk-kinds { min-height: 0; }
 .stk-kinds .pet-tile { min-height: 88px; gap: 8px; }
 .sheet-form .opts-note { margin: 0; }
+
+.text-box { display: grid; padding: 16px; cursor: text; }
+.text-box textarea { width: 100%; padding: 0; border: 0; outline: none; background: none; color: var(--text); font: inherit; font-size: 17px; line-height: 1.4; resize: none; }
+.text-box .cnt { justify-self: end; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.text-box .cnt:empty { display: none; }
+.song-pick { display: grid; grid-template-columns: auto 1fr; gap: 12px; align-items: center; }
+.song-pick .opt.field .lb { width: 72px; }
+.ct-list.people { margin: 0; padding: 8px 12px; }
+.opts-menu > .error:empty { display: none; }

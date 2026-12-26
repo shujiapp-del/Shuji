@@ -22,16 +22,15 @@ import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
-import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
+import { messageSlide, stickToBottom } from './msg-motion.js';
 import { avatar, dayLabel, h, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
 import { optGroup } from './options.js';
+import { messageHover, openErase, openMessageMenu, wireMessage } from './msg-menu.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
 // ---------- "reto rápido": «:ttt:id:» dentro del cuerpo apunta a una partida de 3 en raya (23-dic) ----------
 export const TTT_RE = /^:ttt:(\d{1,9}):$/;
 
-/** Mismo set fijo que acepta el servidor (MSG_REACTIONS en server/app.ts). */
-const MSG_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
 
 export async function chatView(root, username, { focusMessageId = null } = {}) {
   let other;
@@ -345,33 +344,24 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   /** Eliminar uno o varios. Para todos, solo si son todos tuyos. */
   function openDelete(which, onDone = () => {}) {
     const ms = [which].flat();
-    const one = ms.length === 1;
-    const erase = async (scope) => {
-      try {
-        for (const m of ms) {
-          await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}?scope=${scope}`);
-          const i = messages.findIndex((x) => x.id === m.id);
-          if (i >= 0) {
-            if (scope === 'me') messages.splice(i, 1);
-            else messages[i] = { ...messages[i], body: '', deleted: true, reactions: [], pinned: false, edited: false, replyTo: null };
-          }
-        }
-        if (ms.some((m) => m.pinned)) loadPins();
-        closeSheet();
-        onDone();
-      } catch (err) {
-        toast(err.message, true);
-      }
-      paint();
-    };
     const mine = ms.every((m) => m.mine);
-    const closeSheet = openSheet(root, one ? 'Eliminar mensaje' : `Eliminar ${ms.length} mensajes`, h('div', { class: 'stack' },
-      h('button', { class: 'btn line block', type: 'button', onClick: () => erase('me') }, 'Eliminar para mí'),
-      mine && h('button', { class: 'btn danger-solid block', type: 'button', onClick: () => erase('all') }, 'Eliminar para todos'),
-      h('p', { class: 'hint' }, mine
-        ? 'Para todos: en su lugar se verá «Este mensaje fue eliminado» y nadie podrá recuperarlo.'
-        : 'Solo desaparece de tu lado. La otra persona lo seguirá viendo.'),
-    ));
+    openErase(root, { count: ms.length, all: mine,
+      note: mine ? 'Para todos: en su lugar se verá «Mensaje eliminado».' : `Solo desaparece de tu lado: ${other.name} lo seguirá viendo.`,
+      erase: async (scope) => {
+        let ok = true;
+        try {
+          for (const m of ms) {
+            await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}?scope=${scope}`);
+            const i = messages.findIndex((x) => x.id === m.id);
+            if (i >= 0 && scope === 'me') messages.splice(i, 1);
+            else if (i >= 0) messages[i] = { ...messages[i], body: '', deleted: true, reactions: [], pinned: false, edited: false, replyTo: null };
+          }
+          if (ms.some((m) => m.pinned)) loadPins();
+          onDone();
+        } catch (err) { ok = false; toast(err.message, true); }
+        paint();
+        return ok;
+      } });
   }
   function cancelEdit() {
     if (!editingMessage) return;
@@ -502,11 +492,6 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
 
   function openMsgMenu(m, el) {
     if (!canAct(m)) return;
-    const previous = document.activeElement;
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); previous?.focus?.(); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const myEmoji = (m.reactions ?? []).find((r) => r.mine)?.emoji;
-    const item = (label, ic, fn, cls) => h('button', { class: cls ?? null, type: 'button', onClick: () => { close(); fn(); } }, h('span', null, label), icon(ic, 19));
     const togglePin = async () => {
       try {
         await api(m.pinned ? 'DELETE' : 'POST', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}/pin`);
@@ -518,78 +503,25 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         toast(err.message, true);
       }
     };
-    const panel = h(
-      'div',
-      { class: `mmenu ${m.mine ? 'mine' : 'them'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones del mensaje' },
-      !blocked && h('div', { class: 'mmenu-bar', role: 'group', 'aria-label': 'Reaccionar' },
-        ...MSG_REACTIONS.map((e) => h('button', { type: 'button', class: e === myEmoji ? 'on' : null, 'aria-label': e === myEmoji ? `Quitar ${e}` : `Reaccionar ${e}`, 'aria-pressed': String(e === myEmoji), onClick: () => { close(); react(m, e); } }, e)),
-        // 23-dic, "un + donde se pueda colocar cualquier sticker": igual que al reaccionar a una
-        // publicación del feed, no limitado a los 6 de toque rápido — abre el mismo panel de stickers.
-        h('button', { type: 'button', class: 'mmenu-more', 'aria-label': 'Reaccionar con cualquier sticker', onClick: () => { close(); openStickerReactPicker(m); } }, icon('plus', 18)),
-      ),
-      h(
-        'div',
-        { class: 'mmenu-list' },
-        !blocked && item('Responder', 'reply', () => startReply(m)),
-        !blocked && item(m.pinned ? 'Quitar de fijados' : 'Fijar mensaje', m.pinned ? 'close' : 'pin', togglePin),
-        isPlainText(m) && navigator.clipboard && item('Copiar', 'copy', () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true))),
-        canForward(m) && item('Reenviar', 'share', () => openForward(m)),
-        canForward(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
-        (m.reactions ?? []).length > 0 && item('Ver reacciones', 'heart', () => openReactionList(m)),
-        m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
-        item('Seleccionar', 'check', () => select(m)),
-        !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
-        item('Eliminar', 'trash', () => openDelete(m), 'danger'),
-      ),
-    );
-    // la burbuja elegida queda nítida por encima del fondo difuminado (una copia en su mismo sitio),
-    // para que se vea claro a qué mensaje van la reacción o la respuesta
-    const box = root.getBoundingClientRect();
-    const r = el.getBoundingClientRect();
-    const focus = el.cloneNode(true);
-    focus.classList.remove('new', 'flash', 'swiping', 'swipe-armed', 'swipe-back');
-    focus.classList.add('mmenu-focus');
-    focus.removeAttribute('data-id');
-    focus.setAttribute('aria-hidden', 'true');
-    Object.assign(focus.style, { top: `${r.top - box.top}px`, left: `${r.left - box.left}px`, width: `${r.width}px` });
-    const wrap = h('div', { class: 'mmenu-wrap' }, h('div', { class: 'mmenu-back', onClick: close }), focus, panel);
-    root.append(wrap);
-    // colocarlo pegado a la burbuja: encima si cabe; si no, debajo; siempre dentro de la pantalla
-    const pw = panel.offsetWidth;
-    const ph = panel.offsetHeight;
-    const pad = 12;
-    let top = r.top - box.top - ph - 8;
-    if (top < pad + 56) top = r.bottom - box.top + 8;
-    top = Math.max(pad, Math.min(top, box.height - ph - pad));
-    let left = m.mine ? r.right - box.left - pw : r.left - box.left;
-    left = Math.max(pad, Math.min(left, box.width - pw - pad));
-    panel.style.top = `${top}px`;
-    panel.style.left = `${left}px`;
-    document.addEventListener('keydown', onKey);
-    (panel.querySelector('.mmenu-bar button') ?? panel.querySelector('.mmenu-list button'))?.focus({ preventScroll: true });
-  }
-
-  /** Gestos de una burbuja: menú (pulsación larga / clic derecho), deslizar para responder, doble toque ❤️. */
-  function wireMsg(el, m) {
-    let timer = null;
-    let sx = 0, sy = 0;
-    const cancelSwipe = swipeToReply(el, () => h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)), () => !blocked, () => startReply(m));
-    el.addEventListener('contextmenu', (e) => { e.preventDefault(); openMsgMenu(m, el); });
-    el.addEventListener('touchstart', (e) => {
-      const t = e.touches[0];
-      sx = t.clientX; sy = t.clientY;
-      timer = setTimeout(() => { timer = null; cancelSwipe(); navigator.vibrate?.(8); openMsgMenu(m, el); }, 450);
-    }, { passive: true });
-    const stop = () => { clearTimeout(timer); timer = null; };
-    el.addEventListener('touchmove', (e) => { const t = e.touches[0]; if (timer && Math.hypot(t.clientX - sx, t.clientY - sy) > 8) stop(); }, { passive: true });
-    el.addEventListener('touchend', stop);
-    el.addEventListener('touchcancel', stop);
-    el.addEventListener('dblclick', (e) => {
-      if (e.target.closest('button, a, .voice-note')) return;
-      window.getSelection?.()?.removeAllRanges();
-      if (!(m.reactions ?? []).some((r) => r.mine && r.emoji === '❤️')) react(m, '❤️');
+    openMessageMenu(root, el, {
+      mine: m.mine,
+      react: blocked ? null : { current: (m.reactions ?? []).find((r) => r.mine)?.emoji, pick: (e) => react(m, e), more: () => openStickerReactPicker(m) },
+      actions: [
+        !blocked && { ic: 'reply', label: 'Responder', run: () => startReply(m) },
+        isPlainText(m) && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
+        canForward(m) && { ic: 'share', label: 'Reenviar', run: () => openForward(m) },
+        canForward(m) && { ic: 'star', label: starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', run: () => toggleStar(m) },
+        !blocked && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
+        (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionList(m) },
+        m.mine && isPlainText(m) && !blocked && { ic: 'edit', label: 'Editar', run: () => startEdit(m) },
+        { ic: 'check-circle', label: 'Seleccionar', run: () => select(m) },
+        !m.mine && { ic: 'flag', label: 'Denunciar', run: () => openReport(root, other, m), danger: true },
+        { ic: 'trash', label: 'Eliminar', run: () => openDelete(m), danger: true },
+      ],
     });
   }
+
+  const wireMsg = (el, m) => wireMessage(el, { menu: () => openMsgMenu(m, el), canReply: () => !blocked, reply: () => startReply(m), love: () => { if (!(m.reactions ?? []).some((r) => r.mine && r.emoji === '❤️')) react(m, '❤️'); } });
 
   // ---------- pintar mensajes ----------
   // ---------- "reto rápido" (3 en raya), jugable dentro de la propia burbuja del chat ----------
@@ -716,13 +648,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? m.body,
       metaLine(m, { status: true }),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
-      canAct(m) && h(
-        'div',
-        { class: 'mhover' },
-        !blocked && h('button', { type: 'button', 'aria-label': 'Reaccionar', title: 'Reaccionar', onClick: (e) => { e.stopPropagation(); openMsgMenu(m, el); } }, icon('smile', 18)),
-        !blocked && h('button', { type: 'button', 'aria-label': 'Responder', title: 'Responder', onClick: (e) => { e.stopPropagation(); startReply(m); } }, icon('reply', 18)),
-        h('button', { type: 'button', 'aria-label': 'Más opciones del mensaje', title: 'Más', onClick: (e) => { e.stopPropagation(); openMsgMenu(m, el); } }, icon('more', 18)),
-      ),
+      canAct(m) && messageHover({ menu: () => openMsgMenu(m, el), reply: !blocked && (() => startReply(m)) }),
     );
     if (canAct(m)) wireMsg(el, m);
     return el;

@@ -1,18 +1,15 @@
 // Mensajes anónimos a un perfil, al estilo de la caja de preguntas de Instagram.
 import { api, bus } from './core.js';
 import { emptyArt, h, icon, shortTime, toast } from './dom.js';
-import { optGroup, optSwitch } from './options.js';
+import { optGroup, optSwitch, textBox } from './options.js';
 import { openSheet } from './sheet.js';
 
 /** Hoja para escribir un mensaje anónimo a otra persona. */
 export function openAnonSend(root, user) {
-  const area = h('textarea', { class: 'input anon-area', maxlength: '300', rows: '4', placeholder: 'Escribe tu mensaje…', 'aria-label': 'Mensaje anónimo' });
-  const count = h('span', { class: 'hint' }, '0/300');
   const error = h('p', { class: 'error', role: 'alert' });
-  area.addEventListener('input', () => { count.textContent = `${area.value.length}/300`; error.textContent = ''; });
-  const send = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-    const body = area.value.trim();
-    if (body.length < 2) { error.textContent = 'Escribe un mensaje'; return; }
+  const box = textBox({ label: 'Mensaje anónimo', placeholder: 'Escribe tu mensaje', max: 300, onInput: () => { error.textContent = ''; send.disabled = box.value.length < 2; } });
+  const send = h('button', { class: 'btn primary block', type: 'button', disabled: true, onClick: async () => {
+    const body = box.value;
     send.disabled = true; error.textContent = '';
     try {
       await api('POST', `/api/anon/send/${encodeURIComponent(user.username)}`, { body });
@@ -20,10 +17,9 @@ export function openAnonSend(root, user) {
       toast('Enviado. Nadie sabrá que fuiste tú');
     } catch (err) { error.textContent = err.message; send.disabled = false; }
   } }, 'Enviar');
-  const close = openSheet(root, 'Mensaje anónimo', h('div', { class: 'stack anon-sheet' },
-    h('p', { class: 'hint' }, `${user.name} verá tu mensaje, pero no tu nombre. No se pueden enviar enlaces ni teléfonos, y si alguien abusa, puede denunciarlo.`),
-    area, h('div', { class: 'anon-foot' }, count), error, send));
-  area.focus();
+  const close = openSheet(root, 'Mensaje anónimo', h('div', { class: 'opts-menu' }, box.el,
+    h('p', { class: 'opts-note' }, `${user.name} verá tu mensaje, pero no tu nombre. No se pueden enviar enlaces ni teléfonos.`), error, send));
+  box.input.focus();
 }
 
 /** ¿Esta persona recibe mensajes anónimos? */

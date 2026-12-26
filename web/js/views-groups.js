@@ -10,7 +10,7 @@ import { messageSelect } from './msg-select.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
-import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
+import { messageSlide, stickToBottom } from './msg-motion.js';
 import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
@@ -18,6 +18,7 @@ import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openSheet, confirmSheet } from './sheet.js';
+import { messageHover, openErase, openMessageMenu, wireMessage } from './msg-menu.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { qrEl } from './qr.js';
@@ -156,7 +157,7 @@ function openCreateSheet(root) {
 
 function openJoinSheet(root) {
   const error = h('p', { class: 'error', role: 'alert' });
-  const input = h('input', { class: 'input code-input', id: 'j-code', placeholder: 'Código o enlace de invitación', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
+  const input = h('input', { class: 'code-input', id: 'j-code', 'aria-label': 'Código o enlace', placeholder: 'Pega el código o el enlace', autocomplete: 'off', autocapitalize: 'characters', spellcheck: 'false' });
   const go = () => {
     const code = codeFrom(input.value);
     if (!code) return void (error.textContent = 'Escribe el código de 8 letras y números que te enviaron.');
@@ -164,7 +165,7 @@ function openJoinSheet(root) {
     location.hash = `#/grupos/unirse/${code}`;
   };
   input.addEventListener('keydown', (e) => e.key === 'Enter' && go());
-  const close = openSheet(root, 'Unirme con un código', h('div', null, h('p', { class: 'hint', style: { margin: '4px 0 12px' } }, 'Pega el código o el enlace que te pasó alguien del grupo.'), input, error, h('div', { style: { 'margin-top': '16px' } }, h('button', { class: 'btn primary block', type: 'button', onClick: go }, 'Continuar'))));
+  const close = openSheet(root, 'Entrar con un código', h('div', { class: 'opts-menu' }, optGroup(h('label', { class: 'opt field' }, input)), error, h('button', { class: 'btn primary block', type: 'button', onClick: go }, 'Continuar')));
   input.focus();
 }
 
@@ -1236,7 +1237,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   // ---------- reaccionar a un mensaje de grupo (23-dic, "un + donde se pueda colocar cualquier sticker") ----------
-  const QUICK_REACTIONS = ['❤️', '😂', '😮', '😢', '🔥', '👍'];
   async function reactGroupMsg(m, value) {
     try {
       const prevMine = (m.reactions ?? []).find((r) => r.mine)?.value;
@@ -1247,26 +1247,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       toast(err.message, true);
     }
   }
-  /** Reacciones de un toque, con «+» para el resto. */
-  function quickReacts(m, close) {
-    const myValue = (m.reactions ?? []).find((r) => r.mine)?.value;
-    const quickRow = h('div', { class: 'mmenu-bar in-sheet', role: 'group', 'aria-label': 'Reaccionar' },
-      ...QUICK_REACTIONS.map((e) => h('button', { type: 'button', class: e === myValue ? 'on' : null, 'aria-label': e === myValue ? `Quitar ${e}` : `Reaccionar ${e}`, onClick: () => { close(); reactGroupMsg(m, e); } }, e)),
-      // "+": el mismo panel de stickers (catálogo + propios) que ya se usa para reaccionar a una
-      // publicación del feed, no limitado a los 6 de toque rápido (23-dic).
-      h('button', { type: 'button', class: 'mmenu-more', 'aria-label': 'Reaccionar con cualquier sticker', onClick: async () => {
-        try {
-          const { stickers: cat } = await getDecor();
-          quickRow.replaceWith(stickerPanel(cat, store.me?.tier ?? 0, (st) => { close(); reactGroupMsg(m, st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`); }));
-        } catch (err) {
-          toast(err.message, true);
-        }
-      } }, icon('plus', 18)),
-    );
-    return quickRow;
-  }
-  function openGroupReactPicker(m) {
-    const close = openSheet(root, 'Reaccionar', quickReacts(m, () => close()));
+  /** El «+» de las reacciones: cualquier sticker del catálogo o propio. */
+  async function openGroupReactPicker(m) {
+    try {
+      const { stickers: cat } = await getDecor();
+      const close = openSheet(root, 'Reaccionar', stickerPanel(cat, store.me?.tier ?? 0, (st) => { close(); reactGroupMsg(m, st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`); }));
+    } catch (err) { toast(err.message, true); }
   }
   // Quién está conectada a cada canal de voz, de entrada (no solo lo que llegue por avisos en vivo a partir de
   // ahora) — si no, al abrir el grupo de nuevas, la barra de llamada y la barra lateral dirían "nadie conectada"
@@ -1326,26 +1312,25 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   const plainText = (m) => !photoOf(m.body) && !voiceNoteOf(m.body) && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
-  const eraseMany = (ms, stop) => {
+  const eraseMany = (ms, stop = () => {}) => {
     const forAll = ms.every((m) => m.mine) || myPerms.has('messages');
-    const erase = async (scope) => {
-      try {
-        for (const m of ms) {
-          await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=${scope}`);
-          const i = messages.findIndex((x) => x.id === m.id);
-          if (i >= 0 && scope === 'me') messages.splice(i, 1);
-          else if (i >= 0) messages[i] = { ...messages[i], body: '', deleted: true, deletedBy: m.mine ? 'me' : 'mod', reactions: [], pinned: false, replyTo: null };
-        }
-        close();
-        stop();
-      } catch (err) { toast(err.message, true); }
-      seenLen = messages.length;
-      paint();
-    };
-    const close = openSheet(root, ms.length === 1 ? 'Eliminar mensaje' : `Eliminar ${ms.length} mensajes`, h('div', { class: 'stack' },
-      h('button', { class: 'btn line block', type: 'button', onClick: () => erase('me') }, 'Eliminar para mí'),
-      forAll && h('button', { class: 'btn danger-solid block', type: 'button', onClick: () => erase('all') }, 'Eliminar para todos'),
-      h('p', { class: 'hint' }, forAll ? 'Para todos: en su lugar quedará una línea «eliminado».' : 'Solo desaparecen de tu lado.')));
+    openErase(root, { count: ms.length, all: forAll,
+      note: forAll ? 'Para todos: en su lugar quedará una línea «eliminado».' : 'Solo desaparece de tu lado: el resto del grupo lo seguirá viendo.',
+      erase: async (scope) => {
+        let ok = true;
+        try {
+          for (const m of ms) {
+            await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=${scope}`);
+            const i = messages.findIndex((x) => x.id === m.id);
+            if (i >= 0 && scope === 'me') messages.splice(i, 1);
+            else if (i >= 0) markDeletedHere(messages[i], m.mine ? 'me' : 'mod');
+          }
+          stop();
+        } catch (err) { ok = false; toast(err.message, true); }
+        seenLen = messages.length;
+        paint();
+        return ok;
+      } });
   };
   const select = messageSelect({ root, list, find: (mid) => messages.find((m) => m.id === mid), actions: [
     { ic: 'share', label: 'Reenviar', can: (ms) => ms.every((m) => plainText(m) || photoOf(m.body) || voiceNoteOf(m.body)), run: (ms, stop) => openSendTo(root, 'Reenviar a…', ms.map((m) => m.body), { onSent: stop }) },
@@ -1398,27 +1383,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       before = m;
       const gmEl = rowEl(m, { cont, more: near(m, messages[idx + 1]) });
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
-      const canDelete = m.mine || myPerms.has('messages');
       const canPin = myPerms.has('messages');
       // 23-dic: "Copiar" el texto — el chat 1 a 1 ya lo tenía, nunca había llegado a los grupos.
       // Solo para texto de verdad, nunca el token crudo de un sticker/encuesta/nota de voz/etc.
       const isPhoto = !!photoOf(m.body);
       const isPlainText = !isPhoto && !voiceNoteOf(m.body) && !m.voicePreview && !stickerOf(m.body, stickers) && !customToken(m.body) && !POLL_RE.test(m.body ?? '') && !SHARE_RE.test(m.body ?? '') && !STORY_SHARE_RE.test(m.body ?? '');
       if (typeof m.id === 'number' && !m.deleted) {
-        let pressTimer = null;
-        // Eliminar para todos: queda la línea "eliminado" en el chat de todo el grupo.
-        const askDelete = () => confirmSheet(root, { title: '¿Eliminar para todos?', text: m.mine ? 'Nadie verá el mensaje. En su lugar quedará una línea «eliminado».' : `Lo escribió ${m.sender.name}. Nadie verá el mensaje; quedará una línea «eliminado».`, action: 'Eliminar para todos', onYes: async () => {
-          await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=all`);
-          markDeletedHere(m, m.mine ? 'me' : 'mod');
-          toast('Eliminado para todos');
-        } });
-        // Eliminar para mí: desaparece solo de mi lista; el resto del grupo no se entera.
-        const askDeleteMe = async () => {
-          await api('DELETE', `/api/groups/${id}/messages/${m.id}?scope=me`);
-          const i3 = messages.findIndex((x) => x.id === m.id);
-          if (i3 >= 0) { messages.splice(i3, 1); seenLen = messages.length; paint(); }
-          toast('Quitado solo para ti');
-        };
         const togglePin = async () => {
           // 25-dic: bug real encontrado auditando fijar/editar mensajes — el aviso de group
           // ("pin"/"unpin") que el servidor difunde a todo el grupo, incluida esta misma pestaña,
@@ -1442,38 +1412,27 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         // texto de verdad — y la misma hoja "Enviar a…" ya probada para compartir una publicación.
         const openForward = () => openSendTo(root, 'Reenviar a…', m.body);
 
-        const openActions = () => {
-          const buttons = [quickReacts(m, () => close())];
-          // Mismo orden que en el chat 1 a 1: responder y fijar primero, copiar y reenviar después,
-          // editar y denunciar antes de borrar, y «Eliminar» siempre al final.
-          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 22), 'Responder'));
-          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 22), m.thread ? 'Ver hilo' : 'Crear hilo'));
-          if (canPin) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 22), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
-          if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 22), 'Copiar'));
-          if (isPlainText || isPhoto || voiceNoteOf(m.body)) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 22), 'Reenviar'));
-          if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 22), 'Ver reacciones'));
-          // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".
-          if (m.mine) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openSeen(m); } }, icon('eye', 22), 'Visto por'));
-          if (m.mine && isPlainText) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 22), 'Editar'));
-          // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
-          // entero, pero nunca un mensaje concreto de alguien (el chat 1 a 1 sí podía).
-          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); select(m); } }, icon('check', 22), 'Seleccionar'));
-          if (!m.mine) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 22), 'Denunciar'));
-          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); askDeleteMe(); } }, icon('trash', 22), 'Eliminar para mí'));
-          if (canDelete) buttons.push(h('button', { class: 'menu-item danger', type: 'button', onClick: () => { close(); askDelete(); } }, icon('trash', 22), 'Eliminar para todos'));
-          const close = openSheet(root, 'Mensaje', h('div', { class: 'msg-actions' }, ...buttons));
-        };
-        gmEl.addEventListener('contextmenu', (e) => { e.preventDefault(); openActions(); });
-        const cancelSwipe = swipeToReply(gmEl, () => h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)), () => true, () => startReply(m));
-        gmEl.addEventListener('touchstart', () => { pressTimer = setTimeout(() => { cancelSwipe(); openActions(); }, 500); }, { passive: true });
-        gmEl.addEventListener('touchend', () => clearTimeout(pressTimer));
-        gmEl.addEventListener('touchmove', () => clearTimeout(pressTimer), { passive: true });
-        // doble toque: reacciona con ❤️ al momento, igual que en el chat 1 a 1 (23-dic)
-        gmEl.addEventListener('dblclick', (e) => {
-          if (e.target.closest('button, a, .voice-note')) return;
-          window.getSelection?.()?.removeAllRanges();
-          if (!(m.reactions ?? []).some((r) => r.mine && r.value === '❤️')) reactGroupMsg(m, '❤️');
+        const bubble = gmEl.querySelector('.msg');
+        const openActions = () => openMessageMenu(root, bubble, {
+          mine: m.mine,
+          react: { current: (m.reactions ?? []).find((r) => r.mine)?.value, pick: (e) => reactGroupMsg(m, e), more: () => openGroupReactPicker(m) },
+          // Mismo orden que en el chat de dos: lo que más se usa arriba y eliminar al final.
+          actions: [
+            { ic: 'reply', label: 'Responder', run: () => startReply(m) },
+            { ic: 'thread', label: m.thread ? 'Ver el hilo' : 'Abrir un hilo', run: () => (m.thread ? openThread(m) : createThread(m)) },
+            isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
+            (isPlainText || isPhoto || voiceNoteOf(m.body)) && { ic: 'share', label: 'Reenviar', run: openForward },
+            canPin && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
+            (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers) },
+            m.mine && { ic: 'eye', label: 'Visto por', run: () => openSeen(m) },
+            m.mine && isPlainText && { ic: 'edit', label: 'Editar', run: () => startEdit(m) },
+            { ic: 'check-circle', label: 'Seleccionar', run: () => select(m) },
+            !m.mine && { ic: 'flag', label: 'Denunciar', run: () => openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }), danger: true },
+            { ic: 'trash', label: 'Eliminar', run: () => eraseMany([m]), danger: true },
+          ],
         });
+        bubble.append(messageHover({ menu: openActions, reply: () => startReply(m) }));
+        wireMessage(gmEl, { menu: openActions, reply: () => startReply(m), love: () => { if (!(m.reactions ?? []).some((r) => r.mine && r.value === '❤️')) reactGroupMsg(m, '❤️'); } });
       }
       list.append(gmEl);
     }

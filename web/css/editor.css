@@ -79,3 +79,12 @@
 .tt-outline { font-weight: 800; font-size: 40px; text-shadow: none; paint-order: stroke fill; -webkit-text-stroke: 6px color-mix(in srgb, var(--on) 100%, transparent); }
 /* Mientras se escribe solo se ven la foto y el texto. */
 .editor:has(> .tt) :is(.ctop, .pe-top, .estart, .ectl) { visibility: hidden; }
+
+/* Lápiz */
+.draw-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.draw-row .btn { min-width: 88px; }
+.draw-undo, .draw-sizes button { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.draw-undo { background: rgba(0, 0, 0, .42); }
+.draw-sizes { display: flex; gap: 4px; padding: 0 4px; border-radius: 22px; background: rgba(0, 0, 0, .42); }
+.draw-sizes i { display: block; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+.draw-sizes button[aria-pressed="true"] { background: rgba(255, 255, 255, .24); }
