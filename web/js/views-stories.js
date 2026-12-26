@@ -464,8 +464,9 @@ export function highlightsRow(user, self) {
   const thumb = (c) => c?.image ? h('img', { src: `${c.image}?thumb=1`, alt: '', decoding: 'async', loading: 'lazy' }) : c?.video ? videoThumb(c.video) : h('span', { class: `hl-bg sbg-${c?.bg ?? 'indigo'}` });
   const load = () => api('GET', `/api/users/${encodeURIComponent(user.username)}/highlights`).then(({ highlights }) => {
     el.replaceChildren(
-      ...highlights.map((x) => h('button', { class: 'hl', type: 'button', 'aria-label': `Destacada ${x.title}`, onClick: () => openHighlight(x.id, load) }, h('span', { class: 'hl-ring' }, thumb(x.cover)), h('small', null, x.title))),
-      self ? h('a', { class: 'hl add', href: '#/perfil/archivo', 'aria-label': 'Nueva destacada' }, h('span', { class: 'hl-ring plain' }, icon('plus', 22)), h('small', null, 'Nueva')) : null);
+      // «Nueva» va primero, como en Instagram: así siempre queda a la vista, aunque haya muchas destacadas.
+      ...(self ? [h('a', { class: 'hl add', href: '#/perfil/archivo', 'aria-label': 'Nueva destacada' }, h('span', { class: 'hl-ring plain' }, icon('plus', 22)), h('small', null, 'Nueva'))] : []),
+      ...highlights.map((x) => h('button', { class: 'hl', type: 'button', 'aria-label': `Destacada ${x.title}`, onClick: () => openHighlight(x.id, load) }, h('span', { class: 'hl-ring' }, thumb(x.cover)), h('small', null, x.title))));
     el.hidden = !highlights.length && !self;
   }).catch(() => {});
   load();

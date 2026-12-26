@@ -413,7 +413,8 @@ export async function profileView(root, username) {
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
-  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), postsSection(user, self), achBox);
+  // Logros antes de las publicaciones: primero quién eres (cabecera, destacadas, logros) y luego lo que publicas.
+  root.append(head, card, vitrinaSection(user, self), highlightsRow(user, self), achBox, postsSection(user, self));
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {
