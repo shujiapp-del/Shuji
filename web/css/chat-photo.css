@@ -120,3 +120,33 @@
 .ct-gal .opts-title { margin: 16px 0 8px; }
 .ct-gal .opts-title:first-child { margin-top: 0; }
 .empty.ct-empty { padding: 32px 16px; }
+
+/* Mascota: ella arriba y, debajo, casillas con cada cosa ya puesta */
+.pet-top .pet-big { margin-top: -24px; padding: 0; }
+.pet-tile-art { margin: -12px 0 -4px; }
+.pet-top { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 16px; text-align: center; }
+.pet-name { width: 220px; padding: 4px 8px; border: 0; border-radius: 10px; outline: 0; background: none; color: var(--text); font: inherit; font-size: 22px; font-weight: 700; text-align: center; }
+.pet-name:focus { background: var(--surface-2); }
+.pet-mood { max-width: 300px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
+.pet-stats { display: flex; gap: 32px; margin-top: 12px; }
+.pet-stats div { display: grid; }
+.pet-stats b { font-size: 20px; font-weight: 700; }
+.pet-stats span { color: var(--muted); font-size: 13px; }
+.pet-tabs { margin: 0 -20px; padding: 0 20px 12px; }
+.pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; min-height: 232px; align-content: start; }
+.pet-tile { display: grid; justify-items: center; gap: 4px; min-height: 112px; padding: 8px 4px; align-content: center; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
+.pet-tile:active { transform: scale(.97); }
+.pet-tile.locked { color: var(--muted); }
+.pet-tile.locked .pet-tile-art { opacity: .4; }
+.pet-tile small { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+
+/* Fondo del chat: en vertical, como se verá detrás de los mensajes */
+.bg-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 16px 8px; margin: 16px 0; }
+.bg-tile { display: grid; gap: 8px; padding: 0; border: 0; background: none; color: var(--muted); font: inherit; text-align: center; cursor: pointer; }
+.bg-tile small { font-size: 13px; line-height: 1.3; }
+.bg-art { position: relative; display: block; aspect-ratio: 3 / 4; overflow: hidden; border-radius: 16px; background: var(--surface-2); }
+.bg-art > .cover { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 0; }
+.bg-art > i { position: absolute; right: 8px; bottom: 8px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: var(--on-act); }
+.bg-tile[aria-pressed="true"] { color: var(--text); }
+.bg-tile[aria-pressed="true"] .bg-art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }

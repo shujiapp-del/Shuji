@@ -78,3 +78,21 @@
 .gm-has { margin: 0 16px 16px; text-align: center; }
 .gm-locked { color: var(--muted); }
 .gm-video { display: block; width: 160px; max-height: 240px; margin: 0 auto 16px; border-radius: 16px; object-fit: cover; }
+
+/* Ficha de una persona del grupo */
+.mcard { display: flex; flex-direction: column; align-items: center; gap: 4px; padding-bottom: 8px; text-align: center; }
+.mcard h3 { margin: 12px 0 0; justify-content: center; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.mcard p { margin: 0; font-size: 15px; line-height: 1.4; }
+.mcard .at { color: var(--muted); }
+.mcard-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 12px; }
+.mcard .gi-acts, .mcard .opts { width: 100%; }
+.mcard .gi-acts { margin-bottom: 12px; }
+
+/* Publicación del tablón */
+.bform-pic { position: relative; display: grid; place-content: center; justify-items: center; gap: 8px; width: 100%; aspect-ratio: 4 / 3; margin-bottom: 16px; padding: 0; overflow: hidden; border: 0; border-radius: 18px; background: var(--surface); color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; }
+.bform-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+
+/* Editar publicación */
+.fedit .fnew-body { min-height: 72px; margin-top: 0; }
+.fedit-img { align-self: flex-start; width: 96px; margin-bottom: 16px; border-radius: 12px; }
+.fnew.fedit > .opts { margin: 16px 0 0; }

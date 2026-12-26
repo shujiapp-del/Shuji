@@ -109,7 +109,8 @@ export const COVERS: Item[] = [
 
 /** Fondos predeterminados para el chat (1 a 1 y grupos): las mismas portadas, menos las que son
  *  personales ("tu foto", "tu color") porque un fondo de chat lo ve más de una persona. */
-export const CHAT_BG_PRESETS: Item[] = COVERS.filter((c) => c.id !== "photo" && c.id !== "tint");
+// Fuera las portadas que necesitan algo de la persona (su foto, su vídeo o su color): como fondo de chat no son nada.
+export const CHAT_BG_PRESETS: Item[] = COVERS.filter((c) => !["photo", "tint", "video"].includes(c.id));
 
 /** Temas de perfil/grupo: no cambian lo que se puede hacer, solo qué portadas y efectos aparecen primero
  *  al elegir, para que "música" vea antes algo musical y "gaming" algo gaming, etc. Nada se bloquea ni se

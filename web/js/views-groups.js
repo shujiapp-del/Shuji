@@ -11,7 +11,7 @@ import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
-import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -247,49 +247,28 @@ function gmRoleTag(tier, customRole) {
 /** Mini-ficha estilo Discord: al tocar un nombre o avatar, en el chat del grupo o en la lista de
  *  miembros — con acceso directo a Reportar/Bloquear, sin tener que salir al perfil completo. */
 async function openGroupMiniProfile(root, username, members = []) {
-  const member = members.find((x) => x.user.username === username);
-  const content = h('div', { class: 'mini-prof' });
-  const ren = async () => {
-    let m = member;
-    let u = m?.user;
-    if (!u) {
-      try { ({ user: u } = await api('GET', `/api/users/${encodeURIComponent(username)}`)); } catch { return; }
-      m = { user: u, roles: [], role: 'member', badges: [], awards: [] };
-    }
-    const topRole = m.roles?.[0] ?? null;
-    const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
-    const nameColor = m.nameColor ?? topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
-    content.replaceChildren(
-      h('div', { class: 'mini-head' }, avatar(u, { size: 72, framed: true, presence: true }),
-        h('h3', { class: 'mini-name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null)))),
-      h('div', { class: 'mini-handle' }, `@${u.username}`),
-      u.bio && h('p', { class: 'mini-bio' }, u.bio),
-      // Si no hay cargo de dueño/admin, el primer rol ya se ve como etiqueta junto al nombre —
-      // aquí solo se listan los roles extra, para no repetir la misma pastilla dos veces.
-      (() => {
-        const rest = tier ? (m.roles ?? []) : (m.roles ?? []).slice(1);
-        return rest.length > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Roles'), h('div', { class: 'chips' }, ...rest.map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name))));
-      })(),
-      // Las insignias son un logro, no una etiqueta funcional como el rol — se muestran con el mismo
-      // molde hexagonal que la Vitrina del perfil, no como chip de texto plano.
-      (m.awards?.length ?? 0) > 0 && h('div', { class: 'mini-section' }, h('div', { class: 'section-label tight' }, 'Insignias'), h('div', { class: 'vitrina-pinned showcase' }, ...m.awards.map((a) => h('div', { class: 'showcase-it', title: a.name }, hexBadge(a.color, a.emoji, 44), h('span', { class: 'showcase-label' }, a.name))))),
-      h('div', { class: 'mini-actions' },
-        u.username !== store.me.username && h('a', { class: 'btn primary block', href: `#/chat/${encodeURIComponent(u.username)}` }, icon('chat', 18), 'Enviar mensaje'),
-        h('a', { class: 'btn line block', href: `#/u/${encodeURIComponent(u.username)}`, style: { 'margin-top': '8px' } }, icon('user', 18), 'Ver perfil completo'),
-        // Reportar/bloquear a alguien del grupo sin tener que salir a su perfil aparte — lo pidió
-        // explícitamente: "cosas que ayudan a otros y son eficientes como reportar, bloquear".
-        u.username !== store.me.username && h('div', { class: 'chips', style: { 'margin-top': '10px' } },
-          h('button', { class: 'chip', type: 'button', onClick: () => openReport(root, u) }, icon('flag', 15), 'Reportar'),
-          h('button', { class: 'chip', type: 'button', onClick: async () => {
-            try {
-              await setBlocked(u, true);
-              toast(`Bloqueaste a ${u.name}`);
-              close();
-            } catch (err) { toast(err.message, true); }
-          } }, icon('block', 15), 'Bloquear'))));
-  };
-  const close = openSheet(root, 'Ficha rápida', content);
-  ren();
+  let m = members.find((x) => x.user.username === username);
+  if (!m) {
+    try { m = { user: (await api('GET', `/api/users/${encodeURIComponent(username)}`)).user, role: 'member' }; } catch (err) { return void toast(err.message, true); }
+  }
+  const u = m.user;
+  const mine = u.username === store.me.username;
+  const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
+  const topRole = m.roles?.[0] ?? null;
+  const color = m.nameColor ?? topRole?.color ?? ROLE_COLORS[tier];
+  const tags = [gmRoleTag(tier, null), ...(m.roles ?? []).map((r) => gmRoleTag(null, r)), ...(m.awards ?? []).map((a) => awardChip(a))].filter(Boolean);
+  const act = (ic, label, run) => h('button', { type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), label);
+  const line = (ic, label, run) => h('button', { class: 'opt danger', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+  const close = openSheet(root, 'Ficha', h('div', { class: 'mcard' },
+    avatar(u, { size: 96, framed: true, presence: true }),
+    h('h3', { class: 'with-marks' }, ...nameWithMarks(h('span', color ? { class: 'rc', style: { '--rc': color } } : null, u.name), u)),
+    h('p', { class: 'at' }, `@${u.username}`),
+    u.bio && h('p', null, u.bio),
+    tags.length > 0 && h('div', { class: 'mcard-tags' }, ...tags),
+    h('div', { class: 'gi-acts' }, !mine && act('chat', 'Mensaje', () => { location.hash = `#/chat/${encodeURIComponent(u.username)}`; }), act('user', 'Perfil', () => { location.hash = `#/u/${encodeURIComponent(u.username)}`; })),
+    !mine && optGroup(
+      line('flag', 'Denunciar', () => openReport(root, u)),
+      line('block', 'Bloquear', () => confirmSheet(root, { title: `¿Bloquear a ${u.name}?`, text: 'No podréis escribiros ni ver lo que publicáis.', action: 'Bloquear', onYes: async () => { await setBlocked(u, true); toast(`Has bloqueado a ${u.name}`); } })))));
 }
 
 // Resalta los @usuario dentro de un mensaje de canal; el servidor ya confirmó cuáles son
@@ -2087,52 +2066,44 @@ export async function groupInfoView(root, id) {
   }
 
   function openItemForm(it) {
-    const draft = { title: it?.title ?? '', subtitle: it?.subtitle ?? '', detail: it?.detail ?? '', link: it?.link ?? '' };
-    const error = h('p', { class: 'error', role: 'alert' });
-    const titleIn = h('input', { class: 'input', maxlength: '60', placeholder: 'Nombre', value: draft.title, onInput: (e) => { draft.title = e.target.value; } });
-    const subIn = h('input', { class: 'input', maxlength: '40', placeholder: board.subtitlePlaceholder, value: draft.subtitle, onInput: (e) => { draft.subtitle = e.target.value; } });
-    const detailIn = h('textarea', { class: 'input', maxlength: '220', rows: '3', placeholder: 'Descripción (opcional)', onInput: (e) => { draft.detail = e.target.value; } });
-    detailIn.value = draft.detail;
-    const linkIn = h('input', { class: 'input', maxlength: '300', placeholder: 'Enlace para "{cta}" (opcional)'.replace('{cta}', board.itemCta), value: draft.link, onInput: (e) => { draft.link = e.target.value; } });
-    const imgFile = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true });
-    const imgBtn = h('button', { class: 'btn line', type: 'button', onClick: () => imgFile.click() }, icon('image', 16), it?.image ? 'Cambiar imagen' : 'Agregar imagen');
-    let savedId = it?.id ?? null;
-    imgFile.addEventListener('change', async () => {
-      const file = imgFile.files?.[0];
-      imgFile.value = '';
-      if (!file) return;
-      if (!savedId) { error.textContent = 'Primero guarda el nombre, luego agrega la imagen.'; return; }
-      try {
-        const blob = await openCropper(file, { aspect: 4 / 3, outW: 960, outH: 720, title: 'Ajusta la imagen' });
-        if (!blob) return;
-        ({ items } = await upload('PUT', `/api/groups/${id}/items/${savedId}/image`, blob));
-        paint();
-        toast('Imagen puesta');
-      } catch (err) { toast(err.message, true); }
-    });
-    const save = h('button', { class: 'btn primary block', type: 'button', onClick: async () => {
-      error.textContent = '';
+    let photo = null; // elegida y sin subir: va después de guardar el resto
+    const field = (label, el) => h('label', { class: 'opt field' }, h('span', { class: 'lb' }, label), el);
+    const title = h('input', { maxlength: '60', placeholder: 'Obligatorio', value: it?.title ?? '', autocomplete: 'off' });
+    const subtitle = h('input', { maxlength: '40', placeholder: board.subtitlePlaceholder, value: it?.subtitle ?? '', autocomplete: 'off' });
+    const detail = h('textarea', { maxlength: '220', rows: '3', placeholder: 'Opcional' });
+    detail.value = it?.detail ?? '';
+    const link = h('input', { type: 'url', maxlength: '300', placeholder: 'Opcional', value: it?.link ?? '', autocomplete: 'off', autocapitalize: 'none' });
+    const error = h('p', { class: 'error', role: 'alert', style: { margin: '12px 16px 0' } });
+    const pic = h('button', { class: 'bform-pic', type: 'button', onClick: () => file.click() });
+    const paintPic = () => {
+      const src = photo ? URL.createObjectURL(photo) : it?.image;
+      pic.replaceChildren(...(src ? [h('img', { src, alt: '' }), h('span', { class: 'gf-edit' }, icon('image', 18))] : [icon('image', 28), 'Añadir una foto']));
+      pic.setAttribute('aria-label', src ? 'Cambiar la foto' : 'Añadir una foto');
+    };
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, onChange: async () => {
+      const f = file.files?.[0];
+      file.value = '';
+      if (!f) return;
+      try { photo = (await openCropper(f, { aspect: 4 / 3, outW: 960, outH: 720, title: 'Ajusta la imagen' })) ?? photo; paintPic(); } catch (err) { toast(err.message, true); }
+    } });
+    const save = h('button', { class: 'txt-btn go', type: 'button', onClick: async () => {
       save.disabled = true;
+      error.textContent = '';
+      const draft = { title: title.value, subtitle: subtitle.value, detail: detail.value, link: link.value };
       try {
-        if (it) ({ items } = await api('PATCH', `/api/groups/${id}/items/${it.id}`, draft));
-        else { ({ items } = await api('POST', `/api/groups/${id}/items`, draft)); savedId = items[items.length - 1].id; }
+        ({ items } = it ? await api('PATCH', `/api/groups/${id}/items/${it.id}`, draft) : await api('POST', `/api/groups/${id}/items`, draft));
+        it ??= items[items.length - 1]; // si la foto falla, al reintentar se edita la que ya existe
+        if (photo) ({ items } = await upload('PUT', `/api/groups/${id}/items/${it.id}/image`, photo));
         paint();
-        toast(it ? 'Publicación actualizada' : 'Publicación agregada. Puedes ponerle una imagen ahora.');
-        if (it) close();
-      } catch (err) {
-        error.textContent = err.message;
-      } finally {
-        save.disabled = false;
-      }
-    } }, it ? 'Guardar cambios' : 'Publicar');
-    const close = openSheet(root, it ? 'Editar publicación' : board.addLabel, h('div', { class: 'stack' },
-      h('label', { class: 'field' }, h('span', null, 'Nombre'), titleIn),
-      h('label', { class: 'field' }, h('span', null, board.subtitleLabel), subIn),
-      h('label', { class: 'field' }, h('span', null, 'Descripción'), detailIn),
-      h('label', { class: 'field' }, h('span', null, 'Enlace (opcional)'), linkIn),
-      imgBtn, imgFile,
-      error, save,
-    ));
+        close();
+        toast('Guardado en el tablón');
+      } catch (err) { error.textContent = err.message; check(); }
+    } }, it ? 'Listo' : 'Publicar');
+    const check = () => { save.disabled = !title.value.trim(); };
+    title.addEventListener('input', check);
+    paintPic();
+    check();
+    const close = pageSheet(root, it ? 'Editar' : board.addLabel, save, h('div', { class: 'gm-form' }, pic, file, optGroup(field('Nombre', title), field(board.subtitleLabel, subtitle), field('Texto', detail), field('Enlace', link)), error));
   }
 
   // Cabecera de cada bloque de la ficha: el título a la izquierda y, si hace falta, una acción o un contador
@@ -2357,7 +2328,7 @@ export async function groupInfoView(root, id) {
 // ---------- comunidades destacadas ----------
 export async function communitiesView(root) {
   const list = h('div', { class: 'dcards' });
-  const search = h('input', { class: 'input', type: 'search', placeholder: 'Buscar comunidades', 'aria-label': 'Buscar comunidades', autocomplete: 'off' });
+  const search = h('input', { type: 'search', placeholder: 'Buscar comunidades', 'aria-label': 'Buscar comunidades', autocomplete: 'off' });
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')), h('h1', null, 'Comunidades')), h('div', { style: { padding: '12px 16px 8px' } }, h('div', { class: 'search-field' }, icon('search', 18), search)), list);
   let timer;
   async function load() {

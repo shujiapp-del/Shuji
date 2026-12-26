@@ -2,14 +2,16 @@
 // propios), @menciones, tarjeta de canción y audio original. Con foto o color todo se compone en un solo lienzo (lo que
 // ves es lo que se publica). Con vídeo, el vídeo se sube tal cual y lo que pongas encima (texto, stickers, dibujo,
 // menciones, hora, canción) se publica como una capa transparente aparte que el visor pone encima del vídeo.
-import { api, putWithProgress, store, upload } from './core.js';
+import { api, putWithProgress, upload } from './core.js';
 import { openCropper } from './cropper.js';
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
-import { avatar, h, icon, toast } from './dom.js';
+import { h, icon, toast } from './dom.js';
 import { makeJpeg } from './resize.js';
 import { COLORS, TEXT_STYLES, EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
 import { optRow, optSwitch } from './options.js';
+import { openTagPeople } from './people-pick.js';
+import { openSheet } from './sheet.js';
 
 const LW = 360;
 const LH = 640;
@@ -517,10 +519,9 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   }
 
   const sheetOf = (title, ...content) => {
-    const close = () => { sheet.remove(); };
-    const sheet = h('div', { class: 'sheet-wrap sv-sheet' }, h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet tall', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, title)), ...content));
-    layer.append(sheet);
+    const close = openSheet(layer, title, h('div', null, ...content));
+    const sheet = layer.lastElementChild;
+    sheet.classList.add('sv-sheet');
     return { sheet, close };
   };
 
@@ -554,30 +555,8 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
 
   // mención
   function openMention() {
-    const list = h('div', { class: 'list' });
-    const q = h('input', { class: 'input', type: 'search', placeholder: 'Buscar por nombre o usuario', 'aria-label': 'Buscar persona', autocomplete: 'off' });
-    let seq = 0;
-    const pick = (u) => { addItem({ type: 'mention', username: u.username, name: u.name }); close(); };
-    const row = (u) => h('button', { class: 'row', type: 'button', onClick: () => pick(u) }, avatar(u, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)));
-    const paint = async () => {
-      const t = q.value.trim().toLowerCase().replace(/^@/, '');
-      const mineList = store.chats.map((c) => c.user).filter((u) => !t || u.username.includes(t) || u.name.toLowerCase().includes(t));
-      list.replaceChildren(...(mineList.length ? mineList.map(row) : [h('p', { class: 'hint', style: { padding: '12px 0' } }, t ? 'Buscando…' : 'Aquí aparecerá la gente con quien hablas. También puedes buscar a otras personas.')]));
-      if (t.length >= 2) {
-        const my = ++seq;
-        try {
-          const { users } = await api('GET', `/api/users?q=${encodeURIComponent(t)}`);
-          if (my !== seq) return;
-          const seen = new Set(mineList.map((u) => u.username));
-          const extra = users.filter((u) => !seen.has(u.username) && u.username !== store.me.username);
-          list.replaceChildren(...[...mineList, ...extra].map(row), ...(mineList.length || extra.length ? [] : [h('p', { class: 'hint', style: { padding: '12px 0' } }, 'No encontramos a nadie.')]));
-        } catch { /* la lista local sigue */ }
-      }
-    };
-    q.addEventListener('input', paint);
-    const { close } = sheetOf('Mencionar a alguien', h('p', { class: 'hint', style: { margin: '2px 0 8px' } }, 'La persona recibirá un aviso y podrá ver tu historia y compartirla.'), q, list);
-    paint();
-    q.focus();
+    openTagPeople(layer, [], (u) => addItem({ type: 'mention', username: u.username, name: u.name }), 'Mencionar a alguien');
+    layer.lastElementChild.classList.add('sv-sheet');
   }
 
   // canción: tarjeta con enlace (se escucha en Spotify, YouTube, etc.)

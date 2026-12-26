@@ -492,29 +492,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     paint();
   }
 
-  /** El "+" del menú de reacciones: el mismo panel de stickers (catálogo + propios) que ya se usa
-   *  para reaccionar a una publicación del feed, reutilizado aquí para reaccionar a un mensaje —
-   *  como hoja inferior (mismo patrón ya usado en este archivo para programar mensajes), no como un
-   *  panel flotante suelto, que quedaría mal posicionado fuera del compositor para el que se diseñó. */
+  /** El «+» del menú de reacciones: cualquier sticker del catálogo o propio. */
   async function openStickerReactPicker(m) {
-    const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); };
-    const onKey = (e) => e.key === 'Escape' && close();
-    const body = h('div', { class: 'stack', style: { padding: '0 16px 16px' } }, h('p', { class: 'hint' }, 'Cargando…'));
-    const wrap = h(
-      'div',
-      { class: 'sheet-wrap' },
-      h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Reaccionar con un sticker' }, h('div', { class: 'sheet-head' }, h('h2', null, 'Reaccionar con un sticker')), body),
-    );
-    root.append(wrap);
-    document.addEventListener('keydown', onKey);
     try {
       const { stickers: catalog } = await getDecor();
-      body.replaceChildren(stickerPanel(catalog, store.me?.tier ?? 0, (st) => { close(); react(m, st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`); }));
-    } catch (err) {
-      close();
-      toast(err.message, true);
-    }
+      const close = openSheet(root, 'Reaccionar', stickerPanel(catalog, store.me?.tier ?? 0, (st) => { close(); react(m, st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`); }));
+    } catch (err) { toast(err.message, true); }
   }
 
   function openMsgMenu(m, el) {

@@ -338,10 +338,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 @media (hover: none) { .sheet-head .icon-btn:not(:focus-visible) { width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); } }
 .pet-big { display: flex; justify-content: center; padding: 8px 0 4px; }
 .pet-big .pet { animation: bob 3.2s ease-in-out infinite; }
-.pet-name { max-width: 240px; margin: 4px auto 0; }
-.pet-name .input { text-align: center; font-weight: 600; }
-.pet-info { display: flex; flex-direction: column; gap: 4px; text-align: center; margin-top: 12px; font-size: 14px; color: var(--muted); line-height: 1.4; }
-.pet-info b { color: var(--text); font-size: 15px; }
 @keyframes rise { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
 @keyframes fade { from { opacity: 0; } to { opacity: 1; } }
 .view.fixed { position: relative; }
@@ -844,7 +840,6 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .messages, .composer, .gm-shell { position: relative; z-index: 1; }
 .composer { background: var(--bg); }
 .thumb .disc { overflow: hidden; }
-.bgpick .thumbs { display: grid; grid-template-columns: repeat(auto-fill, minmax(72px, 1fr)); justify-items: center; gap: 16px 8px; }
 
 /* ---------- gente que quizás conozcas ---------- */
 .row.sugg .btn { flex: none; }
@@ -1908,13 +1903,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 @keyframes logoIn { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
 
-.mini-prof { display: flex; flex-direction: column; gap: 12px; }
-.mini-head { display: flex; align-items: center; gap: 14px; }
-.mini-name { margin: 0; font-size: 20px; font-weight: 700; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-.mini-handle { color: var(--muted); font-size: 14px; margin-top: -8px; margin-left: 86px; }
-.mini-bio { margin: 0; color: var(--text); font-size: 14px; line-height: 1.5; }
-.mini-section { display: flex; flex-direction: column; gap: 8px; }
-.mini-actions { display: flex; flex-direction: column; margin-top: 8px; }
 
 /* ---------- Premium: presentación profesional ---------- */
 .prem-body { padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); display: flex; flex-direction: column; gap: 18px; max-width: 520px; width: 100%; margin: 0 auto; }
@@ -2538,7 +2526,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .fline { display: flex; align-items: baseline; gap: 10px; min-width: 0; margin-top: 1px; }
 .fline small { min-width: 0; margin: 0; }
 .ftime { flex: none; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
-.floc { display: flex; align-items: center; gap: 4px; font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.floc { display: flex; align-items: center; gap: 4px; font-size: 13px; color: var(--muted); margin-top: 2px; }
 .fedited { display: block; margin: -4px 16px 8px; font-size: 13px; color: var(--muted); }
 .fedited[hidden] { display: none; }
 /* acciones: la reacción con sticker (lo propio de Shuji) va primero y como pastilla;

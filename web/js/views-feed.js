@@ -10,8 +10,9 @@ import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg
 import { openReport } from './safety.js';
 import { grew } from './msg-motion.js';
 import { openSendTo, personRow } from './send-to.js';
-import { optGroup, optRow, optSwitch, pageHead, pickOne } from './options.js';
+import { optGroup, optRow, optSwitch, pageHead, pageSheet, pickOne } from './options.js';
 import { openExternal } from './external-link.js';
+import { tagRows } from './people-pick.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
@@ -36,36 +37,6 @@ const loadStickerCatalog = () => getDecor().then((d) => d.stickers).catch(() => 
 function goBack() {
   if (history.length > 1) history.back();
   else location.hash = '#/inicio';
-}
-
-/** Hoja para "Etiquetar personas" (buscar y elegir), reusada por editar y crear una publicación.
- *  `already` son los @usuarios ya etiquetados, para no repetirlos en la lista. */
-export function openTagPeople(root, already, onPick) {
-  const list = h('div', { class: 'list' });
-  const q = h('input', { class: 'input', type: 'search', placeholder: 'Buscar por nombre o usuario', 'aria-label': 'Buscar persona', autocomplete: 'off' });
-  let seq = 0;
-  const pick = (u) => { onPick(u); close(); };
-  const row = (u) => h('button', { class: 'row', type: 'button', onClick: () => pick(u) }, avatar(u, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, u.name), h('div', { class: 'sub' }, `@${u.username}`)));
-  const skip = new Set([store.me.username, ...already]);
-  const paint = async () => {
-    const t = q.value.trim().toLowerCase().replace(/^@/, '');
-    const mineList = store.chats.map((c) => c.user).filter((u) => !skip.has(u.username) && (!t || u.username.includes(t) || u.name.toLowerCase().includes(t)));
-    list.replaceChildren(...(mineList.length ? mineList.map(row) : [h('p', { class: 'hint', style: { padding: '12px 0' } }, t ? 'Buscando…' : 'Aquí aparecerá la gente con quien hablas. También puedes buscar a otras personas.')]));
-    if (t.length >= 2) {
-      const my = ++seq;
-      try {
-        const { users } = await api('GET', `/api/users?q=${encodeURIComponent(t)}`);
-        if (my !== seq) return;
-        const seen = new Set(mineList.map((u) => u.username));
-        const extra = users.filter((u) => !seen.has(u.username) && !skip.has(u.username));
-        list.replaceChildren(...[...mineList, ...extra].map(row), ...(mineList.length || extra.length ? [] : [h('p', { class: 'hint', style: { padding: '12px 0' } }, 'No encontramos a nadie.')]));
-      } catch { /* la lista local sigue */ }
-    }
-  };
-  q.addEventListener('input', paint);
-  const close = openSheet(root, 'Etiquetar a alguien', h('div', { class: 'stack' }, q, list));
-  paint();
-  q.focus();
 }
 
 // ---------- estado compartido entre tarjetas ----------
@@ -415,55 +386,42 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   // ---- menú «más opciones» ----
   const patchPost = (fields) => api('PATCH', `/api/posts/${post.id}`, fields);
-  /** Modal de edición completo: texto, ubicación, personas etiquetadas y privacidad, en una sola
-   *  hoja (como pedía el encargo: "idéntico al post", todo junto, no repartido en varias pantallas).
-   *  Guarda de una vez y dejamos que el servidor decida si de verdad cambió algo (marca "Editado"). */
+  /** Editar: texto, ubicación, personas y quién la ve, en una pantalla. El servidor decide si algo cambió de verdad. */
   const editPost = () => {
-    const max = isText ? 280 : 300;
-    const ta = h('textarea', { class: 'input', rows: isText ? 6 : 3, maxlength: String(max) }, post.caption ?? '');
-    const loc = h('input', { class: 'input', maxlength: '80', placeholder: 'Añadir ubicación', value: post.location ?? '' });
-    let tagged = [...post.taggedUsers];
-    const tagChips = h('div', { class: 'chips' });
-    const paintTags = () => tagChips.replaceChildren(
-      ...tagged.map((u) => h('button', { class: 'chip', type: 'button', onClick: () => { tagged = tagged.filter((x) => x.username !== u.username); paintTags(); } }, u.name, ' ', icon('close', 14))),
-      h('button', { class: 'chip', type: 'button', onClick: () => openTagPeople(root, tagged.map((u) => u.username), (u) => { tagged = [...tagged, u]; paintTags(); }) }, icon('plus', 16), 'Etiquetar'));
-    paintTags();
+    const ta = h('textarea', { class: 'fnew-body', rows: '1', maxlength: isText ? '280' : '300', placeholder: isText ? 'Escribe algo' : 'Escribe un pie de foto', 'aria-label': 'Texto' });
+    ta.value = post.caption ?? '';
+    const grow = () => { ta.style.height = 'auto'; ta.style.height = `${ta.scrollHeight}px`; };
+    ta.addEventListener('input', () => { grow(); check(); });
+    const loc = h('input', { maxlength: '80', placeholder: 'Añadir', value: post.location ?? '', autocomplete: 'off' });
+    const people = tagRows(root, post.taggedUsers);
     let audience = post.audience;
-    const audBox = h('div', { class: 'seg', role: 'group', 'aria-label': 'Quién puede verlo' });
-    const paintAud = () => audBox.replaceChildren(...Object.entries(AUD).map(([id, label]) => h('button', { type: 'button', 'aria-pressed': String(audience === id), onClick: () => { audience = id; paintAud(); } }, label)));
-    paintAud();
-    const error = h('p', { class: 'hint err' });
-    const save = h('button', { class: 'btn primary block', type: 'button' }, 'Guardar cambios');
-    save.addEventListener('click', async () => {
+    const aud = optRow({ label: 'Quién la ve', value: () => AUD[audience], onClick: () => pickOne(root, 'Quién la ve', Object.entries(AUD).map(([id, label]) => ({ id, label })), audience, (id) => { audience = id; aud.paint(); }) });
+    const error = h('p', { class: 'error', role: 'alert' });
+    const save = h('button', { class: 'txt-btn go', type: 'button', onClick: async () => {
       error.textContent = '';
       save.disabled = true;
       try {
-        const r = await patchPost({ caption: ta.value, location: loc.value, taggedUsernames: tagged.map((u) => u.username), audience });
+        const r = await patchPost({ caption: ta.value, location: loc.value, taggedUsernames: people.names(), audience });
         Object.assign(post, r.post);
         cap.replaceChildren(...[richText(post.caption, post.mentions)].flat());
         cap.hidden = !post.caption;
         paintEdited();
         toast('Publicación actualizada');
         close();
-        // la ubicación y la audiencia se pintan al construir la tarjeta (no son reactivas como el pie
-        // de foto), así que se refresca para que se vean bien sin tener que parchear cada pieza a mano
-        onGone('refresh');
-      } catch (e) { error.textContent = e.message; } finally { save.disabled = false; }
-    });
-    const close = openSheet(root, isText ? 'Editar publicación' : 'Editar publicación',
-      h('div', { class: 'stack' },
-        ta,
-        h('label', { class: 'field' }, h('span', null, 'Ubicación'), loc),
-        h('label', { class: 'field' }, h('span', null, 'Personas etiquetadas'), tagChips),
-        h('label', { class: 'field' }, h('span', null, 'Quién puede verlo'), audBox),
-        error, save));
+        onGone('refresh'); // la ubicación y quién la ve se pintan al construir la tarjeta
+      } catch (err) { error.textContent = err.message; check(); }
+    } }, 'Listo');
+    const check = () => { save.disabled = isText && !ta.value.trim(); };
+    const close = pageSheet(root, 'Editar publicación', save, h('div', { class: 'fnew fedit' }, post.kind === 'image' && h('img', { class: 'fedit-img', src: post.media, alt: '' }), ta,
+      optGroup(h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Ubicación'), loc), aud), people.el, error));
+    check();
+    requestAnimationFrame(grow);
   };
   const openStats = async () => {
     try {
       const { stats } = await api('GET', `/api/posts/${post.id}/stats`);
-      const row = (label, n) => h('div', { class: 'row', style: { cursor: 'default' } }, h('div', { class: 'body' }, h('div', { class: 'name' }, label)), h('b', null, num(n)));
-      openSheet(root, 'Estadísticas de alcance', h('div', { class: 'stack' },
-        row('Visitas', stats.views), row('Reacciones', stats.reactions), row('Comentarios', stats.comments), row('Veces compartida', stats.reposts), row('Veces guardada', stats.saves)));
+      const row = (ic, label, n) => h('div', { class: 'opt' }, icon(ic, 24), h('span', { class: 'lb' }, label), h('span', { class: 'vl' }, num(n)));
+      openSheet(root, 'Estadísticas', h('div', { class: 'opts-menu' }, optGroup(row('eye', 'Visitas', stats.views), row('heart', 'Me gusta', stats.reactions), row('chat', 'Comentarios', stats.comments), row('repost', 'Compartida', stats.reposts), row('bookmark', 'Guardada', stats.saves))));
     } catch (e) { toast(e.message, true); }
   };
   // Reeditar la foto ya publicada (texto, stickers, dibujo, filtros) con el mismo editor
@@ -628,16 +586,25 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   const repostBanner = post.repostedBy ? h('a', { class: 'frepost-banner', href: `#/u/${enc(post.repostedBy.username)}` }, icon('repost', 15), `${post.repostedBy.name} compartió esto`) : null;
 
+  // Personas etiquetadas: en la foto, un botón en la esquina; en un texto, una línea.
+  const openTagged = () => {
+    const close = openSheet(root, 'En esta publicación', h('div', { class: 'list' }, ...post.taggedUsers.map((u) => h('a', { class: 'row', href: `#/u/${enc(u.username)}`, onClick: () => close() }, avatar(u, { size: 48 }), h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`))))));
+  };
+  const n = post.taggedUsers?.length ?? 0;
+  const taggedBtn = n > 0 && (isText
+    ? h('button', { class: 'fwith', type: 'button', onClick: openTagged }, icon('user', 16), h('span', null, `con ${post.taggedUsers[0].name}${n > 1 ? ` y ${n - 1} más` : ''}`))
+    : h('button', { class: 'ftagged', type: 'button', 'aria-label': `Ver ${n === 1 ? 'a la persona etiquetada' : `a las ${n} personas etiquetadas`}`, onClick: (e) => { e.stopPropagation(); openTagged(); } }, icon('user', 18)));
+
   const el = h('article', { class: 'fpost', 'data-id': String(post.id), 'aria-label': `Publicación de ${post.user.name}` },
     repostBanner,
     h('header', { class: 'fhead' },
       // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
       // piezas separadas por aire (sin la cadena "@usuario · hora")
       post.story && storyRing(avatar(post.user, { size: 40 }), post.user, post.story),
-      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, isText && h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('pin', 12), post.location) : null)),
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, isText && h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), post.location) : null)),
       followChip, moreBtn),
-    isText ? [cap, editedTag] : null,
-    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
+    isText ? [cap, taggedBtn, editedTag] : null,
+    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
     factsRow,
     isText ? null : [cap, editedTag],
     allComments,
@@ -1000,6 +967,8 @@ export function createPostView(root) {
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
   const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
   const extraInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Añadir otra foto' });
+  const people = tagRows(root);
+  const place = h('input', { maxlength: '80', placeholder: 'Añadir', autocomplete: 'off', 'aria-label': 'Ubicación' });
   const pick = h('div', { class: 'cr-pick' },
     h('button', { type: 'button', onClick: () => file.click() }, icon('image', 28), 'Foto o vídeo'),
     h('button', { type: 'button', onClick: () => camInput.click() }, icon('video', 28), 'Grabar'));
@@ -1116,7 +1085,7 @@ export function createPostView(root) {
   publish.addEventListener('click', async () => {
     if (busy) return;
     busy = true; publish.disabled = true; error.textContent = '';
-    const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience });
+    const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience, location: place.value.trim(), tags: people.names().join(',') });
     if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
     if (!commentsOn) q.set('comments', 'off');
     if (hideReacts) q.set('hidereacts', '1');
@@ -1145,7 +1114,8 @@ export function createPostView(root) {
       file, camInput, extraInput,
       h('div', { class: 'cr-row' }, avatar(store.me, { size: 44 }), h('div', { class: 'cr-main' }, h('b', null, store.me.name), text, count)),
       preview, extraStrip, pick, error,
-      optGroup(audRow, moreRow)));
+      people.el,
+      optGroup(h('label', { class: 'opt field cr-place' }, icon('map-pin', 24), h('span', { class: 'lb' }, 'Ubicación'), place), audRow, moreRow)));
   paintPreview();
   paintState();
   setTimeout(() => text.focus(), 60);

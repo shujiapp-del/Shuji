@@ -6,6 +6,7 @@
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
+import { openSheet } from './sheet.js';
 
 export const COLORS = ['#FFFFFF', '#111111', '#FFD60A', '#FF6FA5', '#4FD1FF', '#5BE37D', '#FF9A3D', '#A98BFF'];
 // Ampliado (11-dic) de 7 a 9 estilos: "Título" (reusa Poppins, ya instalada en el proyecto para los
@@ -490,10 +491,9 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
   }
 
   const sheetOf = (title2, ...content) => {
-    const close = () => { sheet.remove(); };
-    const sheet = h('div', { class: 'sheet-wrap sv-sheet' }, h('div', { class: 'sheet-back', onClick: close }),
-      h('div', { class: 'sheet tall', role: 'dialog', 'aria-modal': 'true', 'aria-label': title2 }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, title2)), ...content));
-    layer.append(sheet);
+    const close = openSheet(layer, title2, h('div', null, ...content));
+    const sheet = layer.lastElementChild;
+    sheet.classList.add('sv-sheet');
     return { sheet, close };
   };
 

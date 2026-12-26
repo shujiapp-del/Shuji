@@ -3,6 +3,8 @@
 import { api, upload } from './core.js';
 import { openCropper } from './cropper.js';
 import { h, icon, toast } from './dom.js';
+import { optGroup } from './options.js';
+import { openSheet } from './sheet.js';
 
 export const CUSTOM_RE = /^:cs:([a-z0-9]{16}):$/;
 export const stickerBody = (st) => (st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`);
@@ -255,32 +257,23 @@ async function openStickerMenu(token) {
   try { data = await getMyStickers(true); } catch (e) { toast(e.message, true); return; }
   const mine = data.mine.find((s) => s.token === token);
   const saved = data.saved.some((s) => s.token === token);
-  const close = () => sheet.remove();
-  const act = (label, fn, cls = '') => h('button', { class: `btn line block ${cls}`, type: 'button', onClick: async () => {
+  const act = (ic, label, fn, danger = false) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: async () => {
     try { await fn(); close(); } catch (e) { toast(e.message, true); }
-  } }, label);
-  const soundRow = mine
-    ? (mine.hasAudio
-      ? act('Quitar el sonido', async () => { setCache(await api('DELETE', `/api/my-stickers/${token}/audio`)); forgetAudio(token); toast('Sonido quitado'); })
-      : act('Grabar un sonido para este sticker', async () => {
-          const clip = await recordVoiceClip();
-          if (!clip) return;
-          setCache(await upload('PUT', `/api/my-stickers/${token}/audio`, clip.blob, { 'X-Sticker-Duration-Ms': String(clip.ms) }));
-          forgetAudio(token);
-          toast('Sonido añadido');
-        }, 'primary'))
-    : null;
-  const sheet = h('div', { class: 'sheet-wrap' }, h('div', { class: 'sheet-back', onClick: close }),
-    h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Sticker' },
-      h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, 'Sticker')),
-      h('div', { class: 'stk-big' }, stickerImg(token)),
-      h('div', { class: 'stack' },
-        mine ? h('p', { class: 'hint' }, mine.hasAudio ? 'Es tuyo, y tiene sonido: lo tienes en «Mis stickers».' : 'Es tuyo: lo tienes en «Mis stickers».')
-          : saved ? act('Quitar de favoritos', async () => { setCache(await api('DELETE', `/api/sticker-favs/${token}`)); toast('Quitado de favoritos'); })
-            : act('Guardar en favoritos', async () => { setCache(await api('PUT', `/api/sticker-favs/${token}`)); toast('Guardado en favoritos'); }, 'primary'),
-        soundRow,
-        !mine && act('Denunciar sticker', async () => { await api('POST', `/api/sticker-img/${token}/report`); toast('Gracias, lo revisaremos'); }))));
-  mount().append(sheet);
+  } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+  const rows = mine
+    ? [mine.hasAudio
+      ? act('volume', 'Quitar el sonido', async () => { setCache(await api('DELETE', `/api/my-stickers/${token}/audio`)); forgetAudio(token); toast('Sonido quitado'); })
+      : act('mic', 'Grabarle un sonido', async () => {
+        const clip = await recordVoiceClip();
+        if (!clip) return;
+        setCache(await upload('PUT', `/api/my-stickers/${token}/audio`, clip.blob, { 'X-Sticker-Duration-Ms': String(clip.ms) }));
+        forgetAudio(token);
+        toast('Sonido añadido');
+      })]
+    : [saved ? act('star', 'Quitar de favoritos', async () => { setCache(await api('DELETE', `/api/sticker-favs/${token}`)); toast('Quitado de favoritos'); })
+      : act('star', 'Guardar en favoritos', async () => { setCache(await api('PUT', `/api/sticker-favs/${token}`)); toast('Guardado en favoritos'); }),
+    act('flag', 'Denunciar', async () => { await api('POST', `/api/sticker-img/${token}/report`); toast('Gracias, lo revisaremos'); }, true)];
+  const close = openSheet(mount(), 'Sticker', h('div', { class: 'opts-menu' }, h('div', { class: 'stk-big' }, stickerImg(token)), optGroup(...rows)));
 }
 
 /** El sticker propio dentro de un mensaje; null si el mensaje no es de este tipo.

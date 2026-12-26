@@ -255,3 +255,13 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .nedit-page .hint { max-width: 280px; margin: 0; }
 .nedit-page .error:empty { display: none; }
 .nedit-del { justify-self: center; color: var(--danger-text); }
+
+/* Personas etiquetadas en una publicación */
+.ftagged { position: absolute; left: 4px; bottom: 4px; z-index: 3; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: #fff; cursor: pointer; }
+.ftagged::before { content: ""; position: absolute; inset: 7px; border-radius: 50%; background: rgba(0, 0, 0, .6); }
+.ftagged svg { position: relative; }
+.fwith { display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; text-align: left; cursor: pointer; }
+.vslide .ftagged { top: calc(env(safe-area-inset-top, 0px) + 60px); right: 12px; left: auto; bottom: auto; }
+.opt.cr-place { align-items: center; gap: 14px; }
+.opt.cr-place .lb { width: auto; }
+.opt.cr-place input { text-align: right; }

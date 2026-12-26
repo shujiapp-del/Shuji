@@ -1,6 +1,7 @@
 // Mascota de la pareja: dibujo, y panel para vestirla.
 import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
+import { openSheet } from './sheet.js';
 
 export const TIERS = [
   { name: 'Recién llegados', color: '#C9CCD6' },
@@ -183,102 +184,49 @@ const MOODS = {
 
 const needText = (need) => (need.level ? `Nv ${need.level}` : need.streak ? `Racha ${need.streak}` : '');
 
-/** Panel para ver y vestir a la mascota. Devuelve una función que lo cierra. */
+/** Ver, jugar y vestir a la mascota: ella arriba, siempre a la vista, y debajo una pestaña por cada cosa. */
 export function openPetPanel(root, username, pet, onChange, onAction) {
+  const base = `/api/chats/${encodeURIComponent(username)}/pet`;
   let current = pet;
-  const previous = document.activeElement;
+  let tab = 'play';
   const preview = h('div', { class: 'pet-big' });
-  const info = h('p', { class: 'pet-info' });
-  const slots = h('div');
-  const actionsEl = h('div');
-  const name = h('input', { class: 'input', id: 'pet-name', maxlength: '16', 'aria-label': 'Nombre de la mascota', value: current.name });
+  const stats = h('div', { class: 'pet-stats' });
+  const mood = h('p', { class: 'pet-mood' });
+  const tabs = h('div', { class: 'feed-tabs pet-tabs', role: 'tablist', 'aria-label': 'Mascota' });
+  const grid = h('div', { class: 'pet-grid' });
+  const name = h('input', { class: 'pet-name', maxlength: '16', 'aria-label': 'Nombre de la mascota', autocomplete: 'off', enterkeyhint: 'done', value: current.name });
 
   async function save(change) {
     try {
-      const { pet: next } = await api('PUT', `/api/chats/${encodeURIComponent(username)}/pet`, change);
-      current = next;
+      ({ pet: current } = await api('PUT', base, change));
       paint();
-      onChange(next);
+      onChange(current);
     } catch (err) {
       toast(err.message, true);
       name.value = current.name;
     }
   }
-
   async function act(action) {
     playAction(preview.querySelector('.pet'), action);
     onAction?.(action);
-    try {
-      await api('POST', `/api/chats/${encodeURIComponent(username)}/pet/act`, { action });
-    } catch (err) {
-      toast(err.message, true);
-    }
+    try { await api('POST', `${base}/act`, { action }); } catch (err) { toast(err.message, true); }
   }
+  const lockedNote = (it) => toast(it.need.level ? `Se consigue en el nivel ${it.need.level} de vuestro vínculo` : `Se consigue con una racha de ${it.need.streak} días`);
+  const tile = (it, on, art, run) => h('button', { class: `pet-tile${it.unlocked ? '' : ' locked'}`, type: 'button', 'aria-pressed': on == null ? null : String(on), 'aria-label': it.unlocked ? it.label : `${it.label}, bloqueado`, onClick: () => (it.unlocked ? run() : lockedNote(it)) }, art, h('span', null, it.label), !it.unlocked && h('small', null, icon('lock', 12), needText(it.need)));
 
   function paint() {
-    const link = current.link;
+    const { link } = current;
+    const stat = (n, label) => h('div', null, h('b', null, String(n)), h('span', null, label));
     preview.replaceChildren(petSvg(current, link.tier, 150));
-    const tier = TIERS[link.tier];
-    info.replaceChildren(
-      h('b', null, `${STAGE_NAMES[current.stage]} · ${tier.name}`),
-      h('span', null, `${link.days} ${link.days === 1 ? 'día' : 'días'} hablando · racha ${link.streak} · mejor racha ${link.best}`),
-      h('span', null, current.stage === 'egg' ? MOODS.egg : MOODS[current.mood]),
-    );
-    actionsEl.replaceChildren(
-      h('div', { class: 'section-label', style: { padding: '14px 0 8px' } }, 'Acciones'),
-      h(
-        'div',
-        { class: 'chips', role: 'group', 'aria-label': 'Acciones' },
-        current.actions.map((ac) => h('button', { class: 'chip', type: 'button', disabled: ac.unlocked ? null : true, onClick: () => act(ac.id) }, ac.unlocked ? ac.label : `${ac.label} · ${needText(ac.need)}`)),
-      ),
-    );
-    slots.replaceChildren(
-      ...SLOTS.map(([slot, label]) =>
-        h(
-          'div',
-          { class: 'pet-slot' },
-          h('div', { class: 'section-label', style: { padding: '14px 0 8px' } }, label),
-          h(
-            'div',
-            { class: 'chips', role: 'group', 'aria-label': label },
-            current.items[slot].map((it) =>
-              h('button', { class: 'chip', type: 'button', disabled: it.unlocked ? null : true, 'aria-pressed': String(current[slot] === it.id), onClick: () => save({ [slot]: it.id }) }, it.unlocked ? it.label : `${it.label} · ${needText(it.need)}`),
-            ),
-          ),
-        ),
-      ),
-    );
+    stats.replaceChildren(stat(link.days, link.days === 1 ? 'día' : 'días'), stat(link.streak, 'racha'), stat(link.best, 'mejor racha'));
+    mood.textContent = `${STAGE_NAMES[current.stage]} · ${TIERS[link.tier].name}. ${current.stage === 'egg' ? MOODS.egg : MOODS[current.mood]}`;
+    tabs.replaceChildren(...[['play', 'Jugar'], ...SLOTS].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: (e) => { tab = id; const at = tabs.scrollLeft; paint(); tabs.scrollLeft = at; [...tabs.children].find((b) => b.getAttribute('aria-selected') === 'true')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.preventDefault(); } }, label)));
+    grid.replaceChildren(...(tab === 'play'
+      ? current.actions.map((ac) => tile(ac, null, h('span', { class: 'pet-tile-art' }, petSvg(current, link.tier, 72)), () => act(ac.id)))
+      : current.items[tab].map((it) => tile(it, current[tab] === it.id, h('span', { class: 'pet-tile-art' }, petSvg({ ...current, [tab]: it.id }, link.tier, 72)), () => save({ [tab]: it.id })))));
   }
-
-  const close = () => {
-    sheet.remove();
-    document.removeEventListener('keydown', onKey);
-    previous?.focus?.();
-  };
-  const onKey = (e) => e.key === 'Escape' && close();
-  name.addEventListener('keydown', (e) => e.key === 'Enter' && name.blur());
-  name.addEventListener('change', () => name.value.trim() && name.value.trim() !== current.name && save({ name: name.value.trim() }));
-
-  const closeBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back'));
-  const sheet = h(
-    'div',
-    { class: 'sheet-wrap' },
-    h('div', { class: 'sheet-back', onClick: close }),
-    h(
-      'div',
-      { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Mascota' },
-      h('div', { class: 'sheet-head' }, closeBtn, h('h2', null, 'Vuestra mascota')),
-      preview,
-      h('label', { class: 'sr-only', for: 'pet-name' }, 'Nombre'),
-      h('div', { class: 'pet-name' }, name),
-      info,
-      actionsEl,
-      slots,
-    ),
-  );
+  name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
+  name.addEventListener('change', () => { if (name.value.trim() && name.value.trim() !== current.name) save({ name: name.value.trim() }); else name.value = current.name; });
   paint();
-  root.append(sheet);
-  document.addEventListener('keydown', onKey);
-  closeBtn.focus();
-  return close;
+  return openSheet(root, 'Vuestra mascota', h('div', { class: 'pet-panel' }, h('div', { class: 'pet-top' }, preview, name, mood, stats), tabs, grid));
 }
