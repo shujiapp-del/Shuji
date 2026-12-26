@@ -1,20 +1,20 @@
 // Pantallas: perfil (propio y de otras personas) y editar perfil.
 import { postsSection, profileSocial } from './views-feed.js';
-import { ApiError, api, bus, disconnect, getDecor, invalidateDecor, store, upload } from './core.js';
+import { api, bus, getDecor, invalidateDecor, store, upload } from './core.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers-ambient.js';
-import { avatar, businessMark, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, navRow, notableMark, officialMark, personVerifiedMark, premiumStar, toast, verifiedMark } from './dom.js';
-import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-limit.js';
-import { effectLayer, equalizer, noteBubble, stickerEl, stickerRow } from './decor.js';
-import { disablePush, enablePush, pushStatus } from './push.js';
+import { avatar, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, nameWithMarks, toast, verifiedMark } from './dom.js';
+import './time-limit.js';
+import { effectLayer, noteBubble, stickerEl, stickerRow } from './decor.js';
+import './push.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 import { makeJpeg } from './resize.js';
-import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
+import { anonOpenFor, openAnonSend } from './views-anon.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
-import { clearDrafts } from './drafts.js';
+import './drafts.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { highlightsRow } from './views-stories.js';
@@ -362,66 +362,13 @@ export async function profileView(root, username) {
       )
     : otherActions();
 
-  const logoutRow = self
-    ? navRow('logout', 'Salir', 'Cerrar sesión en este aparato', { onClick: async () => {
-        await api('POST', '/api/logout').catch(() => {});
-        clearDrafts();
-        disconnect();
-        store.me = null;
-        store.chats = [];
-        store.groups = [];
-        bus.emit('logout');
-      } }, h('span', { 'aria-hidden': 'true' }))
-    : null;
-
   // Cifras y enlaces ahora viven arriba, junto al avatar y la bio (ver headCard); aquí solo queda
   // lo que de verdad es "más abajo": el propósito de cuenta (si lo hay) y los botones de acción,
   // en un bloque con fondo propio para no dejar negro vacío entre la cabecera y las publicaciones.
   const card = h('div', { class: 'profile-card' }, purposeBox, actions);
-  // Ajustes: antes era una lista larga pegada al final del perfil, obligando a bajar un montón
-  // para llegar a las publicaciones. Ahora vive en un menú (☰, como TikTok/Instagram) que se abre
-  // aparte — el perfil en sí queda corto, y lo que de verdad importa (logros, publicaciones) se ve
-  // enseguida. Mismo componente de fila (navRow) de siempre, solo que dentro de una hoja.
-  // Ajustes agrupados (26-dic): lo tuyo primero (nota, archivo, visitas, anónimos); después cuenta
-  // (Premium y promoción), preferencias, administración y, al final, salir. Cada grupo es una tarjeta
-  // con su título; un grupo sin filas (Administración, si no eres admin) no se pinta.
-  const settingsGroup = (title, rows) => {
-    const items = rows.filter(Boolean);
-    return items.length ? h('section', { class: 'gsettings-group' }, title ? h('h3', { class: 'gsettings-title' }, title) : null, h('div', { class: 'gsettings' }, ...items)) : null;
-  };
-  const settingsList = [
-    settingsGroup('Tu perfil', [
-      // 'sparkle' (muchos trazos finos en forma de estrella de 8 puntas) se veía como una mancha
-      // borrosa dentro del círculo pequeño del icono — todos los demás iconos de esta lista son
-      // formas sólidas y simples a propósito. Cambiados a iconos con el mismo trazo limpio.
-      self && navRow('clock', 'Mi nota', 'Texto corto, música o GIF que dura 24 horas', '#/perfil/nota'),
-      self && navRow('archive', 'Archivo y destacadas', 'Tus historias pasadas y las que quieres conservar', '#/perfil/archivo'),
-      self && navRow('user', 'Visitas a tu perfil', 'Quién ha entrado a verlo', '#/perfil/visitas'),
-      self && anonRow(),
-    ]),
-    settingsGroup('Cuenta', [
-      // Premium vuelve a Ajustes (19-dic, tarde): se probó como tarjeta suelta nada más entrar al
-      // perfil y la persona pidió quitarlo de ahí — lo primero que se ve al entrar al perfil propio
-      // no debe ser una invitación a pagar. Va en su propio grupo, debajo de lo personal.
-      self && navRow('crown', 'Premium', store.me.premium ? 'Activo · insignia, marco Aura y portada Nebulosa' : 'Opcional, solo de estilo. Pruébalo gratis', '#/perfil/premium'),
-      self && navRow('boost', 'Promoción', store.me.sponsored ? 'Activa · apareces como "Patrocinado"' : 'Aparece antes en búsqueda y sugerencias', '#/perfil/promocion'),
-    ]),
-    settingsGroup('Preferencias', [
-      // Conexiones: otras apps y sitios en tu perfil. Se quitó sin querer en el rediseño del 17-dic
-      // (y dejaba el selector de "Propósito" sin enlaces que elegir); vuelve a Ajustes.
-      self && navRow('theme', 'Tema', 'Oscuro, claro y color de acento', '#/perfil/tema'),
-      self && navRow('lock', 'Privacidad', 'En línea, última vez, lectura y quién ve tu perfil', '#/perfil/privacidad'),
-    ]),
-    settingsGroup(null, [self && store.me.isAdmin && navRow('shield', 'Administración', 'Ver y resolver denuncias', '#/perfil/admin')]),
-    settingsGroup(null, [self && logoutRow]),
-  ].filter(Boolean);
   if (self) {
-    // Botón de publicar (+) junto al de Ajustes, arriba del todo: antes solo existía un punto de
-    // entrada para crear publicación en Perfil cuando no había ninguna todavía (el botón grande
-    // "Publicar" del estado vacío) — en cuanto había al menos una publicación, no quedaba ningún
-    // "+" visible en esta pantalla. Mismo sitio que en Inicio (arriba, junto a los demás iconos).
     const createBtn = h('a', { class: 'icon-btn ph-create', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 26));
-    menuBtn = h('button', { class: 'icon-btn ph-menu', type: 'button', 'aria-label': 'Ajustes', onClick: () => openSheet(root, 'Ajustes', h('div', { class: 'gsettings-groups' }, ...settingsList)) }, icon('list', 26));
+    menuBtn = h('a', { class: 'icon-btn ph-menu', href: '#/perfil/ajustes', 'aria-label': 'Ajustes' }, icon('list', 26));
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
@@ -545,19 +492,6 @@ export function editView(root) {
     paintHead();
   };
 
-  const myLevel = store.me.level?.level ?? 1;
-  const group = (items, current, onPick, labels, unlock = {}, premium = []) =>
-    h(
-      'div',
-      { class: 'chips', role: 'group' },
-      items.map((id) =>
-        h('button', { class: 'chip', type: 'button', disabled: ((unlock[id] ?? 0) > myLevel || (premium.includes(id) && !store.me.premium)) && current() !== id ? true : null, 'aria-pressed': String(current() === id), onClick: (e) => {
-          onPick(id);
-          for (const b of e.currentTarget.parentElement.children) b.setAttribute('aria-pressed', String(b === e.currentTarget));
-          paintPreview();
-        } }, (unlock[id] ?? 0) > myLevel ? `${labels[id]} · Nv ${unlock[id]}` : premium.includes(id) && !store.me.premium ? `${labels[id]} · Premium` : labels[id]),
-      ),
-    );
 
   const nameInput = h('input', { id: 'e-name', maxlength: '40', value: draft.name, placeholder: 'Tu nombre', autocomplete: 'name', onInput: (e) => { draft.name = e.target.value; paintHead(); } });
   const counter = h('span', { class: 'cnt' }, `${draft.bio.length}/160`);
@@ -790,7 +724,6 @@ export function editView(root) {
   });
   const picker = h('div', { class: 'stickers pick', role: 'group', 'aria-label': 'Stickers' });
   const stickCount = h('p', { class: 'hint', style: { 'margin-top': '8px' } });
-  const tag = () => null; // los de pago se ven con candado, sin etiquetas
   /** Piezas sueltas (marco/efecto/estilo de nombre) ya compradas aparte, aunque la suscripción no las cubra. */
   const isOwned = (kind, id) => (catalog.owned ?? []).some((o) => o.kind === kind && o.id === id);
   /** Al tocar una pieza bloqueada: comprarla suelta (si existe ese tipo) o, si no, el aviso de siempre. */
@@ -1061,157 +994,16 @@ export function themeView(root) {
   paintAccent();
 
   root.append(
-    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Tema')),
+    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Aspecto')),
     h('div', { class: 'pad theme-page' }, preview, modes,
       h('div', { class: 'theme-row' }, h('b', null, 'Color'), accentName), accentRow,
       h('p', { class: 'hint' }, 'Solo cambia cómo ves la app en este aparato.')),
   );
 }
 
-export function privacyView(root) {
-  const p = () => store.me.privacy;
-  const list = h('div', { class: 'settings' });
-
-  async function save(change, undo) {
-    try {
-      const { user } = await api('PATCH', '/api/me', { privacy: change });
-      store.me = user;
-      toast('Guardado');
-    } catch (err) {
-      undo();
-      toast(err.message, true);
-    }
-  }
-
-  const toggle = (id, title, text, key) => {
-    const btn = h('button', { class: 'switch', type: 'button', role: 'switch', id, 'aria-checked': String(p()[key]), 'aria-labelledby': `${id}-t`, onClick: () => {
-      const next = !(btn.getAttribute('aria-checked') === 'true');
-      btn.setAttribute('aria-checked', String(next));
-      save({ [key]: next }, () => btn.setAttribute('aria-checked', String(!next)));
-    } }, h('i'));
-    return h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name', id: `${id}-t` }, title), h('div', { class: 'sub wrap' }, text)), btn);
-  };
-
-  // Notificaciones push: a diferencia del resto de esta pantalla, no es un ajuste de la cuenta
-  // (no vive en store.me.privacy) — es por aparato/navegador, igual que WhatsApp Web: este mismo
-  // interruptor, abierto en el móvil, puede estar apagado y encendido a la vez que en el portátil.
-  const pushSwitch = h('button', { class: 'switch', type: 'button', role: 'switch', id: 'p-push', 'aria-checked': 'false', 'aria-labelledby': 'p-push-t' }, h('i'));
-  const pushSub = h('div', { class: 'sub wrap' }, 'Recibe un aviso de mensajes nuevos aunque tengas la app cerrada, en este aparato.');
-  const paintPush = (st) => {
-    pushSwitch.setAttribute('aria-checked', String(st.subscribed));
-    pushSwitch.disabled = !st.supported || st.permission === 'denied';
-    pushSub.textContent = !st.supported
-      ? 'Este navegador no admite avisos push.'
-      : st.permission === 'denied'
-        ? 'Bloqueaste los avisos para esta app — actívalos en los ajustes del sitio, en tu navegador.'
-        : 'Recibe un aviso de mensajes nuevos aunque tengas la app cerrada, en este aparato.';
-  };
-  pushSwitch.onclick = async () => {
-    const wantOn = pushSwitch.getAttribute('aria-checked') !== 'true';
-    pushSwitch.disabled = true;
-    try {
-      if (wantOn) await enablePush(); else await disablePush();
-      pushSwitch.setAttribute('aria-checked', String(wantOn));
-      toast(wantOn ? 'Notificaciones activadas en este aparato' : 'Notificaciones desactivadas en este aparato');
-    } catch (err) { toast(err.message, true); }
-    pushSwitch.disabled = false;
-  };
-  pushStatus().then(paintPush);
-  const pushRow = h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name', id: 'p-push-t' }, 'Notificaciones en este aparato'), pushSub), pushSwitch);
-
-  const who = h('div', { class: 'chips', role: 'group', 'aria-label': 'Quién ve tu perfil completo' });
-  const paintWho = () =>
-    who.replaceChildren(
-      ...[['everyone', 'Todo el mundo'], ['contacts', 'Solo con quien hablo']].map(([id, label]) =>
-        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(p().profile === id), onClick: () => {
-          const before = p().profile;
-          store.me.privacy.profile = id;
-          paintWho();
-          save({ profile: id }, () => { store.me.privacy.profile = before; paintWho(); });
-        } }, label),
-      ),
-    );
-  paintWho();
-
-  // Quién puede escribirte (24-dic, pedido directo): mismo patrón de chips que "Quién ve tu perfil
-  // completo", ya probado arriba — 3 opciones en vez de 2, porque aquí hay un término medio real
-  // (solicitud de mensaje) entre "todos" y "nadie que no siga".
-  const msgPolicy = h('div', { class: 'chips', role: 'group', 'aria-label': 'Quién puede escribirte' });
-  const paintMsgPolicy = () =>
-    msgPolicy.replaceChildren(
-      ...[['everyone', 'Todos'], ['requests', 'Solicitud si no te sigue'], ['follows_only', 'Solo quien sigues']].map(([id, label]) =>
-        h('button', { class: 'chip', type: 'button', 'aria-pressed': String(p().messagePolicy === id), onClick: () => {
-          const before = p().messagePolicy;
-          store.me.privacy.messagePolicy = id;
-          paintMsgPolicy();
-          save({ messagePolicy: id }, () => { store.me.privacy.messagePolicy = before; paintMsgPolicy(); });
-        } }, label),
-      ),
-    );
-  paintMsgPolicy();
-
-  root.append(
-    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Privacidad')),
-    h(
-      'div',
-      { class: 'pad' },
-      h('p', { class: 'hint', style: { 'margin-bottom': '8px' } }, 'Tú decides qué se ve. Si ocultas algo, tampoco ves lo mismo de las demás personas.'),
-      toggle('p-online', 'Mostrar cuando estoy en línea', 'Incluye la última vez que te conectaste.', 'showOnline'),
-      toggle('p-read', 'Confirmación de lectura', 'Muestra "Visto" cuando lees un mensaje.', 'readReceipts'),
-      toggle('p-ach', 'Mostrar mis logros', 'Las insignias y niveles de tus grupos se ven en tu perfil y en la lista de miembros. Si lo ocultas, solo tú los ves.', 'achievements'),
-      toggle('p-ghost', 'Modo fantasma', 'Mira perfiles sin dejar rastro. A cambio, tú tampoco ves quién visita el tuyo.', 'ghost'),
-      pushRow,
-      h('div', { class: 'gsettings', style: { margin: '16px 0' } },
-        navRow('block', 'Personas bloqueadas', 'Ver y desbloquear', '#/perfil/bloqueados'),
-        navRow('eyeoff', 'Personas a las que ocultas tu historia', 'Dejan de ver todas tus historias', '#/perfil/historia-oculta')),
-      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién ve tu perfil completo'),
-      who,
-      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Las demás personas siempre verán tu nombre y usuario para poder encontrarte.'),
-      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Quién puede escribirte'),
-      msgPolicy,
-      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Si eliges "Solicitud si no te sigue", quien no sigues puede escribirte igual, pero la conversación no se abre como un chat normal hasta que la aceptas. Seguir a alguien (o que te siga) siempre te deja escribirle directo, sin importar este ajuste.'),
-      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Tiempo en la app'),
-      timeLimitControl(),
-      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Opcional y solo en este dispositivo. Si llegas al límite del día, te avisamos una vez; no se bloquea nada.'),
-      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Tus datos'),
-      h('div', { class: 'gsettings', style: { margin: '0 0 16px' } },
-        navRow('info', 'Descargar mis datos', 'Un archivo con tu perfil, tus publicaciones, destacadas y conexiones', { href: '/api/me/export', rel: 'noopener' })),
-      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Documentos legales'),
-      h('div', { class: 'gsettings', style: { margin: '0 0 16px' } },
-        navRow('info', 'Términos de uso', 'Lo que puedes y no puedes hacer en la app', { href: '/terminos.html', target: '_blank', rel: 'noopener' }),
-        navRow('info', 'Política de privacidad', 'Qué datos guardamos y para qué', { href: '/privacidad.html', target: '_blank', rel: 'noopener' })),
-      h('button', { class: 'btn danger block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => openDeleteSheet(root) }, 'Borrar mi cuenta'),
-    ),
-  );
-}
-
-/** Borrar la cuenta: pide la contraseña y explica qué se pierde. */
-function openDeleteSheet(root) {
-  const error = h('p', { class: 'error', role: 'alert' });
-  const pass = h('input', { class: 'input', id: 'del-pass', type: 'password', autocomplete: 'current-password', placeholder: 'Tu contraseña' });
-  const go = h('button', { class: 'btn danger-solid block', type: 'button', onClick: async () => {
-    go.disabled = true;
-    error.textContent = '';
-    try {
-      await api('DELETE', '/api/me', { password: pass.value });
-      close();
-      disconnect();
-      store.me = null;
-      store.chats = [];
-      store.groups = [];
-      bus.emit('logout');
-    } catch (err) {
-      error.textContent = err.message;
-      go.disabled = false;
-    }
-  } }, 'Borrar para siempre');
-  const close = openSheet(root, 'Borrar mi cuenta', h('div', null, h('p', { class: 'hint', style: { margin: '4px 0 14px', 'line-height': '1.5' } }, 'Se borran tu perfil, tu foto, tus mensajes, tus insignias y tu lugar en los grupos. Los grupos que diriges pasan a otra persona. No se puede deshacer.'), h('label', { class: 'field', for: 'del-pass' }, h('span', null, 'Escribe tu contraseña para confirmar'), pass), error, h('div', { style: { 'margin-top': '16px' } }, go), h('button', { class: 'btn line block', type: 'button', style: { 'margin-top': '10px' }, onClick: () => close() }, 'Cancelar')));
-  pass.focus();
-}
-
 // ---------- visitas ----------
 export async function visitsView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Visitas')));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Visitas')));
   const list = h('div', { class: 'list' });
   root.append(list);
   let data;
@@ -1331,7 +1123,7 @@ export async function noteView(root) {
   try {
     ({ mine: note } = await api('GET', '/api/notes'));
   } catch (err) {
-    root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mi nota')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir tu nota'), h('p', null, err.message)));
+    root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Mi nota')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir tu nota'), h('p', null, err.message)));
     return;
   }
   const d = await getDecor().catch(() => ({ note: { max: 60, gifMaxKb: 700, colors: [] } }));
@@ -1356,7 +1148,7 @@ export async function noteView(root) {
     ...(d.note.colors ?? []).map((c) => h('button', { class: 'swatch note-swatch', type: 'button', style: { '--c': c }, 'aria-label': `Color ${c}`, 'aria-pressed': String(draft.color === c), onClick: () => { draft.color = c; paintColors(); paint(); } })),
   );
 
-  const text = h('input', { class: 'input', id: 'n-text', maxlength: String(d.note.max), placeholder: '¿Qué te pasa por la cabeza? Usa @ para mencionar', autocomplete: 'off', value: draft.text, onInput: (e) => { draft.text = e.target.value; paint(); } });
+  const text = h('input', { class: 'input', id: 'n-text', maxlength: String(d.note.max), placeholder: '¿Qué te pasa por la cabeza?', autocomplete: 'off', value: draft.text, onInput: (e) => { draft.text = e.target.value; paint(); } });
 
   const file = h('input', { type: 'file', accept: 'image/gif', class: 'sr-only', id: 'n-gif', tabindex: '-1' });
   const gifBtn = h('button', { class: 'btn line', type: 'button', onClick: () => file.click() });
@@ -1420,7 +1212,7 @@ export async function noteView(root) {
   paintColors();
   paint();
   root.append(
-    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mi nota')),
+    h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Mi nota')),
     h(
       'div',
       { class: 'pad', style: { 'padding-bottom': '32px' } },
@@ -1435,22 +1227,4 @@ export async function noteView(root) {
       h('p', { class: 'hint', style: { 'margin-top': '14px' } }, 'La nota la ve la gente con quien hablas y quien menciones, y desaparece sola a las 24 horas.'),
     ),
   );
-}
-
-/** Selector de recordatorio de tiempo de uso (Ajustes). Apagado por defecto. */
-function timeLimitControl() {
-  const box = h('div', { class: 'seg', role: 'group', 'aria-label': 'Recordatorio de tiempo de uso' });
-  const label = (m) => (m === 0 ? 'Apagado' : m >= 60 ? `${m / 60} h` : `${m} min`);
-  const paint = () => {
-    const current = getTimeLimit();
-    box.replaceChildren(...LIMIT_OPTIONS.map((m) => h('button', {
-      type: 'button', 'aria-pressed': String(current === m),
-      onClick: () => { setTimeLimit(m); paint(); toast(m === 0 ? 'Recordatorio apagado' : `Te avisaremos al llegar a ${label(m)} al día`); },
-    }, label(m))));
-  };
-  paint();
-  return h('div', { style: { margin: '0 0 8px' } },
-    h('div', { style: { display: 'flex', 'justify-content': 'space-between', 'align-items': 'baseline', 'margin-bottom': '10px' } },
-      h('span', { class: 'hint' }, 'Hoy llevas'), h('b', null, `${usageToday()} min`)),
-    box);
 }

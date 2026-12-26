@@ -351,7 +351,7 @@ function noticesSection() {
 }
 
 export async function adminReportsView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Administración')));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Administración')));
   const tabsEl = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Qué sección ver' });
   const body = h('div');
   let tab = 'open';

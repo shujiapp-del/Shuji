@@ -1,6 +1,7 @@
 // Archivo de historias (solo lo ves tú) y creación de destacadas, como en Instagram.
 import { api, store, upload } from './core.js';
-import { h, icon, navRow, shortTime, toast } from './dom.js';
+import { h, icon, shortTime, toast } from './dom.js';
+import { optGroup, optSwitch } from './options.js';
 import { openSheet } from './sheet.js';
 import { openViewer, videoThumb } from './views-stories.js';
 import { makeJpeg } from './resize.js';
@@ -21,8 +22,8 @@ function backfillStoryThumbs(list) {
 }
 
 export async function archiveView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Archivo de historias')));
-  const body = h('div', { class: 'pad' });
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Archivo de historias')));
+  const body = h('div', { class: 'opts-page' });
   root.append(body);
   let data;
   try { data = await api('GET', '/api/stories/archive'); } catch (err) { body.append(h('p', { class: 'error' }, err.message)); return; }
@@ -32,20 +33,13 @@ export async function archiveView(root) {
   const grid = h('div', { class: 'arc-grid' });
   const bar = h('div', { class: 'arc-bar' });
 
-  const sw = h('button', { class: 'switch', type: 'button', role: 'switch', id: 'arc-on', 'aria-checked': String(data.on), 'aria-labelledby': 'arc-on-t', onClick: async () => {
-    const next = sw.getAttribute('aria-checked') !== 'true';
-    sw.setAttribute('aria-checked', String(next));
+  body.append(optGroup(optSwitch({ label: 'Guardar mis historias', sub: `Solo tú las ves. Se borran a los ${data.days} días, salvo las que pongas en una destacada.`, get: () => data.on, set: async (on) => {
     try {
-      await api('PUT', '/api/stories/archive/settings', { on: next });
-      data.on = next;
-      if (!next) data = await api('GET', '/api/stories/archive');
-      toast(next ? 'Se guardarán tus historias vencidas' : 'Ya no se guardan las historias vencidas');
+      await api('PUT', '/api/stories/archive/settings', { on });
+      if (on) data.on = true; else data = await api('GET', '/api/stories/archive');
       paint();
-    } catch (err) { sw.setAttribute('aria-checked', String(!next)); toast(err.message, true); }
-  } }, h('i'));
-  body.append(
-    h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name', id: 'arc-on-t' }, 'Guardar mis historias en el archivo'), h('div', { class: 'sub wrap' }, `Solo tú las ves. Se borran a los ${data.days} días, salvo las que pongas en una destacada.`)), sw),
-    bar, grid);
+    } catch (err) { toast(err.message, true); }
+  } })), bar, grid);
 
   const tile = (s) => {
     const picked = chosen.has(s.id);
@@ -92,5 +86,3 @@ export async function archiveView(root) {
   paint();
 }
 
-/** Fila del perfil propio hacia el archivo. */
-export const archiveRow = () => navRow('archive', 'Archivo y destacadas', 'Tus historias pasadas y las que quieres conservar', '#/perfil/archivo');

@@ -74,7 +74,7 @@ function openShareStory(root, storyId) {
 }
 
 // ---------------- fila de historias ----------------
-// «ownNote»: la nota propia (la pinta views-basic.js) va justo después de «Añadir», para que lo tuyo
+// «ownNote»: la nota propia (la pinta views-basic.js) va justo después de la historia propia, para que lo tuyo
 // vaya primero y no quede detrás de las historias de los demás.
 export function storiesRow({ ownNote = null } = {}) {
   const el = h('div', { class: 'stories-row', 'aria-label': 'Historias' });
@@ -82,16 +82,16 @@ export function storiesRow({ ownNote = null } = {}) {
 
   const paint = () => {
     const mine = data.mine;
-    const meBtn = h('button', { class: `sitem me${mine.length ? ' has' : ''}`, type: 'button', 'aria-label': mine.length ? 'Ver tu historia' : 'Crear una historia', onClick: () => (mine.length ? openViewer([{ user: store.me, stories: mine }], 0, reload) : openCreator(reload)) },
-      h('span', { class: 'ring' }, avatar(store.me, { size: 60 })),
-      !mine.length && h('span', { class: 'plus' }, icon('plus', 14)),
-      h('small', null, 'Tu historia'));
-    const addBtn = mine.length ? h('button', { class: 'sitem add', type: 'button', 'aria-label': 'Añadir otra historia', onClick: () => openCreator(reload) }, h('span', { class: 'ring plain' }, icon('plus', 22)), h('small', null, 'Añadir')) : null;
+    // Lo tuyo es una sola pieza: la foto abre tu historia (o crea la primera) y el «+» añade otra.
+    const me = h('div', { class: `sitem me${mine.length ? ' has' : ''}` },
+      h('button', { class: 'sopen', type: 'button', 'aria-label': mine.length ? 'Ver tu historia' : 'Crear una historia', onClick: () => (mine.length ? openViewer([{ user: store.me, stories: mine }], 0, reload) : openCreator(reload)) },
+        h('span', { class: 'ring' }, avatar(store.me, { size: 60 })),
+        h('small', null, 'Tu historia')),
+      h('button', { class: 'plus', type: 'button', 'aria-label': 'Añadir a tu historia', onClick: () => openCreator(reload) }, icon('plus', 14)));
     const others = data.people.map((p, i) => h('button', { class: `sitem${p.unseen ? ' unseen' : ''}${p.stories.some((x) => x.audience === 'close') ? ' close' : ''}`, type: 'button', 'aria-label': `Historia de ${p.user.name}`, onClick: () => openViewer(data.people, i, reload) },
       h('span', { class: 'ring' }, avatar(p.user, { size: 60 })),
       h('small', null, p.user.name)));
-    // Sin historia propia, «addBtn» es null: se filtra, porque replaceChildren lo pintaría como el texto «null».
-    el.replaceChildren(...[meBtn, addBtn, ownNote, ...others].filter(Boolean));
+    el.replaceChildren(...[me, ownNote, ...others].filter(Boolean));
   };
   const reload = () => api('GET', '/api/stories').then((d) => { data = d; paint(); }).catch(() => {});
   paint();
@@ -105,7 +105,6 @@ export function openViewer(groups, startGroup, onClose) {
   let g = startGroup;
   let i = 0;
   let timer = null;
-  let started = 0;
   let elapsed = 0;
   let paused = false;
   const previous = document.activeElement;

@@ -1,0 +1,48 @@
+/* Entrar, crear cuenta y recuperar. En blanco y negro a propósito: aquí el color lo pondrá la gente. */
+.au { flex: 1; display: flex; flex-direction: column; overflow-y: auto; background: var(--bg); padding: calc(env(safe-area-inset-top, 0px) + 24px) 24px calc(env(safe-area-inset-bottom, 0px) + 24px); }
+.au-col { flex: 1 0 auto; display: flex; flex-direction: column; width: 100%; max-width: 400px; margin: 0 auto; }
+.au-mid { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-bottom: 24px; }
+.au-brand { display: grid; justify-items: center; gap: 12px; }
+:root[data-theme="light"] .au-brand img { filter: invert(1); }
+.au-word { margin: 0; font-family: var(--font-brand); font-size: 48px; font-weight: 800; font-style: italic; letter-spacing: -0.02em; line-height: 1; }
+.au-word span { font-weight: 600; }
+.au-brand.small { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.au-brand.small img { width: 26px; height: 26px; }
+.au-brand.small .au-word { font-size: 28px; }
+.au-lead { margin: 16px auto 32px; max-width: 290px; font-family: var(--font); font-size: 17px; font-weight: 400; line-height: 1.4; letter-spacing: 0; text-align: center; color: var(--muted); text-wrap: balance; }
+.au-title { margin: 28px 0 4px; font-family: var(--font); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.au-p { margin: 6px 0 8px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.au form { display: grid; gap: 16px; }
+.au-title + form, .au-p + form { margin-top: 20px; }
+.au .field { margin: 0; }
+.au .field > span { display: block; margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+.au-in { position: relative; }
+.au .input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--text); font-size: 17px; box-shadow: none; }
+.au .input:focus { border-color: var(--text); box-shadow: none; outline: none; }
+.au .input::placeholder { color: var(--muted); }
+.au-in:has(.au-eye) .input { padding-right: 52px; }
+.au-eye { position: absolute; right: 4px; top: 4px; width: 44px; height: 44px; display: grid; place-items: center; border: 0; border-radius: 12px; background: none; color: var(--muted); cursor: pointer; }
+.au-date { display: grid; grid-template-columns: 1fr 1.4fr 1.1fr; gap: 8px; }
+.au-date > div { position: relative; }
+.au-date > div::after { content: ""; position: absolute; right: 16px; top: 20px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); pointer-events: none; }
+.au-date .input { appearance: none; -webkit-appearance: none; padding-right: 30px; text-overflow: ellipsis; }
+.au-terms { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; font-size: 15px; line-height: 1.45; cursor: pointer; }
+.au-terms input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0; border: 1.75px solid var(--muted); border-radius: 8px; background: none; cursor: pointer; }
+.au-terms input:checked { background: var(--text); border-color: var(--text); }
+.au-terms input:checked::after { content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.au-terms a, .au-switch a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
+.au .error { margin: 0; min-height: 0; font-size: 15px; }
+.au .error:empty { display: none; }
+.au .btn.block { min-height: 52px; border-radius: 14px; font-size: 17px; font-weight: 700; }
+.au .btn.primary { background: var(--text); color: var(--bg); }
+.au .btn.line { background: none; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
+.au-link { align-self: center; margin-top: 8px; padding: 12px; font-size: 16px; font-weight: 600; color: var(--text); text-decoration: none; }
+.au-switch { margin: 20px 0 0; text-align: center; font-size: 16px; color: var(--muted); }
+.au-switch a { text-decoration: none; padding: 12px 4px; }
+.au-back { margin: -8px 0 0 -12px; }
+.au-badge { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 1.75px solid var(--text); }
+.au.code .rec-card { margin-top: 20px; }
+
+/* Código de recuperación (registro y Ajustes) */
+.rec-card { display: grid; gap: 12px; }
+.rec-code { display: block; padding: 22px 8px; border-radius: 18px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }

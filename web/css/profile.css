@@ -178,3 +178,31 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .ph-data { display: flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 0 12px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; cursor: pointer; }
 .ph-data span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ph-data svg { flex: none; transform: rotate(180deg); }
+
+/* Páginas de ajustes: columnas de filas, sin explicaciones que no hagan falta. */
+.opts-page { width: 100%; max-width: 560px; margin: 0 auto; padding: 0 16px 48px; }
+.opts-gap { height: 20px; }
+.opts-me { display: flex; align-items: center; gap: 14px; margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--surface); color: var(--text); text-decoration: none; }
+.opts-me .tx { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.opts-me b { font-size: 19px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opts-me small { font-size: 15px; color: var(--muted); }
+.opts-me .chev { color: var(--muted); transform: rotate(180deg); display: flex; }
+.opts-big { display: grid; justify-items: center; gap: 4px; padding: 32px 0 28px; }
+.opts-big b { font-size: 44px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; font-variant-numeric: tabular-nums; }
+.opts-big span { font-size: 16px; color: var(--muted); }
+.opt.danger { color: var(--danger-text); }
+.sheet-form { display: grid; gap: 14px; padding: 4px 0; }
+.sheet-form .field { margin: 0; }
+.sheet-form .error { margin: 0; min-height: 0; }
+.sheet-form .error:empty { display: none; }
+.opts-page > .opts:first-child { margin-top: 20px; }
+
+/* Actividad */
+.notif-list { padding-bottom: 32px; }
+.notif-section { margin: 24px 16px 4px; font-family: var(--font); font-size: 18px; font-weight: 700; letter-spacing: -0.01em; }
+.notif-section:first-child { margin-top: 16px; }
+.notif-row { gap: 12px; padding: 10px 16px; min-height: 68px; }
+.notif-text { font-size: 16px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
+.notif-text b { display: inline; font-weight: 700; }
+.notif-ago { color: var(--muted); white-space: nowrap; }
+.notif-thumb { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }

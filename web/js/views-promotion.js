@@ -25,7 +25,7 @@ function planGrid(st, onPick) {
 }
 
 export async function promotionView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Promoción')));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Promoción')));
   const body = h('div', { class: 'prem-body' });
   root.append(body);
   let st;

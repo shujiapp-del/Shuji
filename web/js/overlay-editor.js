@@ -3,10 +3,9 @@
 // (nada de audiencia, menciones, canción, audio ni pegatinas interactivas): el modelo de elementos, cómo se
 // dibujan, la interacción en el lienzo (arrastrar, pellizcar, girar) y los paneles de texto/stickers/dibujo.
 // Cada consumidor añade encima sus propios tipos de elemento y paneles si los necesita.
-import { api, store } from './core.js';
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
-import { avatar, h, icon, toast } from './dom.js';
+import { h, icon, toast } from './dom.js';
 
 export const COLORS = ['#FFFFFF', '#111111', '#FFD60A', '#FF6FA5', '#4FD1FF', '#5BE37D', '#FF9A3D', '#A98BFF'];
 // Ampliado (11-dic) de 7 a 9 estilos: "Título" (reusa Poppins, ya instalada en el proyecto para los

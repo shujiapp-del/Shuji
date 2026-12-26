@@ -14,28 +14,22 @@
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="icon" href="/icons/icon-192.png" type="image/png" sizes="192x192">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="preload" href="/fonts/Poppins-Bold.woff" as="font" type="font/woff" crossorigin>
+<link rel="preload" href="/fonts/Inter-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/css/app.css">
 <link rel="stylesheet" href="/css/design.css">
 <link rel="stylesheet" href="/css/messages.css">
+<link rel="stylesheet" href="/css/lists.css">
 <link rel="stylesheet" href="/css/profile.css">
+<link rel="stylesheet" href="/css/groups.css">
+<link rel="stylesheet" href="/css/auth.css">
 <script src="/js/theme-boot.js"></script>
 <style>
-  /* Intro/splash (13-dic): el rojo/rosa y turquesa/cian de aquí eran EXACTAMENTE los mismos que
-     se quitaron de login/registro por pedido de la persona (eran los colores de marca de
-     TikTok, "muy fuertes") — pero esta pantalla vive en index.html, aparte de app.css, así que se
-     quedó sin tocar: cada vez que se abre la app parpadean esos colores viejos un instante antes
-     de que aparezca la pantalla nueva en blanco/negro. Se lleva a la misma identidad: sin color,
-     solo blanco. La animación (cada punta entra volando desde su lado, luego el asentón/rebote)
-     se deja exactamente igual — es la parte que sí gustó. */
-  #splash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #0B0B10; overflow: hidden; }
-  #splash.hide { pointer-events: none; }
-  #splash .s-glow { position: absolute; width: 46vmax; height: 46vmax; border-radius: 50%; filter: blur(80px); pointer-events: none; }
-  #splash .s-glow.g1 { background: #fff; opacity: .08; top: -14vmax; left: -14vmax; }
-  #splash .s-glow.g2 { background: #fff; opacity: .06; bottom: -16vmax; right: -16vmax; }
-  #splash .s-mark { width: 120px; height: 120px; position: relative; z-index: 1; filter: drop-shadow(0 0 16px rgba(255,255,255,.3)); animation: sSettle 260ms cubic-bezier(.3,1.6,.4,1) forwards; animation-delay: 560ms; }
+  /* Entrada: la estrella se monta punta a punta la primera vez que se abre; al recargar sale ya hecha
+     y sin espera. Sin color ni brillos, y sobre el mismo fondo que la app en cada tema. */
+  #splash { position: fixed; inset: 0; z-index: 9999; display: flex; align-items: center; justify-content: center; background: #000; color: #fff; overflow: hidden; transition: opacity .18s ease-out; }
+  :root[data-theme="light"] #splash { background: #fff; color: #0F0F0F; }
+  #splash.hide { pointer-events: none; opacity: 0; }
+  #splash .s-mark { width: 104px; height: 104px; animation: sSettle 260ms cubic-bezier(.3,1.6,.4,1) forwards; animation-delay: 560ms; }
   #splash svg { width: 100%; height: 100%; overflow: visible; display: block; }
   #splash .s-blade { opacity: 0; transform-box: fill-box; transform-origin: center; }
   #splash .s-top    { animation: sIn1 520ms cubic-bezier(.22,.75,.2,1) forwards; animation-delay: 0ms; }
@@ -47,25 +41,20 @@
   @keyframes sIn3 { 0% { opacity: 0; transform: translateY(100px)  scale(.5); } 100% { opacity: 1; transform: translateY(0) scale(1); } }
   @keyframes sIn4 { 0% { opacity: 0; transform: translateX(-100px) scale(.5); } 100% { opacity: 1; transform: translateX(0) scale(1); } }
   @keyframes sSettle { 0% { transform: scale(1); } 55% { transform: scale(1.1); } 100% { transform: scale(1); } }
-  #splash .s-fadeout { position: absolute; inset: 0; background: #0B0B10; opacity: 0; animation: sFade 320ms ease-in forwards; animation-delay: 1050ms; }
-  @keyframes sFade { to { opacity: 1; } }
-  #splash.hide .s-fadeout { animation: sFadeFast 180ms ease-in forwards; animation-delay: 0ms; }
-  @keyframes sFadeFast { to { opacity: 1; } }
   @media (prefers-reduced-motion: reduce) {
     #splash .s-blade { animation: none !important; opacity: 1 !important; transform: none !important; }
     #splash .s-mark { animation: none !important; }
-    #splash .s-fadeout { animation-delay: 300ms !important; }
   }
+  :root[data-seen] #splash .s-blade { animation: none; opacity: 1; transform: none; }
+  :root[data-seen] #splash .s-mark { animation: none; }
 </style>
 <script type="module" src="/js/main.js"></script>
 </head>
 <body>
 <div id="splash" aria-hidden="true">
-  <div class="s-glow g1"></div>
-  <div class="s-glow g2"></div>
   <div class="s-mark">
     <svg viewBox="-60 -60 120 120">
-      <g fill="#ffffff">
+      <g fill="currentColor">
         <g class="s-blade s-top"><path d="M0 -47 L14 -14 L0 -2 Z"/><path d="M0 -47 L-14 -14 L0 -2 Z"/></g>
         <g class="s-blade s-right"><path d="M47 0 L14 14 L2 0 Z"/><path d="M47 0 L14 -14 L2 0 Z"/></g>
         <g class="s-blade s-bottom"><path d="M0 47 L-14 14 L0 2 Z"/><path d="M0 47 L14 14 L0 2 Z"/></g>
@@ -73,7 +62,6 @@
       </g>
     </svg>
   </div>
-  <div class="s-fadeout"></div>
 </div>
 <div id="app" aria-live="polite"></div>
 <noscript>Esta aplicación necesita JavaScript.</noscript>

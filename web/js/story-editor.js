@@ -8,9 +8,7 @@ import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { avatar, h, icon, toast } from './dom.js';
 import { makeJpeg } from './resize.js';
-import {
-  COLORS, TEXT_STYLES, EMOJIS, uid, lum, rrect, textLayout, drawText, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes,
-} from './overlay-editor.js';
+import { COLORS, TEXT_STYLES, EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawStrokes } from './overlay-editor.js';
 
 const LW = 360;
 const LH = 640;

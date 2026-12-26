@@ -1,209 +1,10 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, refreshGroups, store } from './core.js';
-import { APP_NAME, avatar, businessMark, foldText, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { noteBubble } from './decor.js';
 import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
-
-// ---------- acceso ----------
-export function authView(root, mode) {
-  const registering = mode === 'registro';
-  const error = h('p', { class: 'error', role: 'alert' });
-  // El espaciado de arriba del botón lo pone `.auth-card .btn.primary` en app.css (con
-  // !important, de una pasada vieja) — no un estilo en línea aquí, para que no haya dos lugares
-  // distintos diciendo cuánto margen lleva y se vuelvan a desincronizar como pasó el 13-dic.
-  const submit = h('button', { class: 'btn primary block', type: 'submit' }, registering ? 'Crear cuenta' : 'Entrar');
-
-  const name = h('input', { class: 'input', id: 'f-name', autocomplete: 'name', maxlength: '40', required: true });
-  const user = h('input', { class: 'input', id: 'f-user', autocomplete: 'username', autocapitalize: 'none', spellcheck: 'false', maxlength: '20', required: true });
-  const pass = h('input', { class: 'input', id: 'f-pass', type: 'password', autocomplete: registering ? 'new-password' : 'current-password', minlength: registering ? '8' : null, required: true });
-  const termsOk = h('input', { type: 'checkbox', id: 'f-terms', 'aria-labelledby': 'f-terms-l' });
-
-  // Fecha de nacimiento (13-dic: el selector nativo de calendario era difícil de usar en el
-  // teléfono — hay que acertarle a flechitas pequeñas o abrir un calendario entero solo para poner
-  // el año. Se cambia por tres listas (día/mes/año), como hacen Instagram y Facebook en su
-  // registro: se elige tocando, sin calendario. `birth` sigue siendo el valor real (oculto) que
-  // usa la validación y el envío, armado a partir de las tres listas.
-  const thisYear = new Date().getFullYear();
-  const maxBirthYear = thisYear - 16; // hay que tener al menos 16 años
-  const minBirthYear = thisYear - 100;
-  const birth = h('input', { type: 'hidden', id: 'f-birth' });
-  const daySel = h(
-    'select',
-    { class: 'input date-part', 'aria-label': 'Día' },
-    h('option', { value: '' }, 'Día'),
-    ...Array.from({ length: 31 }, (_, i) => h('option', { value: String(i + 1) }, String(i + 1))),
-  );
-  const monthNames = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
-  const monthSel = h(
-    'select',
-    { class: 'input date-part', 'aria-label': 'Mes' },
-    h('option', { value: '' }, 'Mes'),
-    ...monthNames.map((m, i) => h('option', { value: String(i + 1) }, m)),
-  );
-  const yearSel = h(
-    'select',
-    { class: 'input date-part', 'aria-label': 'Año' },
-    h('option', { value: '' }, 'Año'),
-    ...Array.from({ length: maxBirthYear - minBirthYear + 1 }, (_, i) => maxBirthYear - i).map((y) => h('option', { value: String(y) }, String(y))),
-  );
-  const syncBirth = () => {
-    birth.value = daySel.value && monthSel.value && yearSel.value
-      ? `${yearSel.value}-${monthSel.value.padStart(2, '0')}-${daySel.value.padStart(2, '0')}`
-      : '';
-  };
-  daySel.onchange = monthSel.onchange = yearSel.onchange = syncBirth;
-  // Cada lista va envuelta en su propio div (13-dic, "las flechitas son las del navegador por
-  // defecto"): así se le puede quitar la flecha nativa a cada <select> y dibujar una propia con
-  // el mismo trazo que el resto de los íconos de la app, en vez de la que pone el navegador.
-  const datePartWrap = (sel) => h('div', { class: 'date-part-wrap' }, sel);
-  const birthField = h(
-    'div',
-    { class: 'field' },
-    h('span', null, 'Fecha de nacimiento'),
-    h('div', { class: 'date-parts' }, datePartWrap(daySel), datePartWrap(monthSel), datePartWrap(yearSel)),
-    birth,
-  );
-
-  const field = (label, input, hint, iconName) =>
-    h(
-      'label',
-      { class: iconName ? 'field has-icon' : 'field', for: input.id },
-      h('span', null, label),
-      iconName
-        ? h('div', { class: 'field-input-wrap' }, h('span', { class: 'f-ic', 'aria-hidden': 'true' }, icon(iconName, 18)), input)
-        : input,
-      hint && h('p', { class: 'hint' }, hint),
-    );
-
-  // Campos de usuario/contraseña (corregido 9-dic, con la imagen real de referencia en mano):
-  // sencillos, con su etiqueta encima ("Usuario"/"Contraseña") y sin icono dentro — tal como se
-  // ve en la imagen que la persona mandó. Se había probado antes una versión solo con icono y sin
-  // etiqueta; se deshizo porque no es lo que la referencia mostraba.
-  const userField = field('Usuario', user);
-
-  // (13-dic: se quitan los textos de ayuda bajo los campos — placeholder, formato de usuario,
-  // longitud mínima, edad mínima — la persona los pidió fuera por innecesarios/recargados; la
-  // validación real sigue intacta, solo ya no se explica por adelantado.)
-  // Botón de "mostrar contraseña" (13-dic, "fijarse en cosas que pueden molestar"): escribir una
-  // contraseña a ciegas, sobre todo en el teléfono, es de lo que más hace que la gente se
-  // equivoque y no entienda por qué falla el formulario. Casi todas las apps grandes lo tienen.
-  const passToggle = h(
-    'button',
-    {
-      type: 'button',
-      class: 'f-toggle',
-      'aria-label': 'Mostrar contraseña',
-      onClick: () => {
-        const show = pass.type === 'password';
-        pass.type = show ? 'text' : 'password';
-        passToggle.setAttribute('aria-label', show ? 'Ocultar contraseña' : 'Mostrar contraseña');
-        passToggle.replaceChildren(icon(show ? 'eye-off' : 'eye', 18));
-      },
-    },
-    icon('eye', 18),
-  );
-  const passField = h(
-    'label',
-    { class: 'field has-icon-right', for: pass.id },
-    h('span', null, 'Contraseña'),
-    h('div', { class: 'field-input-wrap' }, pass, passToggle),
-  );
-
-  const form = h(
-    'form',
-    {
-      novalidate: true,
-      onSubmit: async (e) => {
-        e.preventDefault();
-        error.textContent = '';
-        if (registering) {
-          // Se revisa todo de una vez y se dice qué falta (antes solo se mencionaban la fecha y los términos,
-          // y el nombre, el usuario y la contraseña solo se descubrían después, en el servidor).
-          const missing = [
-            [!name.value.trim(), name, 'tu nombre'],
-            [!user.value.trim(), user, 'un usuario'],
-            [!pass.value, pass, 'una contraseña'],
-            [!birth.value, birth, 'tu fecha de nacimiento'],
-            [!termsOk.checked, termsOk, 'aceptar los términos de uso'],
-          ].filter(([isMissing]) => isMissing);
-          if (missing.length) {
-            const words = missing.map(([, , what]) => what);
-            const list = words.length > 1 ? `${words.slice(0, -1).join(', ')} y ${words.at(-1)}` : words[0];
-            error.textContent = `Para crear tu cuenta falta: ${list}.`;
-            missing[0][1].focus(); // el cursor va al primer campo que falta
-            return;
-          }
-        }
-        submit.disabled = true;
-        try {
-          const data = registering
-            ? { name: name.value, username: user.value.trim().toLowerCase(), password: pass.value, birthDate: birth.value, acceptedTerms: true }
-            : { username: user.value.trim().toLowerCase(), password: pass.value };
-          const { user: me } = await api('POST', registering ? '/api/register' : '/api/login', data);
-          store.me = me;
-          bus.emit('login');
-        } catch (err) {
-          error.textContent = err.message;
-          submit.disabled = false;
-        }
-      },
-    },
-    registering && field('Tu nombre', name),
-    userField,
-    passField,
-    registering && birthField,
-    registering && h('div', { class: 'consent' },
-      h('label', { class: 'consent-row' }, termsOk, h('span', null, 'He leído y acepto los ', h('a', { href: '/terminos.html', target: '_blank', rel: 'noopener' }, 'términos de uso'), ' y la ', h('a', { href: '/privacidad.html', target: '_blank', rel: 'noopener' }, 'política de privacidad'), '.'))),
-    error,
-    submit,
-  );
-
-  // Primera impresión (corregido 9-dic, con la imagen real de referencia que mandó la persona):
-  // tras varias vueltas (estilo calcado de X el 29-nov, un corte diagonal + shuriken gigante el
-  // 6-dic, sobrio total tipo banco el 6-dic, y un primer intento propio morado/granate el 9-dic —
-  // todos rechazados o corregidos), la persona volvió a mandar la imagen original que había
-  // señalado desde el principio ("idea_portada_1.png"): estrella blanca flotando sin placa detrás,
-  // brillos de esquina en rojo/rosa (arriba-izquierda) y cian/turquesa (abajo-derecha), el nombre
-  // en degradado de esos mismos dos colores con una línea de acento debajo, y los campos con su
-  // etiqueta encima, sin icono dentro. Se implementa tal cual la imagen, sin inventar nada más.
-  const w1 = APP_NAME.slice(0, 3);
-  const w2 = APP_NAME.slice(3);
-  root.classList.add('fixed');
-  root.append(
-    h(
-      'div',
-      { class: `auth v2${registering ? ' reg' : ''}` },
-      h('div', { class: 'auth-glow g1', 'aria-hidden': 'true' }),
-      h('div', { class: 'auth-glow g2', 'aria-hidden': 'true' }),
-      h(
-        'div',
-        { class: 'auth-hero' },
-        h('div', { class: 'logo-wrap' }, h('img', { class: 'logo', src: '/logo.svg', alt: '', width: '30', height: '30' })),
-        h('h1', { class: 'word' }, h('span', { class: 'w1' }, w1), w2 && h('span', { class: 'w2' }, w2)),
-        h('div', { class: 'word-underline' }),
-        h('p', { class: 'lead' }, registering ? 'Crea tu cuenta y empieza a hablar con tu gente.' : 'Habla con tus amigos, comparte fotos y vídeos y únete a grupos.'),
-      ),
-      h(
-        'div',
-        { class: 'auth-card' },
-        form,
-        // 13-dic: se quita la pestaña-píldora (Entrar/Crear cuenta) por el esquema que usan
-        // Instagram y WhatsApp — un solo formulario y, debajo, un enlace para cambiar de modo. Se
-        // quita también "Gratis y sin anuncios": era redundante con la frase de arriba ("Sin
-        // anuncios, sin vueltas") y sonaba a texto publicitario metido dentro del formulario.
-        h(
-          'p',
-          { class: 'switch-mode' },
-          registering ? '¿Ya tienes cuenta? ' : '¿No tienes cuenta? ',
-          h('a', { href: registering ? '#/entrar' : '#/registro' }, registering ? 'Entra' : 'Regístrate'),
-        ),
-      ),
-    ),
-  );
-  (registering ? name : user).focus();
-}
 
 // ---------- lista de chats ----------
 export async function chatsView(root) {
@@ -280,9 +81,9 @@ export async function chatsView(root) {
   // Notas de la gente con quien hablas (duran 24 horas), como en Instagram.
   const paintNotes = (data) => {
     const mine = data?.mine ?? null;
-    const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine ? noteBubble(mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…'), h('span', { class: 'av' }, avatar(store.me, { size: 62 })), h('small', null, 'Tu nota'));
+    const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine ? noteBubble(mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…'), h('span', { class: 'av' }, avatar(store.me, { size: 60 })), h('small', null, 'Tu nota'));
     ownNote.replaceChildren(me);
-    notes.replaceChildren(...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 62 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
+    notes.replaceChildren(...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 60 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
   };
   paintNotes(null);
   const loadNotes = () => api('GET', '/api/notes').then(paintNotes).catch(() => {});
@@ -531,7 +332,7 @@ export function searchView(root) {
 
   function suggestionRow(s) {
     const u = s.user;
-    const followBtn = h('button', { class: 'btn follow', type: 'button', onClick: async (e) => {
+    const followBtn = h('button', { class: 'btn small follow', type: 'button', onClick: async (e) => {
       e.preventDefault();
       e.stopPropagation();
       followBtn.disabled = true;
@@ -636,7 +437,7 @@ export function searchView(root) {
 
   // Una comunidad verificada que todavía no tienes: se une desde aquí, igual que en «Comunidades».
   function groupRow(g) {
-    const joinBtn = h('button', { class: 'btn follow', type: 'button', disabled: g.full ? true : null }, g.full ? 'Lleno' : 'Unirme');
+    const joinBtn = h('button', { class: 'btn small follow', type: 'button', disabled: g.full ? true : null }, g.full ? 'Lleno' : 'Unirme');
     joinBtn.addEventListener('click', async (e) => {
       e.preventDefault();
       joinBtn.disabled = true;
@@ -682,7 +483,7 @@ export function searchView(root) {
   async function runGroups(raw) {
     const mine = ++token;
     if (raw.length < 2) {
-      results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Busca una comunidad'), h('span', null, 'Escribe al menos 2 letras de su nombre.'), h('a', { class: 'btn follow', href: '#/comunidades' }, 'Ver comunidades destacadas')));
+      results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Busca una comunidad'), h('span', null, 'Escribe al menos 2 letras de su nombre.'), h('a', { class: 'btn small follow', href: '#/comunidades' }, 'Ver comunidades destacadas')));
       return;
     }
     try {
@@ -776,7 +577,7 @@ export function searchView(root) {
     // buscar afuera" — la pestaña "Buscar" de abajo ya lleva su propio icono de lupa, así que
     // repetirla dentro del campo era redundante).
     h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, comunidades o etiquetas'), h('div', { class: 'search-field' }, input)),
-    h('div', { class: 'pad' }, h('div', { class: 'seg search-scope', role: 'group', 'aria-label': 'Qué buscar' }, ...scopeBtns)),
+    h('div', { class: 'pad' }, h('div', { class: 'search-scope', role: 'group', 'aria-label': 'Qué buscar' }, ...scopeBtns)),
     recentsBox,
     trending,
     results,

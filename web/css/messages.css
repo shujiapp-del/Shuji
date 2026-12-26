@@ -125,3 +125,5 @@
 .msg-actions { display: grid; }
 .msg-actions .mmenu-bar { justify-content: space-between; margin: 0 0 8px; }
 .msg-actions .menu-item { min-height: 52px; font-size: 17px; }
+/* Un mensaje eliminado respira por los dos lados: pegado al siguiente parecía parte de él. */
+.messages > .msg.deleted, .messages > .msg.deleted + .msg, .gm:has(.msg.deleted), .gm:has(.msg.deleted) + .gm { margin-top: 8px; }

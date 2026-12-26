@@ -70,25 +70,23 @@
   --shadow-float: 0 8px 24px rgba(0, 0, 0, .12);
 }
 
-/* Botones: uno primario relleno, uno secundario con contorno y el resto como texto. */
+/* Botones: uno primario relleno, uno secundario con fondo suave y el resto como texto. */
 .btn {
   min-height: var(--btn-h);
   padding: 0 20px;
-  border-radius: 999px;
-  background: transparent;
+  border-radius: 14px;
+  background: var(--surface-2);
   color: var(--text);
-  border: 1px solid var(--line);
+  border: 0;
   box-shadow: none;
   font-size: 15px;
   font-weight: 600;
   letter-spacing: -0.01em;
 }
-.btn:hover { background: var(--surface); }
+.btn:hover { background: color-mix(in srgb, var(--text) 10%, var(--surface-2)); }
 .btn:active { transform: scale(.98); }
 .btn.primary { background: var(--act); color: var(--on-act); border-color: transparent; }
 .btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, #000); }
-.btn.line { background: transparent; border: 1px solid var(--line); }
-.btn.line:hover { background: var(--surface); }
 .btn[disabled] { opacity: .45; }
 
 /* Chips y filtros: píldora con contorno; el seleccionado se invierte (como los controles de Apple). */
@@ -106,24 +104,21 @@
 .chip:hover { color: var(--text); }
 
 /* Barra de navegación: un solo indicador (la píldora detrás del icono), con cristal translúcido. */
-.nav {
-  background: color-mix(in srgb, var(--bg) 84%, transparent);
-  -webkit-backdrop-filter: var(--blur);
-  backdrop-filter: var(--blur);
-  border-top: 1px solid var(--line-soft);
+.nav a { color: var(--text); }
+.nav a .nicon { display: grid; place-items: center; min-height: 32px; }
+.nav a[aria-current="page"] { color: var(--text); font-weight: 700; }
+.nav a[aria-current="page"] .nicon .icon { stroke-width: 2.6; }
+.nav a[aria-current="page"] .nicon .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+/* En el teléfono la barra es de cristal y el contenido pasa por debajo; solo iconos, con el nombre para lectores de pantalla. */
+@media (max-width: 899px) {
+  .nav { position: absolute; inset: auto 0 0; z-index: 20; padding: 0 8px env(safe-area-inset-bottom, 0px); background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(24px) saturate(1.6); -webkit-backdrop-filter: blur(24px) saturate(1.6); border-top: 1px solid var(--line-soft); }
+  .nav a { min-height: 56px; }
+  .nav .nlabel { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .nav .count { top: 6px; left: calc(50% + 4px); }
+  .shell:not(.no-nav) > .view::after { content: ""; flex: none; height: calc(56px + env(safe-area-inset-bottom, 0px)); }
 }
-.nav a[aria-current="page"]::before { display: none; }
-.nav a .nicon { padding: 4px 18px; }
-.nav a[aria-current="page"] .nicon { background: var(--surface-2); }
-.nav a[aria-current="page"] { color: var(--text); }
 
 /* Botón flotante de crear: el mismo lenguaje que el botón primario. */
-.create-fab {
-  background: var(--text);
-  color: var(--bg);
-  box-shadow: var(--shadow-float);
-}
-.create-fab:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
 
 /* Estados vacíos: el mismo símbolo en todas las pantallas (un círculo suave con un punto, sin anillo). */
 .empty .art {
@@ -150,13 +145,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .top:not(.has-back) h1 { font-size: 26px; letter-spacing: -0.02em; }
 
 .chats-search-wrap { padding: 8px 16px; }
-.chat-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
-.chat-search .icon { color: var(--muted); flex: none; }
 .chat-segments-wrap { padding: 8px 16px 8px; }
-.chat-segments { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-.chat-segments::-webkit-scrollbar { display: none; }
-.chat-segments [role="tab"] { flex: none; height: 32px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font: 600 14px/1 var(--font); cursor: pointer; }
-.chat-segments [role="tab"][aria-selected="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .rail { padding: 8px 16px 16px; }
 
 /* Aire general (26-dic): nada va pegado. Filas con respiro, bloques separados por 24px y textos con jerarquía. */
@@ -192,10 +181,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .archived-row .ar-body { display: grid; gap: 2px; min-width: 0; }
 .archived-row .ar-body b { font-size: 17px; font-weight: 600; }
 .archived-row .ar-body small { font-size: 15px; color: var(--muted); }
-
-/* Notas: sin nota, un globo fantasma marca dónde irá la tuya (sin el «+» que repite las historias) (26-dic). */
-.nitem .note.ghost { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line-soft); box-shadow: none; }
-.nitem .note.ghost::before, .nitem .note.ghost::after { display: none; }
 
 /* Iconos de grupo: color plano, sin degradado ni brillo animado (26-dic). El color de cada comunidad se conserva. */
 .gicon { background: var(--g, var(--accent)); box-shadow: none; }
@@ -331,11 +316,11 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
  * pseudo-elemento transparente y centrado: no cambia el tamaño visible, ni el hueco entre elementos,
  * ni la posición de nada. Solo crece lo que mide menos de 44 px (max()). Cada control lleva su propio
  * `position: relative`, para que el pseudo-elemento se centre en él y no en un ancestro. */
-.switch, button.chip, a.chip, .chat-filters button, .search-scope button, .btn.follow, .row.sugg .icon-btn,
+.switch, button.chip, a.chip, .btn.follow, .row.sugg .icon-btn,
 .gsugg-card .icon-btn, .pet-btn, .fuser, .fmore, .fbtn.react {
   position: relative;
 }
-.switch::after, button.chip::after, a.chip::after, .chat-filters button::after, .search-scope button::after, .btn.follow::after,
+.switch::after, button.chip::after, a.chip::after, .btn.follow::after,
 .row.sugg .icon-btn::after, .gsugg-card .icon-btn::after, .pet-btn::after, .fuser::after, .fmore::after, .fbtn.react::after {
   content: "";
   position: absolute;

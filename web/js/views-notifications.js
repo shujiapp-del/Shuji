@@ -1,10 +1,4 @@
-// Actividad: lo que de verdad importa — te siguieron, comentaron, reaccionaron o compartieron tu
-// publicación (reacciones y compartidos se agrupan: "y 12 más", nunca una fila por cada una), te
-// mencionaron en una publicación, un comentario o una nota, te etiquetaron en una publicación, te
-// mencionaron, reaccionaron, votaron o republicaron tu historia, o algo pasó en un grupo (te dieron
-// un rol, te mencionaron en un canal). Antes de esto, un aviso solo existía como un toast al momento
-// (si estabas dentro de la app en ese segundo exacto) y se perdía para siempre si no lo veías — esta
-// pantalla es la memoria durable de eso.
+// Actividad: lo que ha pasado con lo tuyo (seguidores, comentarios, reacciones, menciones, grupos), agrupado y por fecha.
 import { api, bus } from './core.js';
 import { avatar, h, icon, nameWithMarks, toast } from './dom.js';
 
@@ -18,12 +12,22 @@ const ago = (ts) => {
   return `${Math.floor(s / 604800)} sem`;
 };
 const startOfDay = (ts) => { const d = new Date(ts); d.setHours(0, 0, 0, 0); return d.getTime(); };
-/** "Hoy" / "Esta semana" / "Antes" — como Instagram, para no ver todo en una sola tira sin cortes. */
-function dateLabel(ts) {
-  const days = Math.floor((startOfDay(Date.now()) - startOfDay(ts)) / 86400000);
-  if (days <= 0) return 'Hoy';
-  if (days < 7) return 'Esta semana';
-  return 'Antes';
+/** «Nuevo», «Hoy», «Esta semana» o «Antes», como Instagram. */
+function sectionOf(n) {
+  if (!n.read) return 'Nuevo';
+  const days = Math.floor((startOfDay(Date.now()) - startOfDay(n.at)) / 86400000);
+  return days <= 0 ? 'Hoy' : days < 7 ? 'Esta semana' : 'Antes';
+}
+
+/** Varios comentarios seguidos de la misma persona en la misma publicación son una sola fila. */
+function merge(items) {
+  const out = [];
+  for (const n of items) {
+    const prev = out.at(-1);
+    const same = prev && n.type === 'comment' && prev.type === 'comment' && prev.actor.username === n.actor.username && prev.post?.id === n.post?.id && sectionOf(prev) === sectionOf(n);
+    if (same) prev.times += 1; else out.push({ ...n, times: 1 });
+  }
+  return out;
 }
 
 /** Texto de la fila según el tipo — siempre nombrando a la persona primero, como el resto de la app.
@@ -32,7 +36,8 @@ function dateLabel(ts) {
 function lineFor(n) {
   const more = (n.groupCount || 1) - 1;
   if (n.type === 'follow') return 'empezó a seguirte';
-  if (n.type === 'visit') return 'visitó tu perfil por primera vez';
+  if (n.type === 'visit') return 'visitó tu perfil';
+  if (n.type === 'comment' && n.times > 1) return `comentó ${n.times} veces tu publicación${n.commentBody ? `: «${n.commentBody}»` : ''}`;
   if (n.type === 'comment') return n.commentBody ? `comentó: «${n.commentBody}»` : 'comentó tu publicación';
   if (n.type === 'react') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu publicación` : 'reaccionó a tu publicación';
   if (n.type === 'repost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más compartieron tu publicación` : 'compartió tu publicación';
@@ -65,22 +70,32 @@ function mediaSrc(n) {
   return media.media;
 }
 
+/** Botón para devolver el seguimiento sin salir de aquí. */
+function followBtn(n) {
+  const btn = h('button', { class: 'btn small', type: 'button', onClick: async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    try { await api('POST', `/api/follow/${enc(n.actor.username)}`, { on: !n.following }); n.following = !n.following; } catch (err) { toast(err.message, true); }
+    btn.disabled = false;
+    paint();
+  } });
+  const paint = () => { btn.textContent = n.following ? 'Siguiendo' : 'Seguir'; btn.className = `btn small ${n.following ? 'soft' : 'primary'}`; };
+  paint();
+  return btn;
+}
+
 function row(n) {
   const media = n.post || n.story;
-  const thumb = media && media.media
-    ? h('img', { class: 'notif-thumb', src: mediaSrc(n), alt: '', loading: 'lazy' })
-    : null;
-  return h('a', { class: `row notif-row${n.read ? '' : ' unread'}`, href: hrefFor(n) },
-    avatar(n.actor, { size: 44 }),
-    h('div', { class: 'body' },
-      h('div', { class: 'notif-text' }, h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)),
-      h('div', { class: 'sub' }, ago(n.at))),
-    thumb);
+  const side = n.type === 'follow' ? followBtn(n) : media?.media ? h('img', { class: 'notif-thumb', src: mediaSrc(n), alt: '', loading: 'lazy' }) : null;
+  return h('a', { class: 'row notif-row', href: hrefFor(n) },
+    avatar(n.actor, { size: 48 }),
+    h('div', { class: 'body notif-text' }, h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ` ${lineFor(n)} `, h('span', { class: 'notif-ago' }, ago(n.at))),
+    side);
 }
 
 export async function notificationsView(root) {
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver a Inicio' }, icon('back')), h('h1', null, 'Actividad')));
-  const list = h('div', { class: 'stack notif-list' });
+  const list = h('div', { class: 'notif-list' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   root.append(list, sentinel);
 
@@ -95,9 +110,9 @@ export async function notificationsView(root) {
     }
     const nodes = [];
     let lastLabel = null;
-    for (const n of items) {
-      const label = dateLabel(n.at);
-      if (label !== lastLabel) { nodes.push(h('div', { class: 'notif-section' }, label)); lastLabel = label; }
+    for (const n of merge(items)) {
+      const label = sectionOf(n);
+      if (label !== lastLabel) { nodes.push(h('h2', { class: 'notif-section' }, label)); lastLabel = label; }
       nodes.push(row(n));
     }
     list.replaceChildren(...nodes);

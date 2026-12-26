@@ -1,6 +1,7 @@
 // Mensajes anónimos a un perfil, al estilo de la caja de preguntas de Instagram.
-import { api, bus, store } from './core.js';
-import { h, icon, navRow, shortTime, toast } from './dom.js';
+import { api, bus } from './core.js';
+import { h, icon, shortTime, toast } from './dom.js';
+import { optGroup, optSwitch } from './options.js';
 import { openSheet } from './sheet.js';
 
 /** Hoja para escribir un mensaje anónimo a otra persona. */
@@ -32,23 +33,17 @@ export async function anonOpenFor(username) {
 
 /** Bandeja propia: interruptor, mensajes y acciones. */
 export async function anonInboxView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Mensajes anónimos')));
-  const body = h('div', { class: 'pad' });
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Mensajes anónimos')));
+  const body = h('div', { class: 'opts-page' });
   root.append(body);
   let data;
   try { data = await api('GET', '/api/anon'); } catch (err) { body.append(h('p', { class: 'error' }, err.message)); return; }
   api('POST', '/api/anon/seen').catch(() => {});
 
   const list = h('div', { class: 'anon-list' });
-  const sw = h('button', { class: 'switch', type: 'button', role: 'switch', id: 'anon-open', 'aria-checked': String(data.open), 'aria-labelledby': 'anon-open-t', onClick: async () => {
-    const next = sw.getAttribute('aria-checked') !== 'true';
-    sw.setAttribute('aria-checked', String(next));
-    try { await api('PUT', '/api/anon/settings', { open: next }); data.open = next; toast(next ? 'Ya pueden escribirte de forma anónima' : 'Mensajes anónimos desactivados'); paint(); }
-    catch (err) { sw.setAttribute('aria-checked', String(!next)); toast(err.message, true); }
-  } }, h('i'));
-  body.append(
-    h('div', { class: 'setting' }, h('div', { class: 'body' }, h('div', { class: 'name', id: 'anon-open-t' }, 'Recibir mensajes anónimos'), h('div', { class: 'sub wrap' }, 'Quien te escriba no verá su nombre ante ti. Puedes silenciar y denunciar.')), sw),
-    list);
+  body.append(optGroup(optSwitch({ label: 'Recibir mensajes anónimos', sub: 'No verás quién te escribe. Puedes silenciar y denunciar.', get: () => data.open, set: async (on) => {
+    try { await api('PUT', '/api/anon/settings', { open: on }); data.open = on; paint(); } catch (err) { toast(err.message, true); }
+  } })), list);
 
   const act = (label, onClick) => h('button', { class: 'anon-act', type: 'button', onClick }, label);
   const remove = (m) => { data.messages = data.messages.filter((x) => x.id !== m.id); paint(); };
@@ -64,15 +59,6 @@ export async function anonInboxView(root) {
   }
   paint();
   return bus.on('anon', async () => { try { data = await api('GET', '/api/anon'); paint(); api('POST', '/api/anon/seen').catch(() => {}); } catch {} });
-}
-
-/** Fila del perfil propio con contador de nuevos. */
-export function anonRow() {
-  const badge = h('span', { class: 'badge', hidden: true, style: { 'margin-right': '2px' } });
-  const refresh = () => api('GET', '/api/anon/settings').then((d) => { badge.textContent = String(d.unread); badge.hidden = !d.unread; }).catch(() => {});
-  refresh();
-  bus.on('anon', refresh);
-  return navRow('lock', 'Mensajes anónimos', 'Recibe mensajes sin ver quién los envía', '#/perfil/anonimos', h('span', { class: 'row-chev' }, badge, icon('back', 16)));
 }
 
 bus.on('anon', () => { if (location.hash !== '#/perfil/anonimos') toast('Tienes un mensaje anónimo nuevo'); });

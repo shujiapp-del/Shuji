@@ -44,7 +44,8 @@
      del perfil, el logo de entrada): sus formas geométricas y redondeadas marcan de verdad el salto
      de registro en vez de ser la misma Inter con más grosor, como pasaba antes. Se sirve en local
      (web/fonts/) para no depender de una red externa y que cargue rápido incluso sin conexión. */
-  --font-display: 'Poppins', var(--font);
+  --font-display: var(--font); /* una sola letra en toda la app; la marca usa --font-brand */
+  --font-brand: 'Poppins', var(--font);
   --card: #171321;
   --card-line: #262332;
   --card-hi: rgba(255, 255, 255, .035);
@@ -71,8 +72,8 @@
   color-scheme: light;
 }
 
-@font-face { font-family: 'Poppins'; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Regular.woff') format('woff'); }
-@font-face { font-family: 'Poppins'; font-weight: 500; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Medium.woff') format('woff'); }
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-style: normal; font-display: swap; src: url('/fonts/Inter-latin-ext.woff2') format('woff2'); unicode-range: U+0, U+20, U+A0, U+100-130, U+132-148, U+14A-151, U+154-1C3, U+1C5-254, U+256-27B, U+27E-284, U+286-290, U+292-2A4, U+2A6-2BA, U+2BC-2C5, U+2C7-2CC, U+2CE-2D7, U+2DD-301, U+303-304, U+308-309, U+323, U+1D00, U+1D0D, U+1D1B, U+1D43, U+1D47-1D49, U+1D4D, U+1D4F-1D50, U+1D52, U+1D56-1D58, U+1D5B, U+1D62-1D65, U+1D9C, U+1DA0, U+1DBB, U+1DBF, U+1E00-1E9B, U+1E9D-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20AF, U+20B1-20B5, U+20B8-20BA, U+20BC-20BF, U+2113, U+2C7C, U+2C7F, U+A7FF; }
+@font-face { font-family: 'Inter'; font-weight: 100 900; font-style: normal; font-display: swap; src: url('/fonts/Inter-latin.woff2') format('woff2'); unicode-range: U+0, U+20-7E, U+A0-AC, U+AE-FF, U+131, U+152-153, U+2BB-2BC, U+2C6, U+2DA, U+2DC, U+300-301, U+303-304, U+308-309, U+323, U+2002, U+2009, U+200B, U+2013-2014, U+2018-201A, U+201C-201E, U+2022, U+2026, U+2032-2033, U+2039-203A, U+2044, U+20AC, U+2122, U+2191, U+2193, U+2212, U+FEFF; }
 @font-face { font-family: 'Poppins'; font-weight: 700; font-style: normal; font-display: swap; src: url('/fonts/Poppins-Bold.woff') format('woff'); }
 
 * { box-sizing: border-box; }
@@ -109,30 +110,17 @@ svg.icon { flex: none; }
 /* ---------- barra inferior ---------- */
 .nav { flex: none; display: flex; border-top: 1px solid var(--line-soft); background: var(--bg); padding: 4px 8px calc(env(safe-area-inset-bottom, 0px) + 6px); }
 .nav a { flex: 1; min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; color: var(--muted); position: relative; border-radius: 14px; transition: color .2s; }
-.nav a .nicon { display: inline-flex; padding: 4px 16px; border-radius: 14px; transition: background .25s cubic-bezier(.32, 1, .4, 1); }
-.nav a .nicon .icon { transition: transform .25s cubic-bezier(.34, 1.56, .64, 1); }
-.nav a[aria-current="page"] { color: var(--accent-text); font-weight: 600; }
-.nav a[aria-current="page"] .nicon { background: var(--accent-soft); }
-.nav a[aria-current="page"] .nicon .icon { transform: translateY(-1px) scale(1.06); }
 .nav .count { position: absolute; top: 1px; left: calc(50% + 7px); box-shadow: 0 0 0 2px var(--bg); min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--act); color: var(--on-act); font-size: 12px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
-/* Botón flotante de publicar: aparte de la barra (la barra ya tiene sus cinco pestañas con su
- * propio ritmo; meter un sexto icono ahí la apretaba y "dañaba el diseño"). Flota encima de todo,
- * siempre en el mismo sitio, sin competir por espacio con nada. */
-.create-fab { position: absolute; right: 16px; bottom: calc(68px + env(safe-area-inset-bottom, 0px)); width: 52px; height: 52px; border-radius: 26px; background: var(--act); color: var(--on-act); display: flex; align-items: center; justify-content: center; box-shadow: var(--shadow-brand, 0 8px 20px rgba(0,0,0,.3)); z-index: 5; transition: background .2s, transform .12s; }
-.create-fab:hover { background: color-mix(in srgb, var(--act) 86%, #000); }
-.create-fab:active { transform: scale(.92); }
-.shell.no-nav .create-fab, .create-fab.is-hidden { display: none; }
-@media (min-width: 900px) { .create-fab { bottom: 20px; right: 20px; } }
 .shell.no-nav .nav { display: none; }
 
 /* ---------- botones y campos ---------- */
-.btn { min-height: 48px; padding: 0 20px; border-radius: 24px; border: none; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .12s ease, background .2s; }
+.btn { min-height: 48px; padding: 0 20px; border-radius: 14px; border: none; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .12s ease, background .2s; }
 .btn:active { transform: scale(0.97); }
 .btn.primary { background: var(--act); color: var(--on-act); }
 .btn.primary:hover { background: color-mix(in srgb, var(--act) 88%, var(--bg)); }
-.btn.line { background: transparent; border: 1px solid var(--line); }
 .btn.danger { background: transparent; color: #FF7A7E; }
 .btn.block { width: 100%; }
+.btn.small { min-height: 36px; padding: 0 16px; border-radius: 10px; font-size: 15px; }
 .btn[disabled] { opacity: .5; cursor: default; }
 
 .field { display: block; margin-top: 14px; }
@@ -150,9 +138,7 @@ svg.icon { flex: none; }
 .field.has-icon .input { padding-left: 44px; }
 .field.has-icon-right .input { padding-right: 44px; }
 .field-input-wrap .f-ic { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: var(--muted); display: flex; pointer-events: none; }
-.field-input-wrap .f-toggle { position: absolute; right: 5px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: none; background: transparent; color: var(--muted); border-radius: 10px; display: flex; align-items: center; justify-content: center; }
-.field-input-wrap .f-toggle:hover { background: var(--surface-2); }
-.field-input-wrap .f-toggle:active { transform: translateY(-50%) scale(.92); }
+
 textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height: 1.4; }
 .hint { font-size: 13px; color: var(--muted); margin-top: 6px; }
 .error { color: #FF7A7E; font-size: 14px; margin-top: 12px; min-height: 20px; }
@@ -180,7 +166,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .swatch.duo { width: 52px; height: 52px; border-radius: 26px; background: linear-gradient(135deg, var(--c) 0 50%, var(--c2) 50% 100%); }
 /* Colores de la nota: cuadrados redondeados, no círculos — la persona pidió explícitamente no usar
  * círculos ni un selector de espectro completo, solo unos pocos tonos sólidos para tocar y listo. */
-.swatch.note-swatch { border-radius: 12px; }
+.swatch.note-swatch { width: 36px; height: 36px; }
 /* Grupos: los siete colores caben en una sola fila también en móvil (se encogen hasta 44 px como máximo). */
 .chips.swatch-row { flex-wrap: nowrap; justify-content: space-between; gap: 6px; }
 .chips.swatch-row .swatch { flex: 1 1 0; min-width: 0; max-width: 44px; width: auto; height: auto; aspect-ratio: 1 / 1; }
@@ -271,12 +257,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
    media palabra como haría el .name de una sola línea de siempre) y la miniatura, si hay, va al
    final — la franja de color a la izquierda marca lo que todavía no se vio, como el punto azul de
    un chat sin leer, sin inventar un ícono nuevo para lo mismo. */
-.notif-row { align-items: center; }
-.notif-text { font-size: 15px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
-.notif-row.unread .notif-text { font-weight: 600; }
-.notif-row.unread { background: var(--surface); box-shadow: inset 3px 0 0 var(--act-text); }
-.notif-thumb { width: 48px; height: 48px; border-radius: 8px; object-fit: cover; flex: none; }
-.notif-section { padding: 14px 16px 4px; font-size: 13px; font-weight: 600; color: var(--muted); }
 
 .empty { margin: auto; padding: 32px; text-align: center; max-width: 320px; text-wrap: balance; }
 /* Adorno de los estados vacíos: un círculo fijo de borde fino con un punto, sin animación en bucle. */
@@ -286,19 +266,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 @keyframes ping { from { transform: scale(.4); opacity: 1; } to { transform: scale(1.1); opacity: 0; } }
 .empty h2 { font-size: 20px; margin-bottom: 8px; text-wrap: balance; }
 .empty p { color: var(--muted); font-size: 15px; line-height: 1.45; margin-bottom: 20px; text-wrap: balance; }
-
-/* ---------- acceso ---------- */
-.auth { position: relative; flex: 1; display: flex; flex-direction: column; justify-content: flex-start; padding: 32px 24px; overflow-x: hidden; overflow-y: auto; background: radial-gradient(120% 70% at 50% -10%, color-mix(in srgb, var(--accent) 22%, transparent) 0%, transparent 60%), var(--bg); }
-.auth .blob { position: absolute; width: 340px; height: 340px; border-radius: 50%; background: var(--accent); filter: blur(90px); opacity: .28; left: -80px; top: -60px; animation: drift 12s ease-in-out infinite; }
-.auth .blob.b2 { background: #98A4FF; opacity: .14; left: auto; right: -100px; top: auto; bottom: -80px; animation: drift2 14s ease-in-out infinite; }
-.auth > * { position: relative; }
-.auth .logo { width: 72px; height: 72px; margin-bottom: 20px; display: block; filter: drop-shadow(0 10px 30px rgba(90, 103, 255, .35)); }
-.auth-hero { display: flex; flex-direction: column; align-items: center; text-align: center; margin: 12px 0 26px; }
-.auth h1 { font-size: 34px; font-weight: 800; letter-spacing: -0.02em; margin: 0; }
-.auth .lead { color: var(--muted); font-size: 15px; line-height: 1.45; margin: 6px 0 0; max-width: 320px; }
-.auth .seg { margin-bottom: 18px; }
-.auth-card { background: var(--surface); border: 1px solid var(--line-soft); border-radius: 20px; padding: 20px 18px 18px; }
-.auth-card .field:first-child { margin-top: 0; }
 
 /* ---------- perfil ---------- */
 .profile-head { padding: 0 16px; margin-top: -48px; position: relative; z-index: 1; }
@@ -427,9 +394,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .setting .name { font-size: 16px; font-weight: 600; white-space: normal; overflow: visible; text-overflow: clip; }
 .setting .sub.wrap { white-space: normal; font-size: 14px; color: var(--muted); margin-top: 2px; line-height: 1.4; }
 .switch { position: relative; flex: none; width: 52px; height: 32px; border-radius: 16px; border: none; background: var(--surface-2); transition: background .2s; }
-.switch i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; transition: transform .2s; }
+.switch i { position: absolute; top: 4px; left: 4px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .3); transition: transform .2s; }
 .switch[aria-checked="true"] { background: var(--act); }
-.switch[aria-checked="true"] i { background: var(--bg); }
 .switch[aria-checked="true"] i { transform: translateX(20px); }
 .switch:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
@@ -895,17 +861,6 @@ a.at { color: var(--act-text); font-weight: 600; text-decoration: none; }
 
 .notes-row { display: flex; align-items: flex-end; gap: 16px; overflow-x: auto; padding: 10px 16px 8px; scrollbar-width: none; flex: none; }
 .notes-row::-webkit-scrollbar { display: none; }
-.nitem { flex: none; width: 76px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; background: transparent; border: none; color: var(--text); padding: 0; text-align: center; position: relative; }
-.nitem .note { position: relative; z-index: 1; max-width: 92px; overflow-wrap: break-word; margin-bottom: -16px; padding: 5px 10px; font-size: 11px; border-radius: 16px; box-shadow: 0 4px 14px rgba(0,0,0,.35); }
-.nitem .note .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.nitem .note .music { max-width: 100%; }
-.nitem .note::before { display: block; width: 8px; height: 8px; bottom: -6px; margin-left: -10px; }
-.nitem .note::after { display: block; width: 4px; height: 4px; bottom: -11px; margin-left: -4px; }
-.nitem small { max-width: 76px; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.nitem.me .plus { position: absolute; right: 8px; bottom: 22px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; background: var(--act); color: var(--on-act); border: 3px solid var(--bg); }
-.nitem.me .plus .icon { stroke-width: 3; }
-.nitem .ring { padding: 3px; border-radius: 50%; background: conic-gradient(var(--accent), color-mix(in srgb, var(--accent) 55%, var(--bg)), var(--accent)); }
-.nitem .ring.m { background: conic-gradient(#FF6FA8, #FFC83D, #FF6FA8); }
 
 /* .ach/.ach.hidden: el aspecto "de verdad" se fija una sola vez, más abajo (rediseño de
  * Logros/vitrina) — aquí solo queda lo que ese rediseño no toca (19-dic). */
@@ -941,7 +896,7 @@ a.at { color: var(--act-text); font-weight: 600; text-decoration: none; }
 .bgpick .thumbs { display: flex; flex-wrap: wrap; gap: 14px 10px; }
 
 /* ---------- gente que quizás conozcas ---------- */
-.row.sugg .btn { flex: none; min-height: 36px; padding: 0 16px; font-size: 14px; }
+.row.sugg .btn { flex: none; }
 /* width/height de aquí quedan pisados por el bloque de más abajo (19-dic); color sigue vivo aquí. */
 .row.sugg .icon-btn { color: var(--muted); }
 
@@ -1015,7 +970,6 @@ a.at { color: var(--act-text); font-weight: 600; text-decoration: none; }
 .top { backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); }
 .nav a { position: relative; transition: color .2s, transform .15s; }
 .nav a:active { transform: scale(.94); }
-.nav a[aria-current="page"]::before { content: ""; position: absolute; top: 2px; left: 50%; width: 22px; height: 3px; margin-left: -11px; border-radius: 2px; background: var(--accent-text); animation: navDot .35s cubic-bezier(.2, 1.3, .4, 1); }
 @keyframes navDot { from { transform: scaleX(0); opacity: 0; } }
 .badge, .nav .count { animation: badgePop .45s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes badgePop { from { transform: scale(0); } }
@@ -1028,7 +982,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .skel { position: relative; overflow: hidden; border-radius: 16px; background: var(--surface); }
 .skel::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(100deg, transparent, rgba(255,255,255,.06), transparent); animation: skel 1.4s ease-in-out infinite; }
 @keyframes skel { to { transform: translateX(100%); } }
-.nitem .note { transform: translateY(-4px); }
 
 /* ================= estilo 2: stickers, efectos, marcos, nombres y escenas de grupo ================= */
 /* --- niveles de suscripción --- */
@@ -1443,19 +1396,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 /* ================= historias de 24 horas ================= */
 .stories-row { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; padding: 10px 16px 4px; scrollbar-width: none; flex: none; }
 .stories-row::-webkit-scrollbar { display: none; }
-.sitem { flex: none; width: 70px; display: flex; flex-direction: column; align-items: center; gap: 6px; background: transparent; border: none; padding: 0; position: relative; color: var(--text); }
-.sitem small { max-width: 70px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; color: var(--muted); }
-.sitem .ring { display: grid; place-items: center; width: 70px; height: 70px; border-radius: 50%; padding: 3px; background: var(--line); }
-.sitem .ring .avatar { border: 3px solid var(--bg); box-sizing: content-box; }
-.sitem.unseen .ring, .sitem.me.has .ring { background: conic-gradient(from 200deg, #FF8FB8, #FFC98F, #8FD0FF, #C3A3FF, #FF8FB8); }
-.sitem.me.has:not(.unseen) .ring { background: var(--accent); }
-.sitem.unseen small { color: var(--text); font-weight: 600; }
-.sitem.me:not(.has) .ring { background: transparent; }
-.sitem .plus { position: absolute; right: 4px; top: 44px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--act); color: var(--on-act); border: 2px solid var(--bg); }
-.sitem.add .ring.plain { background: var(--surface); color: var(--muted); }
-/* Teclado: el anillo de foco de una historia sigue su círculo; el contorno del botón se veía cuadrado. */
-.sitem:focus-visible { outline: none; }
-.sitem:focus-visible .ring { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent-text); }
 
 .sview { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; color: #fff; animation: fade .2s ease-out; }
 @media (min-width: 700px) { .sview { inset: 0 auto 0 50%; width: min(440px, 100vw); transform: translateX(-50%); border-radius: 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .8); } }
@@ -1510,8 +1450,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sreply { flex: 1; min-width: 0; height: 46px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .35); color: #fff; padding: 0 18px; backdrop-filter: blur(8px); }
 .sreply::placeholder { color: rgba(255, 255, 255, .7); }
 .sfoot .react.send { flex: none; }
-/* mejores amigos */
-.sitem.close .ring, .sitem.close.unseen .ring { background: conic-gradient(from 200deg, #3DDC84, #9CF0B8, #3DDC84); }
+
 .closechip[aria-pressed="true"] { background: #1F9D5A; border-color: #1F9D5A; color: #fff; }
 .closebadge { margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: #1F9D5A; color: #fff; font-size: 11px; font-weight: 700; }
 .row.cf { width: 100%; background: transparent; border: none; text-align: left; }
@@ -1544,7 +1483,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .rail { display: flex; align-items: flex-end; gap: 14px; overflow-x: auto; padding: 10px 16px 8px; scrollbar-width: none; flex: none; }
 .rail::-webkit-scrollbar { display: none; }
 .rail .stories-row, .rail .notes-row { display: contents; }
-.rail .nitem .av { display: block; }
 
 .messages:empty::before { content: "Aún no hay mensajes. Escribe el primero 👋"; display: block; margin: auto; padding: 40px 24px; color: var(--muted); text-align: center; font-size: 15px; }
 /* foto de perfil por defecto: muñeco gris */
@@ -1893,7 +1831,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .arc-tile:disabled { opacity: .4; }
 
 /* ---------- Inicio: publicaciones en tarjetas limpias ---------- */
-.feed-tabbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 2px 16px 12px; }
+.feed-tabbar { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: 10px 16px 12px; }
 /* 23-dic: "Recuerdos" en Inicio (objetivo 2 — algo que haga volver sin depender de nadie más) */
 .memories { padding: 2px 16px 14px; }
 .memories-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; }
@@ -1909,10 +1847,6 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
  * normal (390px) ya no caben todas: sin `overflow-x`, la última ("Información") se dibujaba fuera
  * de la pantalla, invisible y sin forma real de tocarla con el dedo. Mismo idiom ya usado en
  * `.chips.row`/`.efilters`/etc. para una fila que puede no caber entera. */
-.feed-tabs { display: flex; gap: 8px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.feed-tabs::-webkit-scrollbar { display: none; }
-.feed-tabs button { min-height: 44px; padding: 0 18px; border-radius: 19px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 14px; font-weight: 600; flex: none; }
-.feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 /* .feed/.fpost/.fhead: el resto de sus propiedades (relleno, espacio, fondo, borde) se fijan más
  * abajo, en "Inicio: tarjetas con tono propio" y "Tarjeta de publicación" — quedaban repetidas
  * aquí con valores que el navegador nunca llegaba a pintar (19-dic, limpieza de peso muerto). */
@@ -1925,7 +1859,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .fuser > span { min-width: 0; }
 .fuser b { display: block; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .fuser small { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.ffollow { flex: none; min-height: 34px; padding: 0 14px; border-radius: 17px; border: 0; background: var(--accent-soft); color: var(--accent-text); font-size: 13px; font-weight: 700; }
+.ffollow { flex: none; min-height: 34px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 600; }
 .ffollow[hidden] { display: none; }
 .fmore { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
 .fmore:hover { background: var(--surface-2); }
@@ -2124,8 +2058,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .hexbadge::after { content: ''; position: absolute; inset: 0; clip-path: inherit; background: linear-gradient(135deg, rgba(255,255,255,.4), rgba(255,255,255,0) 45%); pointer-events: none; }
 .sub.ellip { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
-/* ---------- logo de la pantalla de entrada ---------- */
-.auth .logo { width: 84px; height: 84px; margin-bottom: 20px; display: block; filter: drop-shadow(0 12px 32px rgba(139, 92, 255, .4)); animation: logoIn .7s cubic-bezier(.2, 1, .3, 1) both; }
 @keyframes logoIn { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
 
 .mini-prof { display: flex; flex-direction: column; gap: 12px; }
@@ -2135,13 +2067,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .mini-bio { margin: 0; color: var(--text); font-size: 14px; line-height: 1.5; }
 .mini-section { display: flex; flex-direction: column; gap: 8px; }
 .mini-actions { display: flex; flex-direction: column; margin-top: 8px; }
-
-/* ---------- consentimiento al registrarse ---------- */
-.consent { margin-top: 14px; display: flex; flex-direction: column; gap: 10px; }
-.consent-row { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border: 1px solid var(--line-soft); background: var(--surface); border-radius: 14px; cursor: pointer; font-size: 13.5px; line-height: 1.45; color: var(--text); }
-.consent-row input { flex: none; margin: 2px 0 0; width: 20px; height: 20px; accent-color: var(--accent); cursor: pointer; }
-.consent-row span { color: var(--text); }
-.consent-row a { color: var(--act-text); text-decoration: underline; text-underline-offset: 2px; }
 
 /* ---------- Premium: presentación profesional ---------- */
 .prem-body { padding: 10px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); display: flex; flex-direction: column; gap: 18px; max-width: 520px; width: 100%; margin: 0 auto; }
@@ -2511,9 +2436,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 /* ---- Inicio: tarjetas con tono propio sobre el fondo ---- */
 .view.feedv, .feedv .feed-tabbar { background: var(--feed-bg); }
-.feedv .feed-tabs button { background: var(--card); border-color: var(--card-line); }
-.feedv .feed-tabs button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
-.feed { padding: 2px 0 28px; }
+.feedv .feedv .feed { padding: 2px 0 28px; }
 .fpost { background: var(--card); }
 .fuser b { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
 .fuser small { font-size: 14px; }
@@ -2559,33 +2482,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* ---- general: el brillo del foco sigue al acento elegido (antes era índigo fijo) ---- */
 .input:focus { box-shadow: 0 0 0 3px color-mix(in srgb, var(--act-text) 24%, transparent); }
 
-/* ---- entrada: marca, adelanto de la app y una sola tarjeta abajo ---- */
-.auth { padding: calc(env(safe-area-inset-top, 0px) + 28px) 16px calc(env(safe-area-inset-bottom, 0px) + 16px); }
-.auth-hero { margin: 8px 0 22px; }
-.auth .logo { width: 60px; height: 60px; margin: 0 0 14px; }
-.auth h1 { font-family: var(--font-display); font-size: 38px; font-weight: 700; letter-spacing: -0.015em; line-height: 1.04; }
-.auth .lead { margin-top: 10px; font-size: 16px; line-height: 1.4; max-width: 300px; text-wrap: balance; }
-.auth.reg .auth-hero { margin-bottom: 18px; }
-.auth.reg .logo { width: 44px; height: 44px; margin-bottom: 10px; }
-.auth.reg h1 { font-size: 32px; }
-
-/* tarjeta: pestañas dentro, en neutro (como las de Inicio); el acento queda solo para el botón */
-.auth-card { margin-top: auto; background: var(--card); border: 1px solid var(--card-line); border-radius: 24px; padding: 6px 16px 14px; box-shadow: inset 0 1px 0 var(--card-hi), 0 24px 60px -30px rgba(0, 0, 0, .55); }
-.auth-card .field { margin-top: 12px; }
-.auth-card .field > span { font-size: 13px; font-weight: 600; color: var(--muted); }
-.auth-card .input { background: var(--bg); border-color: var(--line); }
-.auth-card .error:empty { min-height: 0; margin-top: 4px; }
-/* Este !important venía de una pasada vieja (29-nov/6-dic) y ganaba hasta al estilo en línea del
-   botón, que ya pedía 20px — por eso el espaciado no quedaba igual al resto pese a que el código
-   del botón ya decía 20px. Se iguala aquí, que es lo que de verdad manda. */
-.auth-card .btn.primary { min-height: 50px; font-size: 16px; font-weight: 700; margin-top: 20px !important; }
-.auth-card .consent-row { background: transparent; }
-
 /* ---- Chats: filtro rápido y no leídos que se notan ---- */
-.chat-filters { display: flex; gap: 8px; padding: 4px 16px 8px; flex: none; }
-.chat-filters button, .chat-filters[hidden] { flex: none; }
-.chat-filters button { min-height: 34px; padding: 0 14px; border-radius: 17px; border: 1px solid var(--line-soft); background: var(--surface); color: var(--muted); font-size: 13.5px; font-weight: 600; transition: background .15s, color .15s; }
-.chat-filters button[aria-selected="true"] { background: var(--text); border-color: var(--text); color: var(--bg); }
 .chat-row .name { font-weight: 600; letter-spacing: -0.01em; }
 .chat-row .meta > span:first-child { font-variant-numeric: tabular-nums; }
 .chat-row.unread .name { font-weight: 800; }
@@ -2596,8 +2493,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
    de `--accent`, `.gsettings`/`navRow`, racimo de avatares en cristal, fila lisa integrada en la
    lista). **"estaria mejor que se separaran en pestañas y no este eso feo arriba"**: ninguna fila
    especial, por bien integrada que estuviera, iba a convencer — la persona quería dos SECCIONES
-   de verdad, como el Primario/General de Instagram. Solución final: `.feed-tabs` (el mismo
-   componente de pestañas ya usado en Inicio y en Administración, nada inventado) con "Mensajes" y
+   de verdad, como el Primario/General de Instagram. Solución final: `   componente de pestañas ya usado en Inicio y en Administración, nada inventado) con "Mensajes" y
    "Solicitudes", cambiando qué pinta la lista entera — sin ningún elemento nuevo arriba de la
    lista de chats. "Solicitudes" reutiliza el `.req-item`/`.req-actions` que ya existía para la
    pantalla dedicada `#/solicitudes` (que se mantiene, como acceso directo). */
@@ -2613,15 +2509,9 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 /* ---- Buscar: campo con lupa, títulos de sección como en Inicio, seguir en neutro (como X) ---- */
 .search-wrap { padding-top: 8px; padding-bottom: 8px; }
-.search-field { position: relative; }
 /* 21-dic: la lupa que iba dentro del campo (`.sf-ic`) se quitó — la pestaña "Buscar" de la barra
  * de abajo ya lleva su propio icono de lupa, así que repetirla aquí dentro era redundante. */
-.search-field .input { min-height: 46px; padding-left: 18px; border-radius: 23px; border-color: transparent; background: var(--surface-2); }
-.search-field .input:focus { background: var(--bg); border-color: var(--accent-line); }
 /* Campo de búsqueda: un solo borde fino, sin el contorno doble del navegador (type=search). */
-.search-field .input { -webkit-appearance: none; appearance: none; border: 1px solid transparent; box-shadow: none; outline: none; }
-.search-field .input::-webkit-search-cancel-button, .search-field .input::-webkit-search-decoration { -webkit-appearance: none; }
-.search-field .input:focus { box-shadow: none; }
 .list-title { padding: 18px 16px 6px; font-family: var(--font-display); font-size: 17px; font-weight: 700; letter-spacing: -0.008em; }
 /* 21-dic: cabecera de la sección "Recientes" — mismo título de siempre, más un "Borrar todo" a la
  * derecha en la misma fila. Ojo: `.bio-more` (el patrón de "Ver más"/"Ver menos" de la bio) NO sirve
@@ -2642,15 +2532,10 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .recent-chip { position: relative; flex: none; display: block; border-radius: 50%; }
 .recent-x { position: absolute; top: -2px; right: -2px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--bg); background: var(--surface-2); color: var(--muted); }
 .recent-x:hover { color: var(--text); }
-.btn.follow { background: var(--text); color: var(--bg); box-shadow: none; }
-.btn.follow:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
-.row.sugg .btn.follow { min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 700; }
+.btn.follow { background: var(--act); color: var(--on-act); box-shadow: none; }
 /* Buscar: selector de qué se busca (personas, comunidades o etiquetas). Es la misma píldora `.seg`,
  * con un poco menos de alto y el margen de la cuadrícula de 8px. */
-.search-scope { margin: 8px 0 12px; }
-.search-scope button { min-height: 38px; font-size: 14px; }
 /* Fila de comunidad: "Unirme" compacto, igual que "Seguir" en las sugerencias de personas. */
-.row.gres .btn.follow { min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 700; }
 /* Solo el nombre se recorta con «…»: la marca de verificado se queda al lado. La etiqueta «Patrocinado»
  * va en la línea secundaria, delante de «N personas», con el mismo alto que la línea de texto. */
 .row.gres .name { display: flex; align-items: center; gap: 6px; }
@@ -2739,14 +2624,6 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 .voice-note { min-width: 0; flex: 1 1 auto; }
 
-/* entrada: sin el adelanto, la marca se centra en el hueco que queda encima de la tarjeta */
-.auth:not(.reg) .auth-hero { margin-top: auto; margin-bottom: auto; padding-bottom: 12px; }
-@media (max-height: 760px) {
-  .auth-hero { margin-bottom: 14px; }
-  .auth .logo { width: 48px; height: 48px; margin-bottom: 10px; }
-  .auth h1 { font-size: 34px; }
-}
-
 /* =====================================================================================
    Rediseño 3 (29-nov): subpantallas de grupos, historias y pantallas pequeñas.
    Pedido de la dueña: "no hagas cosas raras, haz una aplicación usable". Así que aquí no hay
@@ -2768,7 +2645,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .view > header.top.ginfo-top .icon-btn { pointer-events: auto; }
 /* Un mismo ritmo en toda la ficha: cabecera de bloque (título a la izquierda, acción o contador a la derecha),
    24 px antes de cada bloque y 8 px entre la cabecera y su tarjeta, sin iconos decorativos. */
-.ginfo > .gcard, .ginfo > .gboost, .ginfo > .gsettings { margin-top: 0; }
+.ginfo > .gcard, .ginfo > .gboost { margin-top: 0; }
 /* Cabecera de bloque: fila fija de 32px sin relleno; 16px de margen arriba dan ~24px hasta el bloque anterior y ~8px hasta su tarjeta */
 .section-label.ginfo-label { margin: 16px 0 0; padding: 0; }
 .ginfo-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 32px; }
@@ -2788,20 +2665,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .gmembers > .row:active { background: var(--surface-2); }
 /* El ✦ de Premium dentro del botón dorado se pinta oscuro para que se vea */
 .btn.gold .pstar { color: #2A1E07; }
-/* ajustes en una sola lista, una fila por ajuste */
-.gsettings { border-radius: 22px; background: var(--surface); border: 1px solid var(--line); overflow: hidden; }
-/* ajustes agrupados (26-dic): cada grupo es una tarjeta con su título encima */
-.gsettings-groups { display: grid; gap: 24px; }
-.gsettings-title { margin: 0 0 8px; padding-inline: 16px; font-size: 13px; font-weight: 600; color: var(--muted); }
-.gset-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 14px; border: 0; background: transparent; color: var(--text); text-align: left; font: inherit; }
-.gset-row + .gset-row { border-top: 1px solid var(--line); }
-button.gset-row { cursor: pointer; transition: background .15s; }
-button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, transparent); }
-.gset-row .body { flex: 1; min-width: 0; }
-.gset-row .name { font-size: 15px; font-weight: 600; letter-spacing: -0.005em; }
-.gset-row .sub { margin-top: 2px; font-size: 13px; line-height: 1.35; color: var(--muted); white-space: normal; overflow-wrap: anywhere; }
-.gset-row .row-chev svg { width: 16px; height: 16px; }
-.gset-row .switch { flex: none; }
+
 /* roles e insignias: el color propio se oscurece en tema claro para que se lea (verde o dorado
    sobre blanco no se veían). OJO (19-dic): dentro de un grupo (`.group-view`) el fondo es SIEMPRE
    oscuro (paleta propia de Discord, ver arriba), pase lo que pase con el tema claro/oscuro del
@@ -2915,10 +2779,6 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 /* Modo claro: fondo blanco puro (#FFFFFF), como pide la constitución de diseño del proyecto. */
 :root[data-theme="light"] { --feed-bg: #FFFFFF; }
 
-/* acción principal de estas pantallas: relleno plano en morado profundo, sin degradado ni halo */
-.auth-card .btn.primary { background: var(--act); color: var(--on-act); box-shadow: none; border-radius: 14px; }
-.auth-card .btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, var(--bg)); }
-
 /* En el perfil real (no en la vista previa de "Editar perfil"), el relleno de color por defecto
  * (ninguna foto ni vídeo propios) deja de pintarse — se pidió varias veces, y la referencia que
  * se pasó no tiene portada de color en absoluto. Una foto, un vídeo o una portada animada (las de
@@ -2977,20 +2837,6 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .fbtn.repost:hover { color: var(--text); }
 .fbtn.repost.on { color: var(--accent-text); }
 
-/* ---------- Entrar / crear cuenta ---------- */
-/* Sobrio a propósito: fondo plano, marca pequeña y centrada, tarjeta con esquinas normales.
-   Se probó un shuriken grande e inclinado de fondo (6-dic) y se sintió "raro"; se quitó. */
-.auth { background: var(--bg); }
-:root[data-theme="light"] .auth { background: var(--surface); }
-.auth-hero .logo { width: 56px; height: 56px; margin-bottom: 4px; }
-.auth h1 { font-size: 30px; line-height: 1.1; letter-spacing: -0.015em; }
-.auth .lead { margin-top: 10px; font-size: 15.5px; line-height: 1.4; max-width: 280px; color: var(--muted); text-wrap: pretty; }
-.auth-card { border-radius: 20px; }
-@media (min-width: 900px) {
-  /* en pantalla grande el formulario no se estira a 700 px: una columna de móvil, centrada */
-  .auth > .auth-hero, .auth > .auth-card { width: 100%; max-width: 420px; margin-left: auto; margin-right: auto; }
-}
-
 .edit-card > .section-label:not(:first-child) { padding-top: 18px; }
 .section-label.with-icon { display: flex; align-items: center; gap: 7px; }
 .section-label.with-icon .icon { width: 15px; height: 15px; color: var(--muted); }
@@ -3001,147 +2847,6 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .avatar-edit .cam { position: absolute; right: -2px; bottom: -2px; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--act); color: var(--on-act); border: 3px solid var(--surface); }
 .avatar-edit .cam .icon { width: 15px; height: 15px; }
 .avatar-edit:disabled { opacity: .6; cursor: default; }
-
-/* ---------- Perfil (6-dic, tarde): pestaña activa de Publicaciones/Guardados ---------- */
-/* Queja: "se ve horrible todo". Revisando con capturas y midiendo el layout con Playwright
-   (getBoundingClientRect de cada bloque), el hueco entre la tarjeta y "Nueva" o entre las
-   pestañas y la cuadrícula no era en realidad excesivo — gran parte de lo que se veía como
-   "vacío" en la captura era el estado vacío de la cuadrícula de publicaciones (normal, la cuenta
-   de prueba no tiene publicaciones). Lo que sí es un defecto real y objetivo, encontrado al medir:
-   la pestaña activa (".ptabs button[aria-selected=true]", de la pasada "estilo X" del 29-nov)
-   pinta un óvalo blanco sólido sobre texto negro — un bloque muy fuerte que rompe por completo con
-   el resto de la pantalla, ahora más sobria y de tonos apagados (la tarjeta nueva, bordes finos,
-   sin blancos puros). Se cambia a la misma familia visual que el resto del perfil: fondo
-   --surface con borde fino (igual que la tarjeta de arriba), sin blanco puro ni inversión de
-   color. (19-dic: esta pastilla quedó sustituida del todo por las pestañas estilo Instagram del
-   13-dic, más abajo — se deja el relato pero se quita la regla, ya muerta sin efecto.) */
-
-/* ---------- Login/registro, identidad final (9-dic) ---------- */
-/* Historial completo de esta pantalla en claude/plan-y-pendientes.md. La persona mandó la imagen
-   de referencia original ("idea_portada_1.png") de nuevo, así que esta versión la sigue tal cual
-   en vez de adivinar: fondo oscuro con un brillo rojo/rosa arriba a la izquierda y uno
-   turquesa/cian abajo a la derecha, la estrella blanca flotando sola (sin placa ni fondo propio
-   detrás), el nombre en degradado de esos mismos dos colores con una línea de acento debajo, y
-   los campos de usuario/contraseña con su etiqueta encima, simples, sin icono dentro.
-   Se declara aparte con .v2 (en vez de pisar las reglas .auth de más arriba) para que si hace
-   falta revertir sea un solo bloque, no una mezcla de ediciones repartidas por el archivo. */
-/* Segunda corrección (13-dic): seguía sin convencer con el morado — se pidió quitar el color del
-   todo y dejarlo en blanco/negro, con la letra más trabajada en vez de un degradado. Se quita la
-   pareja de colores y todo pasa a usar `--text`/`--bg` (los mismos tokens de todo el tema, que ya
-   son blanco en oscuro y negro en claro): el halo detrás del logo, el subrayado, la pestaña activa
-   y el botón quedan en blanco sobre oscuro (o negro sobre claro), sin matiz de color. La estrella
-   y las animaciones (pulso, rebote del botón) se dejan intactas: eso sí gustó. */
-/* BUG ENCONTRADO Y ARREGLADO (13-dic, "no deja bajar" que venía de varios cambios atrás): este
-   `overflow: hidden` se puso para recortar los brillos de esquina (`.auth-glow`) y que no
-   generaran scroll de sobra. Esos brillos ya se quitaron del todo en un ajuste posterior, pero
-   el `overflow: hidden` se quedó — y como `.auth.v2` es el mismo contenedor que tiene el scroll
-   real de toda la pantalla (`.auth { overflow-y: auto }`, arriba), esta regla con más
-   especificidad lo ganaba y bloqueaba TODO el scroll en cuanto el formulario de registro (con
-   nombre + usuario + contraseña + fecha + términos + botón) era más alto que la pantalla —
-   exactamente el bug de "no deja bajar" que no se había podido reproducir antes. Confirmado con
-   medidas reales: scrollHeight 867px contra 600px de alto de pantalla, sin poder bajar nada. */
-.auth.v2 { background: var(--bg); overflow-x: hidden; overflow-y: auto; }
-.auth.v2 .blob { display: none; }
-/* Tercer ajuste (13-dic, "quiero un diseño oscuro como IG"): se quitan del todo los brillos de
-   esquina y el halo detrás de la estrella — eran justo lo que hacía que "brillara tanto" y se
-   viera recargado. Fondo liso y oscuro, sin manchas ni resplandor, como la pantalla de acceso de
-   Instagram. */
-.auth-glow { display: none; }
-
-.auth.v2 .auth-hero, .auth.v2 .auth-card { position: relative; z-index: 1; }
-/* La regla antigua ".auth:not(.reg) .auth-hero { margin-top/bottom: auto }" más
-   ".auth-card { margin-top: auto }" (de pasadas anteriores) dejaban la marca centrada arriba y la
-   tarjeta pegada del todo abajo, con un hueco grande entre las dos — justo el tipo de "desorden"
-   que se pidió evitar. Aquí se agrupan como un solo bloque centrado, sin pelea de márgenes. */
-.auth.v2:not(.reg) { justify-content: center; }
-.auth.v2:not(.reg) .auth-hero { margin-top: 0; margin-bottom: 0; padding-bottom: 0; }
-.auth.v2:not(.reg) .auth-card { margin-top: 32px; }
-
-/* La estrella flota directamente sobre el fondo, sin placa ni tarjeta detrás (así se ve en la
-   imagen de referencia) — solo un halo suave para que no quede plana. */
-/* Sexto ajuste (13-dic, "no está igual la estrella y el nombre"): el nombre se agrandó a 50px en
-   el ajuste anterior pero la estrella se quedó en 34px — quedaban desproporcionados entre sí. Se
-   sube la estrella a juego con el nombre más grande. */
-.auth.v2 .logo-wrap { width: 84px; height: 84px; margin: 0 auto 14px;
-  display: flex; align-items: center; justify-content: center; position: relative; }
-.auth.v2 .logo { width: 46px; height: 46px; margin: 0; filter: none;
-  animation: logoIn .7s cubic-bezier(.2, 1, .3, 1) both; } /* solo entra una vez; sin brillo ni bucle */
-/* La estrella es blanca lisa (igual que el icono de la app); en tema claro se invierte a oscura
-   para que siga viéndose sobre un fondo claro en vez de desaparecer. Sin halo ni sombra de color:
-   plana, como pide "oscuro como IG". */
-:root[data-theme="light"] .auth.v2 .logo { filter: invert(1); }
-
-/* El nombre ya no lleva degradado de color: queda sólido en blanco (oscuro) o negro (claro), en
-   cursiva. Quinto ajuste (13-dic, "que llame la atención y no se vea apagado"): el "Shu" con
-   opacidad baja (.68) se leía gris y débil al lado del fondo oscuro — se sube a sólido (opacidad
-   1 en los dos) y se agranda la palabra entera, para que pese en la pantalla sin necesitar color. */
-.auth.v2 .word { font-family: var(--font-display, var(--font)); font-size: 50px; margin: 0; letter-spacing: -0.02em; line-height: 1; text-align: center; color: var(--text); font-style: italic; }
-.auth.v2 .word .w1 { font-weight: 600; }
-.auth.v2 .word .w2 { font-weight: 800; }
-.auth.v2 .word-underline { width: 52px; height: 3px; border-radius: 4px; margin: 16px auto 0; background: var(--text); opacity: .6; }
-.auth.v2 .lead { margin-top: 14px; }
-
-/* Fecha de nacimiento en tres listas (día/mes/año) en vez del selector nativo de calendario —
-   más fácil de tocar en el teléfono que acertarle a las flechitas o abrir un calendario entero.
-   Se pidió que se viera simétrico: las tres listas quedan del mismo ancho exacto (antes el día
-   era más angosto y el año más ancho, y se veía descuadrado). La flecha ya no es la del navegador
-   (desentonaba con el resto, dibujado a mano) — se quita con `appearance: none` y se dibuja una
-   propia, del mismo trazo fino que los demás íconos de la pantalla. */
-.auth.v2 .date-parts { display: flex; gap: 8px; }
-.auth.v2 .date-part-wrap { position: relative; flex: 1 1 0; width: 0; }
-.auth.v2 .date-parts .date-part { width: 100%; appearance: none; -webkit-appearance: none; text-align: center; text-transform: capitalize; padding-left: 8px; padding-right: 26px; }
-.auth.v2 .date-part-wrap::after { content: ''; position: absolute; right: 15px; top: 50%; width: 7px; height: 7px;
-  border-right: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); transform: translateY(-65%) rotate(45deg); pointer-events: none; }
-
-/* Noveno ajuste (13-dic, "qué te disgustaría si fueras una persona"):
-   1) el foco en blanco sólido del primer campo (se enfoca solo al entrar) parecía una advertencia
-      de error más que un campo activo — se suaviza a un tono intermedio.
-   2) los campos se veían todos idénticos entre sí sin nada que los separe del fondo — se les sube
-      un poco el contraste del borde para que se noten mejor como piezas separadas.
-   3) más espacio entre campos, para que respire más y no se sienta tan apretado/frío. */
-.auth.v2 .input { border-color: color-mix(in srgb, var(--text) 10%, var(--line)); }
-.auth.v2 .input:focus { border-color: color-mix(in srgb, var(--text) 55%, var(--line)); box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 12%, transparent); }
-.auth.v2 form .field { margin-top: 20px; }
-/* Las etiquetas de los campos ("Tu nombre", "Usuario"...) usaban el mismo gris apagado que la
-   frase decorativa de abajo del logo — no había diferencia entre "esto hay que leerlo para
-   llenar el formulario" y "esto es solo ambiente". Se les sube el contraste y el peso. */
-.auth.v2 .field > span { color: color-mix(in srgb, var(--text) 78%, var(--muted)); font-weight: 600; }
-
-/* 4) la casilla de "He leído y acepto..." tenía esquinas casi rectas (la dibuja el navegador),
-   mientras que todo lo demás en la pantalla es muy redondeado — se reemplaza por una propia con
-   el mismo radio que el resto, y una marca de visto en vez de depender de accent-color. */
-.auth.v2 .consent-row input[type="checkbox"] {
-  appearance: none; -webkit-appearance: none; width: 20px; height: 20px; margin: 2px 0 0; flex: none;
-  border: 1.5px solid var(--line); border-radius: 6px; background: var(--bg); position: relative; cursor: pointer;
-}
-.auth.v2 .consent-row input[type="checkbox"]:checked { background: var(--text); border-color: var(--text); }
-.auth.v2 .consent-row input[type="checkbox"]:checked::after {
-  content: ''; position: absolute; left: 50%; top: 45%; width: 5px; height: 9px;
-  border: solid var(--bg); border-width: 0 2px 2px 0; transform: translate(-50%, -55%) rotate(45deg);
-}
-
-.auth.v2 .auth-card { background: var(--surface); border-radius: 24px; border: 1px solid var(--line-soft);
-  box-shadow: none; padding: 24px 20px 22px; }
-
-/* Cuarto ajuste (13-dic, comparado con Instagram/WhatsApp): se quita la pestaña-píldora
-   "Entrar/Crear cuenta" (quedaba a selector de ajustes, no a algo de marca) por un solo
-   formulario y un enlace para cambiar de modo debajo, como hacen esas apps. Los campos pasan a un
-   tono más oscuro que la tarjeta (antes eran del mismo color y se perdían contra la tarjeta), y el
-   botón principal queda un poco más alto y con más peso, para que de verdad se note como la acción
-   principal de la pantalla. */
-.auth.v2 .input { background: var(--bg); }
-.auth.v2 .btn.primary.block { min-height: 52px; font-size: 16px; font-weight: 700; border-radius: 14px; }
-
-/* Octavo ajuste (13-dic): se probó el morado de marca solo en el botón y no convenció — "se veía
-   mejor con el blanco". Vuelve al botón sólido blanco/negro (var(--text)/var(--bg)) de antes, sin
-   ningún color en toda la pantalla. */
-.auth.v2 .auth-card .btn.primary { background: var(--text); color: var(--bg); box-shadow: none; }
-.auth.v2 .auth-card .btn.primary:hover { background: var(--text); filter: brightness(.92); }
-.auth.v2 .auth-card .btn.primary:active { transform: scale(.97); }
-
-.auth.v2 .switch-mode { text-align: center; margin-top: 18px; font-size: 14px; color: var(--muted); }
-.auth.v2 .switch-mode a { color: var(--text); font-weight: 700; text-decoration: none; }
-.auth.v2 .switch-mode a:hover { text-decoration: underline; }
 
 @keyframes msgFlash { 0%, 35% { box-shadow: 0 0 0 3px var(--accent-line); filter: brightness(1.18); } }
 
@@ -3257,8 +2962,8 @@ button.gset-row:hover { background: color-mix(in srgb, var(--surface-2) 70%, tra
 .theme-mini i { height: 16px; border-radius: 8px; width: 56%; }
 .theme-mini i:nth-child(2) { justify-self: end; width: 46%; }
 .theme-mini i:nth-child(3) { width: 38%; }
-.theme-mini.dark { background: #000; } .theme-mini.dark i { background: #2C2C2E; } .theme-mini.dark i:nth-child(2) { background: #F5F5F7; }
-.theme-mini.light { background: #fff; } .theme-mini.light i { background: #E9E9EB; } .theme-mini.light i:nth-child(2) { background: #111; }
+.theme-mini.dark { background: #000; } .theme-mini.dark i { background: #2C2C2E; } .theme-mini.dark i:nth-child(2) { background: var(--act); }
+.theme-mini.light { background: #fff; } .theme-mini.light i { background: #E9E9EB; } .theme-mini.light i:nth-child(2) { background: var(--act); }
 .theme-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: -8px; }
 .theme-row b { font-size: 17px; }
 .theme-accents { display: flex; gap: 16px; padding: 4px; }

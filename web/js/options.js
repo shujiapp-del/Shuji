@@ -4,17 +4,23 @@ import { openSheet } from './sheet.js';
 
 const chev = () => h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18));
 
-/** Fila que abre algo. `value` puede ser una función: así la fila se repinta sola con `row.paint()`. */
-export function optRow({ ic, label, value, onClick }) {
+/** Cabecera de una página que se abre encima de otra. */
+export const pageHead = (title, back) => h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: back, 'aria-label': 'Volver' }, icon('back')), h('h1', null, title));
+
+/** Fila que abre algo (`href` o `onClick`). `value` puede ser una función: así se repinta con `row.paint()`. */
+export function optRow({ ic, label, value, href, target, onClick }) {
   const v = h('span', { class: 'vl' });
-  const row = h('button', { class: 'opt', type: 'button', onClick }, ic && icon(ic, 24), h('span', { class: 'lb' }, label), v, chev());
+  const kids = [ic && icon(ic, 24), h('span', { class: 'lb' }, label), v, chev()];
+  const row = href
+    ? h('a', { class: 'opt', href, target, rel: target ? 'noopener' : null }, ...kids)
+    : h('button', { class: 'opt', type: 'button', onClick }, ...kids);
   row.paint = () => { v.textContent = typeof value === 'function' ? value() : value ?? ''; };
   row.paint();
   return row;
 }
 
 /** Fila con interruptor. `set` puede devolver una promesa: si falla, el interruptor vuelve a su sitio. */
-export function optSwitch({ label, sub, get, set }) {
+export function optSwitch({ label, sub, get, set, off }) {
   const btn = h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-label': label, onClick: async () => {
     const want = !get();
     btn.setAttribute('aria-checked', String(want));
@@ -22,6 +28,7 @@ export function optSwitch({ label, sub, get, set }) {
     try { await set(want); } finally { btn.disabled = false; btn.setAttribute('aria-checked', String(get())); }
   } }, h('i'));
   btn.setAttribute('aria-checked', String(get()));
+  btn.disabled = !!off;
   // Vale tocar cualquier punto de la fila, no solo el interruptor.
   return h('div', { class: 'opt sw', onClick: (e) => { if (!btn.contains(e.target)) btn.click(); } }, h('span', { class: 'tx' }, label, sub && h('small', null, sub)), btn);
 }

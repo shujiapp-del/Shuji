@@ -626,8 +626,8 @@ const SECURITY_HEADERS: Record<string, string> = {
     // "img-src ... blob:" (11-dic): hace falta para previsualizar, antes de subirla, una imagen propia
     // de icono/portada elegida en el formulario de creación de grupo (se muestra con un blob: URL
     // local mientras no existe todavía el id del grupo al que subirla de verdad).
-    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; " +
-    "font-src 'self' https://fonts.gstatic.com; script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",
+    "default-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; " +
+    "font-src 'self'; script-src 'self'; connect-src 'self' ws: wss:; frame-ancestors 'none'; base-uri 'none'",
 };
 
 export function createApp(opts: AppOptions) {
@@ -1223,6 +1223,7 @@ export function createApp(opts: AppOptions) {
           id: n.id as number,
           type,
           actor: publicUser(actor, me),
+          ...(type === "follow" ? { following: isFollowing(me.id, actor.id) } : {}),
           post,
           story,
           group,

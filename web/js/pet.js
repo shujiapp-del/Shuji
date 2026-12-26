@@ -1,5 +1,5 @@
 // Mascota de la pareja: dibujo, y panel para vestirla.
-import { api, bus } from './core.js';
+import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
 
 export const TIERS = [

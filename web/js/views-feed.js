@@ -1,7 +1,7 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, shortTime, toast } from './dom.js';
+import { avatar, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
@@ -317,7 +317,6 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   let ncom = post.comments;
   let reactions = post.reactions ?? { top: [], total: 0, mine: null };
   let reactCatalog = [];
-  let isActive = false;
 
   const isText = post.kind === 'text';
   const isVideo = post.kind === 'video';
@@ -677,7 +676,6 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const ctl = {
     el, post,
     play() {
-      isActive = true;
       onSeen(post);
       if (isVideo) {
         media.muted = !soundOn;
@@ -687,7 +685,6 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       paintSound();
     },
     pause() {
-      isActive = false;
       if (isVideo) media.pause();
     },
     sound() {
@@ -765,7 +762,6 @@ export function feedView(root) {
   const stories = storiesRow();
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
-      h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')),
       h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' }, icon('bell'), bell.el),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     stories.el,

@@ -6,5 +6,8 @@
     var a = localStorage.getItem('shuji-accent');
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
     if (a) document.documentElement.dataset.accent = a;
+    // La entrada animada se ve una vez por visita; al recargar, la app aparece en cuanto está lista.
+    if (sessionStorage.getItem('shuji-seen')) document.documentElement.dataset.seen = '';
+    sessionStorage.setItem('shuji-seen', '1');
   } catch (e) {}
 })();

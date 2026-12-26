@@ -1,8 +1,9 @@
 // Arranque, rutas y barra inferior.
 import { swipeTabs } from './tab-swipe.js';
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal } from './core.js';
-import { h, icon, toast } from './dom.js';
-import { authView, chatsView, requestsView, searchView } from './views-basic.js';
+import { avatar, h, icon, toast } from './dom.js';
+import { authView } from './views-auth.js';
+import { chatsView, requestsView, searchView } from './views-basic.js';
 // Las vistas pesadas se cargan al entrar en ellas, no al abrir la app (26-dic): el arranque baja mucho de peso.
 const chatMod = () => import('./views-chat.js');
 import { startGroupAlerts } from './group-alerts.js';
@@ -17,7 +18,7 @@ import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 initTheme();
 
 const splashT0 = performance.now();
-const SPLASH_MIN_MS = 1400;
+const SPLASH_MIN_MS = document.documentElement.dataset.seen === undefined ? 900 : 0; // lo que tarda en montarse la estrella
 /** Oculta la pantalla de entrada (shuriken) cuando la app ya está lista, respetando el mínimo para que se vea completa. */
 function hideSplash() {
   const el = document.getElementById('splash');
@@ -110,19 +111,16 @@ function paintNav(active) {
   nav.replaceChildren(
     ...TABS.map((t) => {
       const count = t.id === 'chats' ? unreadTotal() : t.id === 'grupos' ? unreadGroups() : 0;
-      return h('a', { href: t.href, 'aria-current': t.id === active ? 'page' : null }, h('span', { class: 'nicon' }, icon(t.icon)), t.label, count > 0 && h('span', { class: 'count', 'aria-label': `${count} sin leer` }, count > 99 ? '99+' : count));
+      // Perfil lleva tu foto, no un muñeco: se reconoce de un vistazo.
+      const face = t.id === 'perfil' && store.me ? avatar(store.me, { size: 28 }) : icon(t.icon, 26);
+      return h('a', { href: t.href, 'aria-current': t.id === active ? 'page' : null }, h('span', { class: 'nicon' }, face), h('span', { class: 'nlabel' }, t.label), count > 0 && h('span', { class: 'count', 'aria-label': `${count} sin leer` }, count > 99 ? '99+' : count));
     }),
   );
 }
 
-// Botón de publicar: se probó como sexta pestaña dentro de la barra y "dañaba el diseño" (seis
-// iconos apretados) — ahora es un botón flotante aparte, de modo que se ve (siempre encima de
-// todo) sin apretar ni competir con las cinco pestañas reales.
-const createFab = h('a', { class: 'create-fab', href: '#/crear', 'aria-label': 'Publicar' }, icon('plus', 24));
-
 /** Quien abre un enlace sin sesión (un perfil por su QR, una publicación, una invitación) va allí tras entrar. */
 function rememberTarget(hash) {
-  if (!hash || /^#\/?($|entrar|registro)/.test(hash)) return;
+  if (!hash || /^#\/?($|entrar|registro|recuperar)/.test(hash)) return;
   try { sessionStorage.setItem('pendingHash', hash); } catch {}
 }
 
@@ -132,7 +130,7 @@ function resolve(hash) {
   const [a, b] = parts;
   if (!store.me) {
     rememberTarget(hash);
-    return { tab: null, nav: false, mount: (root) => authView(root, a === 'registro' ? 'registro' : 'entrar'), guest: true, ok: a === 'entrar' || a === 'registro' };
+    return { tab: null, nav: false, mount: (root) => authView(root, a), guest: true, ok: ['entrar', 'registro', 'recuperar'].includes(a) };
   }
   if (!a) return { tab: 'chats', nav: true, mount: wideQuery.matches ? placeholderView : chatsView };
   if (a === 'grupos' && b === 'unirse' && parts[2]) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.joinView(root, parts[2])) };
@@ -159,7 +157,8 @@ function resolve(hash) {
   if (a === 'perfil' && b === 'bloqueados') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.blockedView(root)) };
   if (a === 'perfil' && b === 'historia-oculta') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.hiddenStoriesView(root)) };
   if (a === 'perfil' && b === 'visitas') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.visitsView(root)) };
-  if (a === 'perfil' && b === 'privacidad') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.privacyView(root)) };
+  const setting = { ajustes: 'settingsView', privacidad: 'privacyView', seguridad: 'securityView', avisos: 'noticesView', tiempo: 'timeView', datos: 'dataView' }[b];
+  if (a === 'perfil' && setting) return { tab: 'perfil', nav: false, mount: (root) => import('./views-settings.js').then((m) => m[setting](root)) };
   if (a === 'perfil' && b === 'tema') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.themeView(root)) };
   if (a === 'perfil' && b === 'admin') return { tab: 'perfil', nav: false, mount: (root) => (store.me.isAdmin ? import('./views-admin.js').then((m) => m.adminReportsView(root)) : profileMod().then((m) => m.profileView(root))) };
   if (a === 'perfil' && b === 'premium') return { tab: 'perfil', nav: false, mount: (root) => import('./views-premium.js').then((m) => m.premiumView(root)) };
@@ -195,6 +194,17 @@ function syncSide(show) {
   shell.classList.toggle('has-side', show);
 }
 
+// La flecha de una página vuelve de verdad a la anterior cuando es la misma a la que apunta; si no, se
+// irían apilando pantallas y el «atrás» del teléfono daría vueltas en redondo.
+let here = location.hash;
+let before = null;
+document.addEventListener('click', (e) => {
+  const a = e.target.closest?.('.has-back > a.icon-btn');
+  if (!a || before !== a.getAttribute('href')) return;
+  e.preventDefault();
+  history.back();
+});
+
 async function render() {
   // Vuelta automática tras cancelar una salida con cambios sin guardar: no se repinta nada.
   if (leaveGuard.restoring) return void (leaveGuard.restoring = false);
@@ -209,6 +219,7 @@ async function render() {
   }
   if (location.hash !== leaveGuard.hash) clearLeaveGuard();
   const id = ++renderId;
+  if (location.hash !== here) { before = here; here = location.hash; }
   const route = resolve(location.hash);
   if (!store.me && route.ok === false) return void (location.hash = '#/entrar');
   if (route.redirect) return void (location.hash = route.redirect);
@@ -224,16 +235,6 @@ async function render() {
   syncSide(wide && route.tab === 'chats' && !route.guest);
   currentTab = route.tab;
   paintNav(currentTab);
-  // En Inicio ya hay un "+" propio en la cabecera del feed, en Perfil ya está "Publicar"/"Nueva",
-  // y en Grupos el "+" de la cabecera ya es "Crear un grupo" — mostrar también el flotante ahí
-  // es redundante y, peor, pone dos "+" en pantalla con significados distintos a la vez. Dentro de
-  // una conversación abierta (`hideFab`) tampoco: en escritorio la barra lateral se queda fija y,
-  // sin este aviso, el botón flotante de "Publicar" se quedaba encima del todo del cuadro de
-  // escribir mensaje — ruido visual justo donde la persona está escribiendo (19-dic). 21-dic:
-  // también se quita de Buscar, señalado por la persona como "cosa innecesaria" ahí — tiene sentido
-  // en Inicio/Chats (se puede querer publicar o escribir en cualquier momento), pero no mientras se
-  // busca a alguien: no tiene relación con lo que se está haciendo en esa pantalla, solo tapaba la
-  // esquina sin ninguna razón ligada a buscar.
   document.title = 'Shuji';
 
   let result;
@@ -331,7 +332,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     }
     store.me = null;
   }
-  if (!store.me && !/^#\/(entrar|registro)/.test(location.hash)) { rememberTarget(location.hash); location.hash = '#/entrar'; }
+  if (!store.me && !/^#\/(entrar|registro|recuperar)/.test(location.hash)) { rememberTarget(location.hash); location.hash = '#/entrar'; }
   start();
   if (store.me?.suspended) app.replaceChildren(suspendedScreen(store.me.suspendedReason));
   hideSplash();

@@ -142,7 +142,7 @@ export function openGiftSheet(root, target = null) {
 }
 
 export async function premiumView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Premium')));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Premium')));
   const body = h('div', { class: 'prem-body' });
   root.append(body);
   let st;

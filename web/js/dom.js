@@ -44,6 +44,12 @@ const ICONS = {
   flag: '<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   block: '<circle cx="12" cy="12" r="9"/><path d="m6 6 12 12"/>',
   more: '<circle cx="5" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="19" cy="12" r="1.4"/>',
+  'user-plus': '<circle cx="10" cy="8" r="4"/><path d="M2.5 21c0-4 3.300-6.500 7.500-6.500 1.800 0 3.500.5 4.800 1.300"/><path d="M18.500 14v6"/><path d="M15.500 17h6"/>',
+  'bell-off': '<path d="M8.500 5.200A6 6 0 0 1 18 10c0 3 .8 4.700 1.500 5.800"/><path d="M15.500 16.500H4c.6-.9 2-2.500 2-6.500 0-.7.100-1.300.300-1.900"/><path d="M10 19a2 2 0 0 0 4 0"/><path d="m3 3 18 18"/>',
+  'check-circle': '<circle cx="12" cy="12" r="9"/><path d="m8 12.300 2.700 2.700L16 9.500"/>',
+  key: '<circle cx="8" cy="15" r="4.5"/><path d="m11.3 11.7 8.2-8.2"/><path d="m16 7 3 3"/>',
+  mail: '<rect x="3" y="5" width="18" height="14" rx="3"/><path d="m4 7.5 8 6 8-6"/>',
+  hourglass: '<path d="M6 3h12"/><path d="M6 21h12"/><path d="M7 3v3.5c0 2.5 5 4 5 5.5s-5 3-5 5.500V21"/><path d="M17 3v3.500c0 2.500-5 4-5 5.500s5 3 5 5.500V21"/>',
   lock: '<rect x="5" y="11" width="14" height="9" rx="3"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
   group: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.6 2.9-6 6.5-6s6.5 2.4 6.5 6"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8"/><path d="M18 14.4c2.2.7 3.5 2.6 3.5 5.6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
@@ -109,7 +115,6 @@ const ICONS = {
   hashtag: '<path d="M9.5 3.5 7 20.5"/><path d="M16.5 3.5 14 20.5"/><path d="M4 9h16"/><path d="M3 15h16"/>',
   undo: '<path d="M9 10 4 15l5 5"/><path d="M20 4v7a4 4 0 0 1-4 4H4"/>',
   reply: '<path d="M9 17 4 12l5-5"/><path d="M20 18v-2a4 4 0 0 0-4-4H4"/>',
-  eye: '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/>',
   'eye-off': '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"/><path d="M1 1l22 22"/>',
 };
 export function icon(name, size = 24) {
@@ -405,26 +410,6 @@ export function hexBadge(color, content, size = 40) {
 
 /** Estrella dorada de Premium, junto al nombre. */
 export const premiumStar = (user) => (user?.premium ? h('span', { class: 'pstar', title: 'Premium', role: 'img', 'aria-label': 'Premium' }, '✦') : null);
-
-/** Fila de ajustes/navegación: icono dentro de un círculo + título + flecha — el único tratamiento
- * de fila de ajustes en toda la app (perfil, editar perfil, privacidad, grupos). Antes convivían
- * dos estilos distintos (con círculo y sin él, más una estrella dorada suelta para Premium); ahora
- * todas pasan por aquí, para que nada se vea "de otro color" sin motivo. */
-export function navRow(iconName, title, sub, hrefOrOpts = {}, trailing = null) {
-  const opts = typeof hrefOrOpts === 'string' ? { href: hrefOrOpts } : hrefOrOpts;
-  const base = { class: 'gset-row' };
-  const el = opts.href
-    ? h('a', { ...base, href: opts.href, target: opts.target, rel: opts.rel }, ...rowKids())
-    : h('button', { ...base, type: 'button', onClick: opts.onClick }, ...rowKids());
-  function rowKids() {
-    return [
-      h('span', { class: 'gcard-ic' }, icon(iconName, 17)),
-      h('div', { class: 'body' }, h('div', { class: 'name' }, title), sub ? h('div', { class: 'sub' }, sub) : null),
-      trailing ?? h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)),
-    ];
-  }
-  return el;
-}
 
 /** Junta el nombre de una persona con todas sus insignias (premium, oficial, verificada, destacada,
  * negocio, y cualquier `extra` como el rol de un grupo) en una fila que usa flex-wrap en vez de una

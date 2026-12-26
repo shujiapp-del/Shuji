@@ -1093,6 +1093,16 @@ describe("visitas al perfil", () => {
     expect((await b.call("GET", "/api/visits")).body.visits).toHaveLength(0);
   });
 
+  test("el aviso de que alguien te sigue dice si ya le sigues tú, para poder devolverlo ahí mismo", async () => {
+    const a = await register("vuelta.a");
+    const b = await register("vuelta.b");
+    await b.call("POST", "/api/follow/vuelta.a", { on: true });
+    const seen = async () => (await a.call("GET", "/api/notifications")).body.items.find((n: any) => n.type === "follow");
+    expect((await seen()).following).toBe(false);
+    await a.call("POST", "/api/follow/vuelta.b", { on: true });
+    expect((await seen()).following).toBe(true);
+  });
+
   // 24-dic: pedido otra vez por la persona ("más cosas... como visitas, seguidores") — hasta hoy,
   // una visita se guardaba (arriba) pero nunca generaba ningún aviso real. Se avisa solo la
   // PRIMERA vez que cada quien visita, para no empalagar con un aviso por cada visita repetida.

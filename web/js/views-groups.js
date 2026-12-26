@@ -8,14 +8,16 @@ import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark } from './dom.js';
-import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
+import { avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark } from './dom.js';
+import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet, confirmSheet, sendToGroupChannel } from './sheet.js';
+import { optGroup, optRow, optSwitch } from './options.js';
+import { qrEl } from './qr.js';
 import { openReactionSheet } from './reaction-list.js';
 
 export const GROUP_ICONS = ['💬', '🎮', '🎵', '📚', '🌍', '⚽', '🎨', '🍕', '🚀', '🌙', '🔥', '🐾'];
@@ -2459,7 +2461,7 @@ export async function groupInfoView(root, id) {
   let myPerms = new Set(data.myPermissions ?? []);
   const hasPerm = (k) => myPerms.has(k);
   const badgeEmojis = data.badgeEmojis;
-  const { fxOptions, fxWelcomeMax, fxVideoMaxMb, fxVideoMaxSecs, tierNames } = data;
+  const { fxOptions, fxWelcomeMax, fxVideoMaxMb, fxVideoMaxSecs } = data;
   // (12-dic) "join"/"leave" ya tenían su propio catálogo de estilos en el servidor desde hace
   // tiempo (confeti, globos, corazones, fuegos artificiales, aurora, portal… / polvo de luz, hojas,
   // lluvia, murciélagos, portal que se cierra…), pero este formulario solo dejaba elegir la de
@@ -2467,36 +2469,25 @@ export async function groupInfoView(root, id) {
   // o salir de un grupo, solo una línea de texto en el chat. Ahora las tres se eligen aquí y las
   // tres se ven de verdad (ver `addMessage`, más arriba en este archivo).
   const FX_TITLES = { join: 'Cuando alguien se une', leave: 'Cuando alguien se va' };
-  const badgeInfo = Object.fromEntries(data.badges.map((b) => [b.id, b]));
   const body = h('div');
   const isOwner = () => group.role === 'owner';
-  const canManage = () => group.role !== 'member';
   const BOOST_PERKS = ['Portada Nebulosa para la comunidad', 'Marco animado alrededor del icono', 'Brillo máximo en Comunidades'];
 
-  // Mejoras de la comunidad: cabecera de bloque con el contador, y debajo la tarjeta con los niveles.
-  function boostSection() {
+  function boostSection(done) {
     const b = group.boost;
     const premium = store.me.premium;
     let action;
-    if (b.mine) action = h('button', { class: 'btn line block', type: 'button', onClick: () => doBoost('DELETE') }, 'Quitar mi mejora');
+    if (b.mine) action = h('button', { class: 'btn line block', type: 'button', onClick: () => { done(); doBoost('DELETE'); } }, 'Quitar mi mejora');
     else if (!premium) action = h('a', { class: 'btn gold block', href: '#/perfil/premium' }, premiumStar({ premium: true }), 'Consigue Premium para mejorar');
     else if (group.boostsLeft <= 0) action = h('button', { class: 'btn line block', type: 'button', disabled: true }, 'Ya usas tus 2 mejoras');
-    else action = h('button', { class: 'btn primary block', type: 'button', onClick: () => doBoost('POST') }, icon('gem', 18), 'Mejorar esta comunidad');
+    else action = h('button', { class: 'btn primary block', type: 'button', onClick: () => { done(); doBoost('POST'); } }, icon('gem', 18), 'Mejorar esta comunidad');
     const left = b.next ? b.next - b.count : 0;
-    const levelHint = b.next
-      ? `Faltan ${left} ${left === 1 ? 'mejora' : 'mejoras'} para el nivel ${b.tier + 1}. Solo cambia el estilo: nadie gana ventajas.`
-      : `La comunidad está en el nivel máximo (${b.tier}). Solo cambia el estilo: nadie gana ventajas.`;
     return [
-      infoLabel('Mejoras de la comunidad', h('span', { class: 'muted' }, `${b.count} ${b.count === 1 ? 'mejora' : 'mejoras'}`)),
-      h(
-        'div',
-        { class: 'gcard gboost' },
-        h('p', { class: 'hint' }, 'Quien tiene Premium puede mejorar hasta 2 comunidades. Cada nivel desbloquea un estilo visual.'),
-        h('div', { class: 'gboost-steps' }, ...b.tiers.flatMap((n, i) => [h('span', { class: `gstep${b.tier > i ? ' on' : ''}` }, String(i + 1), h('small', null, `${n} mejoras`)), i < b.tiers.length - 1 && h('span', { class: 'gline' }, h('i', { style: { width: `${Math.max(0, Math.min(100, ((b.count - n) / (b.tiers[i + 1] - n)) * 100))}%` } }))])),
-        h('div', { class: 'gboost-perks' }, ...BOOST_PERKS.map((t, i) => h('div', { class: `gperk${b.tier > i ? ' on' : ''}` }, h('i', null, b.tier > i ? '✓' : String(i + 1)), `Nivel ${i + 1} · ${t}`))),
-        h('p', { class: 'hint' }, levelHint),
-        action,
-      ),
+      h('p', { class: 'hint' }, 'Quien tiene Premium puede mejorar hasta 2 comunidades. Cada nivel añade un estilo; nadie gana ventajas.'),
+      h('div', { class: 'gboost-steps' }, ...b.tiers.flatMap((n, i) => [h('span', { class: `gstep${b.tier > i ? ' on' : ''}` }, String(i + 1), h('small', null, `${n} mejoras`)), i < b.tiers.length - 1 && h('span', { class: 'gline' }, h('i', { style: { width: b.tier > i ? '100%' : '0' } }))])),
+      h('div', { class: 'gboost-perks' }, ...BOOST_PERKS.map((t, i) => h('div', { class: `gperk${b.tier > i ? ' on' : ''}` }, h('i', null, b.tier > i ? '✓' : String(i + 1)), t))),
+      h('p', { class: 'hint' }, left ? `Lleva ${b.count}. ${left === 1 ? 'Falta 1' : `Faltan ${left}`} para el nivel ${b.tier + 1}.` : 'Está en el nivel máximo.'),
+      action,
     ];
   }
 
@@ -2530,13 +2521,12 @@ export async function groupInfoView(root, id) {
     ];
   }
 
-  // Verificación: el bloque solo existe mientras el grupo no está verificado.
   function verifySection() {
     if (group.verified) return [];
     const pct = Math.min(100, Math.round((group.members / group.verifyAt) * 100));
     return [
-      infoLabel('Verificación', h('span', { class: 'muted' }, `${group.members} de ${group.verifyAt}`)),
-      h('div', { class: 'gcard' }, h('div', { class: 'bar g' }, h('i', { style: { width: `${pct}%` } })), h('p', { class: 'hint' }, `Al llegar a ${group.verifyAt} miembros, el grupo queda verificado y puede aparecer en Comunidades.`)),
+      h('div', { class: 'bar g' }, h('i', { style: { width: `${pct}%` } })),
+      h('p', { class: 'hint' }, `Al llegar a ${group.verifyAt} miembros, el grupo queda verificado y puede aparecer en Comunidades. Ahora sois ${group.members}.`),
     ];
   }
 
@@ -2634,57 +2624,80 @@ export async function groupInfoView(root, id) {
   // a la derecha. Todos los bloques usan esta misma cabecera, sin iconos, en el mismo orden (ver paint).
   const infoLabel = (text, ...aside) => h('div', { class: 'section-label ginfo-label ginfo-label-row' }, h('span', null, text), ...aside);
 
-  // Fila de la lista de ajustes: icono, título y una línea que dice cómo está ahora; a la derecha un
-  // interruptor o una flecha (como los ajustes de WhatsApp/Telegram, en vez de una tarjeta por cosa).
-  function settingRow(ic, title, sub, { onClick, trailing } = {}) {
-    const inner = [h('span', { class: 'gcard-ic' }, icon(ic, 17)), h('div', { class: 'body' }, h('div', { class: 'name' }, title), sub && h('div', { class: 'sub' }, sub)), trailing ?? (onClick && h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 16)))];
-    return onClick ? h('button', { class: 'gset-row', type: 'button', onClick }, ...inner) : h('div', { class: 'gset-row' }, ...inner);
+  // Invitar: código, QR y enlace en una hoja (antes ocupaba el principio de la ficha para siempre).
+  function openInvite() {
+    const link = `${location.origin}/#/grupos/unirse/${group.code}`;
+    const close = openSheet(root, 'Invitar al grupo', h('div', { class: 'qr-sheet' },
+      h('div', { class: 'qr-card' }, groupIcon(group, 64), qrEl(link), h('b', { class: 'gi-code' }, group.code.replace(/^(.{4})(.{4})$/, '$1 $2'))),
+      h('p', { class: 'hint' }, 'Entra quien escanee el QR, abra el enlace o escriba el código.'),
+      h('div', { class: 'prof-actions' },
+        h('button', { class: 'btn soft', type: 'button', onClick: () => copy(group.code, 'Código copiado') }, 'Copiar código'),
+        h('button', { class: 'btn soft', type: 'button', onClick: () => copy(link, 'Enlace copiado') }, 'Copiar enlace')),
+      isOwner() && h('button', { class: 'txt-btn', type: 'button', onClick: () => { close(); resetCode(); } }, 'Cambiar el código')));
+  }
+
+  function openRoles() {
+    const close = openSheet(root, 'Roles', h('div', null,
+      ...roles.map((r) => optRow({ label: h('span', { class: 'gi-dot', style: { '--c': r.color } }, r.name), value: () => String(members.filter((m) => m.roles?.some((x) => x.id === r.id)).length || ''), onClick: () => { close(); openRoleForm(r); } })),
+      h('button', { class: 'opt', type: 'button', onClick: () => { close(); openRoleForm(); } }, icon('plus', 24), h('span', { class: 'lb' }, 'Crear rol')),
+      !roles.length && h('p', { class: 'opts-note' }, 'Un rol tiene nombre, color y permisos. El color pinta el nombre de esa persona en el chat.')));
+  }
+
+  function openBadges() {
+    const drop = (b) => confirmSheet(root, { title: `¿Borrar «${b.name}»?`, text: 'Se quita a todas las personas que la tienen.', action: 'Borrar insignia', onYes: async () => { ({ customBadges } = await api('DELETE', `/api/groups/${id}/badges/${b.id}`)); await reload(); } });
+    const close = openSheet(root, 'Insignias', h('div', null,
+      ...customBadges.map((b) => h('div', { class: 'opt' }, h('span', { class: 'gi-emoji' }, b.emoji), h('span', { class: 'tx' }, b.name), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Borrar la insignia ${b.name}`, onClick: () => { close(); drop(b); } }, icon('trash', 20)))),
+      h('button', { class: 'opt', type: 'button', onClick: () => { close(); openBadgeForm(); } }, icon('plus', 24), h('span', { class: 'lb' }, 'Crear insignia')),
+      !customBadges.length && h('p', { class: 'opts-note' }, 'Dale a alguien una insignia con nombre y símbolo. Se ve en su ficha y sale con una animación.')));
   }
 
   function settingsList() {
-    const rows = [];
-    // Para cualquier miembro, no solo para quien administra — es una preferencia personal, no un ajuste del grupo.
-    rows.push(settingRow('bell', 'Notificaciones', group.muted ? 'Silenciadas' : 'Activadas', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(!group.muted), 'aria-label': 'Notificaciones de este grupo', onClick: toggleMuted }, h('i')) }));
-    if (isOwner()) rows.push(settingRow('edit', 'Editar grupo', 'Nombre, icono, color y portada', { onClick: editGroup }));
-    if (group.verified && isOwner()) rows.push(settingRow('compass', 'Aparecer en Comunidades', 'Cualquiera podrá entrar sin código', { trailing: h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': String(group.discoverable), 'aria-label': 'Aparecer en Comunidades', onClick: toggleListed }, h('i')) }));
-    if (isOwner()) rows.push(settingRow('boost', 'Promoción', group.sponsored ? 'Activa: sale como «Patrocinado» en Comunidades' : 'Sale antes, marcado como patrocinado', { onClick: openPromotionSheet }));
-    if (hasPerm('fx')) rows.push(settingRow('star', 'Animaciones del grupo', `Unirse: ${fxName('join')} · Salir: ${fxName('leave')}${group.fx.welcome ? ` · Bienvenida: «${group.fx.welcome}»` : ''}`, { onClick: openFxForm }));
-    if (hasPerm('fx')) rows.push(settingRow('image', 'Fondo del chat', 'Animado, o tu propia imagen o vídeo', { onClick: () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} }) }));
-    if (!rows.length) return [];
-    return [infoLabel('Ajustes del grupo'), h('div', { class: 'gsettings' }, ...rows)];
+    const row = (ic, label, onClick, value) => optRow({ ic, label, value, onClick });
+    const rows = [
+      hasPerm('roles') && row('user', 'Roles', openRoles, String(roles.length || '')),
+      hasPerm('badges') && row('award', 'Insignias', openBadges, String(customBadges.length || '')),
+      hasPerm('fx') && row('image', 'Fondo del chat', () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} })),
+      hasPerm('fx') && row('star', 'Animaciones y bienvenida', openFxForm),
+      isOwner() && row('boost', 'Promoción', openPromotionSheet, group.sponsored ? 'Activa' : ''),
+      group.verified && isOwner() && optSwitch({ label: 'Aparecer en Comunidades', sub: 'Cualquiera podrá entrar sin código.', get: () => group.discoverable, set: () => toggleListed() }),
+    ].filter(Boolean);
+    return rows.length ? [infoLabel('Ajustes'), optGroup(...rows)] : [];
+  }
+
+  let allMembers = false;
+  function membersList() {
+    // Primero quien lo creó, después quien administra; el resto, en su orden de llegada.
+    const rank = (m) => (m.role === 'owner' ? 0 : m.role === 'admin' ? 1 : 2);
+    const sorted = [...members].sort((a, b) => rank(a) - rank(b));
+    const shown = allMembers || sorted.length <= 10 ? sorted : sorted.slice(0, 8);
+    return [
+      infoLabel(`${members.length} ${members.length === 1 ? 'miembro' : 'miembros'}`),
+      h('div', { class: 'opts gi-members' }, ...shown.map(memberRow),
+        shown.length < sorted.length && h('button', { class: 'opt gi-all', type: 'button', onClick: () => { allMembers = true; paint(); } }, `Ver a todos (${sorted.length})`)),
+    ];
   }
 
   function paint() {
     root.style.setProperty('--g', group.color);
+    const act = (ic, label, onClick) => h('button', { type: 'button', onClick }, icon(ic, 24), label);
     body.replaceChildren(
       cover(group.cover),
-      h('div', { class: 'profile-head ginfo-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 92)), h('h2', { class: 'name' }, group.name, verifiedMark(group)), group.description && h('p', { class: 'desc' }, group.description)),
-      h('div', { class: 'pad ginfo' },
-        // invitar va primero: es lo que más usa cualquier miembro
-        infoLabel('Invitar'),
-        h('div', { class: 'gcard' }, h('div', { class: 'code-box' }, h('span', { class: 'code' }, group.code.replace(/^(.{4})(.{4})$/, '$1 $2'))), h('div', { class: 'invite-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => copy(group.code, 'Código copiado') }, icon('copy', 18), 'Copiar código'), h('button', { class: 'btn line', type: 'button', onClick: () => copy(`${location.origin}/#/grupos/unirse/${group.code}`, 'Enlace copiado') }, icon('link', 18), 'Copiar enlace')), isOwner() && h('button', { class: 'btn plain', type: 'button', onClick: resetCode }, 'Generar un código nuevo')),
+      h('div', { class: 'gi-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 96)), h('h2', null, group.name, verifiedMark(group)),
+        h('p', null, `Grupo de ${members.length} ${members.length === 1 ? 'persona' : 'personas'}`), group.description && h('p', { class: 'gi-desc' }, group.description)),
+      h('div', { class: 'gi' },
+        h('div', { class: 'gi-acts' },
+          act('user-plus', 'Invitar', openInvite),
+          act(group.muted ? 'bell-off' : 'bell', group.muted ? 'Silenciado' : 'Con avisos', toggleMuted),
+          isOwner() && act('edit', 'Editar', editGroup)),
         ...boardSection(),
-        ...verifySection(),
-        ...boostSection(),
+        ...membersList(),
         ...settingsList(),
-        ...(hasPerm('roles') ? [infoLabel('Roles del grupo', h('button', { class: 'btn plain', type: 'button', onClick: () => openRoleForm() }, icon('plus', 16), 'Crear'))] : []),
-        hasPerm('roles') && h('div', { class: 'gcard' }, roles.length ? h('div', { class: 'gbadges-admin' }, ...roles.map((r) => h('button', { class: 'grole big', type: 'button', style: { '--c': r.color }, 'aria-label': `Cambiar el rol ${r.name}`, onClick: () => openRoleForm(r) }, r.name))) : h('p', { class: 'hint' }, 'Crea roles con nombre y color (Moderación, Artista, VIP…) y dáselos a quien quieras: el color pinta su nombre en el chat.')),
-        ...(hasPerm('badges') ? [infoLabel('Insignias del grupo', h('button', { class: 'btn plain', type: 'button', onClick: openBadgeForm }, icon('plus', 16), 'Crear'))] : []),
-        hasPerm('badges') && h('div', { class: 'gcard' }, customBadges.length ? h('div', { class: 'gbadges-admin' }, ...customBadges.map((b) => h('span', { class: 'gaward', style: { '--c': b.color } }, h('i', null, b.emoji), b.name, h('button', { type: 'button', 'aria-label': `Borrar la insignia ${b.name}`, onClick: () => confirmSheet(root, { title: `¿Borrar «${b.name}»?`, text: 'Se quita a todas las personas que la tienen.', action: 'Borrar insignia', onYes: async () => { ({ customBadges } = await api('DELETE', `/api/groups/${id}/badges/${b.id}`)); await reload(); } }) }, '×')))) : h('p', { class: 'hint' }, 'Crea insignias con nombre, símbolo y color, y dáselas a quien quieras con una animación.')),
-        ...(() => {
-          // Cada grupo de miembros va en su tarjeta, igual que el resto de bloques de la ficha.
-          const card = (list) => h('div', { class: 'gcard gmembers' }, ...list.map(memberRow));
-          const staff = members.filter((m) => m.role === 'owner' || m.role === 'admin');
-          const rest = members.filter((m) => m.role !== 'owner' && m.role !== 'admin');
-          if (!staff.length) return [infoLabel(`Miembros · ${members.length}`), card(members)];
-          return [
-            infoLabel(`Administradores · ${staff.length}`),
-            card(staff),
-            infoLabel(`Miembros · ${rest.length}`),
-            rest.length ? card(rest) : h('div', { class: 'gcard' }, h('p', { class: 'hint' }, 'Nadie más por ahora.')),
-          ];
-        })(),
-        h('div', { class: 'gactions' }, h('button', { class: 'btn danger block', type: 'button', onClick: leave }, icon('logout', 18), 'Salir del grupo'), h('button', { class: 'btn danger block', type: 'button', onClick: report }, icon('flag', 18), 'Denunciar el grupo'), isOwner() && h('button', { class: 'btn danger block', type: 'button', onClick: remove }, icon('trash', 18), 'Borrar el grupo para todos')),
+        infoLabel('Comunidad'),
+        optGroup(
+          !group.verified && optRow({ ic: 'check-circle', label: 'Verificación', value: `${group.members} de ${group.verifyAt}`, onClick: () => openSheet(root, 'Verificación', h('div', { class: 'gi-sheet' }, ...verifySection())) }),
+          optRow({ ic: 'gem', label: 'Mejoras', value: group.boost.tier ? `Nivel ${group.boost.tier}` : '', onClick: () => { const close = openSheet(root, 'Mejoras', h('div', { class: 'gi-sheet' }, ...boostSection(() => close()))); } })),
+        h('div', { class: 'opts-gap' }),
+        optGroup(...[['logout', 'Salir del grupo', leave], ['flag', 'Denunciar el grupo', report], isOwner() && ['trash', 'Borrar el grupo para todos', remove]].filter(Boolean).map(([ic, label, run]) => h('button', { class: 'opt danger', type: 'button', onClick: run }, icon(ic, 24), h('span', { class: 'lb' }, label)))),
       ),
     );
   }
@@ -2766,13 +2779,14 @@ export async function groupInfoView(root, id) {
     // por defecto: si la persona ya eligió el suyo (m.nameColor), ese manda siempre.
     const autoColor = topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
     const nameColor = m.nameColor ?? autoColor;
+    const extra = [...(m.roles ?? []).slice(tier ? 0 : 1).map((r) => h('span', { class: 'gi-dot', style: { '--c': r.color } }, r.name)), ...m.awards.map((a) => awardChip(a))];
+    const tag = tier === 'owner' ? 'Creador' : tier === 'admin' ? 'Admin' : topRole?.name;
     const identity = [
       avatar(u, { size: 46, presence: true }),
       h('div', { class: 'body' },
-        h('div', { class: 'name with-marks' }, ...nameWithMarks(h('span', nameColor ? { class: 'rc', style: { '--rc': nameColor } } : null, u.name), u, gmRoleTag(tier, !tier && topRole ? topRole : null))),
-        // El primer rol (el que manda en el color) ya se ve junto al nombre como etiqueta — aquí solo
-        // se listan los roles extra, para no repetir la misma pastilla dos veces en la misma fila.
-        h('div', { class: 'badges' }, ...(m.roles ?? []).slice(1).map((r) => h('span', { class: 'grole', style: { '--c': r.color } }, r.name)), ...m.badges.map((b) => h('span', { class: 'gbadge', title: badgeInfo[b]?.hint }, badgeInfo[b]?.label ?? b)), ...m.awards.map((a) => awardChip(a)), m.achievementsHidden && h('span', { class: 'lock-note' }, icon('lock', 12), 'Logros ocultos'))),
+        h('div', { class: 'name with-marks' }, ...nameWithMarks(h('span', m.nameColor || (!tier && topRole) ? { class: 'rc', style: { '--rc': nameColor } } : null, mine ? 'Tú' : u.name), u)),
+        extra.length ? h('div', { class: 'gi-extra' }, ...extra) : h('div', { class: 'sub' }, `@${u.username}`)),
+      tag && h('span', { class: 'gi-tag' }, tag),
     ];
     return h(
       'div',
@@ -2876,7 +2890,6 @@ export async function groupInfoView(root, id) {
     paintManage();
   }
 
-  const fxName = (kind) => group.fx[`${kind}Video`] ? 'tu propio vídeo' : (fxOptions[kind].find((o) => o.id === group.fx[kind])?.label ?? '');
   // Vista previa de cada animación (12-dic): "join"/"leave" llevaban su catálogo de estilos desde
   // hace tiempo (confeti, globos, corazones… / polvo de luz, hojas, murciélagos…) pero nadie podía
   // elegirlos de verdad — este formulario solo dejaba tocar la de subir de nivel. Ahora las dos.

@@ -16,7 +16,7 @@ import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast, deletedLabel } from './dom.js';
+import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel } from './dom.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
