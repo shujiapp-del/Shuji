@@ -9,11 +9,11 @@ export const THEMES = [
 ];
 
 export const ACCENTS = [
-  { id: 'indigo', label: 'Blanco y negro', color: 'var(--text)' },
-  { id: 'rosa', label: 'Rosa', color: '#E0529C' },
-  { id: 'verde', label: 'Verde', color: '#2FAE68' },
-  { id: 'naranja', label: 'Naranja', color: '#E07A2F' },
-  { id: 'azul', label: 'Azul', color: '#2E8FE0' },
+  { id: 'azul', label: 'Azul', color: '#0A6FE0' },
+  { id: 'rosa', label: 'Rosa', color: '#C73480' },
+  { id: 'verde', label: 'Verde', color: '#1E7F49' },
+  { id: 'naranja', label: 'Naranja', color: '#B4551A' },
+  { id: 'mono', label: 'Blanco y negro', color: 'var(--text)' },
 ];
 
 const META_BG = { dark: '#0B0B0F', light: '#FFFFFF' };
@@ -23,7 +23,7 @@ export function getTheme() {
 }
 
 export function getAccent() {
-  try { const v = localStorage.getItem(KEY_ACCENT); return ACCENTS.some((a) => a.id === v) ? v : 'indigo'; } catch { return 'indigo'; }
+  try { const v = localStorage.getItem(KEY_ACCENT); return ACCENTS.some((a) => a.id === v) ? v : 'azul'; } catch { return 'azul'; }
 }
 
 function paintMeta(theme) {

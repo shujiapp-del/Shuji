@@ -6,8 +6,9 @@ import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
+import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -485,7 +486,6 @@ const SYSTEM_TEXT = {
   boost: (m) => [h('b', null, m.sender.name), Number(m.body) > 0 ? ` mejoró la comunidad: nivel ${m.body}` : ' mejoró la comunidad'],
   verified: () => ['La comunidad está verificada ✓ y puede aparecer en Comunidades'],
 };
-const SYSTEM_DOT = { create: '✦', join: '+', leave: '–', kick: '×', admin: '◆', unadmin: '◇', award: '✦', boost: '▲', verified: '✓' };
 function parseAward(body) {
   try {
     const b = JSON.parse(body);
@@ -710,16 +710,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const headSub = h('span', { class: 'gsub' });
   const headTitle = h('b');
   const headIcon = h('span', { class: 'hi' });
-  const pinCountEl = h('span', { class: 'pin-count' });
-  const pinBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mensajes fijados', onClick: () => openPins() }, icon('pin', 20), pinCountEl);
-  // 23-dic: mensajes programados en el canal — mismo mecanismo ya probado del chat 1 a 1 (ver
-  // views-chat.js). 24-dic: este botón, más el de "Información" al final de la cabecera, dejaban
-  // la cabecera con 5 botones fijos de 40px — medido con Playwright a 320px, el nombre del grupo
-  // se quedaba con solo 18px de ancho real (una letra y el punto de "…", ilegible). El chat 1 a 1
-  // nunca tuvo este problema porque ya mete "Mensajes programados" dentro de un menú "más opciones"
-  // en vez de un botón propio (ver openMenu() en views-chat.js) — mismo patrón aplicado aquí: este
-  // botón y el de información se unen en un único menú, liberando un hueco entero de 40px+gap para
-  // el nombre. No se pierde ningún acceso: solo se agrupan dos acciones secundarias en una.
   function openMoreMenu() {
     const previous = document.activeElement;
     const close = () => { menu.remove(); document.removeEventListener('keydown', onKey); previous?.focus?.(); };
@@ -729,18 +719,15 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       h('div', { class: 'sheet-back', onClick: close }),
       h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Más opciones' },
         h('div', { class: 'sheet-head' }, h('h2', { style: { 'padding-left': '12px' } }, group.name)),
-        item('Mensajes programados', 'clock', openScheduledList),
-        item('Información del grupo', 'info', () => { location.hash = `#/grupo/${id}/info`; })));
+        item('Información del grupo', 'info', () => { location.hash = `#/grupo/${id}/info`; }),
+        item(pinCount() ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
+        item('Mensajes programados', 'clock', openScheduledList)));
     root.append(menu);
     document.addEventListener('keydown', onKey);
     menu.querySelector('.menu-item')?.focus();
   }
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMoreMenu }, icon('more'));
-  const paintPinBtn = () => {
-    const n = channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
-    pinBtn.classList.toggle('has-pins', n > 0);
-    pinCountEl.textContent = n > 0 ? String(n) : '';
-  };
+  const pinCount = () => channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
   // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje" en el chat 1 a 1 y en el
   // grupo: "que la gente pueda ver que escribieron" sin abrir la lista) — el más reciente fijado del
   // canal actual, siempre visible debajo de la cabecera. Por canal, como el propio fijado de grupo.
@@ -766,7 +753,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           const ch = channels.find((c) => c.id === currentChannel);
           if (ch) ch.pinCount = pins.length;
           paintPinBanner();
-          paintPinBtn();
         } catch (err) {
           toast(err.message, true);
         }
@@ -979,7 +965,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     chancats.replaceChildren(...body);
     const cur = channels.find((c) => c.id === currentChannel);
     if (cur) setFittingPlaceholder(input, `Escribe en #${cur.name}`);
-    paintPinBtn();
     paintHeadSub();
   };
   chanside.append(
@@ -1458,7 +1443,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           if (own) { own.pinned = false; paint(); }
           const ch = channels.find((c) => c.id === currentChannel);
           if (ch) ch.pinCount = Math.max(0, (ch.pinCount ?? 1) - 1);
-          paintPinBtn();
           await load();
         } catch (err) { toast(err.message, true); }
       } }, icon('close', 16)));
@@ -1478,13 +1462,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       paint();
       openThread(m);
     } catch (err) { toast(err.message, true); }
-  }
-  function threadMsgRow(tm) {
-    return h('div', { class: 'thread-msg' },
-      h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${tm.sender.name}`, onClick: () => openMiniProfile(tm.sender.username) }, avatar({ username: tm.sender.username, name: tm.sender.name, photo: tm.sender.photo }, { size: 30 })),
-      h('div', { class: 'gm-body' },
-        h('div', { class: 'gm-head' }, h('b', tm.sender.roleColor ? { class: 'rc', style: { '--rc': tm.sender.roleColor } } : null, tm.sender.name), h('time', null, hour(tm.at))),
-        h('div', { class: 'gm-text' }, stickerOf(tm.body, stickers) ? stickerEl(stickerOf(tm.body, stickers)) : customStickerEl(tm.body) ?? sharedPostEl(tm.body) ?? sharedStoryEl(tm.body) ?? mentionBody(tm.body, tm.mentions))));
   }
   async function openThread(rootMsg) {
     const tid = rootMsg.thread.id;
@@ -1511,11 +1488,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     };
     const renderList = () => {
       listEl.replaceChildren(
-        h('div', { class: 'thread-root' },
-          avatar({ username: rootMsg.sender.username, name: rootMsg.sender.name, photo: rootMsg.sender.photo }, { size: 32 }),
-          h('div', { class: 'gm-body' },
-            h('div', { class: 'gm-head' }, h('b', null, rootMsg.sender.name), h('time', null, hour(rootMsg.at))),
-            h('div', { class: 'gm-text' }, stickerOf(rootMsg.body, stickers) ? stickerEl(stickerOf(rootMsg.body, stickers)) : customStickerEl(rootMsg.body) ?? sharedPostEl(rootMsg.body) ?? sharedStoryEl(rootMsg.body) ?? mentionBody(rootMsg.body, rootMsg.mentions)))),
+        rowEl(rootMsg, { thread: false }),
         h('div', { class: 'thread-sep' },
           h('span', null, replies.length ? `${replies.length} ${replies.length === 1 ? 'respuesta' : 'respuestas'}` : 'Sé la primera persona en responder'),
           h('div', { class: 'thread-actions' },
@@ -1523,7 +1496,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
             canCloseThread && h('button', { class: 'thread-close-btn', type: 'button', onClick: toggleThread }, rootMsg.thread.closed ? 'Reabrir hilo' : 'Cerrar hilo'),
           ),
         ),
-        ...replies.map(threadMsgRow),
+        ...replies.map((x, i) => rowEl(x, { thread: false, cont: replies[i - 1]?.sender.username === x.sender.username, more: replies[i + 1]?.sender.username === x.sender.username })),
       );
       listEl.scrollTop = listEl.scrollHeight;
     };
@@ -1560,9 +1533,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     bgSlot,
     h('header', { class: 'chat-head' },
       h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')),
-      h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Mostrar panel de canales', onClick: toggleSide }, icon('list', 20)),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
-      pinBtn,
+      h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Canales del grupo', onClick: toggleSide }, icon('hashtag', 22)),
       moreBtn),
     h('div', { class: 'gm-shell' },
       backdrop,
@@ -1644,7 +1616,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       })),
       h('div', { class: 'poll-foot' },
         h('span', null, `${p.total} ${p.total === 1 ? 'voto' : 'votos'}`, p.multi ? ' · elige todas las que quieras' : ''),
-        p.closed ? h('span', { class: 'poll-closed-tag' }, 'Cerrada') : canManage && h('button', { class: 'poll-close-btn', type: 'button', onClick: () => closePoll(pollId) }, 'Cerrar')),
+        p.closed ? h('span', { class: 'poll-closed-tag' }, 'Cerrada') : canManage && h('button', { class: 'poll-close-btn', type: 'button', onClick: () => closePoll(pollId) }, 'Terminar encuesta')),
     );
   }
   function openPollComposer() {
@@ -1688,7 +1660,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       toast(err.message, true);
     }
   }
-  function openGroupReactPicker(m) {
+  /** Reacciones de un toque, con «+» para el resto. */
+  function quickReacts(m, close) {
     const myValue = (m.reactions ?? []).find((r) => r.mine)?.value;
     const quickRow = h('div', { class: 'mmenu-bar in-sheet', role: 'group', 'aria-label': 'Reaccionar' },
       ...QUICK_REACTIONS.map((e) => h('button', { type: 'button', class: e === myValue ? 'on' : null, 'aria-label': e === myValue ? `Quitar ${e}` : `Reaccionar ${e}`, onClick: () => { close(); reactGroupMsg(m, e); } }, e)),
@@ -1703,7 +1676,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         }
       } }, icon('plus', 18)),
     );
-    const close = openSheet(root, 'Reaccionar', quickRow);
+    return quickRow;
+  }
+  function openGroupReactPicker(m) {
+    const close = openSheet(root, 'Reaccionar', quickReacts(m, () => close()));
   }
   // Quién está conectada a cada canal de voz, de entrada (no solo lo que llegue por avisos en vivo a partir de
   // ahora) — si no, al abrir el grupo de nuevas, la barra de llamada y la barra lateral dirían "nadie conectada"
@@ -1731,6 +1707,34 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (wasPinned) loadPins();
   }
 
+  /** Lo que lleva dentro un mensaje: nota de voz, sticker, encuesta, tarjeta o texto. */
+  const contentOf = (m) => {
+    const voice = m.voicePreview ?? voiceNoteOf(m.body);
+    return voice ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voice.token}`, voice.ms, !!m.voicePreview && m.pending)
+      : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true })
+        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions);
+  };
+  /** Una fila: lo tuyo a la derecha; lo de los demás a la izquierda, con su foto al lado y su nombre dentro. */
+  function rowEl(m, { cont = false, more: hasNext = false, thread = true } = {}) {
+    const mine = m.mine ?? m.sender.username === store.me.username;
+    const flat = !m.deleted && (stickerOf(m.body, stickers) || customToken(m.body) || POLL_RE.test(m.body ?? '') || SHARE_RE.test(m.body ?? '') || STORY_SHARE_RE.test(m.body ?? ''));
+    const voice = !m.deleted && (m.voicePreview || voiceNoteOf(m.body));
+    const reacts = m.deleted ? [] : m.reactions ?? [];
+    const myReact = reacts.find((x) => x.mine);
+    const role = m.sender.roleTier === 'owner' ? 'Creador' : m.sender.roleTier === 'admin' ? 'Admin' : m.sender.roleName;
+    const openWho = () => openMiniProfile(m.sender.username);
+    return h('div', { class: `gm${mine ? ' mine' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null },
+      !mine && (cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: openWho }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 36 }))),
+      h('div', { class: 'gm-col' },
+        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : flat ? ' sticker' : ''}` },
+          !mine && !cont && h('button', { class: 'gm-name-btn', type: 'button', style: { '--rc': m.sender.roleColor || toneFor(m.sender.username) }, onClick: openWho }, h('b', null, m.sender.name), role && h('span', { class: 'gm-role' }, role)),
+          m.replyTo && quoteEl(m.replyTo, m.replyTo.senderName, previewBody(m.replyTo.body), jumpTo),
+          m.deleted ? deletedNote(deletedLabel(m.deletedBy)) : contentOf(m),
+          metaLine({ ...m, mine }),
+          reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.value, stickers) ?? x.value, label: stickerOf(x.value, stickers)?.label ?? x.value, count: x.count, mine: x.mine })), { onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) })),
+        thread && m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 18), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado'))));
+  }
+
   let slide = null;
   function paint(mode) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
@@ -1740,13 +1744,14 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const prev = list.scrollHeight;
     const prevTop = list.scrollTop;
     list.replaceChildren();
-    if (more) list.append(h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores'));
+    list.append(more ? h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores')
+      : h('div', { class: 'chat-intro' }, groupIcon(group, 96), h('h2', null, group.name), h('p', null, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`),
+        h('a', { class: 'btn', href: `#/grupo/${id}/info` }, group.members < 3 ? 'Invitar a gente' : 'Ver el grupo')));
     let lastDay = '';
     let before = null;
     const animFrom = seenLen === null || mode === 'older' ? messages.length : seenLen;
     seenLen = messages.length;
     for (const [idx, m] of messages.entries()) {
-      const fresh = idx >= animFrom ? ' new' : '';
       const label = dayLabel(m.at);
       if (label !== lastDay) {
         list.append(h('div', { class: 'day' }, label));
@@ -1754,23 +1759,26 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         before = null;
       }
       if (m.kind !== 'text') {
+        // Varias altas seguidas se cuentan en una sola línea.
+        if (m.kind === 'join' && messages[idx - 1]?.kind === 'join' && dayLabel(messages[idx - 1].at) === label) continue;
+        if (m.kind === 'join' && messages[idx + 1]?.kind === 'join') {
+          const who = [];
+          for (let j = idx; messages[j]?.kind === 'join' && dayLabel(messages[j].at) === label; j++) who.push(messages[j].mine ? 'Tú' : messages[j].sender.name);
+          const shown = who.length > 3 ? [...who.slice(0, 2), `${who.length - 2} más`] : who;
+          list.append(h('div', { class: 'sys', role: 'status' }, h('b', null, shown.slice(0, -1).join(', ')), ' y ', h('b', null, shown.at(-1)), ' se han unido'));
+          before = null;
+          continue;
+        }
         // Mensajes de sistema al estilo Discord: una sola línea sencilla, sin tarjeta ni confeti.
-        list.append(h('div', { class: `sys ${m.kind}${fresh}`, role: 'status' }, h('span', { class: 'dot', 'aria-hidden': 'true' }, SYSTEM_DOT[m.kind] ?? '•'), h('span', null, ...(SYSTEM_TEXT[m.kind]?.(m) ?? [m.body])), m.kind === 'join' && group.fx?.welcome && h('span', { class: 'welcome-note' }, ' · ', group.fx.welcome)));
+        list.append(h('div', { class: 'sys', role: 'status' }, ...(SYSTEM_TEXT[m.kind]?.(m) ?? [m.body]), m.kind === 'join' && group.fx?.welcome && ` · ${group.fx.welcome}`));
         before = null;
         continue;
       }
-      const cont = before && before.sender.username === m.sender.username && m.at - before.at < 5 * 60 * 1000;
+      // Racha: la misma persona, el mismo día y con menos de cinco minutos entre uno y otro.
+      const near = (a, b) => a && b && a.kind === 'text' && b.kind === 'text' && a.sender.username === b.sender.username && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
+      const cont = !!before && near(before, m);
       before = m;
-      // 26-dic: el eliminado conserva su fila (avatar, nombre, hora) y dentro lleva el aviso, como un mensaje más.
-      const deletedWho = deletedLabel(m.deletedBy);
-      const gmEl = h(
-        'div',
-        { class: `gm${cont ? ' cont' : ''}${m.deleted ? ' deleted' : ''}${m.mine ? ' mine' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null },
-        cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: () => openMiniProfile(m.sender.username) }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 38 })),
-        h('div', { class: 'gm-body' }, !cont && h('div', { class: 'gm-head' }, h('button', { class: 'gm-name-btn', type: 'button', onClick: () => openMiniProfile(m.sender.username) }, h('b', { class: `with-marks${m.sender.roleColor ? ' rc' : ''}`, style: m.sender.roleColor ? { '--rc': m.sender.roleColor } : null }, ...nameWithMarks(m.sender.name, m.sender, gmRoleTag(m.sender.roleTier, !m.sender.roleTier && m.sender.roleName ? { name: m.sender.roleName, color: m.sender.roleColor } : null)))), m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 13)), m.edited && h('span', { class: 'medited' }, 'editado'), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at))),
-          h('div', { class: 'gm-text' }, m.replyTo && h('button', { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } }, h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.senderName), h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewBody(m.replyTo.body))), m.deleted ? h('span', { class: 'mdeleted' }, icon('block', 14), deletedWho) : ((m.voicePreview ?? voiceNoteOf(m.body)) ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voiceNoteOf(m.body).token}`, (m.voicePreview ?? voiceNoteOf(m.body)).ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions))), m.thread && h('button', { class: 'thread-preview', type: 'button', onClick: () => openThread(m) }, icon('thread', 14), `${m.thread.replies} ${m.thread.replies === 1 ? 'respuesta' : 'respuestas'}`, m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
-          (() => { const reacts = m.reactions ?? []; const total = reacts.reduce((n, r) => n + r.count, 0); const myReact = reacts.find((r) => r.mine); return total > 0 && h('button', { class: `gm-reacts${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.value, stickers)?.label ?? r.value} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: () => (myReact ? reactGroupMsg(m, myReact.value) : openGroupReactPicker(m)) }, ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.value, stickers) ?? r.value)), total > 1 && h('span', { class: 'n' }, String(total))); })()),
-      );
+      const gmEl = rowEl(m, { cont, more: near(m, messages[idx + 1]) });
       // acciones del mensaje: crear/ver hilo siempre; borrar y/o fijar según permisos (pulsación larga o clic derecho)
       const canDelete = m.mine || myPerms.has('messages');
       const canPin = myPerms.has('messages');
@@ -1824,23 +1832,23 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           openSheet(root, 'Reenviar a…', h('div', { class: 'stack' }, rows.length ? h('div', { class: 'list share-list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos.')));
         };
         const openActions = () => {
-          const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openGroupReactPicker(m); } }, icon('smile', 18), 'Reaccionar')];
+          const buttons = [quickReacts(m, () => close())];
           // Mismo orden que en el chat 1 a 1: responder y fijar primero, copiar y reenviar después,
           // editar y denunciar antes de borrar, y «Eliminar» siempre al final.
-          buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
-          buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
-          if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
-          if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
-          if (isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 18), 'Reenviar'));
-          if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 18), 'Ver reacciones'));
+          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 22), 'Responder'));
+          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 22), m.thread ? 'Ver hilo' : 'Crear hilo'));
+          if (canPin) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 22), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
+          if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 22), 'Copiar'));
+          if (isPlainText) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 22), 'Reenviar'));
+          if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 22), 'Ver reacciones'));
           // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".
-          if (m.mine && isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 18), 'Editar'));
+          if (m.mine && isPlainText) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 22), 'Editar'));
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
           // entero, pero nunca un mensaje concreto de alguien (el chat 1 a 1 sí podía).
-          if (!m.mine) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 18), 'Denunciar'));
-          buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); askDeleteMe(); } }, icon('trash', 18), 'Eliminar para mí'));
-          if (canDelete) buttons.push(h('button', { class: 'btn danger-solid block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => { close(); askDelete(); } }, icon('trash', 18), 'Eliminar para todos'));
-          const close = openSheet(root, 'Mensaje', h('div', { class: 'stack' }, ...buttons));
+          if (!m.mine) buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 22), 'Denunciar'));
+          buttons.push(h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); askDeleteMe(); } }, icon('trash', 22), 'Eliminar para mí'));
+          if (canDelete) buttons.push(h('button', { class: 'menu-item danger', type: 'button', onClick: () => { close(); askDelete(); } }, icon('trash', 22), 'Eliminar para todos'));
+          const close = openSheet(root, 'Mensaje', h('div', { class: 'msg-actions' }, ...buttons));
         };
         gmEl.addEventListener('contextmenu', (e) => { e.preventDefault(); openActions(); });
         const cancelSwipe = swipeToReply(gmEl, () => h('span', { class: 'swipe-ic', 'aria-hidden': 'true' }, icon('reply', 15)), () => true, () => startReply(m));
@@ -1938,7 +1946,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       myPerms = new Set(d.myPermissions ?? []);
       members = d.members ?? members;
       paintHead();
-      paintPinBtn();
       // si borraron el canal de voz en el que estabas, la fila ya se fue en cascada en el servidor:
       // aquí solo se limpia el estado local (sin llamar a /leave, que ya no tendría sentido)
       if (joinedVoice && !channels.some((c) => c.id === joinedVoice)) {

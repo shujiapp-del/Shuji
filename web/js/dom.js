@@ -57,6 +57,7 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6"/>',
   crown: '<path d="m4 8 4 4 4-7 4 7 4-4-2 11H6Z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  checks: '<path d="m2 12.5 4.5 4.5L16 7.5"/><path d="m11.5 16.2.8.8L22 7.5"/>',
   gem: '<path d="M6 4h12l3 5-9 11L3 9Z"/><path d="M3 9h18M9 4l-2 5 5 11 5-11-2-5"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
   award: '<circle cx="12" cy="9" r="5.5"/><path d="m8.5 13.5-1.5 7 5-2.5 5 2.5-1.5-7"/>',
@@ -128,7 +129,7 @@ export function icon(name, size = 24) {
 // Tonos del avatar sin foto: colores con contraste suficiente para las iniciales en blanco, y el
 // mismo tono siempre para la misma persona (se deriva de su @usuario).
 const TONES = ['#4F5DF0', '#7A4FE0', '#C2185B', '#B45309', '#0F8A6A', '#0B7AA8', '#8A5A2B', '#475569'];
-function toneFor(name) {
+export function toneFor(name) {
   // FNV-1a: reparte mejor los tonos que una suma simple, así dos nombres parecidos no caen en el mismo color.
   let n = 2166136261;
   for (const ch of String(name)) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
@@ -286,9 +287,9 @@ export function lastSeenText(user) {
   if (user.online) return 'En línea';
   if (!user.lastSeen) return 'Desconectado';
   const d = daysAgo(user.lastSeen);
-  if (d <= 0) return `Última vez hoy a las ${fmtHour.format(user.lastSeen)}`;
-  if (d === 1) return `Última vez ayer a las ${fmtHour.format(user.lastSeen)}`;
-  return `Última vez el ${dayFmt(user.lastSeen)}`;
+  if (d <= 0) return `Últ. vez hoy, ${fmtHour.format(user.lastSeen)}`;
+  if (d === 1) return `Últ. vez ayer, ${fmtHour.format(user.lastSeen)}`;
+  return `Últ. vez el ${dayFmt(user.lastSeen)}`;
 }
 
 export function toast(message, bad = false) {

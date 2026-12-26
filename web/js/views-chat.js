@@ -14,8 +14,9 @@ import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
+import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast, deletedLabel } from './dom.js';
+import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast, deletedLabel } from './dom.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -160,16 +161,13 @@ export async function chatView(root, username) {
   // móvil normal, se comían el nombre ("V.") y tapaban el estado. Ahora nivel y racha van en la línea
   // pequeña bajo el nombre ("En línea · Nv 3 · 🔥4") y a la derecha solo queda la mascota.
   const statusEl = h('span', { class: 'st' });
-  const metaEl = h('span', { class: 'hm' });
   const headWho = h('a', { class: 'who', href: `#/u/${encodeURIComponent(other.username)}` });
   const paintHead = () => {
     statusEl.className = `st${other.online ? ' on' : ''}${typingTimer ? ' typing-now' : ''}`;
     statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other);
-    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks' }, ...nameWithMarks(other.name, other)), h('div', { class: 'hsub' }, statusEl, metaEl)));
+    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks' }, ...nameWithMarks(other.name, other)), statusEl));
   };
 
-  const linkEl = h('div', { class: 'link' });
-  const barEl = h('div', { class: 'barwrap' });
   // Mensajes fijados (23-dic): mismo mecanismo ya probado en los grupos (ver views-groups.js), aquí sin
   // roles — cualquiera de las dos personas puede fijar o quitar.
   // 24-dic, auditoría propia: el botón vivía en la cabecera como un icono propio, pero con el botón
@@ -181,13 +179,18 @@ export async function chatView(root, username) {
   // fijos de 40px. Arreglado con el mismo patrón ya aplicado al grupo: este botón pasa al menú "Más
   // opciones" (nunca tuvo entrada propia ahí hasta ahora), liberando un hueco entero de 40px+gap.
   const pinCount = () => messages.filter((m) => m.pinned).length;
-  const paintLink = () => {
-    if (!link) return;
-    linkEl.replaceChildren(pet && h('button', { class: 'pet-btn', type: 'button', 'aria-label': `Mascota ${pet.name}`, onClick: () => { closePanel?.(); closePanel = openPetPanel(root, other.username, pet, (next) => { pet = next; paintLink(); }, (action) => playAction(linkEl.querySelector('.pet'), action)); } }, petSvg(pet, link.tier, 34)));
-    metaEl.replaceChildren(levelPill(link), link.streak > 0 && h('span', { class: 'streak', title: `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'} seguidos hablando` }, `🔥${link.streak}`));
-    metaEl.setAttribute('aria-label', `Nivel ${link.level}${link.streak > 0 ? `, racha de ${link.streak} días` : ''}`);
-    barEl.replaceChildren(levelBar(link));
-  };
+  const openBond = () => { closePanel?.(); closePanel = openPetPanel(root, other.username, pet, (next) => { pet = next; paintLink(); }, (action) => playAction(list.querySelector('.chat-bond .pet'), action)); };
+  /** Principio de la conversación: con quién hablas y, si ya habéis hablado, la mascota y la racha que compartís. */
+  const introEl = () => h('div', { class: 'chat-intro' },
+    avatar(other, { size: 96, framed: true }),
+    h('h2', { class: 'with-marks' }, ...nameWithMarks(other.name, other)),
+    h('p', null, `@${other.username}`),
+    h('a', { class: 'btn', href: `#/u/${encodeURIComponent(other.username)}` }, 'Ver perfil'),
+    pet && link && h('button', { class: 'chat-bond', type: 'button', onClick: openBond },
+      petSvg(pet, link.tier, 64),
+      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.streak > 0 ? `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'} hablando` : 'Crece cuando habláis cada día')),
+      icon('external', 18)));
+  const paintLink = () => { const old = list.querySelector('.chat-intro'); if (old) old.replaceWith(introEl()); };
 
   async function loadPet() {
     try {
@@ -198,7 +201,7 @@ export async function chatView(root, username) {
     paintLink();
     if (pet && !greeted) {
       greeted = true;
-      setTimeout(() => playAction(linkEl.querySelector('.pet'), 'wave'), 600);
+      setTimeout(() => playAction(list.querySelector('.chat-bond .pet'), 'wave'), 600);
     }
   }
 
@@ -318,7 +321,7 @@ export async function chatView(root, username) {
   root.classList.add('fixed');
   root.append(
     bgSlot,
-    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, linkEl, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 19)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more')), barEl),
+    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Videollamada', onClick: () => callOther(true) }, icon('video', 24)), !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 22)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more'))),
     pinBanner,
     list,
     jumpNew,
@@ -349,7 +352,7 @@ export async function chatView(root, username) {
         // Orden: primero la persona (perfil, llamada, retar), luego los mensajes (buscar, fijados,
         // destacados, programados), luego los ajustes del chat, y al final lo destructivo en rojo.
         item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
-        !blocked && item('Videollamada', 'video', () => callOther(true)),
+        pet && item(`${pet.name}, vuestra mascota`, 'heart', openBond),
         !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
         item('Buscar en el chat', 'search', openSearch),
         item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
@@ -948,7 +951,7 @@ export async function chatView(root, username) {
   function msgEl(m, cls) {
     // Borrado para todos (26-dic): aviso neutro, sin menú, reacciones ni contenido.
     if (m.deleted) {
-      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, h('span', { class: 'mdeleted' }, icon('block', 14), deletedLabel(m.mine ? 'me' : 'sender')), h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)));
+      return h('div', { class: `msg ${m.mine ? 'mine' : 'them'} deleted${cls}`, 'data-id': typeof m.id === 'number' ? m.id : null }, deletedNote(deletedLabel(m.mine ? 'me' : 'sender')), metaLine(m));
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
@@ -957,23 +960,11 @@ export async function chatView(root, username) {
     const myReact = reacts.find((r) => r.mine);
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.replyTo ? ' has-quote' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
-      m.replyTo && h(
-        'button',
-        { class: 'mquote', type: 'button', 'aria-label': 'Ir al mensaje citado', onClick: (e) => { e.stopPropagation(); jumpTo(m.replyTo.id); } },
-        h('b', null, m.replyTo.gone ? 'Mensaje' : m.replyTo.mine ? 'Tú' : other.name),
-        h('span', null, m.replyTo.gone ? 'Este mensaje ya no está disponible' : m.replyTo.deleted ? 'Mensaje eliminado' : previewOf(m.replyTo.body)),
-      ),
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, previewOf(m.replyTo.body), jumpTo),
       voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
-      m.pinned && h('span', { class: 'pin-flag', title: 'Mensaje fijado' }, icon('pin', 12)),
-      m.edited && h('span', { class: 'medited' }, 'editado'),
-      h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
-      total > 0 && h(
-        'button',
-        { class: `mreacts${poppedReact === m.id ? ' pop' : ''}${myReact ? ' has-mine' : ''}`, type: 'button', 'aria-label': `Reacciones: ${reacts.map((r) => `${stickerOf(r.emoji, stickers)?.label ?? r.emoji} ${r.count}`).join(', ')}${myReact ? '. Toca para quitar la tuya' : ''}`, onClick: (e) => { e.stopPropagation(); if (myReact) react(m, myReact.emoji); else openMsgMenu(m, el); } },
-        ...reacts.map((r) => h('span', { class: 'e' }, reactionThumb(r.emoji, stickers) ?? r.emoji)),
-        total > 1 && h('span', { class: 'n' }, String(total)),
-      ),
+      metaLine(m, { status: true }),
+      reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && h(
         'div',
         { class: 'mhover' },
@@ -997,7 +988,7 @@ export async function chatView(root, username) {
     const prevHeight = list.scrollHeight;
     const prevTop = list.scrollTop;
     list.replaceChildren();
-    if (more) list.append(h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores'));
+    list.append(more ? h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores') : introEl());
     const animFrom = seenLen === null || mode === 'older' ? messages.length : seenLen;
     seenLen = messages.length;
     let lastDay = '';
@@ -1007,19 +998,15 @@ export async function chatView(root, username) {
     const sepFirst = unreadSep && (messages.some((x) => x.id === unreadSep.firstId) ? unreadSep.firstId : messages[0]?.id);
     for (const [i, m] of messages.entries()) {
       const next = messages[i + 1];
-      const near = (a, b) => a && b && a.mine === b.mine && !a.deleted === !b.deleted && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
+      const near = (a, b) => a && b && a.mine === b.mine && Math.abs(b.at - a.at) < 5 * 60 * 1000 && dayLabel(a.at) === dayLabel(b.at);
       const sepHere = !!unreadSep && m.id === sepFirst;
       const sepNext = !!unreadSep && next?.id === sepFirst;
       const cls = `${near(prev, m) && !sepHere ? ' cont' : ''}${near(m, next) && !sepNext ? ' more' : ''}`;
-      const before = prev;
       prev = m;
       const label = dayLabel(m.at);
       if (label !== lastDay) {
         list.append(h('div', { class: 'day' }, label));
         lastDay = label;
-      } else if (before && m.at - before.at > 15 * 60 * 1000) {
-        // como Instagram: si pasó un buen rato entre dos mensajes del mismo día, aparece la hora en medio
-        list.append(h('div', { class: 'time-gap' }, hour(m.at)));
       }
       if (sepHere) {
         sepEl = h('div', { class: 'unread-sep', role: 'separator' }, unreadSep.count === 1 ? '1 mensaje sin leer' : `${unreadSep.count} mensajes sin leer`);
@@ -1027,13 +1014,7 @@ export async function chatView(root, username) {
       }
       list.append(msgEl(m, cls));
     }
-    const lastMine = [...messages].reverse().find((m) => m.mine);
-    if (lastMine && messages[messages.length - 1] === lastMine) {
-      // tres estados, como WhatsApp: Enviado (solo salió de aquí) → Entregado (llegó de verdad al
-      // otro aparato, esté mirando el chat o no) → Visto (lo abrió). Cada uno incluye al anterior.
-      const text = lastMine.failed ? 'No se envió. Toca el mensaje para reintentar' : lastMine.pending ? 'Enviando…' : lastMine.seen ? 'Visto' : lastMine.delivered ? 'Entregado' : 'Enviado';
-      list.append(h('div', { class: 'receipt' }, text));
-    }
+    if (messages.at(-1)?.failed) list.append(h('p', { class: 'mfail', role: 'alert' }, 'No se envió. Toca el mensaje para reintentar'));
     typingEl = h('div', { class: 'typing', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
     typingEl.hidden = !typingTimer;
     list.append(typingEl);
@@ -1302,7 +1283,7 @@ export async function chatView(root, username) {
     }),
     bus.on('petact', (ev) => {
       if (ev.from !== other.username) return;
-      playAction(linkEl.querySelector('.pet'), ev.action);
+      playAction(list.querySelector('.chat-bond .pet'), ev.action);
       document.querySelector('.pet-big .pet') && playAction(document.querySelector('.pet-big .pet'), ev.action);
     }),
     bus.on('pet', (ev) => {

@@ -10,16 +10,42 @@
  *   - Escala de 8px en espaciados y alturas de control de 36/44px (área táctil cómoda).
  */
 
+/* COLOR DE ACCIÓN (26-dic). Un solo color para todo lo que se toca o avisa: enviar, publicar, seguir,
+   enlaces, contadores, interruptores y tus mensajes. Lo demás es negro, blanco y gris, para que el color
+   lo pongan las fotos. En Tema se cambia, y entonces cambia entero.
+   --act: relleno con texto encima · --act-text: texto y líneas · --bub-*: mensajes. */
+:root {
+  --act: #0A6FE0;
+  --on-act: #FFFFFF;
+  --act-text: color-mix(in srgb, var(--act) 62%, #FFFFFF);
+  --bub-them: #262626;
+  --bub-mine: color-mix(in srgb, var(--act) 56%, #000000);
+  --bub-meta: rgba(255, 255, 255, .68);
+  --bub-read: color-mix(in srgb, var(--act) 40%, #FFFFFF);
+}
+:root[data-theme="light"] {
+  --act-text: color-mix(in srgb, var(--act) 92%, #000000);
+  --bub-them: #EFEFEF;
+  --bub-mine: color-mix(in srgb, var(--act) 20%, #FFFFFF);
+  --bub-meta: rgba(0, 0, 0, .62);
+  --bub-read: var(--act-text);
+}
+:root[data-accent="rosa"] { --act: #C73480; }
+:root[data-accent="verde"] { --act: #1E7F49; }
+:root[data-accent="naranja"] { --act: #B4551A; }
+:root[data-accent="mono"] { --act: var(--text); --on-act: var(--bg); --act-text: var(--text); --bub-mine: #3D3D3D; --bub-read: #FFFFFF; }
+:root[data-accent="mono"][data-theme="light"] { --bub-mine: #D9D9D9; --bub-read: #0F0F0F; }
+
 :root {
   --bg: #000000;
-  --surface: #111113;
-  --surface-2: #1C1C1F;
-  --line: rgba(255, 255, 255, .14);
-  --line-soft: rgba(255, 255, 255, .08);
-  --text: #F5F5F7;
-  --muted: #98989F;
-  --card: #111113;
-  --card-line: rgba(255, 255, 255, .12);
+  --surface: #121212;
+  --surface-2: #262626;
+  --line: #2E2E2E;
+  --line-soft: #1F1F1F;
+  --text: #F5F5F5;
+  --muted: #A8A8A8;
+  --card: #121212;
+  --card-line: #262626;
   --card-hi: transparent;
   --feed-bg: var(--bg);
   --radius: 16px;
@@ -31,14 +57,14 @@
 
 :root[data-theme="light"] {
   --bg: #FFFFFF;
-  --surface: #F5F5F7;
-  --surface-2: #EEEEF1;
-  --line: rgba(0, 0, 0, .12);
-  --line-soft: rgba(0, 0, 0, .07);
-  --text: #111113;
-  --muted: #6E6E76;
+  --surface: #F7F7F7;
+  --surface-2: #EFEFEF;
+  --line: #DBDBDB;
+  --line-soft: #EBEBEB;
+  --text: #0F0F0F;
+  --muted: #666666;
   --card: #FFFFFF;
-  --card-line: rgba(0, 0, 0, .12);
+  --card-line: #DBDBDB;
   --card-hi: transparent;
   --feed-bg: var(--bg);
   --shadow-float: 0 8px 24px rgba(0, 0, 0, .12);
@@ -59,8 +85,8 @@
 }
 .btn:hover { background: var(--surface); }
 .btn:active { transform: scale(.98); }
-.btn.primary { background: var(--text); color: var(--bg); border-color: transparent; }
-.btn.primary:hover { background: color-mix(in srgb, var(--text) 88%, var(--bg)); }
+.btn.primary { background: var(--act); color: var(--on-act); border-color: transparent; }
+.btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, #000); }
 .btn.line { background: transparent; border: 1px solid var(--line); }
 .btn.line:hover { background: var(--surface); }
 .btn[disabled] { opacity: .45; }
@@ -153,7 +179,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-segments-wrap { padding-top: 4px; padding-bottom: 16px; }
 .rail { padding-top: 8px; padding-bottom: 24px; }
 
-
 /* Chats: fijar, marcar como no leído a mano y acciones con pulsación larga (26-dic). */
 .chat-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .chat-row .time-line { display: inline-flex; align-items: center; gap: 4px; }
@@ -243,7 +268,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 
 /* Contraste (26-dic). El gris secundario del modo claro pasa de 4,4 a 4,9 sobre la superficie 2,
    por encima de los 4,5 que pide WCAG AA para texto normal; sigue siendo más claro que el texto. */
-:root[data-theme="light"] { --muted: #66666E; }
+:root[data-theme="light"] { --muted: #666666; }
 /* Velo elíptico detrás del bloque "Empieza tu historia": oscurece el morado que hay bajo el texto
    blanco, incluida la nota de abajo, sin tocar el fondo de la historia. Los hijos van por encima. */
 .estart::before { content: ""; position: absolute; inset: -64px -24px; background: radial-gradient(ellipse 95% 55% at 50% 50%, rgba(0,0,0,.34), rgba(0,0,0,.24) 40%, rgba(0,0,0,.1) 72%, rgba(0,0,0,0)); pointer-events: none; }
@@ -307,12 +332,11 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
  * ni la posición de nada. Solo crece lo que mide menos de 44 px (max()). Cada control lleva su propio
  * `position: relative`, para que el pseudo-elemento se centre en él y no en un ancestro. */
 .switch, button.chip, a.chip, .chat-filters button, .search-scope button, .btn.follow, .row.sugg .icon-btn,
-.gsugg-card .icon-btn, .chat-head .icon-btn, .pet-btn, .gm-av-btn, .fuser, .fmore, .fbtn.react {
+.gsugg-card .icon-btn, .pet-btn, .fuser, .fmore, .fbtn.react {
   position: relative;
 }
 .switch::after, button.chip::after, a.chip::after, .chat-filters button::after, .search-scope button::after, .btn.follow::after,
-.row.sugg .icon-btn::after, .gsugg-card .icon-btn::after, .chat-head .icon-btn::after, .pet-btn::after,
-.gm-av-btn::after, .fuser::after, .fmore::after, .fbtn.react::after {
+.row.sugg .icon-btn::after, .gsugg-card .icon-btn::after, .pet-btn::after, .fuser::after, .fmore::after, .fbtn.react::after {
   content: "";
   position: absolute;
   left: 50%;
@@ -321,11 +345,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
   height: max(100%, 44px);
   transform: translate(-50%, -50%);
 }
-/* El nombre de un grupo va pegado a su burbuja: no puede crecer hacia abajo sin tapar el mensaje, así que
- * amplía solo hacia arriba, hasta 25 px de alto (WCAG 2.5.8). El avatar de al lado, de 44 px de ancho, es
- * el objetivo grande para la misma acción: abrir la ficha. */
-.gm-name-btn { position: relative; }
-.gm-name-btn::after { content: ""; position: absolute; left: 0; right: 0; top: -6px; bottom: 0; }
+
 /* Miniaturas del archivo (26-dic): el texto de cada historia salía a 9,2 px porque <small> hereda el tamaño
  * «smaller» del navegador. Ahora ocupa el tamaño de la miniatura (11 px). */
 /* El texto de la miniatura va en una píldora translúcida, igual que las fechas de la esquina (26-dic): una sombra
@@ -336,10 +356,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
   border-radius: 10px;
   background: rgba(0,0,0,.62);
 }
-
-/* Hora de los mensajes recibidos (26-dic): con 62% de opacidad no llegaba a 4,5:1 de contraste ni en claro
- * ni en oscuro. Va en el color secundario, sin transparencia. */
-.msg.them time { opacity: 1; color: var(--muted); }
 
 /* Cabecera fija con cristal (26-dic): en las pantallas largas la cabecera se queda arriba y el contenido
    pasa por debajo con desenfoque, como en iOS e Instagram. Inicio no entra: ya tiene sus pestañas fijas. */
