@@ -5,7 +5,7 @@ import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
 import { coverThumb } from './covers-ambient.js';
-import { avatar, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, nameWithMarks, toast, verifiedMark } from './dom.js';
+import { emptyArt, avatar, awardChip, cover, darken, dayLabel, h, hexBadge, hour, icon, lastSeenText, nameWithMarks, toast, verifiedMark } from './dom.js';
 import './time-limit.js';
 import { effectLayer, noteBubble, richText, stickerEl, stickerRow } from './decor.js';
 import './push.js';
@@ -1015,11 +1015,11 @@ export async function visitsView(root) {
     return;
   }
   if (data.ghost) {
-    list.append(h('div', { class: 'empty' }, h('h2', null, 'Modo fantasma activado'), h('p', null, 'Mientras esté activado, nadie ve tus visitas y tú tampoco ves las de tu perfil.'), h('a', { class: 'btn primary', href: '#/perfil/privacidad' }, 'Ir a Privacidad')));
+    list.append(h('div', { class: 'empty' }, emptyArt('eyeoff'), h('h2', null, 'Modo fantasma activado'), h('p', null, 'Mientras esté activado, nadie ve tus visitas y tú tampoco ves las de tu perfil.'), h('a', { class: 'btn primary', href: '#/perfil/privacidad' }, 'Ir a Privacidad')));
     return;
   }
   if (data.visits.length === 0) {
-    list.append(h('div', { class: 'empty' }, h('h2', null, 'Todavía no hay visitas'), h('p', null, 'Cuando alguien entre a tu perfil, aparecerá aquí.')));
+    list.append(h('div', { class: 'empty' }, emptyArt('eye'), h('h2', null, 'Todavía no hay visitas'), h('p', null, 'Cuando alguien entre a tu perfil, aparecerá aquí.')));
     return;
   }
   for (const v of data.visits) {
@@ -1036,7 +1036,7 @@ export async function visitsView(root) {
 
 // ---------- personas bloqueadas ----------
 export async function blockedView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Bloqueados')));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Personas bloqueadas')));
   const list = h('div', { class: 'list' });
   root.append(list);
   let data;
@@ -1049,7 +1049,7 @@ export async function blockedView(root) {
   const paint = () => {
     list.replaceChildren();
     if (data.blocks.length === 0) {
-      list.append(h('div', { class: 'empty' }, h('h2', null, 'No has bloqueado a nadie'), h('p', null, 'Las personas que bloquees aparecerán aquí y podrás desbloquearlas cuando quieras.')));
+      list.append(h('div', { class: 'empty' }, emptyArt('lock'), h('h2', null, 'No has bloqueado a nadie'), h('p', null, 'Las personas que bloquees aparecerán aquí y podrás desbloquearlas cuando quieras.')));
       return;
     }
     for (const u of data.blocks) {
@@ -1078,7 +1078,7 @@ export async function blockedView(root) {
 
 // ---------- personas a las que ocultas tu historia ----------
 export async function hiddenStoriesView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Historia oculta')));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/privacidad', 'aria-label': 'Volver a Privacidad' }, icon('back')), h('h1', null, 'Sin acceso a tus historias')));
   const list = h('div', { class: 'list' });
   root.append(h('p', { class: 'hint pad', style: { 'padding-bottom': '0' } }, 'Estas personas no ven ninguna de tus historias, ni las que ya publicaste ni las nuevas, aunque las menciones en ellas.'), list);
   let data;
@@ -1091,7 +1091,7 @@ export async function hiddenStoriesView(root) {
   const paint = () => {
     list.replaceChildren();
     if (data.people.length === 0) {
-      list.append(h('div', { class: 'empty' }, h('h2', null, 'No le ocultas tu historia a nadie'), h('p', null, 'Desde el perfil de cualquier persona puedes ocultarle tu historia, y aparecerá aquí.')));
+      list.append(h('div', { class: 'empty' }, emptyArt('eyeoff'), h('h2', null, 'No le ocultas tu historia a nadie'), h('p', null, 'Desde el perfil de cualquier persona puedes ocultarle tu historia, y aparecerá aquí.')));
       return;
     }
     for (const u of data.people) {

@@ -83,7 +83,7 @@ export function privacyView(root) {
         sw('achievements', 'Tus logros en los grupos'),
         sw('ghost', 'Visitar perfiles sin dejar rastro', 'A cambio, tampoco verás quién visita el tuyo.')),
       title('Personas'),
-      optGroup(optRow({ label: 'Bloqueadas', href: '#/perfil/bloqueados' }), optRow({ label: 'Sin acceso a tus historias', href: '#/perfil/historia-oculta' }))));
+      optGroup(optRow({ label: 'Personas bloqueadas', href: '#/perfil/bloqueados' }), optRow({ label: 'Sin acceso a tus historias', href: '#/perfil/historia-oculta' }))));
 }
 
 export function noticesView(root) {

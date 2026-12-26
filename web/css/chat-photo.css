@@ -69,3 +69,22 @@
 .emoji-grid button { height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; font-size: 27px; line-height: 1; cursor: pointer; }
 .emoji-grid button:hover { background: var(--surface-2); }
 .emoji-grid .pack { grid-column: 1 / -1; margin: 8px 4px 4px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--muted); }
+
+/* Varias fotos seguidas: una rejilla de dos columnas; si son impares, la primera ocupa todo el ancho. */
+.album { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; box-sizing: border-box; width: min(88%, 320px); margin-bottom: 12px; padding: 4px; border-radius: 20px; }
+.album.more { margin-bottom: 3px; }
+.album.mine { align-self: flex-end; background: var(--bub-mine); }
+.album.them { align-self: flex-start; background: var(--bub-them); }
+.album.mine:not(.more) { border-bottom-right-radius: 6px; }
+.album.them:not(.more) { border-bottom-left-radius: 6px; }
+.album > .gm-name-btn { grid-column: 1 / -1; padding: 4px 8px 2px; }
+.album > :is(.msg, .gm) { min-width: 0; max-width: none; margin: 0; }
+.album .gm { display: block; }
+.album .gm-col { display: block; max-width: none; }
+.album .msg.photo { align-self: stretch; max-width: none; margin: 0; padding: 0; border-radius: 16px; background: none; }
+.album .mphoto-wrap { width: 100%; }
+.album .mphoto { width: 100% !important; aspect-ratio: 1 !important; border-radius: 12px; }
+.album > div:first-of-type:nth-last-child(odd) { grid-column: 1 / -1; }
+.album > div:first-of-type:nth-last-child(odd) .mphoto { aspect-ratio: 1.6 !important; }
+.album .msg.photo .mmeta { right: 6px !important; bottom: 6px !important; }
+.album .mhover { display: none; }

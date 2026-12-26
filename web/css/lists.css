@@ -52,3 +52,12 @@
 .cs-results mark { background: none; color: var(--text); font-weight: 700; }
 .cs-ic { display: grid; place-items: center; flex: none; width: 52px; height: 52px; border-radius: 50%; background: var(--surface-2); }
 .trend-wrap .list { min-height: 0; margin: 0 -16px; padding: 0; }
+
+/* Dos pestañas de texto (Seguidores, Siguiendo) */
+.txt-tabs { display: flex; border-bottom: 1px solid var(--line-soft); }
+.txt-tabs button { flex: 1; min-height: 48px; border: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; background: none; color: var(--muted); font: 600 16px/1 var(--font); cursor: pointer; }
+.txt-tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--text); }
+
+/* Seguir y dejar de seguir dentro de una lista */
+.follow-chip { flex: none; min-width: 92px; height: 36px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--act); color: var(--on-act); font: 600 15px/1 var(--font); cursor: pointer; }
+.follow-chip.on { background: var(--surface-2); color: var(--text); }

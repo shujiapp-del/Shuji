@@ -1,6 +1,6 @@
 // Actividad: lo que ha pasado con lo tuyo (seguidores, comentarios, reacciones, menciones, grupos), agrupado y por fecha.
 import { api, bus } from './core.js';
-import { avatar, h, icon, nameWithMarks, toast } from './dom.js';
+import { emptyArt, avatar, h, icon, nameWithMarks, toast } from './dom.js';
 
 const enc = encodeURIComponent;
 const ago = (ts) => {
@@ -105,7 +105,7 @@ export async function notificationsView(root) {
 
   function paint() {
     if (!items.length) {
-      list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'Nada por aquí todavía'), h('p', null, 'Cuando alguien te siga, reaccione, comente o te mencione, lo verás en esta lista.')));
+      list.replaceChildren(h('div', { class: 'empty' }, emptyArt('bell'), h('h2', null, 'Nada por aquí todavía'), h('p', null, 'Cuando alguien te siga, reaccione, comente o te mencione, lo verás en esta lista.')));
       return;
     }
     const nodes = [];

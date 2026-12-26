@@ -1,6 +1,6 @@
 // Archivo de historias (solo lo ves tú) y creación de destacadas, como en Instagram.
 import { api, store, upload } from './core.js';
-import { h, icon, shortTime, toast } from './dom.js';
+import { emptyArt, h, icon, shortTime, toast } from './dom.js';
 import { optGroup, optSwitch } from './options.js';
 import { openSheet } from './sheet.js';
 import { openViewer, videoThumb } from './views-stories.js';
@@ -61,7 +61,7 @@ export async function archiveView(root) {
           h('button', { class: 'btn line', type: 'button', onClick: () => { selecting = false; chosen.clear(); paint(); } }, 'Cancelar'),
           h('button', { class: 'btn primary', type: 'button', disabled: !chosen.size, onClick: () => nameSheet() }, `Siguiente (${chosen.size})`))
       : data.stories.length ? h('div', { class: 'arc-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => { selecting = true; paint(); } }, 'Crear destacada')) : null);
-    grid.replaceChildren(...(data.stories.length ? data.stories.map(tile) : [h('div', { class: 'empty' }, h('h2', null, 'Tu archivo está vacío'), h('p', null, data.on ? 'Cuando pase un día, tus historias aparecerán aquí.' : 'Activa el archivo para guardar tus historias cuando venzan.'))]));
+    grid.replaceChildren(...(data.stories.length ? data.stories.map(tile) : [h('div', { class: 'empty' }, emptyArt('archive'), h('h2', null, 'Tu archivo está vacío'), h('p', null, data.on ? 'Cuando pase un día, tus historias aparecerán aquí.' : 'Activa el archivo para guardar tus historias cuando venzan.'))]));
     backfillStoryThumbs(data.stories);
   }
 

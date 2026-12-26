@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, refreshGroups, store } from './core.js';
-import { avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { noteBubble } from './decor.js';
 import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
@@ -53,7 +53,7 @@ export async function chatsView(root) {
 
   const paintRequestsList = () => {
     if (store.chatRequests.length === 0) {
-      list.append(h('div', { class: 'empty' }, h('h2', null, 'Sin solicitudes'), h('p', null, 'Aquí aparecerán los mensajes de personas que no sigues, hasta que decidas aceptarlas.')));
+      list.append(h('div', { class: 'empty' }, emptyArt('chat'), h('h2', null, 'Sin solicitudes'), h('p', null, 'Aquí aparecerán los mensajes de personas que no sigues, hasta que decidas aceptarlas.')));
       return;
     }
     for (const r of store.chatRequests) {
@@ -243,7 +243,7 @@ export async function requestsView(root) {
   const paint = () => {
     list.replaceChildren();
     if (store.chatRequests.length === 0) {
-      list.append(h('div', { class: 'empty' }, h('h2', null, 'Sin solicitudes'), h('p', null, 'Aquí aparecerán los mensajes de personas que no sigues, hasta que decidas aceptarlas.')));
+      list.append(h('div', { class: 'empty' }, emptyArt('chat'), h('h2', null, 'Sin solicitudes'), h('p', null, 'Aquí aparecerán los mensajes de personas que no sigues, hasta que decidas aceptarlas.')));
       return;
     }
     for (const r of store.chatRequests) {

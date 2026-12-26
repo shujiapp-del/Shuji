@@ -472,6 +472,12 @@ export function registerPosts(c: PostsContext) {
   }
 
   // ---------- seguir ----------
+  /** Quitar a alguien de mis seguidores: ni se le bloquea ni recibe un aviso. */
+  route("DELETE", "/api/followers/:username", true, ({ params, me }) => {
+    const u = c.userByName(decodeURIComponent(params[0]));
+    if (!u || !db.query("DELETE FROM follows WHERE follower_id = ? AND followed_id = ?").run(u.id, me.id).changes) throw new HttpError(404, "Esa persona no te sigue");
+    return json({ followers: num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", me.id) });
+  });
   route("POST", "/api/follow/:username", true, async ({ req, params, me }) => {
     if (!followLimit(String(me.id))) throw new HttpError(429, "Has seguido a mucha gente seguida, espera un poco");
     const u = c.userByName(decodeURIComponent(params[0]));
@@ -532,11 +538,13 @@ export function registerPosts(c: PostsContext) {
 
   const peopleList = (ids: number[], me: Row) =>
     ids.map((id) => c.userById(id)).filter((u): u is Row => !!u && (u.id === me.id || !c.blockedEither(u.id, me.id))).map((u) => ({ ...c.publicUser(u, me), iFollow: u.id === me.id ? null : iFollow(me.id, u.id) }));
-  for (const [kind, sql] of [["followers", "SELECT follower_id AS id FROM follows WHERE followed_id = ? ORDER BY created_at DESC LIMIT 200"], ["following", "SELECT followed_id AS id FROM follows WHERE follower_id = ? ORDER BY created_at DESC LIMIT 200"]] as const) {
-    route("GET", `/api/users/:username/${kind}`, true, ({ params, me }) => {
+  for (const [kind, sql] of [["followers", "SELECT follower_id AS id FROM follows WHERE followed_id = ? ORDER BY created_at DESC, follower_id DESC LIMIT 101 OFFSET ?"], ["following", "SELECT followed_id AS id FROM follows WHERE follower_id = ? ORDER BY created_at DESC, followed_id DESC LIMIT 101 OFFSET ?"]] as const) {
+    route("GET", `/api/users/:username/${kind}`, true, ({ params, url, me }) => {
       const u = c.userByName(decodeURIComponent(params[0]));
       if (!u || (u.id !== me.id && c.blockedEither(u.id, me.id))) throw new HttpError(404, "No encontramos a esa persona");
-      return json({ people: peopleList((db.query(sql).all(u.id) as Row[]).map((r) => r.id as number), me) });
+      const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
+      const ids = (db.query(sql).all(u.id, offset) as Row[]).map((r) => r.id as number);
+      return json({ people: peopleList(ids.slice(0, 100), me), next: ids.length > 100 ? offset + 100 : null });
     });
   }
 

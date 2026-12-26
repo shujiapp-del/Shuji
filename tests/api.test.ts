@@ -661,6 +661,33 @@ describe("tendencias con su ortografía", () => {
   });
 });
 
+describe("listas de seguidores largas", () => {
+  test("van por páginas de 100 y nadie se queda fuera", async () => {
+    const a = await register("larga.a");
+    const id = (n: string) => (app.db.query("SELECT id FROM users WHERE username = ?").get(n) as any).id;
+    app.db.transaction(() => { for (let i = 0; i < 130; i++) {
+      app.db.query("INSERT INTO users (username, name, pass, created_at) VALUES (?, ?, 'x', 1)").run(`larga.f${i}`, `F${i}`);
+      app.db.query("INSERT INTO follows (follower_id, followed_id, created_at) VALUES (?, ?, 5)").run(id(`larga.f${i}`), id("larga.a"));
+    } })();
+    const one = (await a.call("GET", "/api/users/larga.a/followers")).body;
+    const two = (await a.call("GET", `/api/users/larga.a/followers?offset=${one.next}`)).body;
+    expect([one.people.length, one.next, two.people.length, two.next]).toEqual([100, 100, 30, null]);
+    expect(new Set([...one.people, ...two.people].map((u: any) => u.username)).size).toBe(130);
+  });
+});
+
+describe("quitar a un seguidor", () => {
+  test("deja de seguirme sin bloquearla y sin que se entere; solo puedo quitar a los míos", async () => {
+    const [a, b, c] = [await register("quita.a"), await register("quita.b"), await register("quita.c")];
+    await b.call("POST", "/api/follow/quita.a", { on: true });
+    expect((await c.call("DELETE", "/api/followers/quita.b")).status).toBe(404);
+    expect((await a.call("DELETE", "/api/followers/quita.b")).body).toEqual({ followers: 0 });
+    expect((await b.call("GET", "/api/users/quita.a/social")).body.iFollow).toBe(false);
+    expect((await a.call("DELETE", "/api/followers/quita.b")).status).toBe(404);
+    expect((await b.call("POST", "/api/follow/quita.a", { on: true })).status).toBe(200); // puede volver a seguirme
+  });
+});
+
 describe("buscar en todas mis conversaciones", () => {
   test("encuentra en chats y grupos, sin acentos, y nunca lo borrado, lo oculto, lo bloqueado ni lo ajeno", async () => {
     const [a, b, x] = [await register("todo.a"), await register("todo.b"), await register("todo.x")];

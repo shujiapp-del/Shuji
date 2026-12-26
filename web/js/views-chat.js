@@ -19,7 +19,7 @@ import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel } from './dom.js';
 import { optGroup } from './options.js';
-import { attachButton, openPhotoViewer, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
+import { attachButton, openPhotoViewer, groupAlbums, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -992,6 +992,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       }
       list.append(msgEl(m, cls));
     }
+    groupAlbums(list);
     if (messages.at(-1)?.failed) list.append(h('p', { class: 'mfail', role: 'alert' }, 'No se envió. Toca el mensaje para reintentar'));
     typingEl = h('div', { class: 'typing', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
     typingEl.hidden = !typingTimer;

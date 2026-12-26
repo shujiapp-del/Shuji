@@ -1,7 +1,7 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, foldText, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
+import { avatar, emptyArt, foldText, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
@@ -33,12 +33,6 @@ const loadStickerCatalog = () => getDecor().then((d) => d.stickers).catch(() => 
 function goBack() {
   if (history.length > 1) history.back();
   else location.hash = '#/inicio';
-}
-
-/** El dibujo decorativo de los estados vacíos. */
-/** Ilustración de los vacíos: un icono dentro de un círculo fino (sustituye al punto suelto de antes, 26-dic). */
-function emptyArt(name = 'image') {
-  return h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon(name, 28));
 }
 
 /** Fila de lista con avatar/icono, nombre, línea secundaria y un elemento a la derecha (no navegable). */
@@ -1003,7 +997,7 @@ export async function hashtagView(root, tag) {
   more.addEventListener('click', loadPage);
   try {
     await loadPage();
-    if (!cards.length) list.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'Nada por aquí'), h('p', null, `Todavía no hay publicaciones visibles con #${tag}.`)));
+    if (!cards.length) list.append(h('div', { class: 'empty feed-empty' }, emptyArt('hashtag'), h('h2', null, 'Nada por aquí'), h('p', null, `Todavía no hay publicaciones visibles con #${tag}.`)));
   } catch (e) {
     list.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
   }
@@ -1393,31 +1387,66 @@ export function postsSection(user, self, awards) {
 }
 
 // ---------- seguidores / seguidos ----------
+/** Seguidores y siguiendo de alguien: dos pestañas, buscador y, en los tuyos, «Quitar». */
 export async function peopleView(root, username, kind) {
-  const title = kind === 'seguidores' ? 'Seguidores' : 'Siguiendo';
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: `#/u/${enc(username)}`, 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, `${title} · @${username}`)));
-  let d;
-  try { d = await api('GET', `/api/users/${enc(username)}/${kind === 'seguidores' ? 'followers' : 'following'}`); } catch (e) {
-    root.append(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
-    return;
-  }
-  if (!d.people.length) {
-    root.append(h('div', { class: 'empty' }, h('h2', null, kind === 'seguidores' ? 'Aún no hay seguidores' : 'Aún no sigue a nadie'), h('p', null, 'Cuando haya personas, aparecerán aquí.')));
-    return;
-  }
-  root.append(h('div', { class: 'list' }, ...d.people.map((u) => {
-    const btn = u.iFollow === null ? null : h('button', { class: `chip${u.iFollow ? '' : ' accent'}`, type: 'button' }, u.iFollow ? 'Siguiendo' : 'Seguir');
-    btn?.addEventListener('click', async () => {
+  const self = username === store.me.username;
+  const followers = kind === 'seguidores';
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: `#/u/${enc(username)}`, 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, username)),
+    h('div', { class: 'txt-tabs', role: 'tablist' }, ...[['seguidores', 'Seguidores'], ['siguiendo', 'Siguiendo']].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === kind), onClick: () => location.replace(`#/u/${enc(username)}/${id}`) }, label))));
+  const list = h('div', { class: 'list' });
+  const more = h('button', { class: 'btn soft', type: 'button', hidden: true, style: { margin: '8px auto 24px', display: 'block' } }, 'Ver más');
+  const none = h('div', { class: 'list-note', hidden: true }, h('b', null, 'Nadie con ese nombre'));
+  const q = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': `Buscar en ${followers ? 'seguidores' : 'siguiendo'}`, autocomplete: 'off', onInput: () => filter() });
+  const search = h('div', { class: 'chats-search-wrap', hidden: true }, h('div', { class: 'search-field' }, icon('search', 18), q));
+  root.append(search, list, none, more);
+  const filter = () => {
+    const key = foldText(q.value.trim());
+    let some = false;
+    for (const r of list.children) { r.hidden = !foldText(r.textContent).includes(key); some ||= !r.hidden; }
+    none.hidden = some;
+  };
+  const empty = () => list.replaceChildren(h('div', { class: 'empty' }, emptyArt('group'), h('h2', null, followers ? 'Aún no hay seguidores' : self ? 'Aún no sigues a nadie' : 'Aún no sigue a nadie'), h('p', null, 'Cuando haya personas, aparecerán aquí.')));
+
+  const rowOf = (u) => {
+    const paint = () => { btn.textContent = u.iFollow ? 'Siguiendo' : 'Seguir'; btn.classList.toggle('on', !!u.iFollow); };
+    const btn = h('button', { class: 'follow-chip', type: 'button', onClick: async (e) => {
+      e.preventDefault();
       btn.disabled = true;
       try {
-        const r = await api('POST', `/api/follow/${enc(u.username)}`, { on: !u.iFollow });
-        u.iFollow = r.following;
-        btn.textContent = u.iFollow ? 'Siguiendo' : 'Seguir';
-        btn.classList.toggle('accent', !u.iFollow);
-      } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
-    });
-    return h('a', { class: 'row', href: `#/u/${enc(u.username)}` }, avatar(u, { size: 48 }), h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`)), btn);
-  })));
+        u.iFollow = (await api('POST', `/api/follow/${enc(u.username)}`, { on: !u.iFollow })).following;
+        paint();
+      } catch (err) { toast(err.message, true); } finally { btn.disabled = false; }
+    } });
+    paint();
+    const drop = self && followers && h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Quitar a ${u.name} de tus seguidores`, onClick: (e) => {
+      e.preventDefault();
+      confirmSheet(root, { title: '¿Quitar seguidor?', text: `${u.name} dejará de seguirte. No recibirá ningún aviso y podrá volver a seguirte.`, action: 'Quitar', onYes: async () => {
+        await api('DELETE', `/api/followers/${enc(u.username)}`);
+        el.remove();
+        if (!list.children.length) { search.hidden = true; empty(); }
+      } });
+    } }, icon('close', 20));
+    const el = h('a', { class: 'row', href: `#/u/${enc(u.username)}` }, avatar(u, { size: 52 }), h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u)), h('div', { class: 'sub' }, `@${u.username}`)), u.iFollow !== null && btn, drop);
+    return el;
+  };
+  let next = 0;
+  const load = async () => {
+    more.disabled = true;
+    try {
+      const d = await api('GET', `/api/users/${enc(username)}/${followers ? 'followers' : 'following'}?offset=${next}`);
+      next = d.next;
+      list.append(...d.people.map(rowOf));
+      more.hidden = next == null;
+      search.hidden = list.children.length < 8;
+      if (!list.children.length) empty();
+      else if (q.value) filter();
+    } catch (e) {
+      if (!list.children.length) list.append(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+      else toast(e.message, true);
+    } finally { more.disabled = false; }
+  };
+  more.addEventListener('click', load);
+  await load();
 }
 
 // ---------- publicación compartida dentro de un chat ----------

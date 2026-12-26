@@ -15,7 +15,7 @@ import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openSheet, confirmSheet, sendToGroupChannel } from './sheet.js';
-import { attachButton, openPhotoViewer, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
+import { attachButton, openPhotoViewer, groupAlbums, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 import { optGroup, optRow, optSwitch } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
@@ -1597,6 +1597,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       }
       list.append(gmEl);
     }
+    groupAlbums(list);
     if (mode === 'older') list.scrollTop = list.scrollHeight - prev;
     else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; (slide ??= messageSlide(list))(messages.length - animFrom, prevTop); }
     firstPaint = false;

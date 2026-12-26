@@ -1,6 +1,6 @@
 // Mensajes anónimos a un perfil, al estilo de la caja de preguntas de Instagram.
 import { api, bus } from './core.js';
-import { h, icon, shortTime, toast } from './dom.js';
+import { emptyArt, h, icon, shortTime, toast } from './dom.js';
 import { optGroup, optSwitch } from './options.js';
 import { openSheet } from './sheet.js';
 
@@ -55,7 +55,7 @@ export async function anonInboxView(root) {
         act('Silenciar', async () => { try { await api('POST', `/api/anon/${m.id}/block`); data.messages = (await api('GET', '/api/anon')).messages; paint(); toast('No recibirás más de esa persona'); } catch (e) { toast(e.message, true); } }),
         act('Denunciar', async () => { try { await api('POST', `/api/anon/${m.id}/report`, { reason: 'acoso' }); data.messages = (await api('GET', '/api/anon')).messages; paint(); toast('Denuncia enviada. Gracias por avisar'); } catch (e) { toast(e.message, true); } }))));
   function paint() {
-    list.replaceChildren(...(data.messages.length ? data.messages.map(card) : [h('div', { class: 'empty' }, h('h2', null, data.open ? 'Aún no tienes mensajes' : 'Los mensajes anónimos están desactivados'), h('p', null, data.open ? 'Cuando alguien te escriba, aparecerá aquí.' : 'Actívalos arriba si quieres que te escriban sin mostrar su nombre.'))]));
+    list.replaceChildren(...(data.messages.length ? data.messages.map(card) : [h('div', { class: 'empty' }, emptyArt('chat'), h('h2', null, data.open ? 'Aún no tienes mensajes' : 'Los mensajes anónimos están desactivados'), h('p', null, data.open ? 'Cuando alguien te escriba, aparecerá aquí.' : 'Actívalos arriba si quieres que te escriban sin mostrar su nombre.'))]));
   }
   paint();
   return bus.on('anon', async () => { try { data = await api('GET', '/api/anon'); paint(); api('POST', '/api/anon/seen').catch(() => {}); } catch {} });

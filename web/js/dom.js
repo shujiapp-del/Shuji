@@ -427,3 +427,6 @@ export const nameWithMarks = (nameNode, user, ...extra) => [
   premiumStar(user), officialMark(user), notableMark(user), personVerifiedMark(user), reachMark(user), businessMark(user),
   ...extra,
 ].filter((x) => x != null);
+
+/** Dibujo de las pantallas vacías: un icono dentro de un círculo fino. */
+export const emptyArt = (name = 'image') => h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon(name, 28));
