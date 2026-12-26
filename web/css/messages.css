@@ -132,3 +132,22 @@
 .timer-mark { flex: none; display: inline-grid; color: var(--muted); }
 .unread-sep + .sys, .msg + .sys { margin-top: 4px; }
 .sys { text-wrap: balance; }
+
+/* ---------- elegir varios mensajes ---------- */
+.selecting .chat-head, .selecting .composer { display: none !important; }
+.sel-top { flex: none; display: flex; align-items: center; gap: 8px; min-height: 64px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px; border-bottom: 1px solid var(--line-soft); }
+.sel-top b { font-size: 18px; font-weight: 600; }
+.sel-bar { flex: none; display: flex; justify-content: space-around; padding: 8px 8px calc(env(safe-area-inset-bottom, 0px) + 8px); border-top: 1px solid var(--line-soft); background: var(--bg); }
+.sel-bar button { flex: 1; display: grid; justify-items: center; gap: 4px; min-height: 52px; padding: 4px; border: 0; background: none; color: var(--text); font: 500 14px/1.2 var(--font); cursor: pointer; }
+.sel-bar button.danger { color: var(--danger-text); }
+.sel-bar button:disabled { opacity: .35; cursor: default; }
+.selecting .messages { user-select: none; -webkit-user-select: none; }
+.selecting [data-id] { cursor: pointer; }
+.selecting .mhover { display: none !important; }
+.selecting :is(.msg[data-id], .gm[data-id] .msg):not(.deleted)::after { content: ""; position: absolute; top: 50%; width: 22px; height: 22px; margin-top: -11px; box-sizing: border-box; border: 2px solid var(--muted); border-radius: 50%; background: var(--bg); }
+.selecting .msg.mine::after { left: -34px; }
+.selecting .msg.them::after { right: -34px; }
+.selecting :is(.msg.sel[data-id], .gm.sel[data-id] .msg):not(.deleted)::after { border: 7px solid var(--act); background: #fff; }
+.selecting .album .msg::after { top: 8px !important; left: 8px !important; right: auto !important; margin: 0 !important; }
+.selecting :is(.msg.sel, .gm.sel .msg) { filter: brightness(1.15); }
+:root[data-theme="light"] .selecting :is(.msg.sel, .gm.sel .msg) { filter: brightness(.94); }

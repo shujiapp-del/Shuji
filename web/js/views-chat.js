@@ -2,11 +2,13 @@
 import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
 import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { createHoldRecorder, customStickerEl, customToken, stickerBody } from './mystickers.js';
-import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
+import { SHARE_RE, sharedPostEl } from './views-feed.js';
+import { openSendTo } from './send-to.js';
+import { messageSelect } from './msg-select.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
-import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
+import { confirmSheet, openSheet } from './sheet.js';
 import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
@@ -18,7 +20,7 @@ import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerText } from './dom.js';
+import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerText } from './dom.js';
 import { optGroup } from './options.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
@@ -400,16 +402,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   // (solo texto de verdad — nunca el token crudo de un sticker/encuesta/nota de voz/reto/publicación
   // u historia compartida, cuyo acceso depende de quién era el destinatario original) — reutiliza la
   // misma hoja "Enviar a…" y el mismo patrón fila+botón ya probados para compartir una publicación.
-  function openForward(m) {
-    const chatRows = store.chats.map((c) => personRow(
-      avatar(c.user, { size: 44 }), c.user.name, `@${c.user.username}`,
-      sendChip(async () => { await api('POST', `/api/chats/${encodeURIComponent(c.user.username)}/messages`, { body: m.body }); return true; })));
-    const groupRows = store.groups.map((g) => personRow(
-      groupIcon(g, 44), g.name, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`,
-      sendChip(() => sendToGroupChannel(root, g, m.body))));
-    const rows = [...chatRows, ...groupRows];
-    openSheet(root, 'Reenviar a…', h('div', { class: 'stack' }, rows.length ? h('div', { class: 'list share-list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos.')));
-  }
+  const openForward = (m) => openSendTo(root, 'Reenviar a…', m.body);
 
   function startReply(m) {
     if (blocked || !canAct(m)) return;
@@ -437,27 +430,34 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     input.focus();
   }
   // Borrar un mensaje (26-dic): "para mí" lo oculta solo de mi lado; "para todos" solo si lo escribí yo.
-  function openDelete(m) {
+  /** Eliminar uno o varios. Para todos, solo si son todos tuyos. */
+  function openDelete(which, onDone = () => {}) {
+    const ms = [which].flat();
+    const one = ms.length === 1;
     const erase = async (scope) => {
       try {
-        await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}?scope=${scope}`);
-        const i = messages.findIndex((x) => x.id === m.id);
-        if (i >= 0) {
-          if (scope === 'me') messages.splice(i, 1);
-          else messages[i] = { ...messages[i], body: '', deleted: true, reactions: [], pinned: false, edited: false, replyTo: null };
+        for (const m of ms) {
+          await api('DELETE', `/api/chats/${encodeURIComponent(other.username)}/messages/${m.id}?scope=${scope}`);
+          const i = messages.findIndex((x) => x.id === m.id);
+          if (i >= 0) {
+            if (scope === 'me') messages.splice(i, 1);
+            else messages[i] = { ...messages[i], body: '', deleted: true, reactions: [], pinned: false, edited: false, replyTo: null };
+          }
         }
-        if (m.pinned) loadPins();
+        if (ms.some((m) => m.pinned)) loadPins();
         closeSheet();
-        paint();
+        onDone();
       } catch (err) {
         toast(err.message, true);
       }
+      paint();
     };
-    const closeSheet = openSheet(root, 'Eliminar mensaje', h('div', { class: 'stack' },
+    const mine = ms.every((m) => m.mine);
+    const closeSheet = openSheet(root, one ? 'Eliminar mensaje' : `Eliminar ${ms.length} mensajes`, h('div', { class: 'stack' },
       h('button', { class: 'btn line block', type: 'button', onClick: () => erase('me') }, 'Eliminar para mí'),
-      m.mine && h('button', { class: 'btn danger-solid block', type: 'button', onClick: () => erase('all') }, 'Eliminar para todos'),
-      h('p', { class: 'hint' }, m.mine
-        ? 'Para todos: la otra persona verá "Este mensaje fue eliminado" y nadie podrá recuperar el texto.'
+      mine && h('button', { class: 'btn danger-solid block', type: 'button', onClick: () => erase('all') }, 'Eliminar para todos'),
+      h('p', { class: 'hint' }, mine
+        ? 'Para todos: en su lugar se verá «Este mensaje fue eliminado» y nadie podrá recuperarlo.'
         : 'Solo desaparece de tu lado. La otra persona lo seguirá viendo.'),
     ));
   }
@@ -743,6 +743,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         canForward(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
         (m.reactions ?? []).length > 0 && item('Ver reacciones', 'heart', () => openReactionList(m)),
         m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
+        item('Seleccionar', 'check', () => select(m)),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
         item('Eliminar', 'trash', () => openDelete(m), 'danger'),
       ),
@@ -911,6 +912,11 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   ], timer, async (seconds) => {
     try { await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/timer`, { seconds }); } catch (err) { toast(err.message, true); }
   }, 'Los mensajes que enviéis a partir de ahora desaparecerán para los dos cuando pase ese tiempo.');
+  const select = messageSelect({ root, list, find: (id) => messages.find((m) => m.id === id), actions: [
+    { ic: 'share', label: 'Reenviar', can: (ms) => ms.every(canForward), run: (ms, stop) => openSendTo(root, 'Reenviar a…', ms.map((m) => m.body), { onSent: stop }) },
+    { ic: 'copy', label: 'Copiar', can: (ms) => ms.some(isPlainText), run: (ms, stop) => navigator.clipboard.writeText(ms.filter(isPlainText).map((m) => m.body).join('\n')).then(() => { toast('Copiado'); stop(); }, () => toast('No se pudo copiar', true)) },
+    { ic: 'trash', label: 'Eliminar', danger: true, run: (ms, stop) => openDelete(ms, stop) },
+  ] });
   const changeMute = () => toggleMute(root, muted, async (on, hours) => { muted = (await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on, hours })).muted; });
   // Vaciar el chat solo de mi lado (26-dic): los mensajes se ocultan para mí; la otra persona conserva los suyos.
   function clearChat() {

@@ -1,13 +1,14 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
 import { api, bus, getDecor, putWithProgress, store } from './core.js';
-import { avatar, emptyArt, foldText, groupIcon, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
-import { confirmSheet, openSheet, sendToGroupChannel } from './sheet.js';
+import { avatar, emptyArt, foldText, h, icon, nameWithMarks, shortTime, toast } from './dom.js';
+import { confirmSheet, openSheet } from './sheet.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
+import { openSendTo, personRow } from './send-to.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
@@ -33,13 +34,6 @@ const loadStickerCatalog = () => getDecor().then((d) => d.stickers).catch(() => 
 function goBack() {
   if (history.length > 1) history.back();
   else location.hash = '#/inicio';
-}
-
-/** Fila de lista con avatar/icono, nombre, línea secundaria y un elemento a la derecha (no navegable). */
-// Exportados (23-dic) para reusar la misma fila "persona/grupo + botón Enviar" al reenviar un
-// mensaje de chat a otro chat/grupo — antes solo vivían aquí, pensados para compartir publicaciones.
-export function personRow(lead, name, sub, trailing) {
-  return h('div', { class: 'row', style: { cursor: 'default' } }, lead, h('div', { class: 'body' }, h('div', { class: 'name' }, name), h('div', { class: 'sub' }, sub)), trailing);
 }
 
 /** Hoja para "Etiquetar personas" (buscar y elegir), reusada por editar y crear una publicación.
@@ -95,37 +89,8 @@ function actionSheet(root, title, actions) {
 }
 
 // ---------- compartir ----------
-/** Botón «Enviar» de la hoja de compartir: `send` devuelve true si se envió (false = se canceló). */
-export function sendChip(send) {
-  const btn = h('button', { class: 'send-chip', type: 'button' }, 'Enviar');
-  btn.addEventListener('click', async () => {
-    btn.disabled = true;
-    try {
-      if (await send()) btn.textContent = 'Enviado'; else btn.disabled = false;
-    } catch (e) { toast(e.message, true); btn.disabled = false; }
-  });
-  return btn;
-}
-
 function openShare(root, post) {
   const link = `${location.origin}/#/post/${post.id}`;
-  const shareBody = `:post:${post.id}:`;
-  const chatRows = store.chats.slice(0, 30).map((c) => personRow(
-    avatar(c.user, { size: 44 }), c.user.name, `@${c.user.username}`,
-    sendChip(async () => {
-      await api('POST', `/api/chats/${enc(c.user.username)}/messages`, { body: shareBody });
-      return true;
-    })));
-  // Grupos (9-dic, nueva función): antes solo se podía enviar una publicación a un chat 1 a 1; los
-  // grupos ya sabían *mostrar* una publicación compartida (sharedPostEl, usado para reenvíos
-  // dentro del propio grupo) pero no había puerta de entrada desde aquí. La ruta de servidor
-  // (POST /api/groups/:id/messages) ya validaba «:post:id:» igual que un chat 1 a 1 (mismo
-  // checkSticker compartido) — solo faltaba la fila en esta hoja. Desde el 11-dic, si el grupo
-  // tiene más de un canal de texto, sendToGroupChannel pregunta a cuál en vez de mandarlo siempre
-  // al principal (ver views-groups.js).
-  const groupRows = store.groups.slice(0, 30).map((g) => personRow(
-    groupIcon(g, 44), g.name, `${g.members} ${plural(g.members, 'miembro', 'miembros')}`,
-    sendChip(() => sendToGroupChannel(root, g, shareBody))));
   const round = (ic, label, run) => h('button', { class: 'share-act', type: 'button', onClick: run }, h('i', null, icon(ic, 24)), label);
   const copyLink = async () => {
     try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); close(); } catch { toast('No se pudo copiar. Mantén pulsado para copiar: ' + link, true); }
@@ -140,22 +105,13 @@ function openShare(root, post) {
       close();
     } catch (err) { toast(err.message, true); btn.disabled = false; }
   };
-  const allRows = [...chatRows, ...groupRows];
-  const none = h('p', { class: 'hint share-none', hidden: true }, 'Nadie con ese nombre.');
-  const q = h('input', { type: 'search', placeholder: 'Buscar', 'aria-label': 'Buscar a quién enviarlo', autocomplete: 'off', onInput: () => {
-    const text = foldText(q.value.trim());
-    let some = false;
-    for (const r of allRows) { r.hidden = !foldText(r.textContent).includes(text); some ||= !r.hidden; }
-    none.hidden = some;
-  } });
-  const close = openSheet(root, 'Enviar', h('div', null,
-    allRows.length > 6 && h('div', { class: 'search-field' }, q),
-    allRows.length ? h('div', { class: 'list share-list' }, ...allRows, none) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.'),
-    h('div', { class: 'share-acts' },
+  const close = openSendTo(root, 'Enviar', `:post:${post.id}:`, {
+    empty: 'Aún no tienes chats ni grupos. Puedes copiar el enlace y enviarlo donde quieras.',
+    extra: () => h('div', { class: 'share-acts' },
       round('plus', 'Tu historia', toStory),
       round('link', 'Copiar enlace', copyLink),
       navigator.share && round('send', 'Otras apps', () => navigator.share({ url: link }).catch(() => {}))),
-  ));
+  });
 }
 
 // ---------- reacciones con sticker ----------

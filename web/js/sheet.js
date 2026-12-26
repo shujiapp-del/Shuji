@@ -89,7 +89,8 @@ export function confirmSheet(root, { title, text, action, danger = true, onYes }
  *  dos veces como pendiente en el backlog del proyecto. Un grupo recién creado solo tiene un canal, así
  *  que para la mayoría de grupos esto se manda directo, sin ninguna pregunta de más.
  *  Devuelve una promesa que resuelve en `true` si se envió, o `false` si quien comparte canceló. */
-export async function sendToGroupChannel(root, group, body) {
+export async function sendToGroupChannel(root, group, bodies) {
+  const post = async (channel) => { for (const body of [bodies].flat()) await api('POST', `/api/groups/${group.id}/messages`, { body, ...(channel ? { channel } : {}) }); };
   let channels;
   try { ({ channels } = await api('GET', `/api/groups/${group.id}`)); } catch { channels = null; }
   // Los canales de foro se quedan fuera (ahí se escribe creando una publicación nueva, no mandando
@@ -97,22 +98,22 @@ export async function sendToGroupChannel(root, group, body) {
   // llamada de grupo — el servidor ya lo admitía, solo faltaba ofrecerlo aquí (11-dic).
   const targets = (channels ?? []).filter((c) => c.kind === 'text' || c.kind === 'voice');
   if (targets.length <= 1) {
-    await api('POST', `/api/groups/${group.id}/messages`, { body, ...(targets[0] ? { channel: targets[0].id } : {}) });
+    await post(targets[0]?.id);
     return true;
   }
   return new Promise((resolve) => {
     let sent = false; // onClose se dispara también al cerrar tras un envío correcto (ver más abajo);
     // solo cuenta como "canceló" si se cierra ANTES de que algún canal haya recibido el mensaje.
     const close = openSheet(root, `Enviar a ${group.name}`, h('div', { class: 'stack' },
-      h('p', { class: 'hint', style: { margin: '2px 0 8px' } }, 'Este grupo tiene varios canales. ¿A cuál lo envías?'),
-      h('div', { class: 'list' }, ...targets.map((c) => {
-        const btn = h('button', { class: 'row', type: 'button', onClick: async () => {
+      h('p', { class: 'hint', style: { margin: '0 0 12px', 'text-align': 'center' } }, 'Elige el canal'),
+      h('div', { class: 'opts' }, ...targets.map((c) => {
+        const btn = h('button', { class: 'opt', type: 'button', onClick: async () => {
           btn.disabled = true;
           try {
-            await api('POST', `/api/groups/${group.id}/messages`, { body, channel: c.id });
+            await post(c.id);
             sent = true; resolve(true); close();
           } catch (e) { toast(e.message, true); btn.disabled = false; }
-        } }, icon(c.kind === 'voice' ? 'volume' : 'thread', 18), h('div', { class: 'body' }, h('div', { class: 'name' }, c.kind === 'voice' ? c.name : `#${c.name}`)));
+        } }, icon(c.kind === 'voice' ? 'volume' : 'hashtag', 24), h('span', { class: 'lb' }, c.name));
         return btn;
       }))), { onClose: () => { if (!sent) resolve(false); } });
   });
