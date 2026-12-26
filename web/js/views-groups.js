@@ -3141,7 +3141,7 @@ export async function groupInfoView(root, id) {
 export async function communitiesView(root) {
   const list = h('div', { class: 'dcards' });
   const search = h('input', { class: 'input', type: 'search', placeholder: 'Buscar comunidades', 'aria-label': 'Buscar comunidades', autocomplete: 'off' });
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')), h('h1', null, 'Comunidades')), h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Grupos verificados que han elegido aparecer aquí.'), h('div', { style: { padding: '8px 16px 12px' } }, h('div', { class: 'search-field' }, h('span', { class: 'sf-ic', 'aria-hidden': 'true' }, icon('search', 18)), search)), list);
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')), h('h1', null, 'Comunidades')), h('p', { class: 'hint', style: { padding: '0 16px 4px' } }, 'Grupos verificados que han elegido aparecer aquí.'), h('div', { style: { padding: '8px 16px 12px' } }, h('div', { class: 'search-field' }, search)), list);
   let timer;
   async function load() {
     list.replaceChildren(h('p', { class: 'hint', style: { padding: '8px 4px' } }, 'Buscando…'));
@@ -3149,7 +3149,7 @@ export async function communitiesView(root) {
       const { groups } = await api('GET', `/api/groups/discover${search.value.trim() ? `?q=${encodeURIComponent(search.value.trim())}` : ''}`);
       list.replaceChildren();
       if (!groups.length) {
-        list.append(h('div', { class: 'empty' }, h('div', { class: 'art' }, h('i'), h('i'), h('i'), h('b')), h('h2', null, search.value ? 'Nada con ese nombre' : 'Aún no hay comunidades'), h('p', null, search.value ? 'Prueba con otra palabra.' : 'Cuando un grupo llegue a muchas personas y su dueño lo publique, saldrá aquí.')));
+        list.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('group', 28)), h('h2', null, search.value ? 'Nada con ese nombre' : 'Aún no hay comunidades'), h('p', null, search.value ? 'Prueba con otra palabra.' : 'Cuando un grupo llegue a muchas personas y su dueño lo publique, saldrá aquí.')));
         return;
       }
       groups.forEach((g, i) => {
