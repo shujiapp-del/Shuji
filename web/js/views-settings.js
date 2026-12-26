@@ -1,5 +1,5 @@
 // Ajustes: una página de filas cortas; cada fila abre la suya. Privacidad, avisos, contraseña, tiempo y datos.
-import { api, bus, disconnect, store } from './core.js';
+import { api, bus, disconnect, store, wantsNotice } from './core.js';
 import { leaveAccount, openAccounts } from './accounts.js';
 import { avatar, h, icon, toast } from './dom.js';
 import { clearDrafts } from './drafts.js';
@@ -93,14 +93,23 @@ export function noticesView(root) {
   const paint = () => {
     const blocked = !st.supported || st.permission === 'denied';
     box.replaceChildren(
-      optGroup(optSwitch({ label: 'Avisos en este aparato', sub: 'Te llegan los mensajes nuevos aunque la app esté cerrada.', off: blocked, get: () => st.subscribed, set: async (on) => {
+      optGroup(optSwitch({ label: 'Avisos en este aparato', sub: 'Te llegan aunque la app esté cerrada.', off: blocked, get: () => st.subscribed, set: async (on) => {
         try { if (on) await enablePush(); else await disablePush(); st.subscribed = on; } catch (err) { toast(err.message, true); }
       } })),
       blocked ? note(st.supported ? 'Este navegador tiene bloqueados los avisos de Shuji. Se activan en los ajustes del sitio, desde el candado de la barra de direcciones.' : 'Este navegador no admite avisos.') : '');
   };
   paint();
   pushStatus().then((s) => { st = s; paint(); });
-  root.append(pageHead('Avisos', HOME), h('div', { class: 'opts-page' }, h('div', { class: 'opts-gap' }), box));
+  // De qué avisar: cada clase por separado, como en Instagram. Se guarda al tocarla y vale para todos tus aparatos.
+  const kind = (id, label, sub) => optSwitch({ label, sub, get: () => wantsNotice(id), set: async (on) => {
+    try { ({ user: store.me } = await api('PATCH', '/api/me', { notices: { [id]: on } })); } catch (err) { toast(err.message, true); }
+  } });
+  root.append(pageHead('Avisos', HOME), h('div', { class: 'opts-page' }, h('div', { class: 'opts-gap' }), box,
+    title('Mensajes'), optGroup(kind('messages', 'Chats'), kind('groups', 'Grupos')),
+    note('Para callar solo una conversación, silénciala desde su menú.'),
+    title('Tus publicaciones y tu perfil'),
+    optGroup(kind('reacts', 'Me gusta y reacciones'), kind('comments', 'Comentarios'), kind('mentions', 'Menciones y etiquetas'), kind('shares', 'Cuando compartan lo tuyo'), kind('follows', 'Seguidores nuevos'), kind('visits', 'Visitas a tu perfil')),
+    note('Lo que apagues seguirá en Actividad, pero sin avisarte.')));
 }
 
 export function timeView(root) {

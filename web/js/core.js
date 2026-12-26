@@ -281,3 +281,6 @@ export async function getDecor() {
 export function invalidateDecor() {
   decorCache = null;
 }
+
+/** ¿Quiere la persona avisos de esta clase? (Ajustes → Avisos; clases en server/notices.ts) */
+export const wantsNotice = (kind) => !(store.me?.noticesOff ?? []).includes(kind);

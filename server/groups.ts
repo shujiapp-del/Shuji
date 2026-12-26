@@ -113,6 +113,7 @@ export interface GroupsContext {
   /** Aviso de verdad al teléfono (Web Push, server/push.ts) — a diferencia de `push`, llega aunque
    *  la persona no tenga la app abierta en ese momento. */
   sendPush: (userId: number, notif: { title: string; body?: string; url?: string; tag?: string }) => void;
+  noticeOn: (userId: number, kind: "groups" | "mentions") => boolean;
   /** Si la persona tiene la app abierta (conectada) en este instante, en algún aparato. */
   online: (userId: number) => boolean;
   /** Guarda en "Actividad": te dieron un rol, o te mencionaron en un canal de un grupo. */
@@ -865,7 +866,7 @@ export function registerGroups(c: GroupsContext) {
     for (const r of rows) {
       const uid = r.user_id as number;
       if (uid === from.id || exclude.has(uid) || mutedNow(r)) continue;
-      if (hasBlocked(uid, from.id) || c.online(uid)) continue;
+      if (hasBlocked(uid, from.id) || c.online(uid) || !c.noticeOn(uid, "groups")) continue;
       c.sendPush(uid, {
         title: `${from.name} escribió en ${g.name}`,
         body: channelName ? `#${channelName}` : "Toca para abrir el grupo",
@@ -1422,7 +1423,7 @@ export function registerGroups(c: GroupsContext) {
       mentioned.add(men.id);
       push(men.id, { t: "groupmention", group: g.id, groupName: g.name, channel: cid, channelName: ch.name as string, message: row.id, from: { username: me.username, name: me.name } });
       notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: cid, channelName: ch.name }) });
-      if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
+      if (!c.online(men.id) && c.noticeOn(men.id, "mentions")) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
     notifyGroupMessage(g, me, ch.name as string, mentioned);
     return row;
@@ -1737,7 +1738,7 @@ export function registerGroups(c: GroupsContext) {
       const ch = channelOf(g.id, t.channel_id)!;
       push(men.id, { t: "groupmention", group: g.id, groupName: g.name, channel: t.channel_id, channelName: ch.name as string, message: row.id, from: { username: me.username, name: me.name } });
       notify(men.id, "groupmention", me.id, { postId: row.id, noteText: JSON.stringify({ id: String(g.id), name: g.name, channelId: t.channel_id, channelName: ch.name }) });
-      if (!c.online(men.id)) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name} · ${t.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
+      if (!c.online(men.id) && c.noticeOn(men.id, "mentions")) c.sendPush(men.id, { title: `${me.name} te mencionó en ${g.name}`, body: `#${ch.name} · ${t.name}`, url: `#/grupo/${g.id}`, tag: `group-${g.id}` });
     }
     return json({ message: messageView(row, me, roleColorMap(g)) }, 201);
   });

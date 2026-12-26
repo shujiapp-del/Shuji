@@ -6828,3 +6828,35 @@ describe("perfil: vídeos y publicaciones donde te etiquetan", () => {
     expect((await list(b, "perfv.a", "media")).has.video).toBe(true);
   });
 });
+
+describe("elegir de qué avisar", () => {
+  test("lo social avisa al teléfono; lo apagado queda en Actividad sin avisar ni sumar al contador", async () => {
+    let received = 0;
+    const mock = Bun.serve({ port: 0, fetch: () => { received++; return new Response(null, { status: 201 }); } });
+    try {
+      const [a, b, d] = [await register("prefa.a"), await register("prefa.b"), await register("prefa.d")];
+      const pair = await crypto.subtle.generateKey({ name: "ECDH", namedCurve: "P-256" }, true, ["deriveBits"]);
+      const b64 = (x: Uint8Array) => Buffer.from(x).toString("base64url");
+      await a.call("POST", "/api/push/subscribe", { endpoint: `http://localhost:${mock.port}/push/x`, keys: { p256dh: b64(new Uint8Array(await crypto.subtle.exportKey("raw", pair.publicKey))), auth: b64(crypto.getRandomValues(new Uint8Array(16))) } });
+      const settle = async (n: number) => { for (let i = 0; i < 50 && received < n; i++) await new Promise((r) => setTimeout(r, 20)); await new Promise((r) => setTimeout(r, 60)); };
+      const unread = async () => (await a.call("GET", "/api/notifications/unread-count")).body.count;
+
+      expect((await a.call("GET", "/api/me")).body.user.noticesOff).toEqual([]);
+      await b.call("POST", "/api/follow/prefa.a", { on: true });
+      await settle(1);
+      expect([received, await unread()]).toEqual([1, 1]);
+
+      const saved = await a.call("PATCH", "/api/me", { notices: { follows: false, messages: false } });
+      expect(saved.body.user.noticesOff.sort()).toEqual(["follows", "messages"]);
+      expect((await a.call("PATCH", "/api/me", { notices: { inventado: false } })).status).toBe(400);
+      await d.call("POST", "/api/follow/prefa.a", { on: true });
+      await b.call("POST", "/api/chats/prefa.a/messages", { body: "hola" });
+      await settle(2);
+      expect([received, await unread()]).toEqual([1, 1]);
+      expect((await a.call("GET", "/api/notifications")).body.items.filter((n: any) => n.type === "follow")).toHaveLength(2);
+
+      expect((await a.call("PATCH", "/api/me", { notices: { follows: true, messages: true } })).body.user.noticesOff).toEqual([]);
+      expect((await b.call("GET", "/api/users/prefa.a")).body.user.noticesOff).toBeUndefined();
+    } finally { mock.stop(true); }
+  });
+});

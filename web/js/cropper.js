@@ -87,7 +87,7 @@ function openMoveCropper(bmp, { aspect, outW, outH, round, title, maxBytes }) {
     const draw = () => {
       clamp();
       const s = base * zoom;
-      ctx.fillStyle = '#0B0B0F';
+      ctx.fillStyle = '#000000';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(bmp, cx - frameW / 2 / s, cy - frameH / 2 / s, frameW / s, frameH / s, 0, 0, canvas.width, canvas.height);
     };

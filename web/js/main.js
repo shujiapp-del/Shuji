@@ -1,6 +1,6 @@
 // Arranque, rutas y barra inferior.
 import { swipeTabs } from './tab-swipe.js';
-import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal } from './core.js';
+import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal, wantsNotice } from './core.js';
 import { avatar, h, icon, onHold, toast } from './dom.js';
 import { authView } from './views-auth.js';
 import { chatsView, requestsView, searchView } from './views-basic.js';
@@ -280,7 +280,7 @@ function start() {
   startCallAlerts();
   bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Ajustes → Premium`));
   bus.on('mention', (ev) => toast(`${ev.from.name} te mencionó en su nota`));
-  bus.on('groupmention', (ev) => toast(`${ev.from.name} te mencionó en #${ev.channelName} · ${ev.groupName}`));
+  bus.on('groupmention', (ev) => wantsNotice('mentions') && toast(`${ev.from.name} te mencionó en #${ev.channelName} · ${ev.groupName}`));
   bus.on('login', async () => {
     connect();
     await Promise.all([refreshChats().catch(() => {}), refreshGroups().catch(() => {})]);

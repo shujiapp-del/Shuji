@@ -6,6 +6,7 @@ const KEY_ACCENT = 'shuji-accent';
 export const THEMES = [
   { id: 'dark', label: 'Oscuro' },
   { id: 'light', label: 'Claro' },
+  { id: 'auto', label: 'Automático' }, // el del teléfono
 ];
 
 export const ACCENTS = [
@@ -16,7 +17,10 @@ export const ACCENTS = [
   { id: 'mono', label: 'Blanco y negro', color: 'var(--text)' },
 ];
 
-const META_BG = { dark: '#0B0B0F', light: '#FFFFFF' };
+const META_BG = { dark: '#000000', light: '#FFFFFF' };
+const system = matchMedia('(prefers-color-scheme: light)');
+/** El modo que toca pintar: «Automático» sigue al teléfono. */
+const shown = (id) => (id === 'auto' ? (system.matches ? 'light' : 'dark') : id);
 
 export function getTheme() {
   try { const v = localStorage.getItem(KEY_THEME); return THEMES.some((t) => t.id === v) ? v : 'dark'; } catch { return 'dark'; }
@@ -31,9 +35,9 @@ function paintMeta(theme) {
 }
 
 export function setTheme(id) {
-  document.documentElement.dataset.theme = id;
+  document.documentElement.dataset.theme = shown(id);
   try { localStorage.setItem(KEY_THEME, id); } catch {}
-  paintMeta(id);
+  paintMeta(shown(id));
 }
 
 export function setAccent(id) {
@@ -44,11 +48,12 @@ export function setAccent(id) {
 /** Al arrancar la app: /js/theme-boot.js ya aplicó el tema guardado antes de pintar (sin parpadeo);
  * esto asegura que quede aplicado igual (por si ese script no corrió) y mantiene varias pestañas en sincronía. */
 export function initTheme() {
-  document.documentElement.dataset.theme = getTheme();
+  const paint = () => { document.documentElement.dataset.theme = shown(getTheme()); paintMeta(shown(getTheme())); };
+  paint();
+  system.addEventListener('change', paint);
   document.documentElement.dataset.accent = getAccent();
-  paintMeta(getTheme());
   window.addEventListener('storage', (e) => {
-    if (e.key === KEY_THEME && e.newValue) document.documentElement.dataset.theme = e.newValue;
+    if (e.key === KEY_THEME && e.newValue) paint();
     if (e.key === KEY_ACCENT && e.newValue) document.documentElement.dataset.accent = e.newValue;
   });
 }

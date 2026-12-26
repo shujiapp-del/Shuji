@@ -1,6 +1,6 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
-import { api, bus, getDecor, putWithProgress, store } from './core.js';
+import { api, bus, getDecor, putWithProgress, store, wantsNotice } from './core.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, officialMark, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { openCropper } from './cropper.js';
@@ -1473,21 +1473,23 @@ function throttledToast(message) {
     toast(message(ev));
   };
 }
-bus.on('follow', (ev) => toast(`${ev.from.name} empezó a seguirte`));
+/** Aviso en pantalla de algo que ha pasado, si la persona no ha apagado esa clase. */
+const onNotice = (ev, kind, say) => bus.on(ev, (e) => { if (wantsNotice(kind)) say(e); });
+onNotice('follow', 'follows', (ev) => toast(`${ev.from.name} empezó a seguirte`));
 // 24-dic: "visitas al perfil" ya guardaba la visita (server/app.ts, profile_visits), pero nunca
 // generaba ningún aviso — pedido otra vez por la persona ("más cosas... como visitas, seguidores").
 // Solo llega este evento la primera vez que cada quien visita tu perfil (ver notify() en el
 // servidor), así que no hay riesgo de empalagar con un aviso por cada visita repetida.
-bus.on('visit', (ev) => toast(`${ev.from.name} visitó tu perfil`));
-bus.on('postcomment', (ev) => toast(ev.reply ? `${ev.from.name} respondió a tu comentario` : `${ev.from.name} comentó tu publicación`));
-bus.on('postlike', throttledToast((ev) => `A ${ev.from.name} le gustó tu publicación`));
-bus.on('postreact', throttledToast((ev) => `${ev.from.name} reaccionó a tu publicación con un sticker`));
+onNotice('visit', 'visits', (ev) => toast(`${ev.from.name} visitó tu perfil`));
+onNotice('postcomment', 'comments', (ev) => toast(ev.reply ? `${ev.from.name} respondió a tu comentario` : `${ev.from.name} comentó tu publicación`));
+onNotice('postlike', 'reacts', throttledToast((ev) => `A ${ev.from.name} le gustó tu publicación`));
+onNotice('postreact', 'reacts', throttledToast((ev) => `${ev.from.name} reaccionó a tu publicación con un sticker`));
 // 24-dic: ya existía el `push`, pero el cliente nunca lo reconocía (ver core.js) — sin aviso al
 // momento, y tampoco quedaba guardado en Actividad (ver notify() en server/app.ts).
-bus.on('postrepost', throttledToast((ev) => `${ev.from.name} compartió tu publicación`));
+onNotice('postrepost', 'shares', throttledToast((ev) => `${ev.from.name} compartió tu publicación`));
 // 24-dic, mismo hueco encontrado al arreglar lo de arriba: estos tres `push` tampoco los reconocía
 // el cliente — @mención en el pie de foto, @mención dentro de un comentario, y ser etiquetado en
 // una publicación (esta última ni siquiera tenía un aviso durable en Actividad hasta hoy).
-bus.on('postmention', (ev) => toast(`${ev.from.name} te mencionó en su publicación`));
-bus.on('commentmention', (ev) => toast(`${ev.from.name} te mencionó en un comentario`));
-bus.on('posttag', throttledToast((ev) => `${ev.from.name} te etiquetó en una publicación`));
+onNotice('postmention', 'mentions', (ev) => toast(`${ev.from.name} te mencionó en su publicación`));
+onNotice('commentmention', 'mentions', (ev) => toast(`${ev.from.name} te mencionó en un comentario`));
+onNotice('posttag', 'mentions', throttledToast((ev) => `${ev.from.name} te etiquetó en una publicación`));

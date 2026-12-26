@@ -1,5 +1,6 @@
 // Servidor de la app: cuentas, perfil básico y chat 1 a 1 en tiempo real.
 // Sin dependencias externas: solo Bun (servidor, SQLite, WebSocket y hash de contraseñas).
+import { KIND_OF, PUSH_TEXT, changeOff, offList, type NoticeKind } from "./notices";
 import { Database } from "bun:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -470,6 +471,7 @@ export function openDb(path: string): Database {
   const petCols = (db.query("PRAGMA table_info(pair_pets)").all() as Row[]).map((c) => c.name);
   if (!petCols.includes("back")) db.exec("ALTER TABLE pair_pets ADD COLUMN back TEXT NOT NULL DEFAULT 'none'");
   if (!petCols.includes("held")) db.exec("ALTER TABLE pair_pets ADD COLUMN held TEXT NOT NULL DEFAULT 'none'");
+  if (!cols.includes("notices_off")) db.exec("ALTER TABLE users ADD COLUMN notices_off TEXT NOT NULL DEFAULT ''");
   if (!cols.includes("ghost")) db.exec("ALTER TABLE users ADD COLUMN ghost INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("profile_visibility")) db.exec("ALTER TABLE users ADD COLUMN profile_visibility TEXT NOT NULL DEFAULT 'everyone'");
   if (!cols.includes("terms_accepted_at")) db.exec("ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER NOT NULL DEFAULT 0");
@@ -716,6 +718,8 @@ export function createApp(opts: AppOptions) {
    *  avisos; quien te visita por primera vez, sí te enteras. La vista "quién visitó mi perfil" (ya
    *  existente, privada) sigue siendo la fuente completa si quieres ver cada visita, con hora y
    *  contador — esto solo añade el aviso puntual del primer contacto. */
+  const noticeOn = (userId: number, kind: NoticeKind) => !offList(userById(userId)?.notices_off).includes(kind);
+
   function notify(
     userId: number,
     type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel",
@@ -724,6 +728,8 @@ export function createApp(opts: AppOptions) {
   ) {
     if (userId === actorId) return;
     const postId = extra.postId ?? null;
+    const kind = KIND_OF[type];
+    const wanted = !kind || noticeOn(userId, kind);
     if (type === "react" || type === "storyreact" || type === "repost" || type === "storyvote" || type === "storyrepost") {
       const existing = db.query(
         "SELECT id, group_count FROM notifications WHERE user_id = ? AND type = ? AND post_id = ? AND read_at IS NULL ORDER BY id DESC LIMIT 1",
@@ -734,8 +740,13 @@ export function createApp(opts: AppOptions) {
         return;
       }
     }
-    db.query("INSERT INTO notifications (user_id, type, actor_id, post_id, comment_id, note_text, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)")
-      .run(userId, type, actorId, postId, extra.commentId ?? null, extra.noteText ?? null, Date.now());
+    db.query("INSERT INTO notifications (user_id, type, actor_id, post_id, comment_id, note_text, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(userId, type, actorId, postId, extra.commentId ?? null, extra.noteText ?? null, Date.now(), wanted ? null : Date.now());
+    const say = PUSH_TEXT[type];
+    if (!wanted || !say || online(userId)) return;
+    const actor = userById(actorId)!;
+    const onStory = type.startsWith("story");
+    sendPush(userId, { title: say(actor.name as string), url: postId && !onStory ? `#/post/${postId}` : `#/u/${actor.username}`, tag: `${type}-${postId ?? actorId}` });
   }
 
   const userById = (id: number): Row | null => db.query("SELECT * FROM users WHERE id = ?").get(id) as Row | null;
@@ -934,6 +945,7 @@ export function createApp(opts: AppOptions) {
     level: personLevel(u.id),
     premiumUntil: isPremium(u) ? u.premium_until : null,
     privacy: { showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0, messagePolicy: u.message_policy ?? "everyone" },
+    noticesOff: offList(u.notices_off),
     isAdmin: u.is_admin === 1,
     suspended: u.suspended === 1,
     suspendedReason: (u.suspended_reason as string) || "",
@@ -1430,6 +1442,11 @@ export function createApp(opts: AppOptions) {
     if (!links) throw new HttpError(400, "Revisa los enlaces: hasta 5, y con una dirección web válida (por ejemplo, miweb.es)");
     db.query("UPDATE users SET pronouns = ?, links = ? WHERE id = ?").run(pronouns, JSON.stringify(links), me.id);
     db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ?, message_policy = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, messagePolicy, me.id);
+    if (b.notices !== undefined) {
+      const off = changeOff(me.notices_off, b.notices);
+      if (off === null) throw new HttpError(400, "Ajuste no válido");
+      db.query("UPDATE users SET notices_off = ? WHERE id = ?").run(off, me.id);
+    }
     if (showOnline !== me.show_online) notifyPresence(me.id);
     return json({ user: selfUser(userById(me.id)!) });
   });
@@ -2274,7 +2291,7 @@ export function createApp(opts: AppOptions) {
     // Si no tiene la app abierta en ningún aparato en este instante, además del evento en vivo
     // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
     // donde no haría falta es si ya se iba a enterar al momento de todas formas.
-    if (!deliveredAt && !isMuted(other.id, me.id)) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
+    if (!deliveredAt && !isMuted(other.id, me.id) && noticeOn(other.id as number, "messages")) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
     const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo, timerOf(a, bb) ? Date.now() + timerOf(a, bb) * 1000 : null);
     const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     // Si la otra persona tenía este chat archivado, vuelve a su lista en cuanto le llega algo nuevo (26-dic).
@@ -2478,7 +2495,7 @@ export function createApp(opts: AppOptions) {
     push(other.id, { t: "msgreact", from: me.username, id: m.id, reactions: reactionsOf(m.id as number, other.id as number) });
     push(me.id, { t: "msgreact", from: other.username, id: m.id, reactions: reactionsOf(m.id as number, me.id as number) });
     // como WhatsApp: si reaccionan a TU mensaje y no tienes la app abierta, te llega un aviso
-    if (added && m.sender === other.id && !online(other.id)) sendPush(other.id, { title: me.name, body: `Reaccionó ${emoji} a tu mensaje`, url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
+    if (added && m.sender === other.id && !online(other.id) && noticeOn(other.id as number, "messages")) sendPush(other.id, { title: me.name, body: `Reaccionó ${emoji} a tu mensaje`, url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
     return json({ id: m.id, reactions: reactionsOf(m.id as number, me.id as number) });
   });
 
@@ -3000,7 +3017,7 @@ export function createApp(opts: AppOptions) {
   });
 
   // ---------- grupos (server/groups.ts) ----------
-  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken }, media });
+  const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, noticeOn, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken }, media });
   isGroupMember = groupsApi.isMember;
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------

@@ -1,5 +1,5 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
-import { api, bus, store } from './core.js';
+import { api, bus, store, wantsNotice } from './core.js';
 import { openReport } from './safety.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';
 // La publicación compartida vive en views-feed.js, que pesa mucho: se carga solo cuando hace falta (26-dic).
@@ -75,7 +75,7 @@ export function storiesRow({ ownNote = null } = {}) {
   const reload = () => api('GET', '/api/stories').then((d) => { data = d; paint(); }).catch(() => {});
   paint();
   reload();
-  const offs = [bus.on('reconnected', reload), bus.on('storiesreload', reload), bus.on('storyreact', (ev) => toast(`${ev.from.name} reaccionó ${ev.emoji} a tu historia`)), bus.on('storymention', (ev) => { toast(`${ev.from.name} te mencionó en su historia`); reload(); }), bus.on('storyrepost', (ev) => toast(`${ev.from.name} compartió tu historia`)), bus.on('storyvote', (ev) => toast(`${ev.from.name} votó en tu encuesta`))];
+  const offs = [bus.on('reconnected', reload), bus.on('storiesreload', reload), bus.on('storyreact', (ev) => wantsNotice('reacts') && toast(`${ev.from.name} reaccionó ${ev.emoji} a tu historia`)), bus.on('storymention', (ev) => { if (wantsNotice('mentions')) toast(`${ev.from.name} te mencionó en su historia`); reload(); }), bus.on('storyrepost', (ev) => wantsNotice('shares') && toast(`${ev.from.name} compartió tu historia`)), bus.on('storyvote', (ev) => wantsNotice('reacts') && toast(`${ev.from.name} votó en tu encuesta`))];
   return { el, reload, destroy: () => offs.forEach((f) => f()) };
 }
 
