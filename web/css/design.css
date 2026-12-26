@@ -121,7 +121,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
    Orden: título y acción de nuevo mensaje → buscador → historias y notas → Todos/No leídos/Solicitudes → lista. */
 .chats-top { padding: 16px 16px 8px; }
 .chats-top h1 { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
-.chats-search-wrap { padding: 0 16px 8px; }
+.chats-search-wrap { padding: 8px 16px; }
 .chat-search { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
 .chat-search .icon { color: var(--muted); flex: none; }
 .chat-segments-wrap { padding: 8px 16px 8px; }
