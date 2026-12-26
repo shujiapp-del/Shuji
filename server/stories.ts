@@ -1,5 +1,6 @@
 // Historias de 24 horas (texto sobre degradado, foto o vídeo), con quién las ve, vistas y reacciones.
 // Respeta bloqueos, el modo fantasma (no deja vista) y la privacidad del perfil.
+import { nextId } from "./ids";
 import type { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -409,7 +410,7 @@ export function registerStories(c: StoriesContext) {
     if (!t) throw new HttpError(400, "Escribe algo para tu historia");
     if (typeof b.bg !== "string" || !STORY_BACKGROUNDS.includes(b.bg)) throw new HttpError(400, "Fondo no válido");
     const now = Date.now();
-    const info = db.query("INSERT INTO stories (user_id, kind, text, bg, audience, allow_replies, created_at, expires_at) VALUES (?, 'text', ?, ?, ?, ?, ?, ?)").run(me.id, t, b.bg, audienceOf(b.audience), allowRepliesOf(b.allowReplies), now, now + STORY_LIFE);
+    const info = db.query("INSERT INTO stories (id, user_id, kind, text, bg, audience, allow_replies, created_at, expires_at) VALUES (" + nextId("stories") + ", ?, 'text', ?, ?, ?, ?, ?, ?)").run(me.id, t, b.bg, audienceOf(b.audience), allowRepliesOf(b.allowReplies), now, now + STORY_LIFE);
     const made = storyById(Number(info.lastInsertRowid))!;
     saveMentions(made, me, t);
     return json({ story: view(made, me) }, 201);
@@ -440,7 +441,7 @@ export function registerStories(c: StoriesContext) {
     const audience = audienceOf(b.audience);
     const now = Date.now();
     // fondo de paisaje fijo: la tarjeta de la publicación se lee bien sobre la noche (antes caía al índigo plano de la base de datos)
-    const info = db.query("INSERT INTO stories (user_id, kind, audience, allow_replies, created_at, expires_at, shared_post_id, bg) VALUES (?, 'post', ?, ?, ?, ?, ?, 'noche')").run(me.id, audience, allowRepliesOf(b.allowReplies), now, now + STORY_LIFE, postId);
+    const info = db.query("INSERT INTO stories (id, user_id, kind, audience, allow_replies, created_at, expires_at, shared_post_id, bg) VALUES (" + nextId("stories") + ", ?, 'post', ?, ?, ?, ?, ?, 'noche')").run(me.id, audience, allowRepliesOf(b.allowReplies), now, now + STORY_LIFE, postId);
     const made = storyById(Number(info.lastInsertRowid))!;
     return json({ story: view(made, me) }, 201);
   });
@@ -474,7 +475,7 @@ export function registerStories(c: StoriesContext) {
     const x = mediaParams(url);
     const now = Date.now();
     const created = db.transaction(() => {
-      const r = db.query("INSERT INTO stories (user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets) VALUES (?, 'image', ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets);
+      const r = db.query("INSERT INTO stories (id, user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets) VALUES (" + nextId("stories") + ", ?, 'image', ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets);
       const id = Number(r.lastInsertRowid);
       db.query("INSERT INTO story_images (story_id, mime, data) VALUES (?, ?, ?)").run(id, info.mime, bytes);
       return id;
@@ -519,7 +520,7 @@ export function registerStories(c: StoriesContext) {
     const x = mediaParams(url);
     const now = Date.now();
     const id = db.transaction(() => {
-      const r = db.query("INSERT INTO stories (user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, videoMime);
+      const r = db.query("INSERT INTO stories (id, user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (" + nextId("stories") + ", ?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, videoMime);
       const nid = Number(r.lastInsertRowid);
       if (overlay) db.query("INSERT INTO story_images (story_id, mime, data) VALUES (?, ?, ?)").run(nid, overlay.mime, overlay.bytes);
       return nid;
@@ -675,7 +676,7 @@ export function registerStories(c: StoriesContext) {
     const audience = audienceOf(b.audience);
     const now = Date.now();
     const id = db.transaction(() => {
-      const r = db.query("INSERT INTO stories (user_id, kind, text, bg, caption, alt, audience, created_at, expires_at, from_user_id, link_url, link_label, widgets, video_mime) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, s.kind, s.text, s.bg, s.caption, s.alt ?? "", audience, now, now + STORY_LIFE, s.user_id, s.link_url, s.link_label, s.widgets, s.video_mime ?? null);
+      const r = db.query("INSERT INTO stories (id, user_id, kind, text, bg, caption, alt, audience, created_at, expires_at, from_user_id, link_url, link_label, widgets, video_mime) VALUES (" + nextId("stories") + ", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, s.kind, s.text, s.bg, s.caption, s.alt ?? "", audience, now, now + STORY_LIFE, s.user_id, s.link_url, s.link_label, s.widgets, s.video_mime ?? null);
       const nid = Number(r.lastInsertRowid);
       // la foto, o la capa de encima del vídeo
       if (s.kind === "image" || s.kind === "video") db.query("INSERT INTO story_images (story_id, mime, data, thumb) SELECT ?, mime, data, thumb FROM story_images WHERE story_id = ?").run(nid, s.id);

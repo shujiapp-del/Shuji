@@ -1,5 +1,6 @@
 // Publicaciones estilo TikTok/Instagram: foto o vídeo corto, "Para ti" y "Siguiendo", seguir, likes,
 // comentarios con respuestas, guardar, denunciar y compartir. Respeta bloqueos y la privacidad del perfil.
+import { nextId } from "./ids";
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -544,7 +545,7 @@ export function registerPosts(c: PostsContext) {
       if (caption0.length > TEXT_MAX) throw new HttpError(400, `Una publicación de texto puede tener hasta ${TEXT_MAX} caracteres`);
       const audience0 = url.searchParams.get("audience") ?? "everyone";
       if (!POST_AUDIENCES.includes(audience0)) throw new HttpError(400, "Audiencia no válida");
-      const r0 = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (?, 'text', ?, ?, ?, ?, '', 0, 0, ?, ?)").run(me.id, caption0, audience0, url.searchParams.get("comments") === "off" ? 0 : 1, url.searchParams.get("hidereacts") === "1" ? 1 : 0, location0, Date.now());
+      const r0 = db.query("INSERT INTO posts (id, user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (" + nextId("posts") + ", ?, 'text', ?, ?, ?, ?, '', 0, 0, ?, ?)").run(me.id, caption0, audience0, url.searchParams.get("comments") === "off" ? 0 : 1, url.searchParams.get("hidereacts") === "1" ? 1 : 0, location0, Date.now());
       const made0 = postById(Number(r0.lastInsertRowid))!;
       saveMentionsAndTags(made0, me, caption0);
       setTaggedUsers(made0, me, taggedUsernames0);
@@ -577,7 +578,7 @@ export function registerPosts(c: PostsContext) {
       const compressed = await compressVideo(bytes, ext);
       if (compressed) { fileBytes = compressed.bytes; mime = compressed.mime; ext = compressed.ext; }
     }
-    const r = db.query("INSERT INTO posts (user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, location0, Date.now());
+    const r = db.query("INSERT INTO posts (id, user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (" + nextId("posts") + ", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, location0, Date.now());
     const id = Number(r.lastInsertRowid);
     try {
       if (kind === "image") db.query("INSERT INTO post_images (post_id, position, data) VALUES (?, 0, ?)").run(id, bytes);
@@ -675,6 +676,8 @@ export function registerPosts(c: PostsContext) {
     // contenido en sí, solo marcar la denuncia como vista).
     if (!p || (p.user_id !== me.id && me.is_admin !== 1)) throw new HttpError(404, "No encontramos esa publicación");
     db.query("DELETE FROM posts WHERE id = ?").run(p.id);
+    // sus avisos ya no llevan a ninguna parte
+    db.query("DELETE FROM notifications WHERE post_id = ? AND type IN ('comment', 'mention', 'react', 'repost', 'tag')").run(p.id);
     if (p.file) try { unlinkSync(join(c.mediaDir, p.file)); } catch {}
     return json({ ok: true });
   });

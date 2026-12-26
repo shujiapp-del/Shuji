@@ -119,8 +119,10 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 
 /* Chats (26-dic): cabecera, buscador, personas, segmentos y lista en un orden fijo y con aire.
    Orden: título y acción de nuevo mensaje → buscador → historias y notas → Todos/No leídos/Solicitudes → lista. */
-.chats-top { padding: 16px 16px 8px; }
-.chats-top h1 { font-family: var(--font-display); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; }
+/* Las cinco pestañas comparten la misma cabecera: mismo alto, mismo título, mismo borde izquierdo. */
+.top:not(.has-back) { min-height: 64px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: 10px; }
+.top:not(.has-back) h1, .ph-bar h1 { font-size: 26px; letter-spacing: -0.02em; }
+.ph-bar { min-height: 64px; }
 .chats-search-wrap { padding: 8px 16px; }
 .chat-search { display: flex; align-items: center; gap: 8px; height: 44px; padding: 0 14px; border-radius: 999px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
 .chat-search .icon { color: var(--muted); flex: none; }
@@ -134,18 +136,17 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Aire general (26-dic): nada va pegado. Filas con respiro, bloques separados por 24px y textos con jerarquía. */
 .row, .chat-row { min-height: 72px; padding: 12px 16px; gap: 12px; }
 .chat-row + .chat-row { margin-top: 0; }
-.chat-row .name { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
-.chat-row .sub { font-size: 14px; color: var(--muted); margin-top: 2px; }
+.chat-row .name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.chat-row .sub { font-size: 15px; color: var(--muted); margin-top: 2px; }
 .chat-row .meta { gap: 6px; }
-.chat-row .meta time, .chat-row .meta span:first-child { font-size: 12px; color: var(--muted); }
+.chat-row .meta time, .chat-row .meta span:first-child { font-size: 13px; color: var(--muted); }
 .list { padding-bottom: 96px; }
 .empty { padding: 48px 24px; }
 .empty .art { margin-bottom: 24px; }
 .empty h2 { margin-bottom: 8px; }
 .empty p { margin-bottom: 24px; max-width: 280px; margin-left: auto; margin-right: auto; }
 .empty-actions { gap: 12px; }
-.top { padding-top: 16px; padding-bottom: 8px; }
-.chats-top { padding-bottom: 12px; }
+.top.has-back { padding-top: 16px; padding-bottom: 8px; }
 .chats-search-wrap { padding-bottom: 12px; }
 .trend-wrap > .list-title { padding-inline: 0; }
 .pempty { text-wrap: balance; }
@@ -160,12 +161,12 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-row .dot-unread { width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
 .row-actions { display: grid; gap: 4px; padding: 4px 0 8px; }
 .row-actions .menu-item { min-height: 52px; padding: 0 16px; border-radius: 16px; font-size: 16px; font-weight: 500; color: var(--text); }
-.archived-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 8px 16px; border: 0; background: transparent; color: var(--text); text-align: left; }
+.archived-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px 16px; border: 0; background: transparent; color: var(--text); text-align: left; }
 .archived-row:hover, .archived-row:focus-visible { background: var(--surface); }
-.archived-row .ar-ic { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); flex: none; }
+.archived-row .ar-ic { width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); flex: none; }
 .archived-row .ar-body { display: grid; gap: 2px; min-width: 0; }
-.archived-row .ar-body b { font-size: 16px; font-weight: 600; }
-.archived-row .ar-body small { font-size: 13px; color: var(--muted); }
+.archived-row .ar-body b { font-size: 17px; font-weight: 600; }
+.archived-row .ar-body small { font-size: 15px; color: var(--muted); }
 
 /* Notas: sin nota, un globo fantasma marca dónde irá la tuya (sin el «+» que repite las historias) (26-dic). */
 .nitem .note.ghost { background: var(--surface-2); color: var(--muted); border: 1px solid var(--line-soft); box-shadow: none; }
@@ -351,3 +352,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
   backdrop-filter: blur(18px) saturate(160%);
   border-bottom: 1px solid var(--line-soft);
 }
+
+/* Historias en Inicio: aire antes de las pestañas. */
+.feedv > .stories-row { padding: 4px 16px 16px; }
+@media (min-width: 900px) { .feedv > .stories-row { max-width: 520px; width: 100%; margin: 0 auto; } }

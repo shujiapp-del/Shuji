@@ -14,6 +14,7 @@ import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 import { makeJpeg } from './resize.js';
 import { anonOpenFor, anonRow, openAnonSend } from './views-anon.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
+import { clearDrafts } from './drafts.js';
 import { highlightsRow } from './views-stories.js';
 
 // Dúos de portada: antes había seis colores planos y muy saturados ("horribles", como dijo la
@@ -364,6 +365,7 @@ export async function profileView(root, username) {
   const logoutRow = self
     ? navRow('logout', 'Salir', 'Cerrar sesión en este aparato', { onClick: async () => {
         await api('POST', '/api/logout').catch(() => {});
+        clearDrafts();
         disconnect();
         store.me = null;
         store.chats = [];
@@ -1010,31 +1012,34 @@ export function editView(root) {
 
 // ---------- privacidad ----------
 // ---------- tema ----------
+/** Tema: arriba, un trozo de chat que cambia al momento; debajo, modo y color. */
 export function themeView(root) {
-  const modeRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Modo' });
-  const paintMode = () => modeRow.replaceChildren(
-    ...THEMES.map((t) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(getTheme() === t.id), onClick: () => { setTheme(t.id); paintMode(); } }, t.label)),
+  const preview = h('div', { class: 'theme-preview', 'aria-hidden': 'true' },
+    h('div', { class: 'msg them more' }, '¿Quedamos hoy?'),
+    h('div', { class: 'msg them cont' }, 'He visto un sitio que te va a gustar'),
+    h('div', { class: 'msg mine' }, '¡Hecho! A las nueve'));
+
+  const modes = h('div', { class: 'theme-modes', role: 'group', 'aria-label': 'Modo' });
+  const paintMode = () => modes.replaceChildren(
+    ...THEMES.map((t) => h('button', { class: 'theme-mode', type: 'button', 'aria-pressed': String(getTheme() === t.id), onClick: () => { setTheme(t.id); paintMode(); } },
+      h('span', { class: `theme-mini ${t.id}`, 'aria-hidden': 'true' }, h('i'), h('i'), h('i')), t.label)),
   );
   paintMode();
 
-  const accentRow = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color de acento' });
-  const paintAccent = () => accentRow.replaceChildren(
-    ...ACCENTS.map((a) => h('button', { class: 'swatch', type: 'button', style: { '--c': a.color }, 'aria-label': a.label, 'aria-pressed': String(getAccent() === a.id), onClick: () => { setAccent(a.id); paintAccent(); } })),
-  );
+  const accentRow = h('div', { class: 'theme-accents', role: 'group', 'aria-label': 'Color' });
+  const accentName = h('span', { class: 'hint' });
+  const paintAccent = () => {
+    const now = getAccent();
+    accentName.textContent = ACCENTS.find((a) => a.id === now)?.label ?? '';
+    accentRow.replaceChildren(...ACCENTS.map((a) => h('button', { class: 'swatch', type: 'button', style: { '--c': a.color }, 'aria-label': a.label, 'aria-pressed': String(now === a.id), onClick: () => { setAccent(a.id); paintAccent(); } })));
+  };
   paintAccent();
 
   root.append(
     h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil', 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, 'Tema')),
-    h(
-      'div',
-      { class: 'pad' },
-      h('p', { class: 'hint', style: { 'margin-bottom': '8px' } }, 'El shuriken y el morado son la marca de Shuji y no cambian. Esto solo cambia cómo ves la app tú.'),
-      h('div', { class: 'section-label', style: { padding: '8px 0' } }, 'Modo'),
-      modeRow,
-      h('div', { class: 'section-label', style: { padding: '24px 0 8px' } }, 'Color de acento'),
-      accentRow,
-      h('p', { class: 'hint', style: { 'margin-top': '10px' } }, 'Se guarda en este dispositivo.'),
-    ),
+    h('div', { class: 'pad theme-page' }, preview, modes,
+      h('div', { class: 'theme-row' }, h('b', null, 'Color'), accentName), accentRow,
+      h('p', { class: 'hint' }, 'Solo cambia cómo ves la app en este aparato.')),
   );
 }
 

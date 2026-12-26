@@ -8,7 +8,7 @@ import { openOverlayEditor } from './overlay-editor.js';
 import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
-import { openCreator as openStoryCreator } from './views-stories.js';
+import { openCreator as openStoryCreator, storiesRow } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
 const enc = encodeURIComponent;
@@ -761,11 +761,13 @@ export function feedView(root) {
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   const bell = bellBadge();
   const memSlot = h('div');
+  const stories = storiesRow();
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
       h('a', { class: 'icon-btn', href: '#/informacion', 'aria-label': 'Información y avisos' }, icon('info')),
       h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' }, icon('bell'), bell.el),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
+    stories.el,
     h('div', { class: 'feed-tabbar' }, tabsEl),
     memSlot,
     pull, feed, sentinel);
@@ -935,6 +937,7 @@ export function feedView(root) {
     io.disconnect();
     moreIO.disconnect();
     bell.stop();
+    stories.destroy();
     for (const c of ctls.values()) c.destroy();
     ctls.clear();
   };

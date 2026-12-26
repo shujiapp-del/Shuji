@@ -1,4 +1,5 @@
 // Arranque, rutas y barra inferior.
+import { swipeTabs } from './tab-swipe.js';
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal } from './core.js';
 import { h, icon, toast } from './dom.js';
 import { authView, chatsView, requestsView, searchView } from './views-basic.js';
@@ -214,7 +215,8 @@ async function render() {
   cleanup?.();
   cleanup = null;
   view?.remove();
-  view = h('main', { class: 'view', id: 'main' });
+  view = h('main', { class: `view${shell.dataset.from ? ` from-${shell.dataset.from}` : ''}`, id: 'main' });
+  delete shell.dataset.from;
   shell.insertBefore(view, nav);
   const wide = wideQuery.matches;
   shell.classList.toggle('no-nav', !(route.nav || (wide && !route.guest)));
@@ -255,6 +257,7 @@ async function render() {
 function start() {
   // El botón flotante de "Publicar" se quitó (26-dic): en Chats no tenía sentido y Inicio y Perfil ya tienen su "+".
   shell.append(netbar, nav);
+  swipeTabs(shell, () => TABS.map((t) => t.href), () => (wideQuery.matches || shell.classList.contains('no-nav') ? -1 : TABS.findIndex((t) => t.href === (location.hash || '#/'))));
   app.replaceChildren(shell);
   window.addEventListener('hashchange', render);
   wideQuery.addEventListener('change', render);

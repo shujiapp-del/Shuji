@@ -4206,6 +4206,22 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
     expect((await a.call("GET", "/api/users/edt.a4/social")).body.posts).toBe(1);
   });
 
+  test("el número de una publicación o historia borrada no se reutiliza, y sus avisos se van con ella", async () => {
+    const a = await register("idr.a1");
+    const b = await register("idr.b1");
+    const first = await publish(a);
+    await b.call("POST", `/api/posts/${first.id}/comments`, { body: "comentario de la borrada" });
+    expect(JSON.stringify((await a.call("GET", "/api/notifications")).body)).toContain("comentario de la borrada");
+    await a.call("DELETE", `/api/posts/${first.id}`);
+    const second = await publish(a);
+    expect(second.id).toBeGreaterThan(first.id);
+    expect(JSON.stringify((await a.call("GET", "/api/notifications")).body)).not.toContain("comentario de la borrada");
+    const s1 = (await a.call("POST", "/api/stories", { text: "uno", bg: "noche" })).body.story;
+    await a.call("DELETE", `/api/stories/${s1.id}`);
+    const s2 = (await a.call("POST", "/api/stories", { text: "dos", bg: "noche" })).body.story;
+    expect(s2.id).toBeGreaterThan(s1.id);
+  });
+
   test("estadísticas de alcance: solo quien publicó las ve", async () => {
     const a = await register("edt.a5");
     const b = await register("edt.b5");

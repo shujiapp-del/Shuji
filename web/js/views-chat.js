@@ -13,6 +13,7 @@ import { openReport, setBlocked } from './safety.js';
 import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
+import { draftOf, saveDraft } from './drafts.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, businessMark, dayLabel, groupIcon, h, hour, icon, lastSeenText, levelBar, levelPill, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, sortConversation, toast, deletedLabel } from './dom.js';
 
@@ -465,7 +466,7 @@ export async function chatView(root, username) {
   function cancelEdit() {
     if (!editingMessage) return;
     editingMessage = null;
-    input.value = '';
+    input.value = draftOf(draftId);
     autoGrow();
     paintEditBar();
     paintSendIcon();
@@ -483,9 +484,9 @@ export async function chatView(root, username) {
     const m = editingMessage;
     const newBody = input.value.trim();
     if (!newBody) { toast('El mensaje no puede quedar vacío', true); return; }
-    input.value = '';
-    autoGrow();
     editingMessage = null;
+    input.value = draftOf(draftId); // vuelve lo que estabas escribiendo antes de editar
+    autoGrow();
     paintEditBar();
     paintSendIcon();
     if (newBody === m.body) return;
@@ -1195,12 +1196,16 @@ export async function chatView(root, username) {
     else deliver(m);
   }
 
+  const draftId = `u:${other.username}`;
+  input.value = draftOf(draftId);
+  requestAnimationFrame(autoGrow);
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
     sendBtn.disabled = input.value.trim() === '';
     // como en WhatsApp: con el cuadro vacío se ve el micrófono; al escribir, el botón de enviar
     composerEl.classList.toggle('has-text', !sendBtn.disabled);
+    if (!editingMessage) saveDraft(draftId, input.value);
   }
   input.addEventListener('input', () => {
     autoGrow();

@@ -2,6 +2,7 @@
 import { api, bus, refreshChats, refreshGroups, store } from './core.js';
 import { APP_NAME, avatar, businessMark, foldText, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { noteBubble } from './decor.js';
+import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
 
@@ -333,7 +334,8 @@ export async function chatsView(root) {
 
   const chatRow = (c) => {
     const href = `#/chat/${encodeURIComponent(c.user.username)}`;
-    const lastText = c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
+    const draft = draftOf(`u:${c.user.username}`);
+    const lastText = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : (c.last.mine ? 'Tú: ' : '') + previewBody(c.last.body);
     const pinned = c.prefs?.pinnedAt != null;
     const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
     const row = h(
@@ -400,7 +402,7 @@ export async function chatsView(root) {
   };
 
   paint();
-  const off = [bus.on('chats', paint), bus.on('chatRequests', paint)];
+  const off = [bus.on('chats', paint), bus.on('chatRequests', paint), bus.on('draft', paint)];
   window.addEventListener('hashchange', paint);
   refreshChats().catch(() => {});
   return () => {

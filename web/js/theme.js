@@ -9,7 +9,7 @@ export const THEMES = [
 ];
 
 export const ACCENTS = [
-  { id: 'indigo', label: 'Índigo (de fábrica)', color: '#4F5DF0' },
+  { id: 'indigo', label: 'Blanco y negro', color: 'var(--text)' },
   { id: 'rosa', label: 'Rosa', color: '#E0529C' },
   { id: 'verde', label: 'Verde', color: '#2FAE68' },
   { id: 'naranja', label: 'Naranja', color: '#E07A2F' },

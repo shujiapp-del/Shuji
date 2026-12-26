@@ -5,6 +5,7 @@ import { createHoldRecorder, customStickerEl, customToken, stickerBody } from '.
 import { voiceNoteEl, voiceNoteOf } from './views-chat.js';
 import { SHARE_RE, personRow, sendChip, sharedPostEl } from './views-feed.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
+import { draftOf, saveDraft } from './drafts.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, businessMark, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { badgeFx, boostFx, groupJoinFx, groupLeaveFx, verifiedFx } from './fx.js';
@@ -377,7 +378,8 @@ export async function groupsView(root) {
       // 23-dic: mismo hueco que ya se cerró en la lista de chats 1 a 1 — el último mensaje de un
       // grupo nunca pasaba por previewBody(), así que un sticker/encuesta/reto/historia/nota de
       // voz se veía aquí como su texto crudo («:poll:3:») en vez de un resumen legible.
-      const last = g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}`) : 'Aún no hay mensajes';
+      const draft = draftOf(`g:${g.id}`);
+      const last = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : `${g.last.mine ? 'Tú' : g.last.who}: ${previewBody(g.last.body)}`) : 'Aún no hay mensajes';
       list.append(
         h(
           'a',
@@ -390,7 +392,8 @@ export async function groupsView(root) {
     }
   };
   paint();
-  const off = bus.on('groups', paint);
+  const offs = [bus.on('groups', paint), bus.on('draft', paint)];
+  const off = () => offs.forEach((f) => f());
   refreshGroups().catch(() => {});
   return off;
 }
@@ -882,7 +885,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   function cancelEdit() {
     if (!editingMessage) return;
     editingMessage = null;
-    input.value = '';
+    input.value = draftOf(draftId);
     autoGrow();
     paintEditBar();
     paintSendIcon();
@@ -891,9 +894,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const m = editingMessage;
     const newBody = input.value.trim();
     if (!newBody) { toast('El mensaje no puede quedar vacío', true); return; }
-    input.value = '';
-    autoGrow();
     editingMessage = null;
+    input.value = draftOf(draftId); // vuelve lo que estabas escribiendo antes de editar
+    autoGrow();
     paintEditBar();
     paintSendIcon();
     if (newBody === m.body) return;
@@ -2197,12 +2200,16 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     btn.addEventListener('pointerup', end);
     btn.addEventListener('pointercancel', end);
   }
+  const draftId = `g:${id}`;
+  input.value = draftOf(draftId);
+  requestAnimationFrame(autoGrow);
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
     sendBtn.disabled = input.value.trim() === '';
     // como en el chat 1 a 1: con el cuadro vacío se ve el micrófono; al escribir, el botón de enviar
     composer.classList.toggle('has-text', !sendBtn.disabled);
+    if (!editingMessage) saveDraft(draftId, input.value);
   }
 
   // ---------- autocompletado de @menciones, como en Discord/Telegram ----------

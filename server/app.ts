@@ -10,6 +10,7 @@ import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium 
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { createStoriesSchema, registerStories } from "./stories";
 import { createAnonSchema, registerAnon } from "./anon";
+import { neverReuseIds } from "./ids";
 import { createPostsSchema, registerPosts, SHARE_RE } from "./posts";
 import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, byId, byPurpose, sortByTheme } from "./catalog";
 import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
@@ -441,8 +442,10 @@ export function openDb(path: string): Database {
   createGroupsSchema(db);
   createPremiumSchema(db);
   createStoriesSchema(db);
+  neverReuseIds(db, "stories");
   createAnonSchema(db);
   createPostsSchema(db);
+  neverReuseIds(db, "posts");
   createExtrasSchema(db);
   createBackgroundsSchema(db);
   // Bases creadas antes de existir los ajustes de privacidad.
