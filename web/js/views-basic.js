@@ -208,8 +208,11 @@ export function authView(root, mode) {
 export async function chatsView(root) {
   const list = h('div', { class: 'list enter' });
   setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
-  const notes = h('div', { class: 'notes-row', 'aria-label': 'Notas' });
-  const stories = storiesRow();
+  // Lo tuyo primero: tu nota va dentro de la misma fila, justo después de «Tu historia» y «Añadir».
+  // Las notas de los demás van al final, después de sus historias.
+  const ownNote = h('div', { class: 'notes-row', 'aria-label': 'Tu nota' });
+  const notes = h('div', { class: 'notes-row', 'aria-label': 'Notas de otras personas' });
+  const stories = storiesRow({ ownNote });
   // Un solo control de segmentos, arriba de la lista: Todos · No leídos · Solicitudes. Así la lista
   // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la
   // última elección en la pestaña.
@@ -277,7 +280,8 @@ export async function chatsView(root) {
   const paintNotes = (data) => {
     const mine = data?.mine ?? null;
     const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine ? noteBubble(mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…'), h('span', { class: 'av' }, avatar(store.me, { size: 62 })), h('small', null, 'Tu nota'));
-    notes.replaceChildren(me, ...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 62 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
+    ownNote.replaceChildren(me);
+    notes.replaceChildren(...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 62 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
   };
   paintNotes(null);
   const loadNotes = () => api('GET', '/api/notes').then(paintNotes).catch(() => {});

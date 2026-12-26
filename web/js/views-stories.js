@@ -74,7 +74,9 @@ function openShareStory(root, storyId) {
 }
 
 // ---------------- fila de historias ----------------
-export function storiesRow() {
+// «ownNote»: la nota propia (la pinta views-basic.js) va justo después de «Añadir», para que lo tuyo
+// vaya primero y no quede detrás de las historias de los demás.
+export function storiesRow({ ownNote = null } = {}) {
   const el = h('div', { class: 'stories-row', 'aria-label': 'Historias' });
   let data = { mine: [], people: [] };
 
@@ -88,7 +90,8 @@ export function storiesRow() {
     const others = data.people.map((p, i) => h('button', { class: `sitem${p.unseen ? ' unseen' : ''}${p.stories.some((x) => x.audience === 'close') ? ' close' : ''}`, type: 'button', 'aria-label': `Historia de ${p.user.name}`, onClick: () => openViewer(data.people, i, reload) },
       h('span', { class: 'ring' }, avatar(p.user, { size: 60 })),
       h('small', null, p.user.name)));
-    el.replaceChildren(meBtn, addBtn, ...others);
+    // Sin historia propia, «addBtn» es null: se filtra, porque replaceChildren lo pintaría como el texto «null».
+    el.replaceChildren(...[meBtn, addBtn, ownNote, ...others].filter(Boolean));
   };
   const reload = () => api('GET', '/api/stories').then((d) => { data = d; paint(); }).catch(() => {});
   paint();
