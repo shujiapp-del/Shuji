@@ -1,5 +1,7 @@
 # Shuji — reglas de trabajo para Claude Code
 
+**Antes de tocar una pantalla, lee `docs/especificacion-diseno.md`**: es lo que pidió la persona, con medidas. Manda sobre cualquier idea nueva.
+
 Este archivo se lee antes de tocar el código. Las reglas del proyecto (contexto completo,
 qué es Shuji, historial, pendientes) viven en los documentos del Proyecto Shuji en Claude
 (`00-resumen-y-instrucciones.md` es la puerta de entrada allí) — léelos también.
