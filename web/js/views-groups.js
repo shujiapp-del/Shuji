@@ -2453,7 +2453,7 @@ export async function groupInfoView(root, id) {
       'div',
       { class: 'gboost' },
       h('div', { class: 'gboost-top' }, h('h3', null, icon('gem', 20), 'Mejoras de la comunidad'), h('span', { class: 'pill' }, `${b.count} ${b.count === 1 ? 'mejora' : 'mejoras'}`)),
-      h('div', { class: 'gboost-steps' }, ...b.tiers.flatMap((n, i) => [h('span', { class: `gstep${b.tier > i ? ' on' : ''}` }, String(i + 1), h('small', null, `${n}`)), i < b.tiers.length - 1 && h('span', { class: 'gline' }, h('i', { style: { width: `${Math.max(0, Math.min(100, ((b.count - n) / (b.tiers[i + 1] - n)) * 100))}%` } }))])),
+      h('div', { class: 'gboost-steps' }, ...b.tiers.flatMap((n, i) => [h('span', { class: `gstep${b.tier > i ? ' on' : ''}` }, String(i + 1), h('small', null, `${n} personas`)), i < b.tiers.length - 1 && h('span', { class: 'gline' }, h('i', { style: { width: `${Math.max(0, Math.min(100, ((b.count - n) / (b.tiers[i + 1] - n)) * 100))}%` } }))])),
       h('div', { class: 'gboost-perks' }, ...BOOST_PERKS.map((t, i) => h('div', { class: `gperk${b.tier > i ? ' on' : ''}` }, h('i', null, b.tier > i ? '✓' : String(i + 1)), t))),
       h('p', { class: 'hint' }, b.next ? `Faltan ${b.next - b.count} para la siguiente mejora. Solo cambia el estilo: nadie gana ventajas.` : 'La comunidad tiene todas las mejoras. Solo cambia el estilo: nadie gana ventajas.'),
       action,
