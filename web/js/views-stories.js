@@ -1,14 +1,15 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
 import { api, bus, store } from './core.js';
 import { openReport } from './safety.js';
-import { avatar, groupIcon, h, icon, shortTime, toast } from './dom.js';
+import { avatar, h, icon, shortTime, toast } from './dom.js';
 // La publicación compartida vive en views-feed.js, que pesa mucho: se carga solo cuando hace falta (26-dic).
 function lazySharedPost(body) {
   const slot = h('div', { class: 'spost-slot' });
-  import('./views-feed.js').then((m) => slot.replaceChildren(m.sharedPostEl(body) ?? ''));
+  import('./views-feed.js').then((m) => slot.replaceChildren(m.sharedPostEl(body, { big: true }) ?? ''));
   return slot;
 }
-import { openSheet, sendToGroupChannel } from './sheet.js';
+import { grew } from './msg-motion.js';
+import { openSendTo } from './send-to.js';
 import { openExternal } from './external-link.js';
 
 const SECONDS = { text: 6, image: 7, post: 8, video: 7 }; // el vídeo dura lo que dure (esto es solo si no carga)
@@ -17,61 +18,38 @@ const VIDEO_MAX_SECS = 60;
 /** Miniatura fija de un vídeo (su primer fotograma), para tarjetas, archivo y destacadas. */
 export const videoThumb = (src) => { const v = h('video', { src: `${src}#t=0.1`, preload: 'metadata', playsinline: true, tabindex: '-1', 'aria-hidden': 'true' }); v.muted = true; return v; };
 const mountPoint = () => document.getElementById('app') ?? document.body;
-const enc = encodeURIComponent;
 
 // ---------- historia compartida dentro de un chat: «:story:<id>:» en el cuerpo del mensaje ----------
 export const STORY_SHARE_RE = /^:story:(\d{1,9}):$/;
 const storyShareCache = new Map();
-export function sharedStoryEl(body) {
+/** Una historia compartida: en la conversación, su imagen en vertical con quién la publicó; en listas, una línea. */
+export function sharedStoryEl(body, { big = false } = {}) {
   const m = STORY_SHARE_RE.exec(body ?? '');
   if (!m) return null;
   const id = m[1];
-  const el = h('a', { class: 'sharecard', href: '#', 'aria-label': 'Historia compartida', onClick: (ev) => { ev.preventDefault(); } }, h('span', { class: 'sc-thumb' }), h('span', { class: 'sc-body' }, h('b', null, 'Historia'), h('small', null, 'Cargando…')));
+  const line = (title, text) => h('span', { class: 'sc-body' }, h('b', null, title), h('small', null, text));
+  const el = h('button', { class: `sharecard${big ? ' story' : ''}`, type: 'button', 'aria-label': 'Historia compartida' }, line('Historia', 'Cargando…'));
   if (!storyShareCache.has(id)) storyShareCache.set(id, api('GET', `/api/stories/${id}`).then((d) => d.story).catch(() => null));
   storyShareCache.get(id).then((s) => {
-    if (!s || s.expired) { el.classList.add('gone'); el.replaceChildren(h('span', { class: 'sc-body' }, h('b', null, 'Historia'), h('small', null, 'Ya no está disponible'))); return; }
-    el.setAttribute('aria-label', `Historia de ${s.user.name}`);
+    if (!s || s.expired) { el.classList.add('gone'); el.classList.remove('story'); el.disabled = true; el.replaceChildren(line('Historia', 'Ya no está disponible')); return; }
+    el.setAttribute('aria-label', `Ver la historia de ${s.user.name}`);
     el.onclick = () => openViewer([{ user: s.user, stories: [s] }], 0);
-    if (s.kind === 'image') el.replaceChildren(h('span', { class: 'sc-thumb' }, h('img', { src: `${s.image}?thumb=1`, alt: '', loading: 'lazy' })), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.caption || 'Foto')));
-    else if (s.kind === 'video') el.replaceChildren(h('span', { class: 'sc-thumb' }, videoThumb(s.video)), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.caption || 'Vídeo')));
-    else if (s.kind === 'post') el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('repost', 20)), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, 'Publicación compartida')));
-    else el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('font', 20)), h('span', { class: 'sc-body' }, h('b', null, s.user.name), h('small', null, s.text || 'Historia')));
+    const pic = s.kind === 'image' ? h('img', { src: `${s.image}?thumb=1`, alt: '', loading: 'lazy' }) : s.kind === 'video' ? videoThumb(s.video) : null;
+    if (big) {
+      el.replaceChildren(...[
+        pic ?? h('span', { class: `sc-bg sbg-${s.bg}` }, s.kind === 'post' ? icon('repost', 28) : h('span', null, s.text)),
+        s.kind === 'video' && h('span', { class: 'mplay', 'aria-hidden': 'true' }, icon('play', 22)),
+        h('span', { class: 'sc-who' }, avatar(s.user, { size: 28 }), h('b', null, s.user.username)),
+      ].filter(Boolean));
+      grew(el);
+      return;
+    }
+    el.replaceChildren(h('span', { class: `sc-thumb${pic ? '' : ' txt'}` }, pic ?? icon(s.kind === 'post' ? 'repost' : 'font', 20)), line(s.user.name, s.caption || s.text || { image: 'Foto', video: 'Vídeo', post: 'Publicación compartida' }[s.kind] || 'Historia'));
   });
   return el;
 }
 
-/** Hoja «Enviar a…» para compartir la historia que se está viendo en un chat, igual que con publicaciones. */
-function openShareStory(root, storyId) {
-  const rows = store.chats.slice(0, 30).map((c) => {
-    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        await api('POST', `/api/chats/${enc(c.user.username)}/messages`, { body: `:story:${storyId}:` });
-        btn.textContent = 'Enviado';
-      } catch (e) { toast(e.message, true); btn.disabled = false; }
-    });
-    return h('div', { class: 'row', style: { cursor: 'default' } }, avatar(c.user, { size: 44 }), h('div', { class: 'body' }, h('div', { class: 'name' }, c.user.name), h('div', { class: 'sub' }, `@${c.user.username}`)), btn);
-  });
-  // Grupos (9-dic, nueva función): mismo motivo que en publicaciones (ver views-feed.js) — la
-  // ruta de servidor ya validaba «:story:id:» en un mensaje de grupo (checkSticker compartido),
-  // solo faltaba la puerta de entrada aquí y que el chat de grupo supiera *mostrar* la tarjeta
-  // (ya agregado en views-groups.js, vía sharedStoryEl). Desde el 11-dic, sendToGroupChannel
-  // pregunta a qué canal si el grupo tiene más de uno de texto.
-  const groupRows = store.groups.slice(0, 30).map((g) => {
-    const btn = h('button', { class: 'chip', type: 'button' }, 'Enviar');
-    btn.addEventListener('click', async () => {
-      btn.disabled = true;
-      try {
-        const sent = await sendToGroupChannel(root, g, `:story:${storyId}:`);
-        if (sent) btn.textContent = 'Enviado'; else btn.disabled = false;
-      } catch (e) { toast(e.message, true); btn.disabled = false; }
-    });
-    return h('div', { class: 'row', style: { cursor: 'default' } }, groupIcon(g, 44), h('div', { class: 'body' }, h('div', { class: 'name' }, g.name), h('div', { class: 'sub' }, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`)), btn);
-  });
-  const allRows = [...rows, ...groupRows];
-  openSheet(root, 'Enviar a…', allRows.length ? h('div', { class: 'list share-list' }, ...allRows) : h('p', { class: 'hint' }, 'Aún no tienes chats ni grupos con quién compartirla.'));
-}
+const openShareStory = (root, storyId) => openSendTo(root, 'Enviar', `:story:${storyId}:`, { empty: 'Aún no tienes chats ni grupos con quién compartirla.' });
 
 // ---------------- fila de historias ----------------
 // «ownNote»: la nota propia (la pinta views-basic.js) va justo después de la historia propia, para que lo tuyo

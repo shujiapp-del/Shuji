@@ -433,3 +433,7 @@ export const nameWithMarks = (nameNode, user, ...extra) => [
 
 /** Dibujo de las pantallas vacías: un icono dentro de un círculo fino. */
 export const emptyArt = (name = 'image') => h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon(name, 28));
+
+/** Un mensaje de una a tres caritas, sin nada más: se ve grande y sin burbuja. */
+const ONLY_EMOJI = /^(?:(?:\p{Regional_Indicator}{2}|\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})?)*)\s*){1,3}$/u;
+export const onlyEmoji = (body) => ONLY_EMOJI.test(body ?? '');

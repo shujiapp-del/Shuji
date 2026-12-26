@@ -21,8 +21,8 @@ import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
-import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerText } from './dom.js';
+import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
+import { avatar, dayLabel, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerText, onlyEmoji } from './dom.js';
 import { optGroup } from './options.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
@@ -867,9 +867,9 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const myReact = reacts.find((r) => r.mine);
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, previewOf(m.replyTo.body), jumpTo),
-      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? tttCardEl(m.body) ?? m.body,
+      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? m.body,
       metaLine(m, { status: true }),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && h(
@@ -886,6 +886,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
 
   let typingEl = null;
   const slide = messageSlide(list);
+  const atBottom = stickToBottom(list);
   let firstPaint = true;
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
@@ -932,6 +933,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     else if (firstPaint && sepEl) list.scrollTop += sepEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; // al abrir, se ve el primer no leído (como WhatsApp)
     else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; slide(messages.length - animFrom, prevTop); }
     firstPaint = false;
+    atBottom();
   }
 
   async function loadOlder() {

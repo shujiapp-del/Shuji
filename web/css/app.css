@@ -1435,10 +1435,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sstage.photo::after { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(rgba(0, 0, 0, .5), transparent 130px), linear-gradient(to top, rgba(0, 0, 0, .35), transparent 160px); }
 .spost-wrap { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 0 28px; }
 .spost-label { display: flex; align-items: center; gap: 6px; margin: 0; color: rgba(255,255,255,.85); font-size: 13px; font-weight: 600; }
-.spost-wrap .sharecard { width: min(84vw, 320px); padding: 16px; border-radius: 24px; background: rgba(20, 14, 34, .55); backdrop-filter: blur(6px); box-shadow: 0 18px 50px rgba(0,0,0,.4), inset 0 0 0 1px rgba(255,255,255,.08); }
-.spost-wrap .sc-thumb { width: 80px; height: 100px; border-radius: 16px; }
-.spost-wrap .sc-body b { font-size: 16px; }
-.spost-wrap .sc-body small { font-size: 14px; -webkit-line-clamp: 3; }
+.spost-wrap .sharecard { width: min(76vw, 300px); background: rgba(20, 14, 34, .6); color: #fff; box-shadow: 0 18px 50px rgba(0, 0, 0, .4); }
 .ctop { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px; flex: none; }
 .ctop h2 { font-size: 18px; }
 .sbg-pick { width: 34px; height: 34px; border-radius: 50%; border: 2px solid transparent; box-shadow: 0 0 0 2px var(--bg); }

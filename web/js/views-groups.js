@@ -10,8 +10,8 @@ import { messageSelect } from './msg-select.js';
 import { STORY_SHARE_RE, sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
-import { messageSlide, swipeToReply } from './msg-motion.js';
-import { avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark } from './dom.js';
+import { messageSlide, swipeToReply, stickToBottom } from './msg-motion.js';
+import { avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, hexBadge, hour, icon, nameWithMarks, premiumStar, deletedLabel, previewBody, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -1445,7 +1445,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (photo) return photoEl(photo, { onOpen: () => openPhotos(m) });
     return voice ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voice.token}`, voice.ms, !!m.voicePreview && m.pending)
       : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true })
-        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? mentionBody(m.body, m.mentions);
+        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
   };
   /** Una fila: lo tuyo a la derecha; lo de los demás a la izquierda, con su foto al lado y su nombre dentro. */
   function rowEl(m, { cont = false, more: hasNext = false, thread = true } = {}) {
@@ -1460,7 +1460,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     return h('div', { class: `gm${mine ? ' mine' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null },
       !mine && (cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: openWho }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 36 }))),
       h('div', { class: 'gm-col' },
-        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : flat ? ' sticker' : ''}`, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => m.retry(), onKeydown: (e) => e.key === 'Enter' && m.retry() } : {}) },
+        h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : flat ? ' sticker' : !m.deleted && onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => m.retry(), onKeydown: (e) => e.key === 'Enter' && m.retry() } : {}) },
           !mine && !cont && h('button', { class: 'gm-name-btn', type: 'button', style: { '--rc': m.sender.roleColor || toneFor(m.sender.username) }, onClick: openWho }, h('b', null, m.sender.name), role && h('span', { class: 'gm-role' }, role)),
           m.replyTo && quoteEl(m.replyTo, m.replyTo.senderName, previewBody(m.replyTo.body), jumpTo),
           m.deleted ? deletedNote(deletedLabel(m.deletedBy)) : contentOf(m),
@@ -1497,6 +1497,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     { ic: 'trash', label: 'Eliminar', danger: true, run: eraseMany },
   ] });
   let slide = null;
+  const atBottom = stickToBottom(list);
   function paint(mode) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const curCh = channels.find((c) => c.id === currentChannel);
@@ -1624,6 +1625,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (mode === 'older') list.scrollTop = list.scrollHeight - prev;
     else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; (slide ??= messageSlide(list))(messages.length - animFrom, prevTop); }
     firstPaint = false;
+    atBottom();
   }
 
   // ---------- canales de foro (como en Discord): cada publicación es un hilo propio, con tarjetas en vez de chat ----------

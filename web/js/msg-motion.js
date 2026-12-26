@@ -58,3 +58,15 @@ export function swipeToReply(el, replyIcon, allowed, onReply) {
   el.addEventListener('touchcancel', end);
   return () => { mode = 'scroll'; };
 }
+
+/** Una tarjeta que se carga después (publicación o historia compartida) crece al llegar su contenido. Si la
+ *  conversación estaba abajo del todo, sigue abajo. `check()` se llama al terminar de pintar. */
+export function stickToBottom(list) {
+  let stuck = true;
+  const check = () => { stuck = list.scrollHeight - list.scrollTop - list.clientHeight < 120; };
+  list.addEventListener('scroll', check, { passive: true });
+  list.addEventListener('grew', () => { if (stuck) list.scrollTop = list.scrollHeight; });
+  return check;
+}
+/** Lo que avisa la tarjeta cuando ya tiene su contenido. */
+export const grew = (el) => el.dispatchEvent(new CustomEvent('grew', { bubbles: true }));

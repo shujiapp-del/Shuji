@@ -8,6 +8,7 @@ import { openOverlayEditor } from './overlay-editor.js';
 import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
+import { grew } from './msg-motion.js';
 import { openSendTo, personRow } from './send-to.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
@@ -1407,18 +1408,28 @@ export async function peopleView(root, username, kind) {
 
 // ---------- publicación compartida dentro de un chat ----------
 const shareCache = new Map();
-export function sharedPostEl(body) {
+/** Una publicación compartida. `big`: como se ve en la conversación (quién, la foto y el texto); si no, una línea para listas. */
+export function sharedPostEl(body, { big = false } = {}) {
   const m = SHARE_RE.exec(body ?? '');
   if (!m) return null;
   const id = m[1];
-  const el = h('a', { class: 'sharecard', href: `#/post/${id}`, 'aria-label': 'Publicación compartida' }, h('span', { class: 'sc-thumb' }), h('span', { class: 'sc-body' }, h('b', null, 'Publicación'), h('small', null, 'Cargando…')));
+  const line = (title, text) => h('span', { class: 'sc-body' }, h('b', null, title), h('small', null, text));
+  const el = h('a', { class: `sharecard${big ? ' big' : ''}`, href: `#/post/${id}`, 'aria-label': 'Publicación compartida' }, line('Publicación', 'Cargando…'));
   if (!shareCache.has(id)) shareCache.set(id, api('GET', `/api/posts/${id}`).then((d) => d.post).catch(() => null));
   shareCache.get(id).then((p) => {
-    if (!p) { el.classList.add('gone'); el.removeAttribute('href'); el.replaceChildren(h('span', { class: 'sc-body' }, h('b', null, 'Publicación'), h('small', null, 'Ya no está disponible'))); return; }
-    if (p.kind === 'text') { el.replaceChildren(h('span', { class: 'sc-thumb txt' }, icon('chat', 20)), h('span', { class: 'sc-body' }, h('b', null, p.user.name), h('small', null, p.caption))); return; }
-    const thumbEl = p.kind === 'video' ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' }) : h('img', { src: p.kind === 'image' ? `${p.media}?thumb=1&v=${p.thumbV ?? 0}` : p.media, alt: '', loading: 'lazy', decoding: 'async' });
-    if (p.kind === 'video') thumbEl.muted = true;
-    el.replaceChildren(h('span', { class: 'sc-thumb' }, thumbEl, p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 14)) : null), h('span', { class: 'sc-body' }, h('b', null, p.user.name), h('small', null, p.caption || (p.kind === 'video' ? 'Vídeo' : 'Foto'))));
+    if (!p) { el.classList.add('gone'); el.classList.remove('big'); el.removeAttribute('href'); el.replaceChildren(line('Publicación', 'Ya no está disponible')); return; }
+    const text = p.kind === 'text';
+    const pic = text ? null : p.kind === 'video' ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' }) : h('img', { src: `${p.media}?thumb=1&v=${p.thumbV ?? 0}`, alt: '', loading: 'lazy', decoding: 'async' });
+    if (p.kind === 'video') pic.muted = true;
+    const badge = p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 14)) : p.imageCount > 1 ? h('span', { class: 'gbadge2' }, icon('copy', 14)) : null;
+    if (!big) { el.replaceChildren(h('span', { class: `sc-thumb${text ? ' txt' : ''}` }, pic ?? icon('chat', 20), badge), line(p.user.name, p.caption || (p.kind === 'video' ? 'Vídeo' : 'Foto'))); return; }
+    el.setAttribute('aria-label', `Publicación de ${p.user.name}`);
+    el.replaceChildren(...[
+      h('span', { class: 'sc-who' }, avatar(p.user, { size: 28 }), h('b', null, p.user.username)),
+      pic && h('span', { class: 'sc-pic', style: { 'aspect-ratio': String(p.w && p.h ? Math.min(1.6, Math.max(0.8, p.w / p.h)) : 1) } }, pic, badge),
+      p.caption && h('span', { class: `sc-cap${text ? ' only' : ''}` }, p.caption),
+    ].filter(Boolean));
+    grew(el);
   });
   return el;
 }
