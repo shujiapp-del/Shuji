@@ -1820,17 +1820,19 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         };
         const openActions = () => {
           const buttons = [h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openGroupReactPicker(m); } }, icon('smile', 18), 'Reaccionar')];
+          // Mismo orden que en el chat 1 a 1: responder y fijar primero, copiar y reenviar después,
+          // editar y denunciar antes de borrar, y «Eliminar» siempre al final.
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startReply(m); } }, icon('reply', 18), 'Responder'));
-          if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 18), 'Ver reacciones'));
-          if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
-          if (isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 18), 'Reenviar'));
-          // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".
-          if (m.mine && isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 18), 'Editar'));
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); m.thread ? openThread(m) : createThread(m); } }, icon('thread', 18), m.thread ? 'Ver hilo' : 'Crear hilo'));
           if (canPin) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); togglePin(); } }, icon(m.pinned ? 'close' : 'pin', 18), m.pinned ? 'Quitar de fijados' : 'Fijar mensaje'));
+          if (isPlainText && navigator.clipboard) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)); } }, icon('copy', 18), 'Copiar'));
+          if (isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openForward(); } }, icon('share', 18), 'Reenviar'));
+          if ((m.reactions ?? []).length > 0) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers); } }, icon('heart', 18), 'Ver reacciones'));
+          // 24-dic: editar un mensaje propio ya enviado — último hueco de "conectar lo que existe".
+          if (m.mine && isPlainText) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); startEdit(m); } }, icon('edit', 18), 'Editar'));
           // 23-dic: denunciar un mensaje suelto del grupo — ya se podía denunciar el fondo o el grupo
           // entero, pero nunca un mensaje concreto de alguien (el chat 1 a 1 sí podía).
-          if (!m.mine) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 18), 'Denunciar mensaje'));
+          if (!m.mine) buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); openReport(root, m.sender, m, () => {}, { kind: 'group-message', groupId: id, id: m.id }); } }, icon('flag', 18), 'Denunciar'));
           buttons.push(h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); askDeleteMe(); } }, icon('trash', 18), 'Eliminar para mí'));
           if (canDelete) buttons.push(h('button', { class: 'btn danger-solid block', type: 'button', style: { 'margin-top': '8px' }, onClick: () => { close(); askDelete(); } }, icon('trash', 18), 'Eliminar para todos'));
           const close = openSheet(root, 'Mensaje', h('div', { class: 'stack' }, ...buttons));

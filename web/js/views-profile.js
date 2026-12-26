@@ -321,7 +321,7 @@ export async function profileView(root, username) {
         !user.blocked && anonOpen && item('lock', 'Mensaje anónimo', () => openAnonSend(root, user)),
         !user.blocked && item('gift', 'Regalar Premium', () => import('./views-premium.js').then((m) => m.openGiftSheet(root, user))),
         !user.blocked && item('eyeoff', storyHidden ? 'Dejar de ocultar tu historia' : 'Ocultar tu historia a esta persona', toggleStoryHide),
-        item('flag', 'Denunciar', () => openReport(root, user)),
+        item('flag', 'Denunciar', () => openReport(root, user), true),
         item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked),
       ));
     };

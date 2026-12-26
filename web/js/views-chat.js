@@ -335,7 +335,7 @@ export async function chatView(root, username) {
       previous?.focus?.();
     };
     const onKey = (e) => e.key === 'Escape' && close();
-    const item = (label, ic, fn) => h('button', { class: 'menu-item', type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 20), label);
+    const item = (label, ic, fn, danger = false) => h('button', { class: `menu-item${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 20), label);
     const menu = h(
       'div',
       { class: 'sheet-wrap' },
@@ -344,18 +344,20 @@ export async function chatView(root, username) {
         'div',
         { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones' },
         h('div', { class: 'sheet-head' }, h('h2', { style: { 'padding-left': '12px' } }, other.name)),
-        !blocked && item('Videollamada', 'video', () => callOther(true)),
+        // Orden: primero la persona (perfil, llamada, retar), luego los mensajes (buscar, fijados,
+        // destacados, programados), luego los ajustes del chat, y al final lo destructivo en rojo.
         item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
-        item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
-        item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
-        !blocked && item('Mensajes programados', 'clock', openScheduledList),
-        item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
-        item('Buscar en el chat', 'search', openSearch),
-        item('Mensajes destacados', 'star', openStarred),
-        item('Vaciar chat', 'trash', clearChat),
+        !blocked && item('Videollamada', 'video', () => callOther(true)),
         !blocked && item('Retar a 3 en raya', 'grid', challengeToGame),
-        item('Denunciar', 'flag', () => openReport(root, other)),
-        item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock),
+        item('Buscar en el chat', 'search', openSearch),
+        item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
+        item('Mensajes destacados', 'star', openStarred),
+        !blocked && item('Mensajes programados', 'clock', openScheduledList),
+        item('Fondo del chat', 'image', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } })),
+        item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'mute', toggleMute),
+        item('Vaciar chat', 'trash', clearChat, true),
+        item('Denunciar', 'flag', () => openReport(root, other), true),
+        item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock, !blocked),
       ),
     );
     root.append(menu);
@@ -739,8 +741,8 @@ export async function chatView(root, username) {
         isPlainText(m) && item(starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', 'star', () => toggleStar(m)),
         (m.reactions ?? []).length > 0 && item('Ver reacciones', 'heart', () => openReactionList(m)),
         m.mine && isPlainText(m) && !blocked && item('Editar', 'edit', () => startEdit(m)),
-        item('Eliminar', 'trash', () => openDelete(m), 'danger'),
         !m.mine && item('Denunciar', 'flag', () => openReport(root, other, m), 'danger'),
+        item('Eliminar', 'trash', () => openDelete(m), 'danger'),
       ),
     );
     // la burbuja elegida queda nítida por encima del fondo difuminado (una copia en su mismo sitio),
