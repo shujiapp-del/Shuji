@@ -91,7 +91,7 @@ function groupForm(group, { onSave, label }) {
   const desc = h('textarea', { class: 'input', id: 'g-desc', maxlength: '160', rows: '2', placeholder: 'De qué va el grupo (opcional)', onInput: (e) => { draft.description = e.target.value; paintPreview(); } });
   desc.value = draft.description;
   const icons = h('div', { class: 'chips icons', role: 'group', 'aria-label': 'Icono', hidden: !showIconPresets });
-  const colors = h('div', { class: 'chips', role: 'group', 'aria-label': 'Color' });
+  const colors = h('div', { class: 'chips swatch-row', role: 'group', 'aria-label': 'Color' });
   const covers = h('div', { class: 'chips', role: 'group', 'aria-label': 'Portada', hidden: !showCoverPresets });
   const moreCoversBtn = h('button', { class: 'chip', type: 'button' });
   const toggleIconPresetsBtn = h('button', { class: 'chip', type: 'button', onClick: () => {
