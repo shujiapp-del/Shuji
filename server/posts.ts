@@ -1181,7 +1181,8 @@ export function registerPosts(c: PostsContext) {
     const p = postById(Number(params[0]));
     if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
     if (!p.comments_on) return json({ commentsOn: false, comments: [] });
-    const rows = (db.query("SELECT * FROM comments WHERE post_id = ? ORDER BY id LIMIT 400").all(p.id) as Row[]).filter((r) => r.user_id === me.id || !c.blockedEither(r.user_id, me.id));
+    // los 400 más recientes, en orden de llegada: con más de 400 se van los más antiguos, no el último que se escribió
+    const rows = (db.query("SELECT * FROM (SELECT * FROM comments WHERE post_id = ? ORDER BY id DESC LIMIT 400) ORDER BY id").all(p.id) as Row[]).filter((r) => r.user_id === me.id || !c.blockedEither(r.user_id, me.id));
     let list = rows.map((r) => commentView(r, me, p));
     if (url.searchParams.get("sort") === "top") {
       const top = list.filter((x) => !x.parentId).sort((a, b) => b.likes - a.likes || a.id - b.id);

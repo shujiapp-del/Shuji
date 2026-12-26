@@ -3582,6 +3582,21 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(withSeedA1).not.toEqual(withSeedB); // pero no siempre el mismo orden exacto
   });
 
+  test("comentarios: con más de 400, siguen viéndose los más recientes (el último no desaparece)", async () => {
+    const a = await register("cmt.a400");
+    const b = await register("cmt.b400");
+    const p = await publish(a);
+    // 401 comentarios de relleno directos en la base de pruebas (la API tiene límite de velocidad)
+    const uid = (app.db.query("SELECT id FROM users WHERE username = 'cmt.b400'").get() as any).id;
+    const insert = app.db.query("INSERT INTO comments (post_id, user_id, parent_id, body, created_at) VALUES (?, ?, NULL, ?, ?)");
+    for (let i = 0; i < 401; i++) insert.run(p.id, uid, `relleno ${i}`, Date.now());
+    expect((await b.call("POST", `/api/posts/${p.id}/comments`, { body: "el último" })).status).toBe(201);
+    const list = (await b.call("GET", `/api/posts/${p.id}/comments`)).body.comments as any[];
+    expect(list).toHaveLength(400);
+    expect(list[list.length - 1].body).toBe("el último"); // el más reciente sigue visible, al final
+    expect(list[0].body).toBe("relleno 2"); // lo que se va son los más antiguos
+  });
+
   test("reaccionar con sticker (sin corazón aparte), guardar y ocultar el número de reacciones", async () => {
     const a = await register("pst.a5");
     const b = await register("pst.b5");
