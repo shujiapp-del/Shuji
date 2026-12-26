@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
-import { api, bus, refreshChats, store } from './core.js';
-import { APP_NAME, avatar, businessMark, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast } from './dom.js';
+import { api, bus, refreshChats, refreshGroups, store } from './core.js';
+import { APP_NAME, avatar, businessMark, groupIcon, h, icon, nameWithMarks, notableMark, officialMark, personVerifiedMark, premiumStar, previewBody, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { noteBubble } from './decor.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
@@ -483,6 +483,8 @@ export function searchView(root) {
   let timer;
   let token = 0;
   let suggestions = null;
+  let trendingList = []; // etiquetas en tendencia: se filtran al escribir en la pestaña «Etiquetas»
+  let scope = 'people'; // qué busca el campo: 'people' (personas), 'groups' (comunidades) o 'tags' (etiquetas)
   const removed = new Set(); // seguidas o quitadas en esta visita a la pantalla
 
   // Etiquetas en tendencia (6-dic): "descubrir sin saber el nombre de antemano", la parte del
@@ -491,6 +493,7 @@ export function searchView(root) {
   async function loadTrending() {
     try {
       const { trending: list } = await api('GET', '/api/hashtags/trending');
+      trendingList = list;
       if (!list.length) return;
       trending.replaceChildren(
         h('h2', { class: 'list-title' }, 'Tendencias'),
@@ -593,9 +596,85 @@ export function searchView(root) {
     },
   });
 
+  // Filas de «Etiquetas» y «Comunidades»: el mismo bloque que una persona (avatar o icono,
+  // nombre, línea secundaria y acción a la derecha), para que las tres pestañas se lean igual.
+  const usesText = (n) => `${n} ${n === 1 ? 'uso' : 'usos'} esta semana`;
+
+  function tagRow(tag, sub) {
+    return h(
+      'a',
+      { class: 'row', href: `#/tag/${encodeURIComponent(tag)}` },
+      icon('hashtag', 22),
+      h('div', { class: 'body' }, h('div', { class: 'name' }, `#${tag}`), h('div', { class: 'sub' }, sub)),
+      h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 18)),
+    );
+  }
+
+  // Una comunidad verificada que todavía no tienes: se une desde aquí, igual que en «Comunidades».
+  function groupRow(g) {
+    const joinBtn = h('button', { class: 'btn follow', type: 'button', disabled: g.full ? true : null }, g.full ? 'Lleno' : 'Unirme');
+    joinBtn.addEventListener('click', async (e) => {
+      e.preventDefault();
+      joinBtn.disabled = true;
+      try {
+        const res = await api('POST', `/api/groups/discover/${g.id}/join`);
+        await refreshGroups().catch(() => {});
+        location.hash = `#/grupo/${res.group.id}`;
+        toast(`Te uniste a ${g.name}`);
+      } catch (err) {
+        toast(err.message, true);
+        joinBtn.disabled = Boolean(g.full);
+      }
+    });
+    return h(
+      'div',
+      { class: 'row gres' },
+      groupIcon(g, 52),
+      h('div', { class: 'body' }, h('div', { class: 'name' }, h('span', { class: 'gname' }, g.name), verifiedMark(g)), h('div', { class: 'sub' }, sponsoredPill(g), ` ${g.members} personas${g.description ? ` · ${g.description}` : ''}`)),
+      joinBtn,
+    );
+  }
+
+  // «Etiquetas»: la etiqueta escrita siempre aparece (lleva a su página), y debajo las tendencias
+  // que la contienen, para encontrar una etiqueta sin conocer el nombre exacto.
+  function runTags(raw) {
+    token++;
+    const tag = raw.replace(/^#/, '').trim().toLowerCase();
+    results.replaceChildren();
+    if (!tag) {
+      results.append(h('div', { class: 'list-note' }, h('b', null, 'Busca una etiqueta'), h('span', null, 'Escribe su nombre, con o sin #.')));
+      return;
+    }
+    results.append(tagRow(tag, 'Ver publicaciones con esta etiqueta'));
+    for (const { tag: other, count } of trendingList) {
+      if (other.toLowerCase() !== tag && other.toLowerCase().includes(tag)) results.append(tagRow(other, usesText(count)));
+    }
+  }
+
+  // «Comunidades»: solo las verificadas que aceptan miembros nuevos (la misma consulta de «Comunidades»).
+  async function runGroups(raw) {
+    const mine = ++token;
+    if (raw.length < 2) {
+      results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Busca una comunidad'), h('span', null, 'Escribe al menos 2 letras de su nombre.'), h('a', { class: 'btn follow', href: '#/comunidades' }, 'Ver comunidades destacadas')));
+      return;
+    }
+    try {
+      const { groups } = await api('GET', `/api/groups/discover?q=${encodeURIComponent(raw)}`);
+      if (mine !== token) return;
+      results.replaceChildren();
+      if (!groups.length) results.append(h('div', { class: 'list-note' }, h('b', null, 'Sin resultados'), h('span', null, `No hay comunidades con «${raw}» que se puedan unir.`)));
+      for (const g of groups) results.append(groupRow(g));
+    } catch (err) {
+      if (mine === token) results.replaceChildren(h('p', { class: 'error pad' }, err.message));
+    }
+  }
+
   async function run() {
     const raw = input.value.trim();
-    trending.style.display = raw ? 'none' : '';
+    // El bloque de tendencias se ve con el campo vacío en «Personas» y «Etiquetas»; en «Comunidades» no aplica.
+    trending.style.display = raw || scope === 'groups' ? 'none' : '';
+    if (scope === 'groups') return runGroups(raw);
+    if (scope === 'tags') return runTags(raw);
     // Un # al principio busca una etiqueta, no una persona: lleva directo a la pantalla de esa
     // etiqueta (la misma que ya se abre al tocar un #hashtag en el pie de foto de una
     // publicación), en vez de intentar encontrar a alguien llamado así.
@@ -646,12 +725,29 @@ export function searchView(root) {
     }
   }
 
+  // Qué busca el campo: personas (lo de siempre), comunidades verificadas o etiquetas. Son tres
+  // pestañas del mismo selector que ya usa la app; cambiar de pestaña repite la búsqueda con lo escrito.
+  const scopeBtns = [['people', 'Personas'], ['groups', 'Comunidades'], ['tags', 'Etiquetas']].map(([id, label]) => h(
+    'button',
+    { type: 'button', 'data-scope': id, 'aria-pressed': String(id === scope), onClick: () => setScope(id) },
+    label,
+  ));
+
+  function setScope(id) {
+    if (id === scope) return;
+    scope = id;
+    for (const b of scopeBtns) b.setAttribute('aria-pressed', String(b.dataset.scope === id));
+    clearTimeout(timer);
+    run();
+  }
+
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Buscar')),
     // 21-dic, tarde: se quita la lupa de dentro del campo (pedido de la persona: "ya está lo de
     // buscar afuera" — la pestaña "Buscar" de abajo ya lleva su propio icono de lupa, así que
     // repetirla dentro del campo era redundante).
-    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas'), h('div', { class: 'search-field' }, input)),
+    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, comunidades o etiquetas'), h('div', { class: 'search-field' }, input)),
+    h('div', { class: 'pad' }, h('div', { class: 'seg search-scope', role: 'group', 'aria-label': 'Qué buscar' }, ...scopeBtns)),
     trending,
     results,
   );

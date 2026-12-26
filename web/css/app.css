@@ -2908,6 +2908,18 @@ a.soc:hover span { color: var(--text); }
 .btn.follow { background: var(--text); color: var(--bg); box-shadow: none; }
 .btn.follow:hover { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
 .row.sugg .btn.follow { min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 700; }
+/* Buscar: selector de qué se busca (personas, comunidades o etiquetas). Es la misma píldora `.seg`,
+ * con un poco menos de alto y el margen de la cuadrícula de 8px. */
+.search-scope { margin: 8px 0 12px; }
+.search-scope button { min-height: 38px; font-size: 14px; }
+/* Fila de comunidad: "Unirme" compacto, igual que "Seguir" en las sugerencias de personas. */
+.row.gres .btn.follow { min-height: 34px; padding: 0 16px; font-size: 14px; font-weight: 700; }
+/* Solo el nombre se recorta con «…»: la marca de verificado se queda al lado. La etiqueta «Patrocinado»
+ * va en la línea secundaria, delante de «N personas», con el mismo alto que la línea de texto. */
+.row.gres .name { display: flex; align-items: center; gap: 6px; }
+.row.gres .name > * { flex: none; }
+.row.gres .gname { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row.gres .sub .pill { min-height: 20px; padding: 0 8px; margin-right: 4px; font-size: 11px; vertical-align: 1px; }
 .row.sugg .icon-btn { width: 32px; height: 32px; margin-left: -4px; }
 .row-chev { display: flex; color: var(--muted); transform: rotate(180deg); flex: none; }
 
