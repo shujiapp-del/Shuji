@@ -504,9 +504,9 @@ export interface GroupBoard {
   empty: string;
 }
 export const GROUP_BOARDS: Record<string, GroupBoard> = {
-  business: { theme: "business", board: "Catálogo", addLabel: "Agregar producto o servicio", itemCta: "Pedir / contactar", subtitleLabel: "Precio", subtitlePlaceholder: "12,50 €", empty: "Todavía no hay productos. Así es como tus clientes van a ver lo que ofreces." },
-  music: { theme: "music", board: "Lanzamientos", addLabel: "Agregar lanzamiento", itemCta: "Escuchar", subtitleLabel: "Detalle", subtitlePlaceholder: "Single · 2026", empty: "Todavía no hay lanzamientos. Aquí verán tu música quienes entren al grupo." },
-  gaming: { theme: "gaming", board: "Eventos y torneos", addLabel: "Agregar evento", itemCta: "Ver más / unirme", subtitleLabel: "Fecha y hora", subtitlePlaceholder: "Sáb 21, 20:00", empty: "Todavía no hay eventos. Anuncia aquí el próximo torneo o partida." },
-  sports: { theme: "sports", board: "Partidos y eventos", addLabel: "Agregar partido", itemCta: "Ver más", subtitleLabel: "Fecha y hora", subtitlePlaceholder: "Dom 22, 10:00 vs Rivas", empty: "Todavía no hay partidos. Avisa aquí del próximo encuentro." },
+  business: { theme: "business", board: "Catálogo", addLabel: "Añadir producto", itemCta: "Pedir / contactar", subtitleLabel: "Precio", subtitlePlaceholder: "12,50 €", empty: "Todavía no hay productos. Así es como tus clientes van a ver lo que ofreces." },
+  music: { theme: "music", board: "Lanzamientos", addLabel: "Nuevo lanzamiento", itemCta: "Escuchar", subtitleLabel: "Detalle", subtitlePlaceholder: "Single · 2026", empty: "Todavía no hay lanzamientos. Aquí verán tu música quienes entren al grupo." },
+  gaming: { theme: "gaming", board: "Eventos y torneos", addLabel: "Nuevo evento", itemCta: "Ver más / unirme", subtitleLabel: "Fecha y hora", subtitlePlaceholder: "Sáb 21, 20:00", empty: "Todavía no hay eventos. Anuncia aquí el próximo torneo o partida." },
+  sports: { theme: "sports", board: "Partidos y eventos", addLabel: "Nuevo partido", itemCta: "Ver más", subtitleLabel: "Fecha y hora", subtitlePlaceholder: "Dom 22, 10:00 vs Rivas", empty: "Todavía no hay partidos. Avisa aquí del próximo encuentro." },
 };
 export const byBoard = (theme: unknown) => (typeof theme === "string" ? GROUP_BOARDS[theme] : undefined);

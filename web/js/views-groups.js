@@ -2002,17 +2002,13 @@ export async function groupInfoView(root, id) {
   // Tablón del grupo (si lo tiene): cabecera de bloque con la acción de añadir, y la lista debajo.
   function boardSection() {
     if (!board) return [];
-    const editable = canEditBoard();
+    const canAdd = canEditBoard() && items.length < maxItems;
+    if (!items.length && !canAdd) return [];
     return [
-      infoLabel(board.board, editable && items.length < maxItems && h('button', { class: 'btn plain', type: 'button', onClick: () => openItemForm() }, icon('plus', 16), board.addLabel)),
-      h(
-        'div',
-        { class: 'gcard gboard' },
-        items.length
-          ? h('div', { class: 'board-list' }, ...items.map((it, i) => boardItemRow(it, i, editable)))
-          : h('p', { class: 'hint' }, board.empty),
-      ),
-    ];
+      infoLabel(board.board),
+      optGroup(...[...items.map(boardItemRow), canAdd && optRow({ ic: 'plus', label: board.addLabel, onClick: () => openItemForm() })].filter(Boolean)),
+      !items.length && h('p', { class: 'opts-note' }, board.empty),
+    ].filter(Boolean);
   }
 
   function verifySection() {
@@ -2024,28 +2020,31 @@ export async function groupInfoView(root, id) {
     ];
   }
 
-  function boardItemRow(it, i, editable) {
-    return h(
-      'div',
-      { class: 'board-item' },
-      it.image ? h('img', { class: 'board-img', src: it.image, alt: '' }) : h('div', { class: 'board-img ph' }, icon('image', 22)),
-      h(
-        'div',
-        { class: 'body' },
-        h('div', { class: 'name' }, it.title),
-        it.subtitle && h('div', { class: 'board-sub' }, it.subtitle),
-        it.detail && h('p', { class: 'hint', style: { margin: '2px 0 0' } }, it.detail),
-        it.link && h('button', { class: 'btn line', type: 'button', style: { 'margin-top': '8px', 'min-height': '36px', padding: '0 14px' }, onClick: () => openExternal(root, { url: it.link, label: it.title }) }, board.itemCta, icon('external', 14)),
-      ),
-      editable && h(
-        'div',
-        { class: 'board-actions' },
-        h('button', { class: 'icon-btn', type: 'button', disabled: i === 0, 'aria-label': 'Subir', onClick: () => moveItem(i, -1) }, icon('up', 18)),
-        h('button', { class: 'icon-btn', type: 'button', disabled: i === items.length - 1, 'aria-label': 'Bajar', onClick: () => moveItem(i, 1) }, icon('down', 18)),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Editar ${it.title}`, onClick: () => openItemForm(it) }, icon('edit', 18)),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Borrar ${it.title}`, onClick: () => deleteItem(it) }, icon('trash', 18)),
-      ),
-    );
+  const itemPic = (it, cls) => (it.image ? h('img', { class: cls, src: it.image, alt: '' }) : cls === 'bi-pic' && h('span', { class: cls }, icon('image', 24)));
+  const boardItemRow = (it) => h('button', { class: 'opt bi', type: 'button', onClick: () => openItem(it.id) }, itemPic(it, 'bi-pic'),
+    h('span', { class: 'tx' }, h('b', null, it.title), it.subtitle && h('small', { class: 'bi-sub' }, it.subtitle), it.detail && h('small', null, it.detail)), h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18)));
+
+  /** Lo que se ve al tocar algo del tablón: grande y con su botón; quien gestiona lo ordena, edita o borra ahí mismo. */
+  function openItem(itemId) {
+    const box = h('div', { class: 'opts-menu bi-sheet' });
+    const line = (ic, label, run, { off = false, danger = false } = {}) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', disabled: off, onClick: run }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const paintItem = () => {
+      const i = items.findIndex((x) => x.id === itemId);
+      const it = items[i];
+      if (!it) return close();
+      box.replaceChildren(...[
+        itemPic(it, 'bi-big'),
+        h('div', { class: 'bi-text' }, h('h3', null, it.title), it.subtitle && h('p', { class: 'bi-sub' }, it.subtitle), it.detail && h('p', null, it.detail)),
+        it.link && h('button', { class: 'btn primary block', type: 'button', onClick: () => openExternal(root, { url: it.link, label: it.title }) }, board.itemCta),
+        canEditBoard() && optGroup(
+          line('edit', 'Editar', () => { close(); openItemForm(it); }),
+          items.length > 1 && line('up', 'Subir', () => moveItem(i, -1).then(paintItem), { off: i === 0 }),
+          items.length > 1 && line('down', 'Bajar', () => moveItem(i, 1).then(paintItem), { off: i === items.length - 1 })),
+        canEditBoard() && optGroup(line('trash', 'Borrar', () => { close(); deleteItem(it); }, { danger: true })),
+      ].filter(Boolean));
+    };
+    const close = openSheet(root, board.board, box);
+    paintItem();
   }
 
   async function moveItem(i, dir) {

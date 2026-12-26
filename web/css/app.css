@@ -683,15 +683,6 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .gperk.on { color: var(--text); }
 .gperk.on i { background: color-mix(in srgb, var(--ok) 22%, transparent); color: var(--ok); }
 /* Tablón del grupo (catálogo, lanzamientos, eventos, partidos): publicaciones de verdad, no decoración. */
-.gboard .board-list { display: flex; flex-direction: column; gap: 12px; }
-.board-item { display: flex; gap: 12px; padding: 12px; border-radius: 16px; background: var(--surface-2); }
-.board-img { width: 64px; height: 64px; border-radius: 12px; object-fit: cover; flex: none; background: var(--surface); }
-.board-img.ph { display: flex; align-items: center; justify-content: center; color: var(--muted); }
-.board-item .body { flex: 1; min-width: 0; }
-.board-sub { font-size: 13px; font-weight: 700; color: var(--act-text); margin-top: 2px; }
-.board-actions { display: flex; flex-direction: column; gap: 4px; flex: none; }
-.board-actions .icon-btn { width: 32px; height: 32px; }
-.board-actions .icon-btn[disabled] { opacity: .3; }
 
 .gaward button { margin-left: 2px; border: none; background: transparent; color: inherit; opacity: .6; font-size: 15px; line-height: 1; padding: 0 2px; }
 .gaward button:hover { opacity: 1; }

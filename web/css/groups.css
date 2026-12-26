@@ -22,7 +22,6 @@
 .gi-code { letter-spacing: .08em; }
 .gi-sheet { display: grid; gap: 14px; padding: 4px 0 8px; }
 .gi-sheet .gboost-steps, .gi-sheet .gboost-perks, .gi-sheet .btn { margin-top: 0; }
-.gi .board-list { padding: 0; }
 
 /* Formulario a pantalla completa */
 .sheet-wrap.full .sheet { display: flex; flex-direction: column; height: 100%; max-height: 100%; padding: 0; border: 0; border-radius: 0; }
@@ -96,3 +95,14 @@
 .fedit .fnew-body { min-height: 72px; margin-top: 0; }
 .fedit-img { align-self: flex-start; width: 96px; margin-bottom: 16px; border-radius: 12px; }
 .fnew.fedit > .opts { margin: 16px 0 0; }
+
+/* Tablón del grupo */
+.bi { min-height: 80px; }
+.bi-pic { flex: none; width: 56px; height: 56px; display: grid; place-items: center; border-radius: 12px; background: var(--surface-2); color: var(--muted); object-fit: cover; }
+.bi .tx b { font-weight: 600; }
+.bi .tx small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.opt .bi-sub, .bi-sub { color: var(--text); font-weight: 600; }
+.bi-big { display: block; width: 100%; aspect-ratio: 4 / 3; border-radius: 18px; object-fit: cover; }
+.bi-text { padding: 4px 4px 8px; }
+.bi-text h3 { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.bi-text p { margin: 4px 0 0; font-size: 16px; line-height: 1.45; white-space: pre-wrap; overflow-wrap: anywhere; }
