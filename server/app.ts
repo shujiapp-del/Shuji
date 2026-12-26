@@ -870,7 +870,7 @@ export function createApp(opts: AppOptions) {
   // Autoriza lo que se mandó a un grupo (audio o foto): solo mientras sigas dentro. Se asigna al registrar groups.ts.
   let isGroupMember: (groupId: number, userId: number) => boolean = () => false;
   const newVoiceToken = () => Array.from(crypto.getRandomValues(new Uint8Array(16)), (x) => "abcdefghijklmnopqrstuvwxyz0123456789"[x % 36]).join("");
-  const media = createChatMedia({ db, HttpError, text, imageInfo, newToken: newVoiceToken, limiter: makeLimiter(120, 3_600_000), isMember: (gid, uid) => isGroupMember(gid, uid) });
+  const media = createChatMedia({ db, HttpError, text, imageInfo, newToken: newVoiceToken, limiter: makeLimiter(120, 3_600_000), isMember: (gid, uid) => isGroupMember(gid, uid), dir: () => mediaDir });
 
   /** Un mensaje «:stk:id:» es un sticker: debe existir y estar al alcance de quien lo envía. */
   let checkShare: (msg: string, me: Row) => void = () => {};
@@ -2671,14 +2671,15 @@ export function createApp(opts: AppOptions) {
     return json({ ...sendDirectMessage(me, other, msg, replyTo), requestPending: gate.pending }, 201);
   });
   route("GET", "/api/chat-image/:token", true, ({ params, me }) => media.serve(params[0], me));
+  route("GET", "/api/chat-video/:token", true, ({ params, req, me }) => media.serveVideo(params[0], me, req));
   /** Las fotos de esta conversación, de la más nueva a la más antigua. */
   route("GET", "/api/chats/:username/images", true, ({ url, me, params }) => {
     const other = userByName(decodeURIComponent(params[0]));
     if (!other) throw new HttpError(404, "No encontramos a esa persona");
     const [a, bb] = pair(me.id, other.id);
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
-    const rows = db.query("SELECT id, body, sender, created_at FROM messages WHERE a = ? AND b = ? AND id < ? AND deleted_at IS NULL AND body LIKE ':img:%' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 61").all(a, bb, before, me.id) as Row[];
-    return json({ images: rows.slice(0, 60).map((r) => ({ id: r.id, body: r.body, mine: r.sender === me.id, at: r.created_at })), more: rows.length > 60 });
+    const rows = db.query("SELECT id, body, sender, created_at FROM messages WHERE a = ? AND b = ? AND id < ? AND deleted_at IS NULL AND (body LIKE ':img:%' OR body LIKE ':vid%:%') AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 61").all(a, bb, before, me.id) as Row[];
+    return json({ images: rows.slice(0, 60).filter((r) => IMG_RE.test(r.body as string)).map((r) => ({ id: r.id, body: r.body, mine: r.sender === me.id, at: r.created_at })), more: rows.length > 60 });
   });
   /** El audio de una nota de voz solo lo puede escuchar quien participó en esa conversación
    *  (o, si es de un grupo, quien siga siendo miembro de ese grupo). */
@@ -2792,7 +2793,7 @@ export function createApp(opts: AppOptions) {
     const [a, b] = pair(me.id, other.id);
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
     const rows = db
-      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %') AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
+      .query(`SELECT * FROM messages WHERE a = ? AND b = ? AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %' OR body LIKE ':vid%: %') AND ${foldSql("body")} LIKE ? ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 40`)
       .all(a, b, like, me.id) as Row[];
     return json({ messages: rows.flatMap((m) => hit(m, q)).map((m) => ({ id: m.id, mine: m.sender === me.id, body: m.body, at: m.created_at })) });
   });
@@ -2803,7 +2804,7 @@ export function createApp(opts: AppOptions) {
     const q = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80));
     if (q.length < 2) return json({ messages: [] });
     const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
-    const dms = (db.query(`SELECT * FROM messages WHERE (a = ?1 OR b = ?1) AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %') AND ${foldSql("body")} LIKE ?2 ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) ORDER BY id DESC LIMIT 60`).all(me.id, like) as Row[])
+    const dms = (db.query(`SELECT * FROM messages WHERE (a = ?1 OR b = ?1) AND deleted_at IS NULL AND (body NOT LIKE ':%' OR body LIKE ':img:%: %' OR body LIKE ':vid%: %') AND ${foldSql("body")} LIKE ?2 ESCAPE '\\' AND id NOT IN (SELECT message_id FROM message_hides WHERE user_id = ?1) ORDER BY id DESC LIMIT 60`).all(me.id, like) as Row[])
       .flatMap((m) => hit(m, q))
       .flatMap((m) => {
         const other = userById(m.a === me.id ? m.b : m.a);
@@ -2812,7 +2813,8 @@ export function createApp(opts: AppOptions) {
         return [{ kind: "dm", id: m.id, user: publicUser(other, me), mine: m.sender === me.id, body: m.body, at: m.created_at }];
       });
     const inGroups = (db.query(`SELECT m.*, g.name AS group_name FROM group_messages m JOIN group_members gm ON gm.group_id = m.group_id AND gm.user_id = ?1 JOIN groups g ON g.id = m.group_id
-      WHERE m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND m.body NOT LIKE ':%' AND ${foldSql("m.body")} LIKE ?2 ESCAPE '\\' AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?1) ORDER BY m.id DESC LIMIT 60`).all(me.id, like) as Row[])
+      WHERE m.kind = 'text' AND m.deleted_at IS NULL AND m.thread_id IS NULL AND (m.body NOT LIKE ':%' OR m.body LIKE ':img:%: %' OR m.body LIKE ':vid%: %') AND ${foldSql("m.body")} LIKE ?2 ESCAPE '\\' AND m.id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?1) ORDER BY m.id DESC LIMIT 60`).all(me.id, like) as Row[])
+      .flatMap((m) => hit(m, q))
       .filter((m) => m.sender === me.id || !hasBlocked(me.id, m.sender))
       .map((m) => ({ kind: "group", id: m.id, group: { id: m.group_id, name: m.group_name }, who: userById(m.sender)?.name ?? "", mine: m.sender === me.id, body: m.body, at: m.created_at }));
     return json({ messages: [...dms, ...inGroups].sort((x, y) => (y.at as number) - (x.at as number)).slice(0, 60) });
@@ -3091,7 +3093,10 @@ export function createApp(opts: AppOptions) {
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
   const scheduledTimer = setInterval(scheduledMessagesSweep, 15_000);
+  media.sweep();
+  const mediaTimer = setInterval(media.sweep, 3_600_000);
   (scheduledTimer as any).unref?.();
+  (mediaTimer as any).unref?.();
 
   // ---------- servidor ----------
   // Fase 0 de la auditoría de escalabilidad (14-dic): medir antes de tocar nada del núcleo. Quita
@@ -3222,6 +3227,7 @@ export function createApp(opts: AppOptions) {
     sweepScheduledMessages: scheduledMessagesSweep,
     stop() {
       clearInterval(scheduledTimer);
+      clearInterval(mediaTimer);
       server.stop(true);
       db.close();
     },

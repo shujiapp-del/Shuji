@@ -163,7 +163,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 [hidden].cr-preview, [hidden].cr-extra, [hidden].cr-pick, [hidden].ptext-list, [hidden].pempty { display: none; }
 
 .edit-body .error:empty, .cr-body .error:empty { display: none; }
-.ph-new { font-size: 14px; font-weight: 600; color: var(--act-text); text-decoration: none; padding: 12px 0; margin: -8px 0; }
+.ph-new { min-height: 44px; font-size: 14px; font-weight: 600; color: var(--act-text); text-decoration: none; padding: 12px 0; margin: -8px 0; }
 [hidden].ph-new { display: none; }
 
 /* Compartir perfil: tarjeta blanca siempre (el QR necesita fondo claro para leerse). */
@@ -228,6 +228,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 /* Aro de historias alrededor de una foto (publicaciones y perfil) */
 .story-ring { position: relative; flex: none; display: grid; margin: 0; padding: 0; border: 0; border-radius: 50%; background: none; color: inherit; cursor: pointer; }
 .story-ring::before { content: ""; position: absolute; inset: -4px; border-radius: 50%; background: conic-gradient(from 200deg, #FF8FB8, #FFC98F, #8FD0FF, #C3A3FF, #FF8FB8); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px)); mask: radial-gradient(farthest-side, transparent calc(100% - 2px), #000 calc(100% - 2px)); }
+.story-ring::after { content: ""; position: absolute; inset: -5px; border-radius: 50%; }
 .story-ring.seen::before { background: var(--line); }
 .ph-top .story-ring::before { inset: -6px; }
 .story-ring .avatar.f-ring .ring { display: none; } /* el aro gris de siempre deja sitio al de la historia */

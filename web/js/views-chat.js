@@ -19,7 +19,7 @@ import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, swipeToReply } from './msg-motion.js';
 import { avatar, dayLabel, groupIcon, h, hour, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel } from './dom.js';
 import { optGroup } from './options.js';
-import { attachButton, openPhotoViewer, groupAlbums, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
+import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
 // ---------- nota de voz: «:voice:token:ms:» dentro del cuerpo del mensaje ----------
 // Reproductor estilo WhatsApp: forma de onda real (decodificada del audio), botón redondo
@@ -343,7 +343,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         optGroup(
           item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
           item('Buscar en el chat', 'search', openSearch),
-          item('Fotos', 'image', openGallery)),
+          item('Fotos y vídeos', 'image', openGallery)),
         optGroup(
           item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
           item('Fondo del chat', 'palette', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } }))),
@@ -381,7 +381,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const v = voiceNoteOf(body);
     if (v) return `Nota de voz · ${fmtVoiceDur(v.ms)}`;
     const p = photoOf(body);
-    if (p) return p.caption || 'Foto';
+    if (p) return p.caption || (p.video ? 'Vídeo' : 'Foto');
     if (stickerOf(body, stickers) || customToken(body)) return 'Sticker';
     if (SHARE_RE.test(body ?? '')) return 'Publicación compartida';
     if (STORY_SHARE_RE.test(body ?? '')) return 'Historia compartida';
@@ -1129,13 +1129,13 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const replyTo = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, body: replyingTo.body } : null;
     replyingTo = null;
     paintReplyBar();
-    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '' }, photoBlob: s.blob, replyTo: i === 0 ? replyTo : null, at: Date.now(), seen: false, pending: true }));
+    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs }, photoBlob: photoBody(s), clip: clipHeaders(s), replyTo: i === 0 ? replyTo : null, at: Date.now(), seen: false, pending: true }));
     messages.push(...temps);
     paint('bottom');
     // De una en una: así llegan en el orden en que se eligieron.
     temps.reduce((before, t) => before.then(() => deliverPhoto(t)), Promise.resolve());
   }
-  const deliverPhoto = (temp) => deliverFile(temp, 'image', temp.photoBlob, photoHeaders(temp.photoPreview.caption, temp.replyTo?.id), temp.photoPreview.src);
+  const deliverPhoto = (temp) => deliverFile(temp, 'image', temp.photoBlob, { ...photoHeaders(temp.photoPreview.caption, temp.replyTo?.id), ...temp.clip }, temp.photoPreview.src);
   const deliverVoice = (temp, blob, ms) => deliverFile(temp, 'voice', blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) }, temp.voicePreview.url);
   /** Abre la foto tocada y deja pasar por las demás de la conversación. */
   function openPhotos(m) {
@@ -1146,7 +1146,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const { images } = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/images`).catch((err) => { toast(err.message, true); return { images: null }; });
     if (!images) return;
     const list = images.map((x) => ({ photo: photoOf(x.body), who: x.mine ? 'Tú' : other.name, at: x.at }));
-    openSheet(root, 'Fotos del chat', list.length ? h('div', { class: 'gal' }, ...list.map((x, i) => h('button', { type: 'button', 'aria-label': `Foto de ${x.who}`, onClick: () => openPhotoViewer(list, i) }, h('img', { src: x.photo.src, alt: '', loading: 'lazy' })))) : h('p', { class: 'hint' }, 'Las fotos que os mandéis aparecerán aquí.'));
+    openSheet(root, 'Fotos y vídeos', list.length ? h('div', { class: 'gal' }, ...list.map((x, i) => h('button', { type: 'button', 'aria-label': `Foto de ${x.who}`, onClick: () => openPhotoViewer(list, i) }, h('img', { src: x.photo.src, alt: '', loading: 'lazy' }), x.photo.secs && h('i', { 'aria-hidden': 'true' }, icon('play', 22))))) : h('p', { class: 'hint' }, 'Las fotos y los vídeos que os mandéis aparecerán aquí.'));
   }
   async function deliverFile(temp, kind, blob, headers, localUrl) {
     try {

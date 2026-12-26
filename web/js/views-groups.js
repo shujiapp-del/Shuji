@@ -15,7 +15,7 @@ import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
 import { openSheet, confirmSheet, sendToGroupChannel } from './sheet.js';
-import { attachButton, openPhotoViewer, groupAlbums, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
+import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 import { optGroup, optRow, optSwitch } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
@@ -1883,11 +1883,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   function sendPhotos(shots, caption) {
     const channel = currentChannel;
-    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, kind: 'text', mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '' }, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } }));
+    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, kind: 'text', mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs }, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } }));
     messages.push(...temps);
     paint('bottom');
     // De una en una: así llegan en el orden en que se eligieron.
-    temps.reduce((before, t, i) => before.then(() => deliverFile(t, `/api/groups/${id}/channels/${channel}/image`, shots[i].blob, photoHeaders(t.photoPreview.caption), shots[i].url)), Promise.resolve());
+    temps.reduce((before, t, i) => before.then(() => deliverFile(t, `/api/groups/${id}/channels/${channel}/image`, photoBody(shots[i]), { ...photoHeaders(t.photoPreview.caption), ...clipHeaders(shots[i]) }, shots[i].url)), Promise.resolve());
   }
   /** Abre la foto tocada y deja pasar por las demás del canal. */
   function openPhotos(m) {

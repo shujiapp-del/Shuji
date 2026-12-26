@@ -286,6 +286,7 @@ export async function compressVideo(bytes: Uint8Array, ext: string): Promise<{ b
         [
           "ffmpeg", "-y", "-i", inPath,
           "-vf", "scale='min(1280,iw)':-2:flags=lanczos",
+          "-map_metadata", "-1", // sin el lugar ni el aparato con que se grabó
           "-c:v", "libx264", "-preset", "veryfast", "-crf", "28",
           "-c:a", "aac", "-b:a", "96k", "-ac", "2",
           "-movflags", "+faststart",

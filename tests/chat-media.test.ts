@@ -24,7 +24,7 @@ async function person(username: string) {
     return { status: r.status, body: (await r.json().catch(() => null)) as any };
   };
   const see = async (token: string) => (await fetch(`${base}/api/chat-image/${token}`, { headers: { cookie } })).status;
-  return { username, call, image, see };
+  return { username, cookie, call, image, see };
 }
 const IMG = /^:img:([a-z0-9]{16}):(\d+):(\d+):(?: ([\s\S]+))?$/;
 const tokenOf = (body: string) => IMG.exec(body)![1];
@@ -127,5 +127,52 @@ describe('«solo quien sigo» vale para todo', () => {
     await b.call('PATCH', '/api/me', { privacy: { messagePolicy: 'requests' } });
     expect((await a.image('/api/chats/po.d/image')).body.requestPending).toBe(true);
     expect((await a.call('POST', '/api/chats/po.d/call', {})).status).toBe(403);
+  });
+});
+
+describe('vídeos en los mensajes', () => {
+  const VID = /^:vid(\d{1,4}):([a-z0-9]{16}):(\d+):(\d+):(?: ([\s\S]+))?$/;
+  const mp4 = (n = 64) => { const b = new Uint8Array(n); b.set([0, 0, 0, 24, 102, 116, 121, 112, 105, 115, 111, 109]); return b; }; // cabecera «ftyp isom»
+  const join = (...p: Uint8Array[]) => { const o = new Uint8Array(p.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of p) { o.set(x, i); i += x.length; } return o; };
+  const send = (who: any, path: string, video = mp4(), headers: Record<string, string> = {}) => who.image(path, join(PNG, video), { 'X-Poster-Bytes': String(PNG.length), 'X-Video-Secs': '12', ...headers });
+  const video = async (who: any, token: string, headers = {}) => fetch(`${base}/api/chat-video/${token}`, { headers: { cookie: who.cookie, ...headers } });
+
+  test('llega con portada, duración y texto, se sirve por trozos y solo lo ve quien habla', async () => {
+    const [a, b, c] = [await person('vi.a'), await person('vi.b'), await person('vi.c')];
+    const r = await send(a, '/api/chats/vi.b/image', mp4(), { 'X-Caption': encodeURIComponent('La ola') });
+    expect(r.status).toBe(201);
+    const m = VID.exec(r.body.message.body)!;
+    expect([m[1], m[3], m[4], m[5]]).toEqual(['12', '1', '1', 'La ola']);
+    expect(await b.see(m[2])).toBe(200); // la portada
+    const part = await video(b, m[2], { Range: 'bytes=4-7' });
+    expect([part.status, await part.text()]).toEqual([206, 'ftyp']);
+    expect((await video(c, m[2])).status).toBe(404);
+    expect((await b.call('GET', '/api/chats/vi.a/images')).body.images.map((x: any) => x.body)).toEqual([r.body.message.body]);
+    expect((await b.call('GET', '/api/search/messages?q=ola')).body.messages.map((x: any) => x.body)).toEqual(['La ola']);
+  });
+
+  test('rechaza lo que no es un vídeo; borrarlo y reenviarlo funcionan como con una foto', async () => {
+    const [a, b, c] = [await person('vi.d'), await person('vi.e'), await person('vi.f')];
+    expect((await send(a, '/api/chats/vi.e/image', new Uint8Array(40))).status).toBe(415);
+    const { message } = (await send(a, '/api/chats/vi.e/image')).body;
+    const old = VID.exec(message.body)![2];
+    const copy = VID.exec((await b.call('POST', '/api/chats/vi.f/messages', { body: message.body })).body.message.body)![2];
+    await a.call('DELETE', `/api/chats/vi.e/messages/${message.id}?scope=all`);
+    expect([(await video(b, old)).status, (await video(c, copy)).status]).toEqual([404, 200]);
+    // borrar la cuenta se lleva también los vídeos: la fila desaparece y el archivo se limpia
+    await b.call('POST', '/api/me/delete', { password: 'claveSegura123' });
+  });
+
+  test('en un grupo lo ven sus miembros, y dejar el grupo quita el acceso', async () => {
+    const [a, b] = [await person('vi.g'), await person('vi.h')];
+    const { group } = (await a.call('POST', '/api/groups', { name: 'Olas' })).body;
+    await b.call('POST', '/api/groups/join', { code: group.code });
+    const { channels } = (await a.call('GET', `/api/groups/${group.id}`)).body;
+    const token = VID.exec((await send(a, `/api/groups/${group.id}/channels/${channels[0].id}/image`)).body.message.body)![2];
+    expect((await video(b, token)).status).toBe(200);
+    await send(a, `/api/groups/${group.id}/channels/${channels[0].id}/image`, mp4(), { 'X-Caption': encodeURIComponent('Marejada en Tapia') });
+    expect((await b.call('GET', '/api/search/messages?q=marejada')).body.messages.map((x: any) => x.body)).toEqual(['Marejada en Tapia']);
+    await b.call('POST', `/api/groups/${group.id}/leave`);
+    expect((await video(b, token)).status).toBe(404);
   });
 });

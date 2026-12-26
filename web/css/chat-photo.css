@@ -18,7 +18,7 @@
 .cfield { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 22px; background: var(--surface-2); }
 .composer .cfield textarea { flex: 1; min-width: 0; background: none; border: 0; padding-right: 0; }
 .cfield .sticker-btn { flex: none; width: 44px; height: 44px; color: var(--muted); }
-.composer .plus-btn { flex: none; width: 40px; height: 44px; margin-left: -4px; }
+.composer .plus-btn { flex: none; width: 44px; height: 44px; margin-left: -8px; }
 .composer.recording > .cfield, .composer.recording > .plus-btn { display: none; }
 
 /* Antes de enviar */
@@ -88,3 +88,12 @@
 .album > div:first-of-type:nth-last-child(odd) .mphoto { aspect-ratio: 1.6 !important; }
 .album .msg.photo .mmeta { right: 6px !important; bottom: 6px !important; }
 .album .mhover { display: none; }
+
+/* Vídeos: el triángulo en el centro y la duración abajo a la izquierda */
+.mplay { position: absolute; inset: 0; display: grid; place-items: center; }
+.mplay svg { box-sizing: content-box; padding: 14px 13px 14px 15px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; fill: currentColor; }
+.mdur { position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 10px; background: rgba(0, 0, 0, .5); color: #fff; font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.ps-stage video, .pv-stage video { max-width: 100%; max-height: 100%; min-height: 0; }
+.gal button { position: relative; }
+.gal i { position: absolute; right: 6px; top: 6px; color: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
+.gal i svg { fill: currentColor; }

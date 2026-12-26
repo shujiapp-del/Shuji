@@ -1,16 +1,20 @@
-// Fotos en los mensajes: elegirlas, la pantalla previa con pie de foto, cómo se ven en la burbuja y el visor.
+// Fotos y vídeos en los mensajes: elegirlas, la pantalla previa con pie de foto, cómo se ven en la burbuja y el visor.
 import { dayLabel, h, hour, icon, toast } from './dom.js';
 import { optRow } from './options.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet } from './sheet.js';
 
-const IMG_RE = /^:img:([a-z0-9]{16}):(\d{1,5}):(\d{1,5}):(?: ([\s\S]+))?$/;
+const IMG_RE = /^:(?:img|vid\d{1,4}):([a-z0-9]{16}):(\d{1,5}):(\d{1,5}):(?: ([\s\S]+))?$/;
 export const photoOf = (body) => {
   const m = IMG_RE.exec(body ?? '');
-  return m ? { token: m[1], w: Number(m[2]), h: Number(m[3]), caption: m[4] ?? '', src: `/api/chat-image/${m[1]}` } : null;
+  return m ? { token: m[1], w: Number(m[2]), h: Number(m[3]), caption: m[4] ?? '', src: `/api/chat-image/${m[1]}`, ...clipOf(body, m[1]) } : null;
 };
+/** Si es un vídeo: dónde está y cuánto dura (la foto es entonces su portada). */
+const clipOf = (body, token) => { const v = /^:vid(\d+):/.exec(body); return v ? { video: `/api/chat-video/${token}`, secs: Number(v[1]) } : {}; };
+const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const MAX_AT_ONCE = 10;
 const MAX_SIDE = 1600;
+const MAX_VIDEO = 30 * 1024 * 1024;
 
 /** La foto lista para enviar: como mucho 1600 px, en JPEG y sin los datos ocultos de la cámara (lugar, aparato). */
 async function shrink(source) {
@@ -30,24 +34,47 @@ async function shrink(source) {
   throw new Error('Esa foto pesa demasiado');
 }
 
+/** El vídeo listo para enviar: su primera imagen como portada, sus medidas y su duración. */
+async function readVideo(file) {
+  if (file.size > MAX_VIDEO) throw new Error('El vídeo pesa más de 30 MB. Prueba con uno más corto.');
+  const url = URL.createObjectURL(file);
+  const v = h('video', { src: url, playsinline: true, preload: 'auto' });
+  v.muted = true;
+  const wait = (ev) => new Promise((ok, no) => { v.addEventListener(ev, ok, { once: true }); v.addEventListener('error', no, { once: true }); setTimeout(no, 12_000); });
+  try {
+    const ready = wait('loadeddata');
+    v.load();
+    await ready;
+    const seeked = wait('seeked');
+    v.currentTime = Math.min(0.2, (v.duration || 1) / 2);
+    await seeked;
+    const poster = await shrink(await createImageBitmap(v));
+    return { ...poster, video: file, videoUrl: url, secs: Math.max(1, Math.round(Number.isFinite(v.duration) ? v.duration : 1)) };
+  } catch {
+    URL.revokeObjectURL(url);
+    throw new Error('Ese vídeo no se puede leer en este aparato');
+  }
+}
+const isMedia = (f) => /^(image|video)\//.test(f.type);
+
 /** Botón «+» de la barra de escribir. `extra` son más filas: [icono, texto, acción]. `onSend(fotos, pie)`. */
 export function attachButton(root, { extra = [], onSend }) {
   const input = (attrs) => {
     const el = h('input', { type: 'file', accept: 'image/*', hidden: true, onChange: () => { const files = [...el.files]; el.value = ''; if (files.length) openPhotoSend(files, onSend); }, ...attrs });
     return el;
   };
-  const gallery = input({ multiple: true, 'aria-label': 'Elegir fotos' });
+  const gallery = input({ multiple: true, accept: 'image/*,video/*', 'aria-label': 'Elegir fotos o vídeos' });
   const camera = input({ capture: 'environment', 'aria-label': 'Hacer una foto' });
   const btn = h('button', { class: 'icon-btn plus-btn', type: 'button', 'aria-label': 'Adjuntar', onClick: () => {
     const row = (ic, label, run) => optRow({ ic, label, onClick: () => { close(); run(); } });
-    const close = openSheet(root, 'Enviar', h('div', null, row('image', 'Fotos de la galería', () => gallery.click()), row('camera', 'Hacer una foto', () => camera.click()), ...extra.map((x) => row(...x))));
+    const close = openSheet(root, 'Enviar', h('div', null, row('image', 'Fotos y vídeos', () => gallery.click()), row('camera', 'Hacer una foto', () => camera.click()), ...extra.map((x) => row(...x))));
   } }, icon('plus', 26), gallery, camera);
   return btn;
 }
 
 /** Pegar una imagen en el cuadro de texto o soltarla sobre la conversación también la envía. */
 export function wirePasteAndDrop(input, area, onSend, allowed = () => true) {
-  const images = (list) => [...(list ?? [])].filter((f) => f.type.startsWith('image/'));
+  const images = (list) => [...(list ?? [])].filter(isMedia);
   input.addEventListener('paste', (e) => { const f = images(e.clipboardData?.files); if (f.length && allowed()) { e.preventDefault(); openPhotoSend(f, onSend); } });
   area.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   area.addEventListener('drop', (e) => { const f = images(e.dataTransfer?.files); if (f.length && allowed()) { e.preventDefault(); openPhotoSend(f, onSend); } });
@@ -55,10 +82,10 @@ export function wirePasteAndDrop(input, area, onSend, allowed = () => true) {
 
 /** Pantalla previa: se ve cada foto, se puede decorar o quitar, y se escribe un pie antes de enviar. */
 export async function openPhotoSend(files, onSend) {
-  if (files.length > MAX_AT_ONCE) toast(`Se envían como mucho ${MAX_AT_ONCE} fotos a la vez`);
+  if (files.length > MAX_AT_ONCE) toast(`Se envían como mucho ${MAX_AT_ONCE} a la vez`);
   const shots = [];
   for (const f of files.slice(0, MAX_AT_ONCE)) {
-    try { shots.push(await shrink(f)); } catch { toast('Una de las fotos no se pudo leer', true); }
+    try { shots.push(f.type.startsWith('video/') ? await readVideo(f) : await shrink(f)); } catch (err) { toast(f.type.startsWith('video/') ? err.message : 'Una de las fotos no se pudo leer', true); }
   }
   if (!shots.length) return;
   let at = 0;
@@ -70,32 +97,36 @@ export async function openPhotoSend(files, onSend) {
     layer.remove();
     document.removeEventListener('keydown', onKey);
     window.removeEventListener('hashchange', close);
-    if (!sent) for (const s of shots) URL.revokeObjectURL(s.url);
+    if (!sent) for (const s of shots) forget(s);
   };
+  const forget = (s) => { URL.revokeObjectURL(s.url); if (s.videoUrl) URL.revokeObjectURL(s.videoUrl); };
   const send = () => { sent = true; close(); onSend(shots, caption.value.trim()); };
   const edit = async () => {
     openOverlayEditor(await createImageBitmap(shots[at].blob), { title: 'Editar foto', doneLabel: 'Listo', onDone: async (blob) => { const next = await shrink(blob); URL.revokeObjectURL(shots[at].url); shots[at] = next; paint(); } });
   };
   const drop = () => {
-    URL.revokeObjectURL(shots[at].url);
+    forget(shots[at]);
     shots.splice(at, 1);
     if (!shots.length) return close();
     at = Math.min(at, shots.length - 1);
     paint();
   };
   const paint = () => {
-    stage.replaceChildren(h('img', { src: shots[at].url, alt: `Foto ${at + 1} de ${shots.length}` }));
+    const shot = shots[at];
+    stage.replaceChildren(shot.video ? h('video', { src: shot.videoUrl, poster: shot.url, controls: true, playsinline: true, 'aria-label': 'Vídeo elegido' }) : h('img', { src: shot.url, alt: `Foto ${at + 1} de ${shots.length}` }));
+    editBtn.hidden = !!shot.video;
     strip.hidden = shots.length < 2;
-    strip.replaceChildren(...shots.map((s, i) => h('button', { type: 'button', 'aria-label': `Ver la foto ${i + 1}`, 'aria-pressed': String(i === at), onClick: () => { at = i; paint(); } }, h('img', { src: s.url, alt: '' }))));
-    sendBtn.setAttribute('aria-label', shots.length > 1 ? `Enviar ${shots.length} fotos` : 'Enviar la foto');
+    strip.replaceChildren(...shots.map((s, i) => h('button', { type: 'button', 'aria-label': `Ver ${i + 1} de ${shots.length}`, 'aria-pressed': String(i === at), onClick: () => { at = i; paint(); } }, h('img', { src: s.url, alt: '' }))));
+    sendBtn.setAttribute('aria-label', shots.length > 1 ? `Enviar ${shots.length}` : 'Enviar');
   };
+  const editBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Decorar la foto', onClick: edit }, icon('edit', 24));
   const sendBtn = h('button', { class: 'ps-send', type: 'button', onClick: send }, icon('send', 24));
   const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.photo-ed')) close(); };
   caption.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); } });
   caption.addEventListener('input', () => { caption.style.height = 'auto'; caption.style.height = `${Math.min(caption.scrollHeight, 120)}px`; });
-  const layer = h('div', { class: 'ps', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enviar foto' },
+  const layer = h('div', { class: 'ps', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enviar fotos o vídeos' },
     h('div', { class: 'ps-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar', onClick: close }, icon('close', 26)),
-      h('div', null, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar esta foto', onClick: drop }, icon('trash', 24)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Decorar la foto', onClick: edit }, icon('edit', 24)))),
+      h('div', null, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar', onClick: drop }, icon('trash', 24)), editBtn)),
     stage, strip, h('div', { class: 'ps-bar' }, caption, sendBtn));
   document.addEventListener('keydown', onKey);
   window.addEventListener('hashchange', close);
@@ -108,7 +139,7 @@ export async function openPhotoSend(files, onSend) {
 export function photoEl(photo, { onOpen } = {}) {
   const ratio = Math.min(1.9, Math.max(0.72, photo.w / photo.h));
   const img = h('img', { src: photo.src, alt: photo.caption || 'Foto', loading: 'lazy', decoding: 'async', draggable: 'false' });
-  const btn = h('button', { class: 'mphoto', type: 'button', 'aria-label': photo.caption ? `Abrir la foto: ${photo.caption}` : 'Abrir la foto', style: { 'aspect-ratio': String(ratio), width: `${Math.round(ratio >= 1 ? 280 : Math.max(210, 330 * ratio))}px` }, onClick: (e) => { e.stopPropagation(); onOpen?.(); } }, img);
+  const btn = h('button', { class: 'mphoto', type: 'button', 'aria-label': `${photo.secs ? 'Ver el vídeo' : 'Abrir la foto'}${photo.caption ? `: ${photo.caption}` : ''}`, style: { 'aspect-ratio': String(ratio), width: `${Math.round(ratio >= 1 ? 280 : Math.max(210, 330 * ratio))}px` }, onClick: (e) => { e.stopPropagation(); onOpen?.(); } }, img, photo.secs && h('span', { class: 'mplay', 'aria-hidden': 'true' }, icon('play', 26)), photo.secs && h('span', { class: 'mdur' }, icon('video', 16), clock(photo.secs)));
   img.addEventListener('error', () => btn.replaceChildren(h('span', { class: 'mphoto-gone' }, icon('image', 24), 'Esta foto ya no está')));
   return h('div', { class: 'mphoto-wrap' }, btn, photo.caption && h('div', { class: 'mcap' }, photo.caption));
 }
@@ -120,19 +151,19 @@ export function openPhotoViewer(list, start) {
   const who = h('b');
   const when = h('small');
   const cap = h('p', { class: 'pv-cap' });
-  const save = h('a', { class: 'icon-btn', 'aria-label': 'Guardar la foto' }, icon('download', 24));
+  const save = h('a', { class: 'icon-btn', 'aria-label': 'Guardar' }, icon('download', 24));
   const nav = (d, label, cls) => h('button', { class: `pv-nav ${cls}`, type: 'button', 'aria-label': label, onClick: () => go(d) }, icon('back', 24));
   const prev = nav(-1, 'Foto anterior', 'l');
   const next = nav(1, 'Foto siguiente', 'r');
   const paint = () => {
     const { photo, who: name, at: ts } = list[at];
-    stage.replaceChildren(h('img', { src: photo.src, alt: photo.caption || 'Foto', draggable: 'false' }));
+    stage.replaceChildren(photo.video ? h('video', { src: photo.video, poster: photo.src, controls: true, autoplay: true, playsinline: true, 'aria-label': photo.caption || 'Vídeo' }) : h('img', { src: photo.src, alt: photo.caption || 'Foto', draggable: 'false' }));
     who.textContent = name;
     when.textContent = `${dayLabel(ts)}, ${hour(ts)}`;
     cap.textContent = photo.caption;
     cap.hidden = !photo.caption;
-    save.href = photo.src;
-    save.download = `foto-${photo.token}.jpg`;
+    save.href = photo.video ?? photo.src;
+    save.download = photo.video ? `video-${photo.token}.mp4` : `foto-${photo.token}.jpg`;
     prev.hidden = at === 0;
     next.hidden = at === list.length - 1;
   };
@@ -141,7 +172,7 @@ export function openPhotoViewer(list, start) {
   const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(e.key === 'ArrowLeft' ? -1 : 1); } };
   // Deslizar de lado cambia de foto; hacia abajo, cierra.
   let from = null;
-  stage.addEventListener('pointerdown', (e) => { from = e.isPrimary ? [e.clientX, e.clientY] : null; });
+  stage.addEventListener('pointerdown', (e) => { from = e.isPrimary && !(e.target.tagName === 'VIDEO' && e.offsetY > e.target.clientHeight - 70) /* la barra del vídeo */ ? [e.clientX, e.clientY] : null; });
   stage.addEventListener('pointerup', (e) => {
     if (!from) return;
     const dx = e.clientX - from[0];
@@ -159,6 +190,10 @@ export function openPhotoViewer(list, start) {
   paint();
   layer.querySelector('button').focus();
 }
+
+/** Lo que se sube de cada elegido: la foto, o la portada seguida del vídeo. */
+export const photoBody = (shot) => (shot.video ? new Blob([shot.blob, shot.video], { type: 'application/octet-stream' }) : shot.blob);
+export const clipHeaders = (shot) => (shot.video ? { 'X-Poster-Bytes': String(shot.blob.size), 'X-Video-Secs': String(shot.secs) } : {});
 
 /** Cabeceras de la petición: el pie va codificado porque una cabecera no admite tildes ni emojis. */
 export const photoHeaders = (caption, replyTo) => ({ ...(caption ? { 'X-Caption': encodeURIComponent(caption) } : {}), ...(replyTo ? { 'X-Reply-To': String(replyTo) } : {}) });

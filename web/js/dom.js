@@ -164,7 +164,7 @@ export const deletedLabel = (by) => (by === 'me' ? 'Eliminaste este mensaje' : b
  *  23-dic: se añaden historia compartida y nota de voz — faltaban, igual que le pasó antes al
  *  reto de 3 en raya, mostraban su texto crudo («:story:4:», «:voice:abc123...:15:») en la lista
  *  de chats aunque dentro del propio chat ya se pintaran como tarjeta. */
-export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : /^:story:\d{1,9}:$/.test(body ?? '') ? '✨ Historia' : /^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(body ?? '') ? '🎤 Nota de voz' : /^:img:[a-z0-9]{16}:/.test(body ?? '') ? `📷 ${body.split(': ').slice(1).join(': ') || 'Foto'}` : body);
+export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : /^:story:\d{1,9}:$/.test(body ?? '') ? '✨ Historia' : /^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(body ?? '') ? '🎤 Nota de voz' : /^:img:[a-z0-9]{16}:/.test(body ?? '') ? `📷 ${body.split(': ').slice(1).join(': ') || 'Foto'}` : /^:vid\d{1,4}:[a-z0-9]{16}:/.test(body ?? '') ? `🎥 ${body.split(': ').slice(1).join(': ') || 'Vídeo'}` : body);
 
 // Iniciales del avatar sin foto: la primera letra del nombre y la del apellido (o solo la del nombre
 // si es una palabra). Salen del nombre que la app ya muestra, así que no añaden ningún dato nuevo.
