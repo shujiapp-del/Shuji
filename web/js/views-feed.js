@@ -13,6 +13,8 @@ import { openSendTo, personRow } from './send-to.js';
 import { optGroup, optRow, optSwitch, pageHead, pageSheet, pickOne } from './options.js';
 import { openExternal } from './external-link.js';
 import { tagRows } from './people-pick.js';
+import { clearLeaveGuard, leaveGuard } from './leave-guard.js';
+import { dropPostDraft, openPostDrafts, postDrafts, savePostDraft } from './post-drafts.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
@@ -957,6 +959,8 @@ export function createPostView(root) {
   let commentsOn = true;
   let hideReacts = false;
   let busy = false;
+  let draftId = null; // el borrador que se está terminando, si se abrió uno
+  let before = null; // cómo estaba al abrirlo: sin cambios no se pregunta nada al salir
   const TXT_MAX = 280;
   const CAP_MAX = 300;
 
@@ -1100,6 +1104,8 @@ export function createPostView(root) {
       }
       // miniatura de la cuadrícula: si falla, la publicación ya está hecha y la cuadrícula usa la foto
       if (media && media.kind === 'image') await uploadThumb(result.post.id, await makeThumb(media.blob)).catch(() => {});
+      if (draftId) await dropPostDraft(draftId).catch(() => {});
+      clearLeaveGuard();
       toast('Publicado');
       // Al perfil, donde queda la primera. Se reemplaza la pantalla: «atrás» no vuelve a un formulario ya enviado.
       location.replace('#/perfil');
@@ -1108,10 +1114,42 @@ export function createPostView(root) {
     }
   });
 
+  // ---------- borradores: al salir con algo a medias se ofrece guardarlo ----------
+  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h }, extra: extra.map((x) => x.blob) });
+  const same = (a, z) => a.text === z.text && a.place === z.place && a.media?.blob === z.media?.blob && a.audience === z.audience && a.extra.length === z.extra.length && a.extra.every((x, k) => x === z.extra[k]) && a.people.map((u) => u.username).join() === z.people.map((u) => u.username).join();
+  const restore = (d) => {
+    draftId = d.id;
+    text.value = d.text;
+    place.value = d.place;
+    people.set(d.people);
+    ({ audience, commentsOn, hideReacts } = d);
+    media = d.media && { ...d.media, url: URL.createObjectURL(d.media.blob) };
+    extra = d.extra.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
+    before = snapshot();
+    audRow.paint();
+    moreRow.paint();
+    paintPreview();
+    autoGrow();
+  };
+  const drafts = h('button', { class: 'cr-drafts', type: 'button', hidden: true, onClick: () => openPostDrafts(root, restore, paintDrafts) });
+  const paintDrafts = (n) => { drafts.hidden = !n; drafts.textContent = `Borradores (${n})`; };
+  postDrafts().then((list) => paintDrafts(list.length));
+  leaveGuard.hash = location.hash;
+  leaveGuard.dirty = () => !busy && (text.value.trim() || media) && !(before && same(before, snapshot()));
+  leaveGuard.ask = (leave) => {
+    const line = (ic, label, run, danger) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: run }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const close = openSheet(root, '¿Guardar para luego?', h('div', { class: 'opts-menu' },
+      optGroup(line('archive', draftId ? 'Guardar los cambios' : 'Guardar borrador', async () => {
+        try { await savePostDraft({ id: draftId, ...snapshot() }); toast('Borrador guardado'); close(); leave(); } catch (err) { toast(err.message || 'No se pudo guardar en este aparato', true); }
+      }), line('trash', draftId ? 'Descartar los cambios' : 'Descartar', () => { close(); leave(); }, true)),
+      optGroup(line('edit', 'Seguir editando', () => close()))));
+  };
+
   root.append(
     h('header', { class: 'edit-top' }, h('button', { class: 'txt-btn', type: 'button', onClick: () => (history.length > 1 ? history.back() : (location.hash = '#/inicio')) }, 'Cancelar'), h('h1', null, 'Nueva publicación'), publish),
     h('div', { class: 'cr-body' },
       file, camInput, extraInput,
+      drafts,
       h('div', { class: 'cr-row' }, avatar(store.me, { size: 44 }), h('div', { class: 'cr-main' }, h('b', null, store.me.name), text, count)),
       preview, extraStrip, pick, error,
       people.el,

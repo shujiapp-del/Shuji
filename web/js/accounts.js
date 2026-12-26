@@ -1,7 +1,9 @@
 // Varias cuentas en el mismo aparato: verlas, pasar de una a otra y añadir otra. Ver server/accounts.ts.
 import { api, disconnect, store } from './core.js';
 import { avatar, h, icon, toast } from './dom.js';
+import { clearDrafts } from './drafts.js';
 import { optGroup } from './options.js';
+import { clearPostDrafts } from './post-drafts.js';
 import { disablePush, movePush } from './push.js';
 import { openSheet } from './sheet.js';
 
@@ -20,6 +22,8 @@ export async function switchTo(username) {
 
 /** Cerrar la sesión de esta cuenta. Si hay otra guardada se pasa a ella; devuelve si fue así. */
 export async function leaveAccount() {
+  clearDrafts();
+  await clearPostDrafts();
   const { accounts } = await api('GET', '/api/accounts').catch(() => ({ accounts: [] }));
   if (!accounts.length) await disablePush().catch(() => {}); // sin nadie dentro, este aparato no debe recibir nada
   const { next } = await api('POST', '/api/logout').catch(() => ({}));

@@ -41,5 +41,5 @@ export function tagRows(root, initial = []) {
     ...people.map((u) => h('div', { class: 'opt' }, avatar(u, { size: 32 }), h('span', { class: 'tx' }, u.name), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Quitar a ${u.name}`, onClick: () => { people = people.filter((x) => x !== u); paint(); } }, icon('close', 20)))),
     optRow({ ic: 'user-plus', label: 'Etiquetar a alguien', onClick: () => openTagPeople(root, people.map((u) => u.username), (u) => { people = [...people, u]; paint(); }) }));
   paint();
-  return { el, names: () => people.map((u) => u.username) };
+  return { el, list: () => people, names: () => people.map((u) => u.username), set: (list) => { people = [...list]; paint(); } };
 }

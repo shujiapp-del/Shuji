@@ -273,3 +273,8 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .acc-row { min-height: 72px; }
 .acc-row .tx b { font-weight: 600; }
 .acc-n { flex: none; min-width: 24px; padding: 0 8px; border-radius: 12px; background: var(--act); color: var(--on-act); font-size: 13px; font-weight: 600; line-height: 24px; text-align: center; box-sizing: border-box; }
+
+/* Borradores de publicaciones */
+.cr-drafts { justify-self: end; min-height: 44px; margin: -12px 0 -16px; padding: 0 4px; border: 0; background: none; color: var(--act-text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.cr-drafts[hidden] { display: none; }
+.pd-pic { flex: none; width: 48px; height: 60px; border-radius: 10px; object-fit: cover; }
