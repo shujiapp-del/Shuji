@@ -150,3 +150,5 @@
 .bg-art > i { position: absolute; right: 8px; bottom: 8px; z-index: 1; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: var(--on-act); }
 .bg-tile[aria-pressed="true"] { color: var(--text); }
 .bg-tile[aria-pressed="true"] .bg-art { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
+.ct-shared { min-height: min(76dvh, 720px); }
+.ct-shared > .txt-tabs { position: sticky; top: 60px; z-index: 2; margin: 0 -20px 16px; padding: 0 20px; background: var(--bg); }

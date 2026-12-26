@@ -2,6 +2,7 @@
 // fijados, destacados y mensajes programados.
 import { api } from './core.js';
 import { openPhotoViewer, photoOf } from './chat-photo.js';
+import { findLinks, openLink } from './decor.js';
 import { avatar, dayLabel, emptyArt, foldText, h, hour, icon, previewBody, shortTime, toast } from './dom.js';
 import { optGroup } from './options.js';
 import { openSheet } from './sheet.js';
@@ -53,8 +54,8 @@ export async function openMessages(root, { title, art, none, load, who, go, remo
   try { paint(await load()); } catch (err) { close(); toast(err.message, true); }
 }
 
-/** Fotos y vídeos de la conversación, por meses y con más al llegar abajo. */
-export async function openGallery(root, { path, who }) {
+/** Lo compartido en la conversación: fotos y vídeos por meses (con más al llegar abajo) y, en otra pestaña, los enlaces. */
+export async function openGallery(root, { path, who, go }) {
   const all = [];
   let more = true;
   let busy = false;
@@ -82,7 +83,27 @@ export async function openGallery(root, { path, who }) {
   };
   box.append(end);
   const watch = new IntersectionObserver((es) => es.some((e) => e.isIntersecting) && next(), { rootMargin: '400px' });
-  openSheet(root, 'Fotos y vídeos', box, { onClose: () => watch.disconnect() });
+  const links = h('div', { class: 'ct-list', hidden: true });
+  let asked = false;
+  const loadLinks = async () => {
+    if (asked) return;
+    asked = true;
+    try {
+      const find = path.replace(/images$/, 'search');
+      const lists = await Promise.all(['http', 'www.'].map((q) => api('GET', `${find}?q=${q}`)));
+      const seen = new Map(lists.flatMap((l) => l.messages).map((m) => [m.id, m]));
+      const rows = [...seen.values()].sort((a, b) => b.id - a.id).flatMap((m) => findLinks(m.body).map(({ url }) => h('div', { class: 'ct-row' },
+        h('button', { type: 'button', onClick: () => openLink(url) }, h('span', { class: 'ct-ic' }, icon('link', 22)), h('span', { class: 'ct-t' }, h('span', { class: 'ct-top' }, h('b', null, url.hostname.replace(/^www\./, '')), h('time', { datetime: new Date(m.at).toISOString() }, shortTime(m.at))), h('span', { class: 'ct-body' }, `${who(m).name}: ${url.href.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '')}`))),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Ver el mensaje', onClick: () => { close(); go(m); } }, icon('chat', 20)))));
+      links.replaceChildren(...(rows.length ? rows : [empty('link', 'Todavía no hay enlaces', 'Las direcciones web que os mandéis aparecerán aquí.')]));
+    } catch (err) { asked = false; toast(err.message, true); }
+  };
+  const tabs = h('div', { class: 'txt-tabs', role: 'tablist' }, ...[['Fotos y vídeos', box], ['Enlaces', links]].map(([label, pane], i) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(i === 0), onClick: (e) => {
+    for (const t of tabs.children) t.setAttribute('aria-selected', String(t === e.currentTarget));
+    box.hidden = pane !== box; links.hidden = pane !== links;
+    if (pane === links) loadLinks();
+  } }, label)));
+  const close = openSheet(root, 'Compartido aquí', h('div', { class: 'ct-shared' }, tabs, box, links), { onClose: () => watch.disconnect() });
   await next();
   watch.observe(end);
 }

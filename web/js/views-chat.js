@@ -1,6 +1,6 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
 import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
-import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
+import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { fmtVoiceDur, voiceNoteEl, voiceNoteOf } from './voice-note.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, customToken, stickerBody } from './mystickers.js';
@@ -259,7 +259,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         optGroup(
           item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
           item('Buscar en el chat', 'search', openSearch),
-          item('Fotos y vídeos', 'image', () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf }))),
+          item('Fotos, vídeos y enlaces', 'image', () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf, go: goTo }))),
         optGroup(
           item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
           !blocked && item('Mensajes temporales', 'clock', openTimer),
@@ -645,7 +645,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       'div',
       { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : stickerOf(m.body, stickers) || customToken(m.body) || SHARE_RE.test(m.body) || STORY_SHARE_RE.test(m.body) || TTT_RE.test(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, previewOf(m.replyTo.body), jumpTo),
-      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? m.body,
+      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
       metaLine(m, { status: true }),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && messageHover({ menu: () => openMsgMenu(m, el), reply: !blocked && (() => startReply(m)) }),

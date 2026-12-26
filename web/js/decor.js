@@ -107,6 +107,38 @@ export function richText(text, mentions = []) {
   out.push(text.slice(last));
   return out;
 }
+/** Direcciones web dentro de un texto: [{ raw, url, at }]. */
+export function findLinks(text) {
+  const found = [];
+  for (const m of text.matchAll(URL_RE)) {
+    // La puntuación del final es de la frase, no de la dirección; un paréntesis solo si no se abrió dentro.
+    let raw = m[0].replace(/[.,;:!?»”'*]+$/, '');
+    if (raw.endsWith(')') && !raw.includes('(')) raw = raw.replace(/\)+$/, '');
+    try {
+      const url = new URL(/^www\./i.test(raw) ? `https://${raw}` : raw);
+      if (url.hostname.includes('.') || url.origin === location.origin) found.push({ raw, url, at: m.index });
+    } catch { /* no es una dirección */ }
+  }
+  return found;
+}
+/** Abre una dirección: las de la propia app, dentro; las demás avisan antes de salir. */
+export const ownHash = (url) => (url.origin === location.origin && url.hash.startsWith('#/') ? url.hash : null);
+export const openLink = (url) => (ownHash(url) ? (location.hash = ownHash(url)) : openExternal(mount(), { url: url.href }));
+const URL_RE = /(?:https?:\/\/|www\.)[^\s<>"]+/gi;
+/** Texto de un mensaje con sus direcciones web como enlaces. */
+export function linkText(text) {
+  const links = findLinks(text);
+  if (!links.length) return text;
+  const out = [];
+  let last = 0;
+  for (const { raw, url, at } of links) {
+    out.push(text.slice(last, at), h('a', { class: 'mlink', href: ownHash(url) ?? url.href, rel: 'noopener noreferrer nofollow', draggable: 'false', onClick: (e) => { e.preventDefault(); e.stopPropagation(); openLink(url); } }, raw));
+    last = at + raw.length;
+  }
+  out.push(text.slice(last));
+  return out;
+}
+
 /** Alias histórico: el texto de la nota solo usaba menciones, sin etiquetas. */
 function noteText(text, mentions = []) {
   return richText(text, mentions);

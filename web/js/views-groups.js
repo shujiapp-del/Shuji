@@ -1,6 +1,6 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
 import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
-import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
+import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, customToken, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
@@ -276,7 +276,7 @@ async function openGroupMiniProfile(root, username, members = []) {
 // menciones reales (miembros del grupo), así que aquí solo se busca ese mismo texto exacto.
 const MENTION_RE = /(^|[^\w])@([a-z0-9._]{3,20})/gi;
 function mentionBody(bodyText, mentions) {
-  if (!mentions?.length) return bodyText;
+  if (!mentions?.length) return linkText(bodyText);
   const set = new Set(mentions.map((u) => u.toLowerCase()));
   const out = [];
   let last = 0;
@@ -287,11 +287,11 @@ function mentionBody(bodyText, mentions) {
     if (!set.has(uname)) continue;
     const start = m.index + m[1].length;
     out.push(bodyText.slice(last, start));
-    out.push(h('span', { class: 'mention' }, `@${m[2]}`));
+    out.push(h('a', { class: 'mention', href: `#/u/${uname}` }, `@${m[2]}`));
     last = start + 1 + m[2].length;
   }
   out.push(bodyText.slice(last));
-  return out;
+  return out.flatMap((x) => (typeof x === 'string' ? linkText(x) : x));
 }
 
 export async function groupChatView(root, id, { focusMessageId = null } = {}) {
@@ -431,7 +431,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       optGroup(
         item('Información del grupo', 'info', () => { location.hash = `#/grupo/${id}/info`; }),
         item('Buscar en el grupo', 'search', () => openFind(root, { path: `/api/groups/${id}/search`, who: whoOf, go: goTo })),
-        item('Fotos y vídeos', 'image', () => openGallery(root, { path: `/api/groups/${id}/images`, who: whoOf }))),
+        item('Fotos, vídeos y enlaces', 'image', () => openGallery(root, { path: `/api/groups/${id}/images`, who: whoOf, go: goTo }))),
       optGroup(
         item(group.muted ? 'Activar avisos' : 'Silenciar avisos', group.muted ? 'bell' : 'bell-off', () => toggleMute(root, group.muted, async (on, hours) => { ({ group } = await api('PATCH', `/api/groups/${id}/mute`, { muted: on, hours })); refreshGroups().catch(() => {}); })),
         item(pinCount() ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', openPins),
