@@ -125,11 +125,15 @@ export function icon(name, size = 24) {
   return svg;
 }
 
-const TONES = ['#26263A', '#33333F', '#2A3340', '#2E2A3F', '#2A3A36', '#3A2E34'];
+// Tonos del avatar sin foto: colores con contraste suficiente para las iniciales en blanco, y el
+// mismo tono siempre para la misma persona (se deriva de su @usuario).
+const TONES = ['#4F5DF0', '#7A4FE0', '#C2185B', '#B45309', '#0F8A6A', '#0B7AA8', '#8A5A2B', '#475569'];
 function toneFor(name) {
-  let n = 0;
-  for (const ch of name) n = (n * 31 + ch.charCodeAt(0)) >>> 0;
-  return TONES[n % TONES.length];
+  // FNV-1a: reparte mejor los tonos que una suma simple, así dos nombres parecidos no caen en el mismo color.
+  let n = 2166136261;
+  for (const ch of String(name)) n = Math.imul(n ^ ch.charCodeAt(0), 16777619);
+  n ^= n >>> 15;
+  return TONES[(n >>> 0) % TONES.length];
 }
 
 // Quita tildes y mayúsculas para comparar lo que escribe la persona con nombres y etiquetas:
@@ -152,7 +156,14 @@ export const deletedLabel = (by) => (by === 'me' ? 'Eliminaste este mensaje' : b
  *  de chats aunque dentro del propio chat ya se pintaran como tarjeta. */
 export const previewBody = (body) => (/^:(stk:[a-z0-9]{2,20}|cs:[a-z0-9]{16}):$/.test(body ?? '') ? '✨ Sticker' : /^:post:\d{1,9}:$/.test(body ?? '') ? '📷 Publicación' : /^:ttt:\d{1,9}:$/.test(body ?? '') ? '🎮 Reto: 3 en raya' : /^:poll:\d{1,9}:$/.test(body ?? '') ? '📊 Encuesta' : /^:story:\d{1,9}:$/.test(body ?? '') ? '✨ Historia' : /^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(body ?? '') ? '🎤 Nota de voz' : body);
 
-const SILHOUETTE = '<svg class="ghost" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="38" r="17"/><path d="M16 100c0-22 15-35 34-35s34 13 34 35z"/></svg>';
+// Iniciales del avatar sin foto: la primera letra del nombre y la del apellido (o solo la del nombre
+// si es una palabra). Salen del nombre que la app ya muestra, así que no añaden ningún dato nuevo.
+function initialsOf(name = '') {
+  const words = String(name).trim().split(/\s+/).filter(Boolean);
+  if (!words.length) return '?';
+  const picks = words.length === 1 ? [words[0]] : [words[0], words[words.length - 1]];
+  return picks.map((w) => [...w][0].toUpperCase()).join('');
+}
 
 /** Avatar redondo; sin foto muestra un muñeco gris. Con `framed` muestra el marco que la persona eligió. */
 export function avatar(user, { size = 48, framed = false, presence = false } = {}) {
@@ -170,13 +181,15 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
   } else if (framed && frame !== 'none') {
     el.append(h('span', { class: 'ring' }));
   }
-  // sin foto: muñeco gris, como el de Instagram (constante del código, nunca texto de personas)
+  // Sin foto: iniciales sobre el tono propio de la persona. Se escriben como texto (nunca como HTML).
+  const monogram = () => h('span', { class: 'mono', 'aria-hidden': 'true' }, initialsOf(user.name || user.username));
   const face = h('span', { class: 'face' });
-  face.innerHTML = SILHOUETTE;
   if (user.photo) {
     const img = h('img', { src: user.photo, alt: '', decoding: 'async', draggable: 'false' });
-    img.addEventListener('error', () => img.remove());
+    img.addEventListener('error', () => img.replaceWith(monogram()));
     face.append(img);
+  } else {
+    face.append(monogram());
   }
   el.append(face);
   if (presence && user.online) el.append(h('span', { class: 'presence', title: 'En línea' }));
