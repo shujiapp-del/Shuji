@@ -44,3 +44,6 @@ window.addEventListener('hashchange', () => {
   if (leaveGuard.restoring) return; // la pantalla ha vuelto a su sitio para preguntar: esa pregunta tiene que quedarse
   for (const item of [...stack].reverse()) if (stack.includes(item)) item.leave();
 });
+
+/** ¿Hay una hoja, un menú o un editor abierto? */
+export const layersOpen = () => stack.some((item) => item.el.isConnected);

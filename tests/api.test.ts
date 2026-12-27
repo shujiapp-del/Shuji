@@ -6982,3 +6982,20 @@ describe("invitación a un grupo", () => {
     expect(p.members).toBe(3);
   });
 });
+
+describe("reenvío sin duplicar", () => {
+  test("el mismo envío repetido (la respuesta se perdió) no crea otro mensaje, ni en chat ni en grupo", async () => {
+    const [a, b] = [await register("dup.a"), await register("dup.b")];
+    const one = await a.call("POST", "/api/chats/dup.b/messages", { body: "hola", cid: "c-1" });
+    const two = await a.call("POST", "/api/chats/dup.b/messages", { body: "hola", cid: "c-1" });
+    expect([one.status, two.status, two.body.message.id]).toEqual([201, 200, one.body.message.id]);
+    await a.call("POST", "/api/chats/dup.b/messages", { body: "hola", cid: "c-2" });
+    expect((await b.call("GET", "/api/chats/dup.a/messages")).body.messages.length).toBe(2);
+    // el identificador es de quien envía: otra persona puede usar el mismo
+    expect((await b.call("POST", "/api/chats/dup.a/messages", { body: "yo", cid: "c-1" })).status).toBe(201);
+    const g = (await a.call("POST", "/api/groups", { name: "Dup" })).body.group;
+    const g1 = await a.call("POST", `/api/groups/${g.id}/messages`, { body: "eh", cid: "c-9" });
+    const g2 = await a.call("POST", `/api/groups/${g.id}/messages`, { body: "eh", cid: "c-9" });
+    expect([g1.status, g2.status, g2.body.message.id]).toEqual([201, 200, g1.body.message.id]);
+  });
+});

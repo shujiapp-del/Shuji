@@ -123,7 +123,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 
 /* ---------- editar perfil ---------- */
 .edit-top { position: sticky; top: 0; z-index: 5; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 60px; padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px; background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border-bottom: 1px solid var(--line-soft); }
-.edit-top h1 { font-size: 17px; font-weight: 700; }
+.edit-top h1 { font-size: 18px; font-weight: 700; }
 .txt-btn { justify-self: start; min-height: 44px; padding: 0 10px; border: 0; background: none; color: var(--text); font: inherit; font-size: 17px; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; }
 .txt-btn.go { justify-self: end; font-weight: 700; color: var(--act-text); }
 .txt-btn:disabled { color: var(--muted); opacity: .6; cursor: default; }
@@ -141,7 +141,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .cr-row .avatar { flex: none; }
 .cr-main { flex: 1; min-width: 0; }
 .cr-main b { font-size: 16px; }
-.cr-text { display: block; width: 100%; min-height: 76px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 18px; line-height: 1.45; resize: none; outline: none; }
+.cr-text { display: block; width: 100%; min-height: 60px; padding: 4px 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 18px; line-height: 1.45; resize: none; outline: none; }
 .cr-text::placeholder { color: var(--muted); }
 .cr-count { display: block; font-size: 14px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; }
 .cr-count.over { color: var(--danger-text); font-weight: 700; }

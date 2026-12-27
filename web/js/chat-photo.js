@@ -91,7 +91,7 @@ export function wirePasteAndDrop(input, area, onSend, allowed = () => true, onFi
 }
 
 /** Pantalla previa: se ve cada foto, se puede decorar o quitar, y se escribe un pie antes de enviar. */
-export async function openPhotoSend(files, onSend) {
+export async function openPhotoSend(files, onSend, text = '') {
   if (files.length > MAX_AT_ONCE) toast(`Se envían como mucho ${MAX_AT_ONCE} a la vez`);
   const shots = [];
   for (const f of files.slice(0, MAX_AT_ONCE)) {
@@ -103,6 +103,7 @@ export async function openPhotoSend(files, onSend) {
   const stage = h('div', { class: 'ps-stage' });
   const strip = h('div', { class: 'ps-strip', role: 'group', 'aria-label': 'Fotos elegidas' });
   const caption = h('textarea', { rows: '1', maxlength: '1000', placeholder: 'Añade un texto', 'aria-label': 'Texto de la foto', enterkeyhint: 'send' });
+  caption.value = text.slice(0, 1000);
   const close = () => {
     free();
     layer.remove();

@@ -116,7 +116,7 @@
 .chat-bond small { font-size: 14px; color: var(--muted); }
 
 /* ---------- cabecera, igual en chats y grupos ---------- */
-.chat-head { position: relative; flex: none; display: flex; align-items: center; gap: 2px; min-height: 64px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 6px 8px 4px; border-bottom: 1px solid var(--line-soft); background: var(--bg); }
+.chat-head { position: relative; flex: none; display: flex; align-items: center; gap: 2px; min-height: 60px; padding: calc(env(safe-area-inset-top, 0px) + 6px) 6px 6px 4px; border-bottom: 1px solid var(--line-soft); background: var(--bg); }
 .chat-head > .icon-btn { width: 44px; height: 44px; flex: none; }
 .chat-head .who { flex: 1; min-width: 0; min-height: 48px; display: flex; align-items: center; gap: 12px; }
 .chat-head .t { flex: 1; min-width: 0; }
@@ -220,7 +220,7 @@ a.mention { text-decoration: none; }
 .mquote .pv-ic, .reply-bar .pv-ic { display: inline-flex; overflow: visible; opacity: 1; font-size: inherit; }
 
 /* ---------- respuesta a una historia: la historia encima y el texto en su burbuja ---------- */
-.msg.to-story { display: grid; gap: 6px; padding: 0; background: none; }
+.msg.to-story { display: grid; justify-items: start; gap: 6px; padding: 0; background: none; }
 .msg.mine.to-story { justify-items: end; }
 .story-reply { display: grid; gap: 6px; justify-items: inherit; }
 .sr-label { font-size: 13px; color: var(--muted); }
@@ -228,5 +228,5 @@ a.mention { text-decoration: none; }
 .story-reply .sc-who { display: none; }
 .msg.to-story + .msg.to-story { margin-top: 16px; }
 .story-reply .sharecard.gone { width: auto; padding: 0; background: none; }
-.sr-bub { justify-self: inherit; padding: 8px 12px; border-radius: 20px; background: var(--bub-them); }
+.sr-bub { padding: 8px 12px; border-radius: 20px; background: var(--bub-them); }
 .msg.mine .sr-bub { background: var(--bub-mine); }

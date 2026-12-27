@@ -22,6 +22,8 @@ import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
+import { newCid, queueMessage, waitingFor } from './outbox.js';
+import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, stickToBottom } from './msg-motion.js';
 import { avatar, dayLabel, h, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
@@ -709,33 +711,35 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   };
 
   // ---------- enviar ----------
-  async function deliver(temp) {
-    try {
-      // Responder a una solicitud de mensaje también la acepta, como en Instagram — sin obligar a
-      // tocar "Aceptar" aparte si de todas formas ya se está contestando.
-      if (request?.pendingFromThem) {
-        api('POST', `/api/chats/${encodeURIComponent(other.username)}/requests/accept`).then(() => { request = null; paintRequestBar(); }).catch(() => {});
-      }
-      const { message, link: l, level, levelUp } = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/messages`, { body: temp.body, replyTo: temp.replyTo?.id ?? null });
-      link = l;
-      paintLink();
-      loadPet();
-      if (store.me && level) store.me.level = level;
-      if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
-      else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
-      const i = messages.indexOf(temp);
-      if (messages.some((m) => m.id === message.id)) {
-        // el eco por tiempo real llegó antes: solo quitamos el provisional
-        if (i >= 0) messages.splice(i, 1);
-      } else if (i >= 0) {
-        messages[i] = message;
-      }
-    } catch (err) {
-      temp.pending = false;
-      temp.failed = true;
-      temp.offline = err instanceof NetError;
-      if (!temp.offline) toast(err.message, true); // sin conexión ya lo dicen la barra de arriba y el propio mensaje
+  // Los textos salen por la bandeja de salida (outbox.js): sin conexión esperan con su reloj y salen solos.
+  const outKey = `u:${other.username}`;
+  function deliver(temp) {
+    // Responder a una solicitud de mensaje también la acepta, como en Instagram.
+    if (request?.pendingFromThem) {
+      api('POST', `/api/chats/${encodeURIComponent(other.username)}/requests/accept`).then(() => { request = null; paintRequestBar(); }).catch(() => {});
     }
+    temp.cid ??= newCid();
+    queueMessage({ cid: temp.cid, key: outKey, path: `/api/chats/${encodeURIComponent(other.username)}/messages`, data: { body: temp.body, replyTo: temp.replyTo?.id ?? null }, at: temp.at, replyTo: temp.replyTo ?? null });
+  }
+  /** Lo que quedó sin salir de otra visita a este chat. */
+  const waitingHere = () => waitingFor(outKey).filter((x) => !messages.some((m) => m.cid === x.cid)).map((x) => ({ id: `t${++tempId}`, cid: x.cid, mine: true, body: x.data.body, at: x.at, seen: false, pending: true, replyTo: x.replyTo, reactions: [] }));
+  function onOutbox({ cid, key, res, err }) {
+    if (key !== outKey) return;
+    const i = messages.findIndex((m) => m.cid === cid);
+    if (err) {
+      if (i >= 0) Object.assign(messages[i], { pending: false, failed: true });
+      toast(err.message, true);
+      return paint();
+    }
+    const { message, link: l, level, levelUp } = res;
+    link = l;
+    paintLink();
+    loadPet();
+    if (store.me && level) store.me.level = level;
+    if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
+    else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
+    // Si el eco por tiempo real llegó antes, solo sobra el provisional.
+    if (messages.some((m) => m.id === message.id)) { if (i >= 0) messages.splice(i, 1); } else if (i >= 0) messages[i] = message; else messages.push(message);
     paint();
     refreshChats().catch(() => {});
   }
@@ -811,7 +815,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     } catch (err) {
       temp.pending = false;
       temp.failed = true;
-      toast(err.message, true);
+      temp.offline = err instanceof NetError;
+      if (!temp.offline) toast(err.message, true);
     }
     paint();
     refreshChats().catch(() => {});
@@ -829,6 +834,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   const draftId = `u:${other.username}`;
   input.value = draftOf(draftId);
   requestAnimationFrame(autoGrow);
+  if (!blocked) setTimeout(() => takeShared({ input, onSend: sendPhotos, onFile: sendFile }));
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
@@ -980,6 +986,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     bus.on('game', (ev) => {
       if (gameStates.has(ev.id)) loadGame(ev.id); // solo si ya se pintó aquí (evita llamadas de sobra)
     }),
+    bus.on('outbox', onOutbox),
     bus.on('msgpin', (ev) => {
       if (ev.by !== other.username) return;
       const m = messages.find((x) => x.id === ev.id);
@@ -990,11 +997,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages`).catch(() => null);
       if (d) {
         other = d.user;
-        const left = messages.filter((m) => m.pending || m.failed);
-        // Lo que se quedó sin enviar por falta de conexión sale ahora solo, salvo que sí hubiera llegado.
-        const arrived = (t) => d.messages.some((m) => m.mine && m.body === t.body && m.at >= t.at - 5000);
-        messages = [...d.messages, ...left.filter((t) => !(t.offline && t.body && arrived(t)))];
-        for (const t of messages) if (t.offline && t.failed && t.body) retry(t);
+        messages = [...d.messages, ...messages.filter((m) => m.pending || m.failed)];
+        for (const t of messages) if (t.offline && t.failed) retry(t); // fotos, voz y documentos que no salieron
         more = d.more;
         paint();
         paintHead();
@@ -1010,6 +1014,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   loadPet();
   loadBg();
   loadPins();
+  messages.push(...waitingHere());
   paint();
   markRead();
   if (focusMessageId) requestAnimationFrame(() => jumpTo(focusMessageId));

@@ -510,6 +510,8 @@ export function openDb(path: string): Database {
   // Responder a un mensaje concreto (la cita que sale encima de la burbuja). Sin FK: si el original
   // desaparece, la respuesta sigue viva y la cita se muestra como "mensaje no disponible".
   if (!msgCols.includes("reply_to")) db.exec("ALTER TABLE messages ADD COLUMN reply_to INTEGER");
+  // El identificador que pone la app a cada envío: si se repite (la respuesta se perdió por el camino), no se duplica.
+  if (!msgCols.includes("cid")) db.exec("ALTER TABLE messages ADD COLUMN cid TEXT; CREATE UNIQUE INDEX IF NOT EXISTS idx_messages_cid ON messages (sender, cid) WHERE cid IS NOT NULL");
   // Respuesta a una historia: a cuál (0 = no se sabe). Antes iba escrito dentro del texto, «↩ Tu historia: …».
   if (!msgCols.includes("story_id")) db.exec("ALTER TABLE messages ADD COLUMN story_id INTEGER; UPDATE messages SET body = substr(body, 16), story_id = 0 WHERE body LIKE '↩ Tu historia: %';");
   // 24-dic: editar un mensaje ya enviado — el último hueco de la familia "conectar lo que existe"
@@ -2285,6 +2287,8 @@ export function createApp(opts: AppOptions) {
     (db.query("SELECT s.message_id AS id FROM message_stars s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND m.a = ? AND m.b = ?").all(uid, a, b) as Row[]).map((r) => r.id as number);
   /** ¿Silenció `owner` esta conversación con `other`? (26-dic) */
   const isMuted = (owner: number, other: number) => !!db.query("SELECT 1 FROM chat_mutes WHERE owner_id = ? AND other_id = ? AND (until IS NULL OR until > ?)").get(owner, other, Date.now());
+  const cidOf = (v: unknown) => (typeof v === "string" && /^[\w-]{1,64}$/.test(v) ? v : null);
+
   function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null, storyId: number | null = null) {
     const [a, bb] = pair(me.id, other.id);
     // solo se puede citar un mensaje de esta misma conversación (nunca de otra, aunque se adivine el id)
@@ -2355,11 +2359,16 @@ export function createApp(opts: AppOptions) {
     const b = await body(req);
     const msg = text(b.body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
+    const [a, bb] = pair(me.id, other.id);
+    const cid = cidOf(b.cid);
+    const already = cid && (db.query("SELECT * FROM messages WHERE sender = ? AND cid = ? AND a = ? AND b = ?").get(me.id, cid, a, bb) as Row | null);
+    if (already) return json({ message: messageView(already, me, other), link: linkStats(me.id, other.id), level: personLevel(me.id), levelUp: { self: null, link: null }, requestPending: false });
     checkSticker(msg, me);
     const replyTo = replyIdOf(b.replyTo);
     const gate = messageGate(me, other);
-    const [a, bb] = pair(me.id, other.id);
-    return json({ ...sendDirectMessage(me, other, media.rehome(msg, me, { a, b: bb }), replyTo), requestPending: gate.pending }, 201);
+    const sent = sendDirectMessage(me, other, media.rehome(msg, me, { a, b: bb }), replyTo);
+    if (cid) db.query("UPDATE messages SET cid = ? WHERE id = ?").run(cid, sent.message.id as number);
+    return json({ ...sent, requestPending: gate.pending }, 201);
   });
 
   /** Solicitudes de mensaje pendientes dirigidas a mí (nunca las que yo mismo mandé — esas se ven
@@ -3237,6 +3246,8 @@ export function createApp(opts: AppOptions) {
           }
           throw new HttpError(404, "No existe");
         }
+        // «Compartir → Shuji» lo recibe el service worker; si aún no está listo, al menos se abre la app.
+        if (req.method === "POST" && url.pathname === "/compartir") return new Response(null, { status: 303, headers: { Location: "/#/compartir" } });
         if (req.method !== "GET" && req.method !== "HEAD") return new Response("No permitido", { status: 405 });
         return await serveStatic(url.pathname, req);
       } catch (e) {

@@ -1,7 +1,9 @@
 // Arranque, rutas y barra inferior.
 import { swipeTabs } from './tab-swipe.js';
-import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal, wantsNotice } from './core.js';
-import { avatar, h, icon, onHold, toast } from './dom.js';
+import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal, uploading, wantsNotice } from './core.js';
+import { layersOpen } from './layers.js';
+import { flush } from './outbox.js';
+import { avatar, emptyArt, h, icon, onHold, toast } from './dom.js';
 import { authView } from './views-auth.js';
 import { chatsView, requestsView, searchView } from './views-basic.js';
 // Las vistas pesadas se cargan al entrar en ellas, no al abrir la app (26-dic): el arranque baja mucho de peso.
@@ -48,7 +50,7 @@ function errorScreen({ title, text, retry, offline = false }) {
   return h(
     'div',
     { class: 'empty error-screen' },
-    h('div', { class: `err-art${offline ? ' off' : ''}`, 'aria-hidden': 'true' }, h('i'), h('i'), h('b', null, offline ? '⌁' : '!')),
+    emptyArt(offline ? 'wifi-off' : 'info'),
     h('h2', null, title),
     h('p', null, text),
     h('div', { class: 'empty-actions' }, retry && h('button', { class: 'btn primary', type: 'button', onClick: retry }, 'Reintentar'), !offline && h('a', { class: 'btn line', href: '#/' }, 'Ir al inicio')),
@@ -62,7 +64,7 @@ function suspendedScreen(reason) {
   return h(
     'div',
     { class: 'empty error-screen' },
-    h('div', { class: 'err-art', 'aria-hidden': 'true' }, h('i'), h('i'), h('b', null, '⛔')),
+    emptyArt('block'),
     h('h2', null, 'Tu cuenta está suspendida'),
     h('p', null, reason ? `Motivo: ${reason}` : 'Has incumplido las normas de la comunidad de Shuji.'),
     h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: async () => { if (await accounts().then((m) => m.leaveAccount())) return; store.me = null; location.hash = '#/entrar'; location.reload(); } }, 'Cerrar sesión')),
@@ -108,7 +110,14 @@ const TABS = [
   { id: 'perfil', label: 'Perfil', href: '#/perfil', icon: 'user' },
 ];
 
+/** El número de mensajes sin leer en el icono de la app instalada, como cualquier app de mensajes. */
+function paintAppBadge() {
+  const n = store.me ? unreadTotal() + unreadGroups() : 0;
+  if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+}
+
 function paintNav(active) {
+  paintAppBadge();
   nav.replaceChildren(
     ...TABS.map((t) => {
       const count = t.id === 'chats' ? unreadTotal() : t.id === 'grupos' ? unreadGroups() : 0;
@@ -172,6 +181,7 @@ function resolve(hash) {
   if (a === 'u' && b) return { tab: b === store.me.username ? 'perfil' : 'buscar', nav: true, mount: (root) => profileMod().then((m) => m.profileView(root, b)) };
   if (a === 'chat' && b && parts[2] === 'mensaje') return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatMod().then((m) => m.chatView(root, b, { focusMessageId: Number(parts[3]) })) };
   if (a === 'chat' && b) return { tab: 'chats', nav: false, hideFab: true, mount: (root) => chatMod().then((m) => m.chatView(root, b)) };
+  if (a === 'compartir') return { tab: 'chats', nav: false, mount: (root) => import('./share-in.js').then((m) => m.shareView(root)) };
   if (a === 'solicitudes') return { tab: 'chats', nav: false, mount: requestsView };
   return { redirect: '#/' };
 }
@@ -238,6 +248,7 @@ async function render() {
   shell.classList.toggle('no-nav', !(route.nav || (wide && !route.guest)));
   syncSide(wide && route.tab === 'chats' && !route.guest);
   currentTab = route.tab;
+  if (route.nav && before) useFresh();
   paintNav(currentTab);
   document.title = 'Shuji';
 
@@ -283,6 +294,7 @@ function start() {
   bus.on('groupmention', (ev) => wantsNotice('mentions') && toast(`${ev.from.name} te mencionó en #${ev.channelName} · ${ev.groupName}`));
   bus.on('login', async () => {
     connect();
+    flush();
     await Promise.all([refreshChats().catch(() => {}), refreshGroups().catch(() => {})]);
     let next = '#/';
     try {
@@ -292,6 +304,7 @@ function start() {
     location.hash = next;
   });
   bus.on('logout', () => {
+    paintAppBadge();
     location.hash = '#/entrar';
   });
   bus.on('unauthorized', () => {
@@ -309,9 +322,28 @@ function start() {
   render();
 }
 
+// Versión nueva ya descargada: se cambia cuando no molesta (al dejar la app en segundo plano o al ir a otra pestaña).
+let fresh = null;
+function useFresh() {
+  if (!fresh || leaveGuard.ask || uploading() || layersOpen() || document.querySelector('.call-overlay')) return;
+  fresh.postMessage({ type: 'activate' });
+}
+function watchUpdates(reg) {
+  const ready = () => { if (reg.waiting && navigator.serviceWorker.controller) fresh = reg.waiting; };
+  ready();
+  reg.addEventListener('updatefound', () => reg.installing?.addEventListener('statechange', ready));
+  let checked = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return void useFresh();
+    if (Date.now() - checked > 30 * 60_000) { checked = Date.now(); reg.update().catch(() => {}); }
+  });
+}
+
 // Service worker: deja abrir la app aunque no haya conexión y permite instalarla (solo en localhost o HTTPS).
 if ('serviceWorker' in navigator && window.isSecureContext) {
-  navigator.serviceWorker.register('/sw.js').catch(() => {});
+  navigator.serviceWorker.register('/sw.js').then(watchUpdates).catch(() => {});
+  let first = !navigator.serviceWorker.controller; // la primera vez que se instala no hay nada viejo que cambiar
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (first) first = false; else location.reload(); });
   // Al tocar un aviso push con la app ya abierta en una pestaña, el service worker la trae al
   // frente y le manda aquí a dónde ir (no puede cambiar el hash de la página él mismo).
   navigator.serviceWorker.addEventListener('message', (e) => {
@@ -325,6 +357,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     store.me = user;
     if (user) {
       connect();
+      flush(); // lo que quedó escrito sin conexión
       await Promise.all([refreshChats().catch(() => {}), refreshGroups().catch(() => {})]);
     }
   } catch (err) {

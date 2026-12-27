@@ -149,7 +149,7 @@ async function bgFull(name, w, hh) {
 }
 
 // ---------- el editor ----------
-export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
+export async function openStoryEditor(onDone, { openCloseFriends, file: first = null } = {}) {
   let opts = { imageMaxKb: 700, videoMaxMb: 30, videoMaxSecs: 60, maxActive: 20 };
   try { opts = await api('GET', '/api/stories/options'); } catch { /* valores por defecto */ }
   const previous = document.activeElement;
@@ -301,10 +301,12 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
   const camInput = h('input', { type: 'file', accept: 'image/*', capture: 'environment', hidden: true, 'aria-label': 'Hacer una foto' });
   const vidCamInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar un vídeo' });
-  const onMediaFile = async (input) => {
+  const onMediaInput = (input) => {
     const file = input.files?.[0];
     input.value = '';
-    if (!file) return;
+    if (file) onMediaFile(file);
+  };
+  const onMediaFile = async (file) => {
     try {
       if (/^video\//.test(file.type)) { await pickVideo(file); return; }
       const blob = await openCropper(file, { aspect: 9 / 16, outW: 1080, outH: 1920, title: 'Ajusta tu foto', maxBytes: 1200 * 1024 });
@@ -317,9 +319,9 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
       rebuildBg(); paintContext();
     } catch (e) { toast(e.message, true); }
   };
-  fileInput.addEventListener('change', () => onMediaFile(fileInput));
-  camInput.addEventListener('change', () => onMediaFile(camInput));
-  vidCamInput.addEventListener('change', () => onMediaFile(vidCamInput));
+  fileInput.addEventListener('change', () => onMediaInput(fileInput));
+  camInput.addEventListener('change', () => onMediaInput(camInput));
+  vidCamInput.addEventListener('change', () => onMediaInput(vidCamInput));
 
   /** Lee la duración de un vídeo sin mostrarlo (null si el navegador no lo puede abrir). */
   const videoMeta = (url) => new Promise((ok) => {
@@ -726,6 +728,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
     h('div', { class: 'ctop' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: askClose }, icon('close')), h('h2', null, 'Nueva historia'), audiencePill),
     stage, ctl, fileInput, camInput, vidCamInput);
   mount().append(layer);
+  if (first) onMediaFile(first); // llegada desde otra app con «Compartir»
   // Si la pantalla de debajo cambia (deslizar para volver en el iPhone), la historia a medias se queda abierta.
   const free = pushLayer(layer, () => { if (mode === 'main') askClose(); else { mode = 'main'; paintContext(); redraw(); } }, () => { if (!started()) close(); });
   paintContext(); redraw();

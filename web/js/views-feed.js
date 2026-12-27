@@ -10,6 +10,7 @@ import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg
 import { openReport } from './safety.js';
 import { grew } from './msg-motion.js';
 import { lastAudience } from './story-audience.js';
+import { takeSharedForPost } from './share-in.js';
 import { openSendTo, personRow } from './send-to.js';
 import { optGroup, optRow, optSwitch, pageHead, pageSheet, pickOne } from './options.js';
 import { openExternal } from './external-link.js';
@@ -979,7 +980,7 @@ export function createPostView(root) {
 
   const publish = h('button', { class: 'txt-btn go', type: 'button', disabled: true }, 'Publicar');
   const error = h('p', { class: 'error', role: 'alert' });
-  const text = h('textarea', { class: 'cr-text', rows: '4', placeholder: '¿Qué quieres contar?', 'aria-label': 'Texto de la publicación' });
+  const text = h('textarea', { class: 'cr-text', rows: '2', placeholder: '¿Qué quieres contar?', 'aria-label': 'Texto de la publicación' });
   const count = h('span', { class: 'cr-count' });
   const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
   const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
@@ -1171,7 +1172,13 @@ export function createPostView(root) {
       optGroup(h('label', { class: 'opt field cr-place' }, icon('map-pin', 24), h('span', { class: 'lb' }, 'Ubicación'), place), audRow, moreRow)));
   paintPreview();
   paintState();
-  setTimeout(() => text.focus(), 60);
+  const shared = takeSharedForPost();
+  if (shared) {
+    text.value = shared.text.slice(0, CAP_MAX);
+    autoGrow();
+    paintState();
+    if (shared.files[0]) onPick(shared.files[0]);
+  } else setTimeout(() => text.focus(), 60);
 }
 
 // ---------- perfil: números, seguir y cuadrícula ----------

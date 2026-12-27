@@ -1,6 +1,7 @@
 // Actividad: lo que ha pasado con lo tuyo (seguidores, comentarios, reacciones, menciones, grupos), agrupado y por fecha.
 import { api, bus } from './core.js';
 import { emptyArt, avatar, h, icon, nameWithMarks, toast } from './dom.js';
+import { videoThumb } from './views-stories.js';
 
 const enc = encodeURIComponent;
 const ago = (ts) => {
@@ -61,13 +62,13 @@ function hrefFor(n) {
 }
 
 // Una foto de publicación se pinta en 50 px: pide la miniatura (480 px), no la original.
-function mediaSrc(n) {
-  const media = n.post || n.story;
-  if (n.post && n.post.kind === 'image') return `${media.media}?thumb=1&v=${n.post.thumbV ?? 0}`;
-  if (n.post && n.post.kind === 'video') return `${media.media}#t=0.1`;
-  if (n.story && n.story.kind === 'video') return `${media.media}#t=0.1`;
-  if (n.story && n.story.kind === 'image') return `${media.media}?thumb=1`;
-  return media.media;
+/** La miniatura de la publicación o historia. Un vídeo no se puede enseñar con <img>. */
+function thumbOf(n) {
+  const { kind, media } = n.post || n.story;
+  const pic = kind === 'video' ? videoThumb(media) : h('img', { src: kind === 'image' ? `${media}?thumb=1&v=${n.post?.thumbV ?? 0}` : media, alt: '', loading: 'lazy' });
+  pic.classList.add('notif-thumb');
+  pic.addEventListener('error', () => pic.remove());
+  return pic;
 }
 
 /** Botón para devolver el seguimiento sin salir de aquí. */
@@ -86,7 +87,7 @@ function followBtn(n) {
 
 function row(n) {
   const media = n.post || n.story;
-  const side = n.type === 'follow' ? followBtn(n) : media?.media ? h('img', { class: 'notif-thumb', src: mediaSrc(n), alt: '', loading: 'lazy' }) : null;
+  const side = n.type === 'follow' ? followBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
     avatar(n.actor, { size: 48 }),
     h('div', { class: 'body notif-text' }, h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ` ${lineFor(n)} `, h('span', { class: 'notif-ago' }, ago(n.at))),

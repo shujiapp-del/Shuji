@@ -1,5 +1,5 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
-import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload } from './core.js';
+import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, typingIn, upload } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
@@ -10,6 +10,8 @@ import { messageSelect } from './msg-select.js';
 import { pickPersonToSend, sharedUserEl } from './person-card.js';
 import { sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
+import { newCid, queueMessage, waitingFor } from './outbox.js';
+import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, stickToBottom } from './msg-motion.js';
 import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
@@ -124,7 +126,8 @@ export async function groupsView(root) {
     }
     for (const g of store.groups) {
       const draft = draftOf(`g:${g.id}`);
-      const last = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : [`${g.last.mine ? 'Tú' : g.last.who}: `, ...previewEl(g.last.body)]) : 'Aún no hay mensajes';
+      const who = typingIn(`g:${g.id}`);
+      const last = who ? h('span', { class: 'typing-sub' }, `${who} está escribiendo…`) : draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : [`${g.last.mine ? 'Tú' : g.last.who}: `, ...previewEl(g.last.body)]) : 'Aún no hay mensajes';
       list.append(
         h(
           'a',
@@ -137,7 +140,7 @@ export async function groupsView(root) {
     }
   };
   paint();
-  const offs = [bus.on('groups', paint), bus.on('draft', paint)];
+  const offs = [bus.on('groups', paint), bus.on('draft', paint), bus.on('typers', paint)];
   const off = () => offs.forEach((f) => f());
   refreshGroups().catch(() => {});
   return off;
@@ -744,6 +747,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       const d = await api('GET', `/api/groups/${id}/messages?channel=${cid}`);
       if (currentChannel !== cid) return;
       messages = d.messages;
+      messages.push(...waitingHere());
       more = d.more;
       seenLen = null;
       firstPaint = true;
@@ -1652,18 +1656,27 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     paint('bottom');
     deliverText(temp, currentChannel);
   }
-  async function deliverText(temp, channel) {
-    try {
-      const res = await api('POST', `/api/groups/${id}/messages`, { body: temp.body, channel, replyTo: temp.replyTo?.id ?? null });
-      settleTemp(temp, res.message);
+  // Los textos salen por la bandeja de salida (outbox.js), como en el chat de dos.
+  function deliverText(temp, channel) {
+    temp.cid ??= newCid();
+    queueMessage({ cid: temp.cid, key: outKey(channel), path: `/api/groups/${id}/messages`, data: { body: temp.body, channel, replyTo: temp.replyTo?.id ?? null }, at: temp.at, replyTo: temp.replyTo ?? null });
+  }
+  function onOutbox({ cid, key, res, err }) {
+    if (!key.startsWith(`g:${id}:`)) return;
+    const temp = messages.find((m) => m.cid === cid);
+    if (err) {
+      if (temp) failTemp(temp, err, () => deliverText(temp, currentChannel)); else toast(err.message, true);
+    } else {
+      if (temp) settleTemp(temp, res.message);
       group = res.group;
       paintHead();
-    } catch (err) {
-      failTemp(temp, err, () => deliverText(temp, channel));
     }
     paint();
     refreshGroups().catch(() => {});
   }
+  const outKey = (channel) => `g:${id}:${channel}`;
+  /** Lo que quedó sin salir de otra visita a este canal. */
+  const waitingHere = () => waitingFor(outKey(currentChannel)).filter((x) => !messages.some((m) => m.cid === x.cid)).map((x) => ({ id: `t${++tempId}`, cid: x.cid, kind: 'text', mine: true, body: x.data.body, at: x.at, pending: true, replyTo: x.replyTo, sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } }));
 
   // ---------- notas de voz en el canal (23-dic): mismo gesto que en el chat 1 a 1 — mantener
   // pulsado el micrófono graba, deslizar hacia la izquierda arma la cancelación ----------
@@ -1712,6 +1725,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const draftId = `g:${id}`;
   input.value = draftOf(draftId);
   requestAnimationFrame(autoGrow);
+  setTimeout(() => !composer.hidden && takeShared({ input, onSend: sendPhotos, onFile: sendFile }));
   function autoGrow() {
     input.style.height = 'auto';
     input.style.height = `${Math.min(input.scrollHeight, 120)}px`;
@@ -1899,6 +1913,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (ev.group !== Number(id) || ev.thread !== openThreadId) return;
       reloadOpenThread?.();
     }),
+    bus.on('outbox', onOutbox),
     bus.on('voicesignal', handleVoiceSignal),
     bus.on('voicepeerleft', (ev) => {
       if (ev.group !== Number(id) || !joinedVoice || ev.channel !== joinedVoice) return;
@@ -1907,11 +1922,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     bus.on('reconnected', async () => {
       const d = await api('GET', `/api/groups/${id}/messages${currentChannel ? `?channel=${currentChannel}` : ''}`).catch(() => null);
       if (d) {
-        const left = messages.filter((m) => m.pending || m.failed);
-        // Lo que se quedó sin enviar por falta de conexión sale ahora solo, salvo que sí hubiera llegado.
-        const arrived = (t) => d.messages.some((m) => m.mine && m.body === t.body && m.at >= t.at - 5000);
-        messages = [...d.messages, ...left.filter((t) => !(t.offline && t.body && arrived(t)))];
-        for (const t of messages) if (t.offline && t.failed && t.body) t.retry();
+        messages = [...d.messages, ...messages.filter((m) => m.pending || m.failed)];
+        for (const t of messages) if (t.offline && t.failed) t.retry(); // fotos, voz y documentos que no salieron
         more = d.more;
         paint();
         reloadGroup();
@@ -1924,6 +1936,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
 
   paintHead();
   paintChans();
+  messages.push(...waitingHere());
   paint();
   // Si lo nuevo está en otro canal se abre ese: el número de la lista de grupos era por él.
   const fresh = focusMessageId == null && !channels[0]?.unread && channels.find((c) => unreadChans.has(c.id));

@@ -434,9 +434,10 @@ async function openViewers(story, done) {
 
 // ---------------- creador ----------------
 // El editor de historias (y sus filtros y pegatinas) se descarga al abrirlo, no al arrancar la app (26-dic).
-export async function openCreator(onDone) {
+/** `file`: empezar ya con esa foto o vídeo (llegado desde otra app). */
+export async function openCreator(onDone, file = null) {
   const { openStoryEditor } = await import('./story-editor.js');
-  return openStoryEditor(onDone, { openCloseFriends });
+  return openStoryEditor(onDone, { openCloseFriends, file });
 }
 
 /** Lista privada de mejores amigos: se elige entre la gente con quien ya hablas. */

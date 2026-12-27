@@ -1,5 +1,5 @@
 // Pantallas: acceso, lista de chats y búsqueda.
-import { api, bus, refreshChats, refreshGroups, store } from './core.js';
+import { api, bus, refreshChats, refreshGroups, store, typingIn } from './core.js';
 import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { statusMark } from './bubble.js';
 import { previewEl } from './msg-kinds.js';
@@ -145,7 +145,7 @@ export async function chatsView(root) {
   const chatRow = (c) => {
     const href = `#/chat/${encodeURIComponent(c.user.username)}`;
     const draft = draftOf(`u:${c.user.username}`);
-    const lastText = draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : [c.last.mine && statusMark(c.last), ...previewEl(c.last.body)];
+    const lastText = typingIn(`u:${c.user.username}`) ? h('span', { class: 'typing-sub' }, 'Escribiendo…') : draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : [c.last.mine && statusMark(c.last), ...previewEl(c.last.body)];
     const pinned = c.prefs?.pinnedAt != null;
     const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
     const row = h(
@@ -212,7 +212,7 @@ export async function chatsView(root) {
   };
 
   paint();
-  const off = [bus.on('chats', paint), bus.on('chatRequests', paint), bus.on('draft', paint)];
+  const off = [bus.on('chats', paint), bus.on('chatRequests', paint), bus.on('draft', paint), bus.on('typers', paint)];
   window.addEventListener('hashchange', paint);
   refreshChats().catch(() => {});
   return () => {
@@ -592,5 +592,5 @@ export function searchView(root) {
     results,
   );
   run();
-  input.focus();
+  if (matchMedia('(pointer: fine)').matches) input.focus(); // en un móvil taparía las tendencias con el teclado
 }

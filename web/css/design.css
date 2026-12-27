@@ -141,7 +141,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Chats (26-dic): cabecera, buscador, personas, segmentos y lista en un orden fijo y con aire.
    Orden: título y acción de nuevo mensaje → buscador → historias y notas → Todos/No leídos/Solicitudes → lista. */
 /* Las cinco pestañas comparten la misma cabecera: mismo alto, mismo título, mismo borde izquierdo. */
-.top:not(.has-back) { min-height: 64px; padding-top: calc(env(safe-area-inset-top, 0px) + 10px); padding-bottom: 10px; }
+/* Todas las cabeceras miden lo mismo (60px, como .edit-top y .chat-head): el título no salta al navegar. */
+.top { min-height: 60px; padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: 8px; }
 .top:not(.has-back) h1 { font-size: 26px; letter-spacing: -0.02em; }
 
 .chats-search-wrap { padding: 8px 16px; }
@@ -161,7 +162,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .empty h2 { margin-bottom: 8px; }
 .empty p { margin-bottom: 24px; max-width: 280px; margin-left: auto; margin-right: auto; }
 .empty-actions { gap: 12px; }
-.top.has-back { padding-top: 16px; padding-bottom: 8px; }
 .chats-search-wrap { padding-bottom: 12px; }
 .trend-wrap > .list-title { padding-inline: 0; }
 

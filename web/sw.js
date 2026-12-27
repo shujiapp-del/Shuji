@@ -1,36 +1,46 @@
-// Service worker: primero la red (para recibir siempre lo último) y, sin conexión, lo guardado.
+// Service worker: la app se abre desde lo guardado de esta versión (al instante, también con mala cobertura o sin ella).
+// Al cambiar CACHE el navegador baja la versión nueva entera por detrás y main.js la activa en un momento tranquilo:
+// así nunca se mezclan archivos de dos versiones. Por eso hay que subir CACHE en cada cambio de la web.
 // Desde el 11-dic, también recibe y muestra los avisos push de verdad (ver web/js/push.js y
 // server/push.ts) — esta es la única parte que de verdad necesita que el service worker exista
 // mientras la pestaña está cerrada; el resto de este archivo es solo caché para no depender de red.
-const CACHE = "app-v111";
-const SHELL = ["/", "/css/app.css", "/fonts/Inter-latin.woff2", "/css/design.css", "/css/messages.css", "/css/lists.css", "/css/chat-photo.css", "/css/profile.css", "/css/groups.css", "/css/editor.css", "/css/auth.css", "/css/videos.css", "/js/main.js", "/js/core.js", "/js/dom.js", "/js/msg-kinds.js", "/js/file-msg.js", "/js/msg-menu.js", "/js/msg-motion.js", "/js/bubble.js", "/js/options.js", "/js/chat-photo.js", "/js/emojis.js", "/js/group-form.js", "/js/qr.js", "/js/views-auth.js", "/js/views-settings.js", "/js/drafts.js", "/js/tab-swipe.js", "/js/views-basic.js", "/js/views-chat.js", "/js/views-profile.js", "/js/pet.js", "/js/safety.js", "/js/fx.js", "/js/views-premium.js", "/js/views-groups.js", "/js/sheet.js", "/js/mute.js", "/js/channel-manage.js", "/js/text-tool.js", "/js/text-styles.js", "/js/post-drafts.js", "/js/accounts.js", "/js/people-pick.js", "/js/person-card.js", "/js/chat-tools.js", "/js/group-manage.js", "/js/video-viewer.js", "/js/voice-record.js", "/js/voice-note.js", "/js/send-to.js", "/js/msg-select.js", "/js/chat-search.js", "/js/reaction-list.js", "/js/group-alerts.js", "/js/decor.js", "/js/buddies.js", "/js/covers.js", "/js/covers-ambient.js", "/js/views-stories.js", "/js/story-editor.js", "/js/story-filters.js", "/js/cropper.js", "/js/mystickers.js", "/js/views-anon.js", "/js/views-archive.js", "/js/views-feed.js", "/js/external-link.js", "/js/push.js", "/icon.svg", "/logo.svg", "/manifest.webmanifest", "/js/calls.js", "/js/layers.js", "/js/story-audience.js", "/js/leave-guard.js", "/js/overlay-editor.js", "/js/resize.js", "/js/theme-boot.js", "/js/theme.js", "/js/time-limit.js", "/js/views-admin.js", "/js/views-bg.js", "/js/views-notifications.js", "/js/views-promotion.js"];
+const CACHE = "app-v112";
+const SHELL = ["/", "/css/app.css", "/fonts/Inter-latin.woff2", "/css/design.css", "/css/messages.css", "/css/lists.css", "/css/chat-photo.css", "/css/profile.css", "/css/groups.css", "/css/editor.css", "/css/auth.css", "/css/videos.css", "/js/main.js", "/js/core.js", "/js/dom.js", "/js/msg-kinds.js", "/js/file-msg.js", "/js/msg-menu.js", "/js/msg-motion.js", "/js/bubble.js", "/js/options.js", "/js/chat-photo.js", "/js/emojis.js", "/js/group-form.js", "/js/qr.js", "/js/views-auth.js", "/js/views-settings.js", "/js/drafts.js", "/js/tab-swipe.js", "/js/views-basic.js", "/js/views-chat.js", "/js/views-profile.js", "/js/pet.js", "/js/safety.js", "/js/fx.js", "/js/views-premium.js", "/js/views-groups.js", "/js/sheet.js", "/js/mute.js", "/js/channel-manage.js", "/js/text-tool.js", "/js/text-styles.js", "/js/post-drafts.js", "/js/accounts.js", "/js/people-pick.js", "/js/person-card.js", "/js/chat-tools.js", "/js/group-manage.js", "/js/video-viewer.js", "/js/voice-record.js", "/js/voice-note.js", "/js/send-to.js", "/js/msg-select.js", "/js/chat-search.js", "/js/reaction-list.js", "/js/group-alerts.js", "/js/decor.js", "/js/buddies.js", "/js/covers.js", "/js/covers-ambient.js", "/js/views-stories.js", "/js/story-editor.js", "/js/story-filters.js", "/js/cropper.js", "/js/mystickers.js", "/js/views-anon.js", "/js/views-archive.js", "/js/views-feed.js", "/js/external-link.js", "/js/push.js", "/icon.svg", "/logo.svg", "/manifest.webmanifest", "/js/calls.js", "/js/layers.js", "/js/story-audience.js", "/js/share-in.js", "/js/outbox.js", "/js/leave-guard.js", "/js/overlay-editor.js", "/js/resize.js", "/js/theme-boot.js", "/js/theme.js", "/js/time-limit.js", "/js/views-admin.js", "/js/views-bg.js", "/js/views-notifications.js", "/js/views-promotion.js"];
+
+const SHARED = "shared-in"; // lo recibido con «Compartir → Shuji», hasta que se abre (web/js/share-in.js)
 
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(SHELL)));
 });
+
+self.addEventListener("message", (e) => { if (e.data?.type === "activate") self.skipWaiting(); });
 
 self.addEventListener("activate", (e) => {
   e.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE && k !== SHARED).map((k) => caches.delete(k)))).then(() => self.clients.claim()),
   );
 });
 
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   const url = new URL(req.url);
+  if (req.method === "POST" && url.origin === location.origin && url.pathname === "/compartir") return void e.respondWith(receiveShare(req));
   if (req.method !== "GET" || url.origin !== location.origin) return;
   if (url.pathname.startsWith("/api/") || url.pathname === "/ws") return; // los datos nunca se guardan
-  e.respondWith(
-    fetch(req)
-      .then((res) => {
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy));
-        }
-        return res;
-      })
-      .catch(async () => (await caches.match(req)) || (req.mode === "navigate" ? caches.match("/") : Response.error())),
-  );
+  e.respondWith((async () => {
+    const box = await caches.open(CACHE);
+    const page = req.mode === "navigate";
+    const kept = page && !/\.\w+$/.test(url.pathname) ? await box.match("/") : SHELL.includes(url.pathname) ? await box.match(url.pathname) : null;
+    if (kept) return kept;
+    // Lo demás (dibujos, animaciones, páginas legales): la red primero y, si no hay, lo último visto.
+    try {
+      const res = await fetch(req);
+      if (res.ok) box.put(req, res.clone());
+      return res;
+    } catch {
+      return (await box.match(req)) || Response.error();
+    }
+  })());
 });
 
 // Avisos push: el servidor nunca manda el texto del mensaje en sí en el aviso (solo "Nuevo mensaje
@@ -38,9 +48,11 @@ self.addEventListener("fetch", (e) => {
 self.addEventListener("push", (e) => {
   let data = {};
   try { data = e.data ? e.data.json() : {}; } catch {}
+  self.navigator.setAppBadge?.().catch(() => {});
   e.waitUntil(self.registration.showNotification(data.title || "Shuji", {
     body: data.body || "",
-    icon: "/icon.svg",
+    icon: "/icons/icon-192.png",
+    badge: "/icons/badge-96.png", // en Android solo cuenta la silueta
     tag: data.tag || "shuji",
     data: { url: data.url || "/" },
   }));
@@ -60,3 +72,17 @@ self.addEventListener("notificationclick", (e) => {
     }),
   );
 });
+
+/** Otra app comparte algo con Shuji: se guarda aquí un momento y se abre la pantalla para elegir a quién va. */
+async function receiveShare(req) {
+  try {
+    const form = await req.formData();
+    const files = form.getAll("files").filter((f) => f instanceof File && f.size);
+    await caches.delete(SHARED);
+    const box = await caches.open(SHARED);
+    await Promise.all(files.map((f, i) => box.put(`/shared/${i}`, new Response(f, { headers: { "Content-Type": f.type || "application/octet-stream" } }))));
+    const field = (k) => { const v = form.get(k); return typeof v === "string" ? v : ""; };
+    await box.put("/shared/meta", Response.json({ title: field("title"), text: field("text"), url: field("url"), files: files.map((f) => ({ name: f.name, type: f.type })) }));
+  } catch { /* sin nada que enseñar, la pantalla lo dice */ }
+  return Response.redirect("/#/compartir", 303);
+}

@@ -386,6 +386,8 @@ export function createGroupsSchema(db: Database) {
   const chcols = (db.query("PRAGMA table_info(group_channels)").all() as Row[]).map((c) => c.name);
   if (chcols.length && !chcols.includes("category_id")) db.exec("ALTER TABLE group_channels ADD COLUMN category_id INTEGER REFERENCES group_categories(id) ON DELETE SET NULL");
   if (gmcols.length && !gmcols.includes("thread_id")) db.exec("ALTER TABLE group_messages ADD COLUMN thread_id INTEGER REFERENCES group_threads(id) ON DELETE CASCADE");
+  // Igual que en messages (server/app.ts): un envío repetido por la app no crea otro mensaje.
+  if (gmcols.length && !gmcols.includes("cid")) db.exec("ALTER TABLE group_messages ADD COLUMN cid TEXT; CREATE UNIQUE INDEX IF NOT EXISTS idx_group_messages_cid ON group_messages (sender, cid) WHERE cid IS NOT NULL");
   // 23-dic: "responder a un mensaje" (citarlo), como en el chat 1 a 1 — nunca había llegado a los
   // grupos (solo existía el hilo, un mecanismo más pesado para una sub-conversación sostenida).
   if (gmcols.length && !gmcols.includes("reply_to")) db.exec("ALTER TABLE group_messages ADD COLUMN reply_to INTEGER");
@@ -1445,11 +1447,15 @@ export function registerGroups(c: GroupsContext) {
     const ch0 = channelOf(g.id, cid);
     if (!ch0) throw new HttpError(404, "Ese canal no existe");
     if (ch0.kind === "forum") throw new HttpError(400, "En un canal de foro se escribe creando una publicación nueva");
+    const sentId = typeof b.cid === "string" && /^[\w-]{1,64}$/.test(b.cid) ? b.cid : null;
+    const already = sentId && (db.query("SELECT * FROM group_messages WHERE sender = ? AND cid = ? AND group_id = ?").get(me.id, sentId, g.id) as Row | null);
+    if (already) return json({ message: messageView(already, me, roleColorMap(g)), group: groupView(g, me) });
     assertCanPost(g, ch0, me.id);
     c.checkSticker(msg, me);
     const replyTo = replyIdOf(b.replyTo);
     if (replyTo != null && !db.query("SELECT 1 FROM group_messages WHERE id = ? AND group_id = ? AND channel_id = ?").get(replyTo, g.id, cid)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
     const row = postChannelMessage(g, me, cid, c.media.rehome(msg, me, { groupId: g.id }), replyTo);
+    if (sentId) db.query("UPDATE group_messages SET cid = ? WHERE id = ?").run(sentId, row.id as number);
     return json({ message: messageView(row, me, roleColorMap(g)), group: groupView(g, me) }, 201);
   });
 

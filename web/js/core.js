@@ -80,9 +80,16 @@ export function reportError(err, kind = 'error') {
   console.error(err);
 }
 
+let sending = 0;
+/** ¿Se está subiendo algo ahora mismo? Mientras tanto no se recarga la app para actualizarla. */
+export const uploading = () => sending > 0;
+const counted = (job) => { sending++; return job.finally(() => { sending--; }); };
+
 /** Con `onProgress` avisa de cuánto se ha subido (0 a 1). */
-export async function upload(method, path, blob, extraHeaders = {}, onProgress = null) {
-  if (onProgress) return putWithProgress(path, blob, onProgress, method, extraHeaders);
+export function upload(method, path, blob, extraHeaders = {}, onProgress = null) {
+  return onProgress ? putWithProgress(path, blob, onProgress, method, extraHeaders) : counted(sendBlob(method, path, blob, extraHeaders));
+}
+async function sendBlob(method, path, blob, extraHeaders) {
   let res;
   try {
     res = await fetch(path, { method, headers: { 'Content-Type': blob.type || 'application/octet-stream', ...extraHeaders }, body: blob });
@@ -98,7 +105,7 @@ export async function upload(method, path, blob, extraHeaders = {}, onProgress =
  *  FormData (varias partes, el navegador pone el tipo multipart). `fetch` no informa del progreso de subida, por
  *  eso aquí se usa XMLHttpRequest. Lo usan las publicaciones y las historias en vídeo. */
 export function putWithProgress(path, body, onProgress, method = 'PUT', headers = {}) {
-  return new Promise((ok, no) => {
+  return counted(new Promise((ok, no) => {
     const x = new XMLHttpRequest();
     x.open(method, path);
     if (!(body instanceof FormData)) x.setRequestHeader('Content-Type', body.type || 'application/octet-stream');
@@ -111,7 +118,7 @@ export function putWithProgress(path, body, onProgress, method = 'PUT', headers 
       if (x.status >= 200 && x.status < 300) ok(b); else no(new ApiError(b.error || 'No se pudo publicar', x.status));
     };
     x.send(body);
-  });
+  }));
 }
 
 /** Recorta la imagen elegida a un cuadrado de 512 px y la comprime (JPEG) antes de subirla. */
@@ -215,6 +222,7 @@ function handle(ev) {
   } else if (ev.t === 'link') {
     bus.emit('link', ev);
   } else if (ev.t === 'message') {
+    if (!ev.message.mine) typing(`u:${ev.from}`, null);
     bus.emit('message', ev);
     refreshChats().catch(() => {});
   } else if (ev.t === 'msgedit') {
@@ -239,6 +247,7 @@ function handle(ev) {
   } else if (ev.t === 'mention') {
     bus.emit('mention', ev);
   } else if (ev.t === 'gmsg') {
+    typing(`g:${ev.group}`, null);
     bus.emit('gmsg', ev);
     refreshGroups().catch(() => {});
   } else if (ev.t === 'groupmention') {
@@ -247,12 +256,14 @@ function handle(ev) {
     bus.emit('gthreadmsg', ev);
   } else if (ev.t === 'group') {
     bus.emit('group', ev);
-    refreshGroups().catch(() => {});
+    // «está escribiendo» llega cada pocos segundos: no hay nada nuevo que pedir al servidor
+    if (ev.event === 'typing') typing(`g:${ev.group}`, ev.name); else refreshGroups().catch(() => {});
   } else if (ev.t === 'read') {
     bus.emit('read', ev);
   } else if (ev.t === 'delivered') {
     bus.emit('delivered', ev);
   } else if (ev.t === 'typing') {
+    typing(`u:${ev.from}`, ev.from);
     bus.emit('typing', ev);
   } else if (ev.t === 'bg') {
     bus.emit('bg', ev);
@@ -272,6 +283,18 @@ function handle(ev) {
   } else if (ev.t === 'msgpin') {
     bus.emit('msgpin', ev);
   }
+}
+
+// ---------- quién está escribiendo, para las listas de chats y grupos ----------
+const typers = new Map(); // «u:ana» o «g:5» -> { name, timer }
+/** El nombre de quien escribe ahora mismo en esa conversación, o null. */
+export const typingIn = (key) => typers.get(key)?.name ?? null;
+/** `name` null: ha dejado de escribir (llegó su mensaje). Si no llega nada más, se borra solo. */
+function typing(key, name) {
+  const was = typers.get(key);
+  clearTimeout(was?.timer);
+  if (name) typers.set(key, { name, timer: setTimeout(() => typing(key, null), 3500) }); else typers.delete(key);
+  if ((was?.name ?? null) !== (name ?? null)) bus.emit('typers');
 }
 
 // ---------- catálogo de estilo del perfil (efectos, stickers, notas) ----------
