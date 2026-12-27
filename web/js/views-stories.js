@@ -12,7 +12,9 @@ function lazySharedPost(body) {
 }
 import { grew } from './msg-motion.js';
 import { openSendTo } from './send-to.js';
-import { openSheet } from './sheet.js';
+import { optGroup } from './options.js';
+import { confirmSheet, openSheet } from './sheet.js';
+import { videoBackdrop } from './video-backdrop.js';
 import { openExternal } from './external-link.js';
 
 const SECONDS = { text: 6, image: 7, post: 8, video: 7 }; // el vídeo dura lo que dure (esto es solo si no carga)
@@ -185,6 +187,35 @@ export function openViewer(groups, startGroup, onClose) {
     if (vid.currentTime >= VIDEO_MAX_SECS) next();
   }
 
+  /** Parada mientras haya una hoja abierta encima. */
+  const hold = () => {
+    paused = true;
+    layer.lastElementChild?.classList.add('sv-sheet');
+    const iv = setInterval(() => { if (!layer.querySelector('.sheet-wrap')) { paused = false; clearInterval(iv); } }, 250);
+  };
+  const shareBtn = (s) => h('button', { class: 'react share', type: 'button', 'aria-label': 'Enviar en un chat', onClick: () => { openShareStory(layer, s.id); hold(); } }, icon('share', 20));
+  function openMenu(s) {
+    const u = owner();
+    const row = (ic, label, run, danger = false) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: () => { shut(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const remove = () => confirmSheet(layer, { title: '¿Eliminar esta historia?', text: 'Se borra para siempre, también de tu archivo.', action: 'Eliminar', onYes: async () => {
+      await api('DELETE', `/api/stories/${s.id}`);
+      groups[g].stories.splice(i, 1);
+      toast('Historia eliminada');
+      if (!groups[g].stories.length) return close();
+      i = Math.min(i, groups[g].stories.length - 1);
+      paused = false;
+      show();
+    } });
+    const file = s.kind === 'video' ? s.video : s.kind === 'image' ? s.image : null;
+    const shut = openSheet(layer, isMine() ? 'Tu historia' : u.name, h('div', { class: 'opts-menu' }, ...(isMine()
+      ? [file && optGroup(row('download', 'Guardar en el dispositivo', () => { h('a', { href: file, download: s.kind === 'video' ? 'historia.mp4' : 'historia.jpg' }).click(); })),
+        optGroup(row('trash', 'Eliminar historia', () => { remove(); hold(); }, true))]
+      : [optGroup(h('a', { class: 'opt', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => { shut(); close(); } }, icon('user', 24), h('span', { class: 'lb' }, 'Ver perfil')),
+        row('bell-off', 'Silenciar', () => import('./quiet.js').then((m) => m.openQuiet(layer, u)).then(hold))),
+      optGroup(row('flag', 'Denunciar historia', () => { openReport(layer, u, null, () => {}, { kind: 'story', id: s.id }); hold(); }, true))]).filter(Boolean)));
+    hold();
+  }
+
   function show() {
     clearInterval(timer);
     stopAudio();
@@ -199,24 +230,7 @@ export function openViewer(groups, startGroup, onClose) {
       avatar(u, { size: 38 }),
       h('div', { class: 'who' }, h('b', null, isMine() ? 'Tu historia' : u.name), h('small', null, shortTime(s.at), s.repostOf && h('span', { class: 'repostbadge' }, `↻ de @${s.repostOf}`), s.audience === 'close' && h('span', { class: 'closebadge' }, '★ Mejores amigos'))),
       (s.audio || s.music || s.kind === 'video') && h('button', { class: 'icon-btn snd', type: 'button', 'aria-label': muted ? 'Activar el sonido' : 'Silenciar', onClick: () => setMuted(!muted) }, icon(muted ? 'mute' : 'volume', 20)),
-      !s.expired && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Enviar en un chat', onClick: () => { paused = true; openShareStory(layer, s.id); const iv = setInterval(() => { if (!layer.querySelector('.sheet-wrap')) { paused = false; clearInterval(iv); } }, 300); } }, icon('share', 20)),
-      // 25-dic: antes se pasaba `content: null`, cayendo en la denuncia genérica de cuenta —
-      // sin guardar qué historia era ni, si tenía foto, una copia de esa foto como prueba. Ahora
-      // va a `/api/stories/:id/report` igual que una publicación, con copia de la foto incluida.
-      !isMine() && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Denunciar historia', onClick: () => { paused = true; openReport(layer, owner(), null, () => {}, { kind: 'story', id: s.id }); const iv = setInterval(() => { if (!layer.querySelector('.sheet-wrap')) { paused = false; clearInterval(iv); } }, 300); } }, icon('flag', 20)),
-      isMine() && (s.kind === 'image' || s.kind === 'video') && h('a', { class: 'icon-btn', href: s.kind === 'video' ? s.video : s.image, download: s.kind === 'video' ? 'historia.mp4' : 'historia.jpg', 'aria-label': 'Guardar en tu dispositivo' }, icon('download', 20)),
-      isMine() && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Borrar historia', onClick: async () => {
-        paused = true;
-        try {
-          await api('DELETE', `/api/stories/${s.id}`);
-          groups[g].stories.splice(i, 1);
-          toast('Historia borrada');
-          if (!groups[g].stories.length) return close();
-          i = Math.min(i, groups[g].stories.length - 1);
-          paused = false;
-          show();
-        } catch (e) { paused = false; toast(e.message, true); }
-      } }, icon('trash', 20)),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: () => openMenu(s) }, icon('more', 20)),
       h('button', { class: 'icon-btn x', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('close', 22)),
     );
     stage.className = `sstage ${s.kind === 'text' ? `sbg-${s.bg}` : s.kind === 'post' ? `sbg-${s.bg} spost` : 'photo'} enter`;
@@ -269,6 +283,7 @@ export function openViewer(groups, startGroup, onClose) {
     vid = v;
     const overlay = s.overlay ? h('img', { class: 'soverlay', src: s.overlay, alt: '', decoding: 'async', draggable: 'false' }) : null;
     const frame = framedWithWidgets(s, v, overlay);
+    frame.prepend(videoBackdrop(v));
     v.addEventListener('ended', () => { if (vid === v) next(); });
     v.addEventListener('error', () => {
       if (vid !== v) return;
@@ -345,10 +360,10 @@ export function openViewer(groups, startGroup, onClose) {
     }
     if (isMine()) {
       const label = h('span', null, `${s.views ?? 0} ${s.views === 1 ? 'vista' : 'vistas'}`);
-      foot.replaceChildren(h('button', { class: 'chip views', type: 'button', onClick: async () => {
+      foot.replaceChildren(h('div', { class: 'sreply-row own' }, h('button', { class: 'chip views', type: 'button', onClick: async () => {
         paused = true;
         await openViewers(s, () => { paused = false; });
-      } }, icon('eye', 18), label));
+      } }, icon('eye', 18), label), shareBtn(s)));
       api('GET', `/api/stories/${s.id}/viewers`).then(({ viewers }) => { s.views = viewers.length; label.textContent = `${viewers.length} ${viewers.length === 1 ? 'vista' : 'vistas'}`; }).catch(() => {});
       return;
     }
@@ -357,7 +372,7 @@ export function openViewer(groups, startGroup, onClose) {
     let row = null;
     if (s.allowReplies !== false) {
       const input = h('input', { class: 'sreply', type: 'text', maxlength: '300', placeholder: `Responder a ${owner().name}…`, 'aria-label': 'Responder a la historia', onFocus: () => { paused = true; }, onBlur: () => { paused = false; } });
-      const sendBtn = h('button', { class: 'react send', type: 'button', 'aria-label': 'Enviar respuesta', onClick: async () => {
+      const sendBtn = h('button', { class: 'react send', type: 'button', hidden: true, 'aria-label': 'Enviar respuesta', onClick: async () => {
         const t = input.value.trim();
         if (!t) return;
         sendBtn.disabled = true;
@@ -369,8 +384,13 @@ export function openViewer(groups, startGroup, onClose) {
         finally { sendBtn.disabled = false; }
       } }, icon('send', 20));
       input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); sendBtn.click(); } e.stopPropagation(); });
-      row = h('div', { class: 'sreply-row' }, input, sendBtn);
-    }
+      // vacío, el botón es «enviar a alguien»; al escribir, «enviar la respuesta»
+      const share = shareBtn(s);
+      const swap = () => { sendBtn.hidden = !input.value.trim(); share.hidden = !sendBtn.hidden; };
+      input.addEventListener('input', swap);
+      sendBtn.addEventListener('click', () => setTimeout(swap, 400));
+      row = h('div', { class: 'sreply-row' }, input, sendBtn, share);
+    } else row = h('div', { class: 'sreply-row own' }, h('span'), shareBtn(s));
     // 25-dic: `paintFoot` se vuelve a llamar entera al reaccionar con un emoji (más abajo) — antes,
     // tras usar "Añadir a tu historia", solo se quitaba ESE botón del DOM con `btn.remove()`, así que
     // al reaccionar después el pie se reconstruía desde cero y el botón "ya usado" volvía a aparecer,

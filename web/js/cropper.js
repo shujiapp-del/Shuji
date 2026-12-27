@@ -26,8 +26,8 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
   }
   if (aspect === 'auto') {
     aspect = Math.min(1.78, Math.max(0.8, bmp.width / bmp.height));
-    outW = 1080;
-    outH = Math.round(1080 / aspect);
+    outW = Math.min(1440, bmp.width); // ni se agranda una pequeña ni se pierde calidad en una grande
+    outH = Math.round(outW / aspect);
   }
   return round
     ? openMoveCropper(bmp, { aspect, outW, outH, round, title, maxBytes })
@@ -50,7 +50,17 @@ async function encode(bmp, sx, sy, sw, sh, outW, outH, maxBytes) {
   const out = document.createElement('canvas');
   out.width = outW;
   out.height = outH;
-  out.getContext('2d').drawImage(bmp, sx, sy, sw, sh, 0, 0, outW, outH);
+  // El recuadro se mide en píxeles de pantalla y puede salirse medio píxel de la foto: ahí el navegador mezcla con
+  // transparente y el JPEG sale con una raya negra en el borde. Se ajusta a píxeles enteros de dentro.
+  const x0 = Math.max(0, Math.ceil(sx - 0.01));
+  const y0 = Math.max(0, Math.ceil(sy - 0.01));
+  const x1 = Math.max(x0 + 1, Math.min(bmp.width, Math.floor(sx + sw + 0.01)));
+  const y1 = Math.max(y0 + 1, Math.min(bmp.height, Math.floor(sy + sh + 0.01)));
+  const ctx = out.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.fillStyle = '#fff'; // un PNG transparente tampoco debe quedar negro
+  ctx.fillRect(0, 0, outW, outH);
+  ctx.drawImage(bmp, x0, y0, x1 - x0, y1 - y0, 0, 0, outW, outH);
   for (const q of [0.88, 0.76, 0.64, 0.52]) {
     const blob = await new Promise((r) => out.toBlob(r, 'image/jpeg', q));
     if (blob && blob.size <= maxBytes) return blob;

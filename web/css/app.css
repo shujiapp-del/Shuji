@@ -390,6 +390,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* ---------- aviso ---------- */
 .toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--line); padding: 12px 18px; border-radius: 22px; font-size: 14px; width: max-content; max-width: min(calc(100% - 32px), 440px); box-sizing: border-box; text-align: center; z-index: 95; animation: toast .25s ease-out; }
 body:has(.sview) .toast { bottom: 156px; }
+/* En una conversación sale bajo la cabecera: abajo taparía el último mensaje y la barra de escribir. */
+body:has(.chat-head) .toast { top: calc(env(safe-area-inset-top, 0px) + 72px); bottom: auto; }
 /* Con una hoja abierta el aviso sale arriba: abajo taparía sus botones y sus errores. */
 body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); bottom: auto; }
 .toast.bad { border-color: #5A2A2D; color: #FFB4B7; }
@@ -1317,6 +1319,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sbar b { display: block; height: 100%; background: #fff; border-radius: 3px; }
 .shead { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 18px); left: 10px; right: 10px; display: flex; align-items: center; gap: 10px; z-index: 3; }
 .shead .who { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.shead .who b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .shead .who small { color: rgba(255, 255, 255, .9); }
 .shead .icon-btn { color: #fff; background: rgba(0, 0, 0, .3); }
 .sfoot { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: center; gap: 8px; padding: 14px 12px calc(env(safe-area-inset-bottom, 0px) + 18px); background: linear-gradient(to top, rgba(0, 0, 0, .55), transparent); }
@@ -1349,6 +1352,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sfoot { flex-direction: column; align-items: stretch; }
 .sreacts { display: flex; justify-content: center; gap: 8px; }
 .sreply-row { display: flex; gap: 8px; align-items: center; }
+.sreply-row.own { justify-content: space-between; }
+.sfoot .react.share { flex: none; display: grid; place-items: center; color: #fff; }
 .sreply { flex: 1; min-width: 0; height: 46px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(0, 0, 0, .35); color: #fff; padding: 0 18px; backdrop-filter: blur(8px); }
 .sreply::placeholder { color: rgba(255, 255, 255, .7); }
 .sfoot .react.send { flex: none; }
@@ -1529,6 +1534,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
   .sview.editor.story { overflow: hidden; }
   .editor.story .estage { flex: none; position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: max(100vw, 100dvh * 9 / 16); height: auto; margin: 0; max-width: none; max-height: none; border-radius: 0; }
   .editor.story .estage:has(video:not([hidden])) { width: min(100vw, 100dvh * 9 / 16); }
+  /* el fondo desenfocado llega hasta los bordes de la pantalla, aunque el vídeo no */
+  .sframe:has(.svideo), .editor.story .estage:has(video:not([hidden])) { overflow: visible; }
   .sframe:not(:has(.svideo)) { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); height: max(100cqh, 100cqw * 16 / 9); }
   .editor.story .ctop { position: absolute; top: 0; left: 0; right: 0; z-index: 3; justify-content: space-between; padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 24px; border-bottom: none; background: linear-gradient(to bottom, rgba(0,0,0,.45), transparent); pointer-events: none; }
   .editor.story .ctop .icon-btn { pointer-events: auto; }
@@ -1540,7 +1547,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 /* 25-dic: vista previa circular para la foto de perfil (ver `round` en overlay-editor.js). */
 .ecanvas.round { aspect-ratio: 1 / 1; width: auto; height: auto; max-width: 100%; max-height: 100%; margin: auto; border-radius: 50%; }
 /* historia en vídeo: el vídeo va debajo y el lienzo (transparente) encima con el texto, stickers y dibujo */
-.evideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; background: #000; pointer-events: none; }
+.evideo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .enote { margin: 0; padding: 6px 2px; font-size: 13px; line-height: 1.35; color: rgba(255,255,255,.72); }
 
 .etrash { position: absolute; left: 50%; bottom: 14px; translate: -50% 0; width: 52px; height: 52px; border-radius: 50%; display: grid; place-items: center; background: rgba(0,0,0,.55); color: #fff; opacity: 0; scale: .7; transition: opacity .15s, scale .15s, background .15s; pointer-events: none; }
@@ -1616,7 +1623,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .sframe { position: relative; height: min(100cqh, 100cqw * 16 / 9); aspect-ratio: 9 / 16; overflow: hidden; }
 .sframe img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* historia en vídeo en el visor: el vídeo entero (sin recortar) y la capa transparente del editor encima */
-.sframe .svideo { width: 100%; height: 100%; object-fit: contain; display: block; background: #000; }
+.sframe .svideo { width: 100%; height: 100%; object-fit: contain; display: block; position: relative; }
+.vback { position: absolute; inset: -24% -8%; width: 116%; height: 148%; filter: blur(22px) brightness(.62); pointer-events: none; }
 .sframe .soverlay { position: absolute; inset: 0; pointer-events: none; }
 .svidmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 15px; color: rgba(255,255,255,.85); }
 .sbox { position: absolute; left: 0; top: 0; width: 360px; height: 640px; transform-origin: 0 0; transform: scale(var(--k, 1)); z-index: 2; pointer-events: none; }
@@ -1708,7 +1716,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ffollow[hidden] { display: none; }
 .fmore { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
 .fmore:hover { background: var(--surface-2); }
-.fmediabox { position: relative; background: #000; max-height: 72vh; overflow: hidden; }
+.fmediabox { position: relative; background: #000; max-height: 88vh; overflow: hidden; }
 .fmain { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Carrusel de varias fotos en una publicación: una tira que se desliza con scroll-snap (como
  * Instagram), con puntos abajo que marcan en cuál se está. */

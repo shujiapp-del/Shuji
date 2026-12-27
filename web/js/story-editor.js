@@ -2,6 +2,7 @@
 // propios), @menciones, tarjeta de canción y audio original. Con foto o color todo se compone en un solo lienzo (lo que
 // ves es lo que se publica). Con vídeo, el vídeo se sube tal cual y lo que pongas encima (texto, stickers, dibujo,
 // menciones, hora, canción) se publica como una capa transparente aparte que el visor pone encima del vídeo.
+import { videoBackdrop } from './video-backdrop.js';
 import { api, putWithProgress, upload } from './core.js';
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
@@ -227,7 +228,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
   // el vídeo de fondo va debajo del lienzo, que con vídeo queda transparente y solo pinta lo de encima
   const bgVideo = h('video', { class: 'evideo', loop: true, playsinline: true, preload: 'auto', hidden: true, 'aria-hidden': 'true' });
   bgVideo.muted = true;
-  const stage = h('div', { class: 'estage' }, bgVideo, canvas, startChoice, trash);
+  const stage = h('div', { class: 'estage' }, videoBackdrop(bgVideo), bgVideo, canvas, startChoice, trash);
 
   function redraw() {
     ctx.clearRect(0, 0, canvas.width, canvas.height);
