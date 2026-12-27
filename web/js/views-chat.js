@@ -1,4 +1,5 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
+import { chatInfo } from './chat-info.js';
 import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload, gone } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
@@ -33,7 +34,6 @@ import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
 import { avatar, dayLabel, h, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
 import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
-import { optGroup } from './options.js';
 import { messageHover, openErase, openMessageMenu, wireMessage } from './msg-menu.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
 
@@ -91,7 +91,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   // móvil normal, se comían el nombre ("V.") y tapaban el estado. Ahora nivel y racha van en la línea
   // pequeña bajo el nombre ("En línea · Nv 3 · 🔥4") y a la derecha solo queda la mascota.
   const statusEl = h('span', { class: 'st' });
-  const headWho = h('a', { class: 'who', href: `#/u/${encodeURIComponent(other.username)}` });
+  const headWho = h('button', { class: 'who', type: 'button', 'aria-label': `Información de ${other.name}`, onClick: () => info.toggle() });
   const paintHead = () => {
     statusEl.className = `st${other.online ? ' on' : ''}${typingTimer ? ' typing-now' : ''}`;
     statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other);
@@ -242,7 +242,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   root.classList.add('fixed');
   root.append(
     bgSlot,
-    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Videollamada', onClick: () => callOther(true) }, icon('video', 24)), !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 22)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more'))),
+    h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Videollamada', onClick: () => callOther(true) }, icon('video', 24)), !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 22)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Información del chat', onClick: () => info.toggle() }, icon('info', 24))),
     pinBanner,
     list,
     bottom.el,
@@ -252,29 +252,24 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     composerEl,
   );
 
-  // ---------- menú: denunciar y bloquear ----------
-  function openMenu() {
-    const item = (label, ic, fn, danger = false) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
-    const close = openSheet(root, other.name, h('div', { class: 'opts-menu' },
-        // Por grupos: la persona, lo que hay en el chat, cómo se comporta, lo vuestro y, al final, lo delicado.
-        optGroup(
-          item('Ver perfil', 'user', () => (location.hash = `#/u/${encodeURIComponent(other.username)}`)),
-          item('Buscar en el chat', 'search', openSearch),
-          item('Fotos, documentos y enlaces', 'image', () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf, go: goTo }))),
-        optGroup(
-          item(muted ? 'Activar avisos' : 'Silenciar avisos', muted ? 'bell' : 'bell-off', changeMute),
-          !blocked && item('Mensajes temporales', 'clock', openTimer),
-          item('Fondo del chat', 'palette', () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } }))),
-        optGroup(
-          item(pinCount() > 0 ? `Mensajes fijados (${pinCount()})` : 'Mensajes fijados', 'pin', () => openPins()),
-          item('Mensajes destacados', 'star', openStarred),
-          !blocked && item('Mensajes programados', 'calendar', openScheduledList),
-          pet && item(`${pet.name}, vuestra mascota`, 'heart', openBond)),
-        optGroup(
-          item('Vaciar chat', 'trash', clearChat, true),
-          item('Denunciar', 'flag', () => openReport(root, other), true),
-          item(blocked ? 'Desbloquear' : 'Bloquear', 'block', toggleBlock, !blocked))));
-  }
+  // ---------- información del chat ----------
+  const info = chatInfo(root, other,
+    () => ({ muted, blocked, pins: pinCount(), timer: timer ? timerText(timer) : '', pet, streak: link?.streak ?? 0 }),
+    {
+      find: () => openSearch(),
+      mute: () => changeMute(),
+      background: () => openBackgroundPicker(root, { title: 'Fondo del chat', base: `/api/chats/${encodeURIComponent(other.username)}`, canSet: !blocked, onChanged: (next) => { bg = next; paintBg(); } }),
+      gallery: () => openGallery(root, { path: `/api/chats/${encodeURIComponent(other.username)}/images`, who: whoOf, go: goTo }),
+      pins: () => openPins(),
+      starred: () => openStarred(),
+      scheduled: () => openScheduledList(),
+      timer: () => openTimer(),
+      pet: () => openBond(),
+      clear: () => clearChat(),
+      report: () => openReport(root, other),
+      block: () => toggleBlock(),
+    });
+  root.append(info.el);
 
   function callOther(video) {
     if (inCall()) { toast('Ya tienes una llamada en curso', true); return; }
@@ -286,6 +281,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       blocked = await setBlocked(other, !blocked);
       toast(blocked ? `Has bloqueado a ${other.name}` : `Has desbloqueado a ${other.name}`);
       paintComposer();
+      info.refresh();
     } catch (err) {
       toast(err.message, true);
     }
@@ -422,7 +418,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   });
 
   const whoOf = (m) => ({ user: m.mine ? store.me : other, name: m.mine ? 'Tú' : other.name });
-  const goTo = (m) => jumpTo(m.id);
+  const goTo = (m) => { info.hidePage(); jumpTo(m.id); };
   const openPins = () => openMessages(root, {
     title: 'Mensajes fijados', art: 'pin', none: ['Nada fijado', 'Mantén pulsado un mensaje y elige Fijar para tenerlo siempre a mano.'], who: whoOf, go: goTo,
     load: async () => { await loadPins(); return pins; },
@@ -594,7 +590,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     { ic: 'copy', label: 'Copiar', can: (ms) => ms.some(isPlainText), run: (ms, stop) => navigator.clipboard.writeText(ms.filter(isPlainText).map((m) => m.body).join('\n')).then(() => { toast('Copiado'); stop(); }, () => toast('No se pudo copiar', true)) },
     { ic: 'trash', label: 'Eliminar', danger: true, run: (ms, stop) => openDelete(ms, stop) },
   ] });
-  const changeMute = () => toggleMute(root, muted, async (on, hours) => { muted = (await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on, hours })).muted; });
+  const changeMute = () => toggleMute(root, muted, async (on, hours) => { muted = (await api('PUT', `/api/chats/${encodeURIComponent(other.username)}/mute`, { on, hours })).muted; info.refresh(); });
   // Vaciar el chat solo de mi lado (26-dic): los mensajes se ocultan para mí; la otra persona conserva los suyos.
   function clearChat() {
     confirmSheet(root, {
@@ -659,7 +655,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   function paint(mode) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const lastTimer = messages.findLast((m) => timerOf(m.body) != null);
-    if (lastTimer && timerOf(lastTimer.body) !== timer) { timer = timerOf(lastTimer.body); paintHead(); }
+    if (lastTimer && timerOf(lastTimer.body) !== timer) { timer = timerOf(lastTimer.body); paintHead(); info.refresh(); }
     const nearBottom = firstPaint || bottom.near();
     const prevHeight = list.scrollHeight;
     const prevTop = list.scrollTop;
@@ -901,6 +897,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         else messages.push(m);
       } else {
         messages.push(m);
+        if (photoOf(m.body)) info.stale();
         bottom.arrived();
         clearTimeout(typingTimer);
         typingTimer = null;
@@ -1033,6 +1030,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   return () => {
     store.openChat = null;
     closePanel?.();
+    info.leave();
     clearTimeout(typingTimer);
     document.removeEventListener('visibilitychange', onVisible);
     for (const off of offs) off();

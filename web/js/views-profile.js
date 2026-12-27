@@ -238,9 +238,17 @@ function firstSteps(user) {
     const left = all.filter((x) => !x.done);
     box.hidden = !left.length;
     if (!left.length) { try { localStorage.setItem(key, '1'); } catch { /* da igual */ } return; }
+    const drop = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar esta sección', onClick: () => { box.hidden = true; try { localStorage.setItem(key, '1'); } catch { /* volverá la próxima vez */ } } }, icon('close', 20));
+    // Con un solo paso pendiente basta una línea: una tarjeta grande empujaría las publicaciones fuera de la pantalla.
+    if (left.length === 1) {
+      const [x] = left;
+      box.classList.add('one');
+      return void box.replaceChildren(h('span', { class: 'step-ic', 'aria-hidden': 'true' }, icon(x.ic, 22)), h('b', null, x.title), h('a', { class: 'btn soft small', href: x.href }, x.act), drop);
+    }
+    box.classList.remove('one');
     box.replaceChildren(
       h('div', { class: 'steps-head' }, h('div', null, h('h2', null, 'Completa tu perfil'), h('p', null, `${all.length - left.length} de ${all.length} hechos`)),
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar esta sección', onClick: () => { box.hidden = true; try { localStorage.setItem(key, '1'); } catch { /* volverá la próxima vez */ } } }, icon('close', 20))),
+        drop),
       h('div', { class: 'steps-row' }, ...left.map((x) => h('div', { class: 'step' }, h('span', { class: 'step-ic', 'aria-hidden': 'true' }, icon(x.ic, 26)), h('b', null, x.title), h('p', null, x.sub), h('a', { class: 'btn soft small', href: x.href }, x.act)))));
   };
   return { el: box, paint };

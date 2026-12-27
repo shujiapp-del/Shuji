@@ -42,3 +42,13 @@ test('un código que no existe no impide crear la cuenta, y nadie se invita a s�
   expect((await dani('GET', '/api/me')).body.user.username).toBe('inv.dani');
   expect((await dani('GET', '/api/users/suggestions')).body.suggestions).toEqual([]);
 });
+
+test('los grupos en común son solo los que compartís', async () => {
+  const [eva, fran] = [await person('inv.eva'), await person('inv.fran')];
+  const { group } = (await eva('POST', '/api/groups', { name: 'Solo de Eva' })).body;
+  expect((await fran('GET', '/api/users/inv.eva/groups')).body.groups).toEqual([]);
+  const { code } = (await eva('GET', `/api/groups/${group.id}`)).body.group;
+  await fran('POST', '/api/groups/join', { code });
+  expect((await fran('GET', '/api/users/inv.eva/groups')).body.groups).toMatchObject([{ id: group.id, name: 'Solo de Eva', members: 2 }]);
+  expect((await fran('GET', '/api/users/inv.fran/groups')).status).toBe(404);
+});

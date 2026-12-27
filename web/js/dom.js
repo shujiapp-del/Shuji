@@ -385,11 +385,6 @@ export const reachMark = (user) => {
  * solo aparecer antes en búsqueda/sugerencias/Comunidades). Se muestra siempre con claridad, nunca oculta. */
 export const sponsoredPill = (entity) => (entity?.sponsored ? h('span', { class: 'pill sponsored' }, 'Patrocinado') : null);
 
-/** Etiqueta discreta de "Cuenta de negocio" (tipo de cuenta elegido por la propia persona, nunca detectado
- * solo). No es un sello de verificación — es solo una etiqueta de texto, para distinguirla a propósito de
- * los checks de arriba. */
-export const businessMark = (user) => (user?.accountType === 'business' ? h('span', { class: 'biz-badge', title: 'Cuenta de negocio' }, 'Negocio') : null);
-
 /** Insignia dada por la administración del grupo (símbolo + nombre, con su color). */
 export const awardChip = (a, { name = true } = {}) => h('span', { class: `gaward${name ? '' : ' only'}`, style: { '--c': a.color }, title: a.name }, h('i', null, a.emoji), name && a.name);
 
@@ -433,7 +428,7 @@ export const premiumStar = (user) => (user?.premium ? h('span', { class: 'pstar'
  * `nameNode` puede ser un string o ya un elemento (p.ej. un <span> con color propio). */
 export const nameWithMarks = (nameNode, user, ...extra) => [
   h('span', { class: 'nm-text' }, nameNode),
-  premiumStar(user), officialMark(user), notableMark(user), personVerifiedMark(user), reachMark(user), businessMark(user),
+  premiumStar(user), officialMark(user), notableMark(user), personVerifiedMark(user), reachMark(user),
   ...extra,
 ].filter((x) => x != null);
 

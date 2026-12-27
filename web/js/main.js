@@ -19,6 +19,7 @@ import { startAwardAlerts } from './awards.js';
 const feedMod = () => import('./views-feed.js');
 const profileMod = () => import('./views-profile.js');
 import { paintSideNav } from './desktop.js';
+import { watchKeys } from './quick.js';
 import { inviteCard, inviteView, keepInvite } from './invite.js';
 import { initTheme } from './theme.js';
 import { startTimeLimit } from './time-limit.js';
@@ -367,6 +368,7 @@ function start() {
   startGroupAlerts();
   startCallAlerts();
   startAwardAlerts();
+  watchKeys(shell);
   bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Ajustes → Premium`));
   bus.on('mention', (ev) => toast(`${ev.from.name} te mencionó en su nota`));
   bus.on('groupmention', (ev) => wantsNotice('mentions') && toast(`${ev.from.name} te mencionó en #${ev.channelName} · ${ev.groupName}`));

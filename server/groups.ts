@@ -952,6 +952,14 @@ export function registerGroups(c: GroupsContext) {
     return json({ groups });
   });
 
+  /** Los grupos en los que estáis las dos personas. */
+  route("GET", "/api/users/:username/groups", true, ({ params, me }) => {
+    const other = db.query("SELECT id FROM users WHERE username = ?").get(decodeURIComponent(params[0])) as Row | null;
+    if (!other || other.id === me.id) throw new HttpError(404, "No encontramos a esa persona");
+    const rows = db.query("SELECT g.* FROM groups g JOIN group_members a ON a.group_id = g.id AND a.user_id = ?1 JOIN group_members b ON b.group_id = g.id AND b.user_id = ?2 ORDER BY g.name LIMIT 50").all(me.id, other.id) as Row[];
+    return json({ groups: rows.map((g) => ({ id: g.id, name: g.name, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, members: countMembers(g.id) })) });
+  });
+
   route("POST", "/api/groups", true, async ({ req, me }) => {
     if (!createLimit(String(me.id))) throw new HttpError(429, "Has creado muchos grupos seguidos, espera un poco");
     if ((db.query("SELECT COUNT(*) AS n FROM groups WHERE owner_id = ?").get(me.id) as Row).n >= MAX_OWNED) throw new HttpError(400, `Puedes ser dueño de hasta ${MAX_OWNED} grupos`);

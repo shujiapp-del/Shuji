@@ -3,6 +3,7 @@
 import { api, bus, store } from './core.js';
 import { avatar, h, icon, nameWithMarks, toast } from './dom.js';
 import { pushLayer } from './layers.js';
+import { openQuick } from './quick.js';
 import { suggestionReason } from './suggestions.js';
 
 const ITEMS = [
@@ -28,7 +29,7 @@ const logo = () => {
 
 /** Menú pequeño junto al botón que lo abre (en un ordenador, una hoja desde abajo queda lejos del ratón). */
 export function openPop(anchor, rows, { place = 'up' } = {}) {
-  const pop = h('div', { class: 'pop', role: 'menu' }, ...rows.map((r) => (r === null ? h('hr') : h(r.href ? 'a' : 'button', { class: `pop-row${r.danger ? ' danger' : ''}`, role: 'menuitem', ...(r.href ? { href: r.href } : { type: 'button' }), onClick: () => { close(); r.run?.(); } }, icon(r.ic, 22), h('span', null, r.label)))));
+  const pop = h('div', { class: 'pop', role: 'menu' }, ...rows.map((r) => (r === null ? h('hr') : h(r.href ? 'a' : 'button', { class: `pop-row${r.danger ? ' danger' : ''}`, role: 'menuitem', ...(r.href ? { href: r.href } : { type: 'button' }), onClick: () => { close(); r.run?.(); } }, icon(r.ic, 22), h('span', null, r.label), r.keys && h('kbd', null, r.keys)))));
   const back = h('div', { class: 'pop-back', onClick: () => close() });
   const wrap = h('div', { class: 'pop-wrap' }, back, pop);
   const free = pushLayer(wrap, () => close());
@@ -70,6 +71,8 @@ export function paintSideNav(nav, active, { counts, repaint, shell }) {
   const more = (e) => {
     const btn = e.currentTarget;
     openPop(btn, [
+      { ic: 'search', label: 'Ir a…', keys: /Mac/.test(navigator.platform) ? '⌘K' : 'Ctrl K', run: () => openQuick(shell) },
+      null,
       { ic: 'gear', label: 'Ajustes', href: '#/perfil/ajustes' },
       { ic: 'bookmark', label: 'Guardado', href: '#/perfil/guardado' },
       { ic: 'theme', label: 'Aspecto', href: '#/perfil/tema' },

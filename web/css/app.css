@@ -244,7 +244,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
   white-space: normal; overflow: visible; text-overflow: clip;
 }
 .with-marks .nm-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; max-width: 100%; flex-shrink: 1; }
-.with-marks .vcheck, .with-marks .biz-badge, .with-marks .pstar, .with-marks .gm-tag { margin-left: 0; flex: none; }
+.with-marks .vcheck, .with-marks .pstar, .with-marks .gm-tag { margin-left: 0; flex: none; }
 .row .sub { font-size: 14px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
 .row .sub.strong { color: var(--text); }
 .row .meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex: none; font-size: 12px; color: var(--muted); }
@@ -642,9 +642,6 @@ body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); 
 .vcheck.reach.t3 { background: linear-gradient(135deg, #FFD36E, #FF6FD8 55%, #8B5CF6); box-shadow: 0 0 0 2px color-mix(in srgb, #FF6FD8 30%, transparent); }
 .vcheck.reach.t3::after { border-color: #FF6FD8; animation-duration: 2.2s; }
 @keyframes vPing { 0% { opacity: .7; transform: scale(.9); } 40%, 100% { opacity: 0; transform: scale(1.9); } }
-/* Etiqueta discreta de "Cuenta de negocio": solo texto, nunca un check — para que no se confunda con
-   los sellos de verificación de arriba (son dos cosas distintas: quién lo verificó vs. qué tipo de cuenta es). */
-.biz-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); vertical-align: middle; }
 .gaward { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 4px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); white-space: nowrap; }
 .gaward i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: color-mix(in srgb, var(--c) 28%, transparent); }
 .gaward.only { padding: 0 4px; }
@@ -2676,7 +2673,6 @@ button.grole.big { cursor: pointer; }
 .view > header.top.ginfo-top.solid .ginfo-back { background: none; color: var(--text); }
 /* El nombre y su etiqueta, con aire entre los dos */
 :is(.fuser, .ct-t, .sc-body) b.with-marks { display: flex; align-items: center; gap: 6px; min-width: 0; }
-.notif-text .biz-badge { margin-left: 6px; }
 .ph-info { grid-template-columns: minmax(0, 1fr); } /* un nombre o una palabra larga no ensanchan la columna */
 .ph-name .name { min-width: 0; max-width: 100%; }
 .floc { min-width: 0; max-width: 100%; }

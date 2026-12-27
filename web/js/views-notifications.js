@@ -1,8 +1,10 @@
 // Actividad: lo que ha pasado con lo tuyo (seguidores, comentarios, reacciones, menciones, grupos), agrupado y por fecha.
 import { awardBadge, awardText } from './awards.js';
 import { skelRows } from './skeleton.js';
-import { api, bus } from './core.js';
+import { api, bus, getDecor } from './core.js';
 import { emptyArt, avatar, h, icon, nameWithMarks, toast } from './dom.js';
+import { reactionThumb } from './decor.js';
+import { isPlain, previewText } from './msg-kinds.js';
 import { openInvite } from './invite.js';
 import { videoThumb } from './views-stories.js';
 
@@ -36,6 +38,10 @@ function merge(items) {
   return out;
 }
 
+/** Lo que escribió: entre comillas, o el propio sticker si solo mandó uno. */
+let catalog = [];
+const said = (body) => (isPlain(body) ? [`«${body}»`] : [h('span', { class: 'notif-stk' }, reactionThumb(body, catalog) ?? previewText(body))]);
+
 /** Texto de la fila según el tipo — siempre nombrando a la persona primero, como el resto de la app.
  *  Para reacciones (en publicaciones e historias), agrupado: "y N más" si `groupCount` > 1, en vez
  *  de una fila por cada "me gusta" — eso sería ruido, no una ventana de verdad a lo que importa. */
@@ -44,8 +50,8 @@ function lineFor(n) {
   if (n.type === 'follow') return 'empezó a seguirte';
   if (n.type === 'joined') return 'se ha unido con tu invitación';
   if (n.type === 'visit') return 'visitó tu perfil';
-  if (n.type === 'comment' && n.times > 1) return `comentó ${n.times} veces tu publicación${n.commentBody ? `: «${n.commentBody}»` : ''}`;
-  if (n.type === 'comment') return n.commentBody ? `comentó: «${n.commentBody}»` : 'comentó tu publicación';
+  if (n.type === 'comment' && n.times > 1) return [`comentó ${n.times} veces tu publicación${n.commentBody ? ': ' : ''}`, ...(n.commentBody ? said(n.commentBody) : [])];
+  if (n.type === 'comment') return n.commentBody ? ['comentó: ', ...said(n.commentBody)] : 'comentó tu publicación';
   if (n.type === 'react' && n.times > 1) return `reaccionó a ${n.times} publicaciones tuyas`;
   if (n.type === 'react') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu publicación` : 'reaccionó a tu publicación';
   if (n.type === 'repost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más compartieron tu publicación` : 'compartió tu publicación';
@@ -57,7 +63,7 @@ function lineFor(n) {
   if (n.type === 'eventsoon') return n.group ? `${n.group.title}: empieza dentro de poco, en ${n.group.name}` : 'Un evento empieza dentro de poco';
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
-  if (n.type === 'mention' && n.post && n.commentBody) return `te mencionó en un comentario: «${n.commentBody}»`;
+  if (n.type === 'mention' && n.post && n.commentBody) return ['te mencionó en un comentario: ', ...said(n.commentBody)];
   if (n.type === 'tag' && n.times > 1) return `te etiquetó en ${n.times} publicaciones`;
   if (n.type === 'tag') return 'te etiquetó en una publicación';
   if (n.type === 'reachlevel') return `te siguió y te hizo llegar al nivel ${n.noteText} de tu insignia de alcance`;
@@ -101,7 +107,7 @@ function row(n) {
   const side = n.type === 'follow' || n.type === 'joined' ? followBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
     n.type === 'award' && n.group ? h('span', { class: 'cs-ic bare' }, awardBadge(n.group.award, n.group.tier, 44)) : n.type === 'eventsoon' ? h('span', { class: 'cs-ic' }, icon('calendar', 24)) : avatar(n.actor, { size: 48 }),
-    h('div', { class: 'body notif-text' }, n.type === 'eventsoon' || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ` ${lineFor(n)}`], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
+    h('div', { class: 'body notif-text' }, n.type === 'eventsoon' || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
     side);
 }
 
@@ -111,6 +117,7 @@ export async function notificationsView(root) {
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   root.append(list, sentinel);
 
+  const decor = getDecor().then((d) => { catalog = d.stickers; }).catch(() => {});
   let items = [];
   let next = null;
   let loading = false;
@@ -135,7 +142,7 @@ export async function notificationsView(root) {
     loading = true;
     if (!items.length) list.replaceChildren(skelRows());
     try {
-      const d = await api('GET', `/api/notifications${next ? `?offset=${next}` : ''}`);
+      const [d] = await Promise.all([api('GET', `/api/notifications${next ? `?offset=${next}` : ''}`), decor]);
       items.push(...d.items);
       next = d.next;
       paint();

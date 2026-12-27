@@ -377,3 +377,9 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .in-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: #fff; font-size: 14px; font-weight: 700; }
 .opts-note + .btn.block { margin-top: 12px; }
 :is(a, button).opt:active, .mmenu-list button:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.notif-stk { display: inline-block; vertical-align: middle; }
+.notif-stk :is(.stk, img) { width: 30px; height: 30px; }
+.steps.one:not([hidden]) { display: flex; align-items: center; gap: 12px; margin: 16px 16px 4px; padding: 10px 6px 10px 12px; border: 1px solid var(--line); border-radius: 16px; }
+.steps.one .step-ic { flex: none; width: 40px; height: 40px; margin: 0; }
+.steps.one b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
+.steps.one .btn { flex: none; }
