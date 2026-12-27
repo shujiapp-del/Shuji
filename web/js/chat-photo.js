@@ -110,7 +110,17 @@ export async function openPhotoSend(files, onSend, text = '') {
     if (!sent) for (const s of shots) forget(s);
   };
   const forget = (s) => { URL.revokeObjectURL(s.url); if (s.videoUrl) URL.revokeObjectURL(s.videoUrl); };
-  const send = () => { sent = true; close(); onSend(shots, caption.value.trim()); };
+  // «1»: quien la recibe la abre una sola vez. Entonces no lleva texto.
+  let once = false;
+  const onceBtn = h('button', { class: 'ps-once', type: 'button', 'aria-label': 'Ver una sola vez', onClick: () => {
+    once = !once;
+    onceBtn.setAttribute('aria-pressed', String(once));
+    caption.disabled = once;
+    caption.placeholder = once ? 'Se verá una sola vez' : 'Añade un texto';
+    if (once) toast('Desaparece al cerrarla. Ten en cuenta que se le puede hacer una captura.');
+  } }, icon('once', 26));
+  onceBtn.setAttribute('aria-pressed', 'false');
+  const send = () => { sent = true; close(); onSend(shots, once ? '' : caption.value.trim(), once); };
   const edit = async () => {
     openOverlayEditor(await createImageBitmap(shots[at].blob), { title: 'Editar foto', doneLabel: 'Listo', onDone: async (blob) => { const next = await shrink(blob); URL.revokeObjectURL(shots[at].url); shots[at] = next; paint(); } });
   };
@@ -136,7 +146,7 @@ export async function openPhotoSend(files, onSend, text = '') {
   const layer = h('div', { class: 'ps', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enviar fotos o vídeos' },
     h('div', { class: 'ps-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar', onClick: close }, icon('close', 26)),
       h('div', null, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar', onClick: drop }, icon('trash', 24)), editBtn)),
-    stage, strip, h('div', { class: 'ps-bar' }, caption, sendBtn));
+    stage, strip, h('div', { class: 'ps-bar' }, h('div', { class: 'ps-field' }, caption, onceBtn), sendBtn));
   (document.getElementById('app') ?? document.body).append(layer);
   const free = pushLayer(layer, close);
   paint();
@@ -204,7 +214,7 @@ export const photoBody = (shot) => (shot.video ? new Blob([shot.blob, shot.video
 export const clipHeaders = (shot) => (shot.video ? { 'X-Poster-Bytes': String(shot.blob.size), 'X-Video-Secs': String(shot.secs) } : {});
 
 /** Cabeceras de la petición: el pie va codificado porque una cabecera no admite tildes ni emojis. */
-export const photoHeaders = (caption, replyTo) => ({ ...(caption ? { 'X-Caption': encodeURIComponent(caption) } : {}), ...(replyTo ? { 'X-Reply-To': String(replyTo) } : {}) });
+export const photoHeaders = (caption, replyTo, once) => ({ ...(once ? { 'X-Once': '1' } : {}), ...(caption ? { 'X-Caption': encodeURIComponent(caption) } : {}), ...(replyTo ? { 'X-Reply-To': String(replyTo) } : {}) });
 
 /** Tres fotos seguidas o más de la misma persona, sin cita, se ven juntas en una rejilla. Se mueven
  *  los propios mensajes, así que cada foto conserva su menú, sus reacciones y su sitio al saltar a ella. */

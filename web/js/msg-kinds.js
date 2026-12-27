@@ -2,6 +2,7 @@
 // las citas, los menús y las burbujas de los chats y de los grupos digan siempre lo mismo.
 import { h, icon, timerOf, timerText } from './dom.js';
 import { photoOf } from './chat-photo.js';
+import { onceOf } from './once.js';
 import { voiceNoteOf, fmtVoiceDur } from './voice-note.js';
 
 const FILE_RE = /^:file:([a-z0-9]{16}):(\d{1,9}): (.+)$/;
@@ -25,6 +26,8 @@ export function summary(body) {
   if (voice) return { ic: 'mic', text: `Nota de voz (${fmtVoiceDur(voice.ms)})` };
   const photo = photoOf(body);
   if (photo) return { ic: photo.video ? 'video' : 'image', text: photo.caption || (photo.video ? 'Vídeo' : 'Foto') };
+  const once = onceOf(body);
+  if (once) return { ic: 'once', text: once.secs ? 'Vídeo' : 'Foto' };
   const file = fileOf(body);
   if (file) return { ic: 'file', text: file.name };
   for (const [re, ic, text] of CARDS) { const m = re.exec(body ?? ''); if (m) return { ic, text: text(m) }; }

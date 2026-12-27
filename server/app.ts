@@ -7,7 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
-import { FILE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
+import { registerLinkPreview, type LinkFetch } from "./link-preview";
+import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -170,6 +171,8 @@ export interface AppOptions {
   mediaDir?: string;
   /** Para pruebas: sustituye a fetch al consultar plataformas de música. */
   fetchImpl?: typeof fetch;
+  /** Solo en pruebas: cómo se descargan las páginas de las vistas previas de enlaces. */
+  linkFetch?: LinkFetch;
 }
 
 function text(v: unknown, max: number): string {
@@ -1100,7 +1103,7 @@ export function createApp(opts: AppOptions) {
     }
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
-    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, story: m.story_id == null ? null : { id: m.story_id as number, mine: !mine }, reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number), edited: m.edited_at != null };
+    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, story: m.story_id == null ? null : { id: m.story_id as number, mine: !mine }, once: media.onceView(m.body as string, viewer.id as number, m.sender as number), reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number), edited: m.edited_at != null };
   }
 
   /** Un mensaje de texto de verdad, no el token crudo de un sticker, nota de voz, encuesta, reto de
@@ -1111,7 +1114,7 @@ export function createApp(opts: AppOptions) {
     if (!msg) return false;
     if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
-    if (VOICE_RE.test(msg) || IMG_RE.test(msg) || FILE_RE.test(msg)) return false;
+    if (VOICE_RE.test(msg) || IMG_RE.test(msg) || ONCE_RE.test(msg) || FILE_RE.test(msg)) return false;
     if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
@@ -2735,6 +2738,12 @@ export function createApp(opts: AppOptions) {
   });
   route("GET", "/api/chat-file/:token", true, ({ params, me }) => media.serveFile(params[0], me));
   route("GET", "/api/chat-image/:token", true, ({ params, me }) => media.serve(params[0], me));
+  route("POST", "/api/chat-once/:token", true, ({ params, me }) => media.openOnce(params[0], me));
+  route("POST", "/api/chat-once/:token/seen", true, ({ params, me }) => {
+    const sender = media.sawOnce(params[0], me);
+    if (sender != null) push(sender, { t: "once", token: params[0] }); // a quien la mandó le cambia a «Abierta» al momento
+    return json({ ok: true });
+  });
   route("GET", "/api/chat-video/:token", true, ({ params, req, me }) => media.serveVideo(params[0], me, req));
   /** Lo compartido en esta conversación, de lo más nuevo a lo más antiguo: fotos y vídeos, o documentos. */
   for (const [path, like, re] of [["images", "(body LIKE ':img:%' OR body LIKE ':vid%:%')", IMG_RE], ["files", "body LIKE ':file:%'", FILE_RE]] as const) route("GET", `/api/chats/:username/${path}`, true, ({ url, me, params }) => {
@@ -3076,6 +3085,9 @@ export function createApp(opts: AppOptions) {
     storyState = storiesApi.storyState;
   }
 
+  // ---------- vista previa de enlaces (server/link-preview.ts) ----------
+  const linkPreviews = registerLinkPreview({ db, route, json: (d, st) => json(d, st), HttpError, makeLimiter, imageInfo, fetchImpl: opts.linkFetch });
+
   // ---------- mensajes anónimos (server/anon.ts) ----------
   registerAnon({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userByName, blockedEither, makeLimiter });
 
@@ -3172,8 +3184,9 @@ export function createApp(opts: AppOptions) {
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
   const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); }, 15_000);
-  media.sweep();
-  const mediaTimer = setInterval(media.sweep, 3_600_000);
+  const sweepMedia = () => { media.sweep(); linkPreviews.sweep(); };
+  sweepMedia();
+  const mediaTimer = setInterval(sweepMedia, 3_600_000);
   (scheduledTimer as any).unref?.();
   (mediaTimer as any).unref?.();
 

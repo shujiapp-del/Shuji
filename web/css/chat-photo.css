@@ -35,8 +35,9 @@
 .ps-strip button[aria-pressed="true"] { opacity: 1; box-shadow: 0 0 0 2px #000, 0 0 0 4px #fff; }
 .ps-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-bar { flex: none; display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
-.ps-bar textarea { flex: 1; min-width: 0; min-height: 48px; padding: 13px 18px; border: 0; border-radius: 24px; background: #262626; color: #fff; font: inherit; font-size: 16px; line-height: 22px; resize: none; outline: none; }
-.ps-bar textarea::placeholder { color: #A8A8A8; }
+.ps-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 24px; background: #262626; }
+.ps-field textarea { flex: 1; min-width: 0; min-height: 48px; padding: 13px 18px; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; line-height: 22px; resize: none; outline: none; }
+.ps-field textarea::placeholder { color: #A8A8A8; }
 .ps-send { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--act); color: var(--on-act); cursor: pointer; }
 
 /* Visor */
@@ -158,3 +159,18 @@
 .att-tray button { display: grid; justify-items: center; align-content: start; gap: 8px; padding: 0; border: 0; background: none; color: var(--text); font: inherit; font-size: 13px; line-height: 1.25; text-align: center; cursor: pointer; }
 .att-tray i { width: 60px; height: 60px; display: grid; place-items: center; border-radius: 50%; background: var(--surface-2); transition: transform .12s; }
 .att-tray button:active i { transform: scale(.94); }
+
+/* ---------- ver una vez ---------- */
+.ps-once { flex: none; display: grid; place-items: center; width: 48px; height: 48px; padding: 0; border: 0; border-radius: 50%; background: none; color: #fff; cursor: pointer; }
+.ps-once[aria-pressed="true"] { color: var(--act-text); }
+.ps-once[aria-pressed="true"] .icon { fill: color-mix(in srgb, var(--act-text) 25%, transparent); }
+.once { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0; border: 0; background: none; color: inherit; font: inherit; vertical-align: middle; }
+.once.can { cursor: pointer; font-weight: 600; }
+.once.can .icon { color: var(--act-text); }
+.once.can::after { content: ""; position: absolute; inset: 0; border-radius: inherit; } /* toda la burbuja abre */
+.once.done { color: var(--bub-meta); }
+.once.loading { opacity: .5; }
+.msg.once-msg .mmeta { margin-top: 10px; }
+.once-view { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.once-view .pv-top { justify-content: space-between; }
+.once-tag { display: inline-flex; align-items: center; gap: 6px; padding-right: 12px; font-size: 14px; color: #A8A8A8; }

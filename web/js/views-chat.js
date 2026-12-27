@@ -13,7 +13,7 @@ import { sharedStoryEl, storyReplyEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
 import { confirmSheet, openSheet } from './sheet.js';
-import { TIERS, openPetPanel, petSvg, playAction } from './pet.js';
+import { openPetPanel, petSvg, playAction } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
 import { pickOne } from './options.js';
@@ -22,6 +22,8 @@ import { openReactionSheet } from './reaction-list.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { inCall, startCall } from './calls.js';
 import { draftOf, saveDraft } from './drafts.js';
+import { onceEl, onceOf } from './once.js';
+import { linkCardEl } from './link-card.js';
 import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
@@ -202,7 +204,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     );
   }
   paintComposer();
-  wirePasteAndDrop(input, root, (shots, caption) => sendPhotos(shots, caption), () => !blocked, sendFile);
+  wirePasteAndDrop(input, root, (shots, caption, once) => sendPhotos(shots, caption, once), () => !blocked, sendFile);
 
   // Barra de solicitud de mensaje: se ve ARRIBA del cuadro de escribir, no en lugar de él — responder
   // directo también acepta la solicitud (como en Instagram), sin obligar a tocar "Aceptar" primero.
@@ -622,6 +624,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     }
     const voice = m.voicePreview ?? voiceNoteOf(m.body);
     const photo = m.photoPreview ?? photoOf(m.body);
+    const once = m.oncePreview ?? onceOf(m.body);
     const file = m.filePreview ?? fileOf(m.body);
     const voiceSrc = m.voicePreview ? m.voicePreview.url : voice ? `/api/voice-note/${voice.token}` : null;
     const reacts = m.reactions ?? [];
@@ -629,12 +632,13 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const myReact = reacts.find((r) => r.mine);
     const inside = [
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
-      photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
+      !m.pending && linkCardEl(m.body),
+      once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
       metaLine(m, { status: true }),
     ];
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${m.story ? ' to-story' : ''}${voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo && !m.story ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${m.story ? ' to-story' : ''}${once ? ' once-msg' : voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo && !m.story ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.story && storyReplyEl(m.story, m.mine),
       ...(m.story ? [h('div', { class: 'sr-bub' }, ...inside)] : inside),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
@@ -688,11 +692,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     typingEl = h('div', { class: 'typing', 'aria-hidden': 'true' }, h('i'), h('i'), h('i'));
     typingEl.hidden = !typingTimer;
     list.append(typingEl);
+    let wentDown = false;
     if (mode === 'older') list.scrollTop = list.scrollHeight - prevHeight;
     else if (firstPaint && sepEl) list.scrollTop += sepEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; // al abrir, se ve el primer no leído (como WhatsApp)
-    else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; slide(messages.length - animFrom, prevTop); }
+    else if (mode === 'bottom' || nearBottom) { wentDown = true; list.scrollTop = list.scrollHeight; slide(messages.length - animFrom, prevTop); }
     firstPaint = false;
-    bottom.sync();
+    bottom.sync(wentDown);
   }
 
   async function loadOlder() {
@@ -736,8 +741,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     paintLink();
     loadPet();
     if (store.me && level) store.me.level = level;
-    if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
-    else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
+    if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `Con ${other.name}`, level: levelUp.link });
+    else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Hablar más desbloquea estilos', level: levelUp.self });
     // Si el eco por tiempo real llegó antes, solo sobra el provisional.
     if (messages.some((m) => m.id === message.id)) { if (i >= 0) messages.splice(i, 1); } else if (i >= 0) messages[i] = message; else messages.push(message);
     paint();
@@ -772,11 +777,11 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   }
 
   // ---------- fotos ----------
-  function sendPhotos(shots, caption) {
+  function sendPhotos(shots, caption, once = false) {
     const replyTo = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, body: replyingTo.body } : null;
     replyingTo = null;
     paintReplyBar();
-    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, mine: true, body: '', photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs }, photoBlob: photoBody(s), clip: clipHeaders(s), replyTo: i === 0 ? replyTo : null, at: Date.now(), seen: false, pending: true }));
+    const temps = shots.map((s, i) => ({ id: `t${++tempId}`, mine: true, body: '', ...(once ? { oncePreview: { token: '', secs: s.secs ?? 0 } } : { photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs } }), localUrl: s.url, photoBlob: photoBody(s), clip: clipHeaders(s), replyTo: i === 0 ? replyTo : null, at: Date.now(), seen: false, pending: true }));
     messages.push(...temps);
     paint('bottom');
     // De una en una: así llegan en el orden en que se eligieron.
@@ -789,7 +794,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     deliverDoc(temp);
   }
   const deliverDoc = (temp) => deliverFile(temp, 'file', temp.fileBlob, fileHeaders(temp.fileBlob, temp.replyTo?.id));
-  const deliverPhoto = (temp) => deliverFile(temp, 'image', temp.photoBlob, { ...photoHeaders(temp.photoPreview.caption, temp.replyTo?.id), ...temp.clip }, temp.photoPreview.src);
+  const deliverPhoto = (temp) => deliverFile(temp, 'image', temp.photoBlob, { ...photoHeaders(temp.photoPreview?.caption, temp.replyTo?.id, !!temp.oncePreview), ...temp.clip }, temp.localUrl);
   const deliverVoice = (temp, blob, ms) => deliverFile(temp, 'voice', blob, { 'X-Voice-Duration-Ms': String(ms), ...(temp.replyTo ? { 'X-Reply-To': String(temp.replyTo.id) } : {}) }, temp.voicePreview.url);
   /** Abre la foto tocada y deja pasar por las demás de la conversación. */
   function openPhotos(m) {
@@ -803,8 +808,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       paintLink();
       loadPet();
       if (store.me && level) store.me.level = level;
-      if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
-      else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
+      if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `Con ${other.name}`, level: levelUp.link });
+      else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Hablar más desbloquea estilos', level: levelUp.self });
       if (localUrl) setTimeout(() => URL.revokeObjectURL(localUrl), 15_000); // la burbuja aún la está enseñando
       const i = messages.indexOf(temp);
       if (messages.some((m) => m.id === message.id)) {
@@ -933,7 +938,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       link = ev.link;
       paintLink();
       loadPet();
-      if (ev.levelUp) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: ev.levelUp, color: TIERS[ev.link.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
+      if (ev.levelUp) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `Con ${other.name}`, level: ev.levelUp });
     }),
     bus.on('petact', (ev) => {
       if (ev.from !== other.username) return;
@@ -986,6 +991,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     bus.on('game', (ev) => {
       if (gameStates.has(ev.id)) loadGame(ev.id); // solo si ya se pintó aquí (evita llamadas de sobra)
     }),
+    bus.on('once', (ev) => { const m = messages.find((x) => onceOf(x.body)?.token === ev.token); if (m) { m.once = { opened: true }; paint(); } }),
     bus.on('outbox', onOutbox),
     bus.on('msgpin', (ev) => {
       if (ev.by !== other.username) return;

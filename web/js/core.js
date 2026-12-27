@@ -260,6 +260,8 @@ function handle(ev) {
     if (ev.event === 'typing') typing(`g:${ev.group}`, ev.name); else refreshGroups().catch(() => {});
   } else if (ev.t === 'read') {
     bus.emit('read', ev);
+  } else if (ev.t === 'once') {
+    bus.emit('once', ev);
   } else if (ev.t === 'delivered') {
     bus.emit('delivered', ev);
   } else if (ev.t === 'typing') {

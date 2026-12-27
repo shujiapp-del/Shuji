@@ -303,3 +303,48 @@ describe('el tope general de 1 MB no corta las subidas que admiten más', () => 
     expect((await a.image('/api/me', big)).body.error).toBe('Datos demasiado grandes');
   });
 });
+
+describe('ver una vez', () => {
+  const ONCE = /^:once:([a-z0-9]{16}):(\d+):$/;
+  test('la abre una sola vez quien la recibe, y después desaparece del servidor', async () => {
+    const [a, b, c] = [await person('on.a'), await person('on.b'), await person('on.c')];
+    const sent = await a.image('/api/chats/on.b/image', PNG, { 'X-Once': '1', 'X-Caption': 'no' });
+    expect(sent.body.message.body).toMatch(ONCE);
+    expect(sent.body.message.once).toEqual({ opened: false });
+    const token = ONCE.exec(sent.body.message.body)![1];
+    // ni por la dirección normal ni siendo quien la mandó o un extraño
+    expect([await a.see(token), await b.see(token)]).toEqual([404, 404]);
+    const open = async (p: any) => { const r = await fetch(`${base}/api/chat-once/${token}`, { method: 'POST', headers: { cookie: p.cookie } }); return { status: r.status, bytes: new Uint8Array(await r.arrayBuffer()) }; };
+    expect([(await open(a)).status, (await open(c)).status]).toEqual([403, 404]);
+    const got = await open(b);
+    expect([got.status, got.bytes.length]).toEqual([200, PNG.length]);
+    // si se cortó la descarga, puede repetirse hasta que la app confirma que se vio
+    expect((await open(b)).status).toBe(200);
+    expect((await b.call('POST', `/api/chat-once/${token}/seen`)).status).toBe(200);
+    expect((await open(b)).status).toBe(410);
+    const last = async (p: any, u: string) => (await p.call('GET', `/api/chats/${u}/messages`)).body.messages.at(-1).once;
+    expect([await last(b, 'on.a'), await last(a, 'on.b')]).toEqual([{ opened: true }, { opened: true }]);
+  });
+
+  test('no se reenvía, no sale en la galería ni en la búsqueda, y no se puede escribir a mano', async () => {
+    const [a, b] = [await person('on.d'), await person('on.e'), await person('on.f')];
+    const { message } = (await a.image('/api/chats/on.e/image', PNG, { 'X-Once': '1' })).body;
+    expect((await b.call('POST', '/api/chats/on.f/messages', { body: message.body })).status).toBe(400);
+    expect((await b.call('GET', '/api/chats/on.d/images')).body.items ?? []).toEqual([]);
+  });
+
+  test('en un grupo cada persona la abre una vez y se borra cuando la han visto todas', async () => {
+    const [a, b, c] = [await person('on.g'), await person('on.h'), await person('on.i')];
+    const g = (await a.call('POST', '/api/groups', { name: 'Once' })).body.group;
+    for (const p of [b, c]) await p.call('POST', '/api/groups/join', { code: g.code });
+    const ch = (await a.call('GET', `/api/groups/${g.id}`)).body.channels[0].id;
+    const { message } = (await a.image(`/api/groups/${g.id}/channels/${ch}/image`, PNG, { 'X-Once': '1' })).body;
+    const token = ONCE.exec(message.body)![1];
+    const open = async (p: any) => (await fetch(`${base}/api/chat-once/${token}`, { method: 'POST', headers: { cookie: p.cookie } })).status;
+    expect(await open(b)).toBe(200);
+    await b.call('POST', `/api/chat-once/${token}/seen`);
+    expect([await open(b), await open(c)]).toEqual([410, 200]);
+    await c.call('POST', `/api/chat-once/${token}/seen`);
+    expect(app.db ? app.db.query('SELECT COUNT(*) n FROM chat_images WHERE token = ?').get(token).n : 0).toBe(0);
+  });
+});

@@ -230,3 +230,28 @@ a.mention { text-decoration: none; }
 .story-reply .sharecard.gone { width: auto; padding: 0; background: none; }
 .sr-bub { padding: 8px 12px; border-radius: 20px; background: var(--bub-them); }
 .msg.mine .sr-bub { background: var(--bub-mine); }
+
+/* ---------- subir de nivel ---------- */
+.lvl-pill { position: fixed; z-index: 95; top: calc(env(safe-area-inset-top, 0px) + 72px); left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 12px; width: max-content; max-width: calc(100% - 32px); padding: 8px 20px 8px 8px; border: 1px solid var(--line); border-radius: 30px; background: color-mix(in srgb, var(--bg) 86%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); color: var(--text); font: inherit; text-align: left; cursor: pointer; animation: pillIn .32s cubic-bezier(.2, 1.2, .4, 1); transition: opacity .24s, transform .24s; }
+.lvl-pill.out { opacity: 0; transform: translate(-50%, -12px); }
+.lvl-pill .n { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--act); color: var(--on-act); font-size: 18px; font-weight: 700; }
+.lvl-pill .t { min-width: 0; display: grid; }
+.lvl-pill b { font-size: 15px; font-weight: 600; }
+.lvl-pill small { font-size: 13px; color: var(--muted); }
+@keyframes pillIn { from { opacity: 0; transform: translate(-50%, -16px) scale(.96); } }
+
+/* ---------- tarjeta de un enlace, encima del texto ---------- */
+.lkcard { display: flex; align-items: stretch; width: 280px; max-width: 100%; margin: 0 0 8px; padding: 0; border: 0; border-radius: 14px; overflow: hidden; background: color-mix(in srgb, var(--text) 8%, transparent); color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer; }
+.lkcard[hidden] { display: none; }
+.lkcard.wide { display: block; }
+.lk-pic { position: relative; flex: none; display: block; width: 84px; min-height: 84px; background: color-mix(in srgb, var(--text) 8%, transparent); }
+.lkcard.wide .lk-pic { width: 100%; min-height: 0; }
+.lk-pic img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.lk-body { flex: 1; min-width: 0; display: grid; align-content: center; gap: 2px; padding: 10px 12px; }
+.lk-body b, .lk-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.lk-body b { font-size: 15px; font-weight: 600; line-height: 1.3; }
+.lk-text { font-size: 14px; line-height: 1.35; opacity: .8; }
+.lk-body small { display: flex; align-items: center; gap: 4px; margin-top: 2px; font-size: 13px; color: var(--bub-meta); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+/* La burbuja mide lo que la tarjeta y el texto se ajusta debajo. */
+.msg:has(> .lkcard:not([hidden])) { box-sizing: border-box; width: 296px; padding-top: 6px; }
+.msg > .lkcard { width: calc(100% + 12px); max-width: none; margin: 0 -6px 8px; }

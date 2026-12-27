@@ -101,6 +101,8 @@ const ICONS = {
   gift: '<rect x="4" y="9" width="16" height="11" rx="1.5"/><path d="M4 13h16"/><path d="M12 9v11"/><path d="M8 9c0-3 4-3 4 0 0-3 4-3 4 0"/>',
   logout: '<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4"/><path d="m16 8 4 4-4 4"/><path d="M20 12H9"/>',
   up: '<path d="M5 15 12 8l7 7"/>',
+  once: '<circle cx="12" cy="12" r="9"/><path d="M10.4 9.3 12.5 8v8"/>',
+  'once-open': '<circle cx="12" cy="12" r="9" stroke-dasharray="3.2 3.1"/>',
   'wifi-off': '<path d="M12 20h.01"/><path d="M8.5 16.4a5 5 0 0 1 7 0"/><path d="M5 12.9a10 10 0 0 1 5.2-2.7"/><path d="M19 12.9a10 10 0 0 0-2-1.5"/><path d="M2 8.8a15 15 0 0 1 4.2-2.6"/><path d="M22 8.8a15 15 0 0 0-11.3-3.8"/><path d="m2 2 20 20"/>',
   down: '<path d="M5 9l7 7 7-7"/>',
   list: '<path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>',

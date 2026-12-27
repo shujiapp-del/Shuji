@@ -90,8 +90,8 @@ export function stickToBottom(list) {
   return {
     el: h('div', { class: 'jump-wrap' }, btn),
     near: () => stuck,
-    /** Al terminar de pintar: la posición real manda. */
-    sync: () => { stuck = gap() < 120; last = list.scrollTop; paint(); },
+    /** Al terminar de pintar. `end`: se acaba de bajar al final (medirlo no vale: la animación de entrada alarga la lista). */
+    sync: (end = false) => { stuck = end || gap() < 120; last = list.scrollTop; paint(); },
     /** Ha llegado un mensaje de otra persona (se llama antes de pintar). */
     arrived: () => { if (!stuck) away++; },
     reset: () => { stuck = true; away = 0; },

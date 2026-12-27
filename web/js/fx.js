@@ -84,19 +84,6 @@ function rain(layer, colors, count = 70) {
   }
 }
 
-function countUp(el, from, to, ms) {
-  if (reduced() || from >= to) return void (el.textContent = String(to));
-  const start = performance.now();
-  const tick = (now) => {
-    const t = Math.min(1, (now - start) / ms);
-    el.textContent = String(Math.round(from + (to - from) * (1 - (1 - t) ** 3)));
-    if (t < 1 && el.isConnected) requestAnimationFrame(tick);
-  };
-  el.textContent = String(from);
-  requestAnimationFrame(tick);
-}
-
-
 /** Fuegos artificiales: varias explosiones en distintos puntos de la mitad de arriba. */
 function fireworks(layer, colors, shots = 6) {
   if (reduced()) return;
@@ -174,31 +161,14 @@ function glyphBurst(layer, { x, y, glyphs, count = 26, power = 150, gravity = 60
   }
 }
 
-/** "Subiste de nivel": medalla con anillos de energía, partículas y número que sube. */
-export function levelUpFx({ title, subtitle = '', level, color = '#4F5DF0', label = 'Nivel', style = 'medal' }) {
-  if (style === 'none') return null;
-  const num = h('b', { class: 'n' }, String(level));
-  const layer = mount(
-    'fx-level',
-    color,
-    [
-      h('div', { class: 'fx-glow' }),
-      h('div', { class: 'fx-ring r1' }),
-      h('div', { class: 'fx-ring r2' }),
-      h('div', { class: 'fx-ring r3' }),
-      h('div', { class: 'fx-medal' }, h('div', { class: 'fx-medal-ring' }), h('div', { class: 'fx-medal-core' }, h('span', { class: 'k' }, label), num), h('div', { class: 'fx-shine' })),
-      h('div', { class: 'fx-text' }, h('h2', null, title), subtitle && h('p', null, subtitle)),
-    ],
-    3600,
-  );
-  const x = window.innerWidth / 2;
-  const y = window.innerHeight / 2 - 40;
-  setTimeout(() => burst(layer, { x, y, count: 44, colors: [color, mix(color, 0.5), '#FFFFFF', mix(color, -0.2)], power: Math.min(220, window.innerWidth * 0.5) }), 280);
-  setTimeout(() => burst(layer, { x, y, count: 22, colors: ['#FFFFFF', mix(color, 0.6)], power: 110, gravity: 30, life: [700, 1100] }), 620);
-  countUp(num, Math.max(1, level - 1), level, 650);
-  if (style === 'fireworks') fireworks(layer, [color, '#FFC83D', '#FF6FA8', '#4FD1FF'], 7);
-  if (style === 'aurora') auroraScene(layer);
-  return layer;
+/** Al subir de nivel: una pastilla arriba que no corta la conversación y se va sola (o al tocarla). */
+export function levelUpFx({ title, subtitle = '', level }) {
+  document.querySelector('.lvl-pill')?.remove();
+  const pill = h('button', { class: 'lvl-pill', type: 'button', role: 'status', onClick: () => pill.remove() },
+    h('span', { class: 'n', 'aria-hidden': 'true' }, String(level)), h('span', { class: 't' }, h('b', null, title), subtitle && h('small', null, subtitle)));
+  document.body.append(pill);
+  setTimeout(() => { pill.classList.add('out'); setTimeout(() => pill.remove(), 260); }, 3600);
+  return pill;
 }
 
 /** Tarjeta con confeti para avisos puntuales (Premium activado, regalo enviado). */

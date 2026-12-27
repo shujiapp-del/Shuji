@@ -1,7 +1,7 @@
 // Grupos estilo Discord: se crean, se entra con un código de invitación, con insignias y
 // avisos de entrada y salida.
 import type { ChatMedia } from "./chat-media";
-import { FILE_RE, IMG_RE, searchHit, searchable } from "./chat-media";
+import { FILE_RE, IMG_RE, ONCE_RE, searchHit, searchable } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldSql, foldText } from "./fold";
 import { mutedNow, muteUntil } from "./mute";
@@ -821,6 +821,7 @@ export function registerGroups(c: GroupsContext) {
       reactions: groupReactionsOf(m.id as number, me.id),
       sender: { username: u.username, name: u.name, photo: publicUser(u, me).photo, roleColor: rc?.color ?? null, roleTier: rc?.tier ?? null, roleName: rc?.roleName ?? null },
       edited: m.edited_at != null,
+      once: c.media.onceView(m.body as string, me.id as number, m.sender as number),
       deleted: false,
     };
   }
@@ -832,7 +833,7 @@ export function registerGroups(c: GroupsContext) {
     if (!msg) return false;
     if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
     if (/^:stk:[a-z0-9]{2,20}:$/.test(msg) || /^:cs:[a-z0-9]{16}:$/.test(msg)) return false;
-    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg) || FILE_RE.test(msg)) return false;
+    if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg) || ONCE_RE.test(msg) || FILE_RE.test(msg)) return false;
     if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
     return true;
   }
