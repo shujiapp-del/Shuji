@@ -279,3 +279,7 @@ input#q.input, input#q.input:focus { background: transparent; }
   .chat-head:not(.dm) > .who .t { min-width: 0; }
   .chat-head:not(.dm) > .icon-btn { width: 40px; height: 40px; flex: none; }
 }
+
+/* ---------- creador de historias: etiquetas legibles sobre cualquier fondo ---------- */
+.estart-btn .icon { background: rgba(10, 10, 18, .5); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .2); }
+.estart-btn small { text-shadow: 0 1px 4px rgba(0, 0, 0, .7), 0 0 1px rgba(0, 0, 0, .6); }
