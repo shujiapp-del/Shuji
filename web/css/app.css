@@ -89,7 +89,7 @@ h1, h2, h3, p { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* ---------- estructura ---------- */
-#app { height: 100dvh; display: flex; justify-content: center; }
+#app { height: var(--app-h, 100dvh); display: flex; justify-content: center; }
 .shell { position: relative; width: 100%; max-width: 480px; height: 100%; display: flex; flex-direction: column; background: var(--bg); overflow: hidden; }
 @media (min-width: 520px) { .shell { border-left: 1px solid var(--line-soft); border-right: 1px solid var(--line-soft); } }
 .view { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; display: flex; flex-direction: column; animation: enter .28s ease-out; }
@@ -2696,3 +2696,8 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .sfoot .repost { display: inline-flex; align-items: center; gap: 8px; }
 .fmediabox:has(video) { background: #000; }
 .ftrack:focus-visible { outline: 2px solid var(--act); outline-offset: -4px; }
+
+/* Teclado abierto (keyboard.js) */
+@media (max-width: 767px) { .kb .nav { display: none; } }
+/* lo que va fijo a la pantalla no encoge con la app */
+.kb :is(.sview, .ps, .pv) { bottom: var(--kb, 0); }

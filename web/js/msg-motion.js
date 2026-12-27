@@ -87,6 +87,13 @@ export function stickToBottom(list) {
     paint();
   }, { passive: true });
   list.addEventListener('grew', () => { if (stuck) list.scrollTop = list.scrollHeight; });
+  // Al abrir el teclado (o crecer el cuadro de escribir) la lista encoge por abajo: lo que se leía ahí sigue a la vista.
+  let tall = 0;
+  new ResizeObserver(() => {
+    const now = list.clientHeight;
+    if (tall && now && now !== tall) list.scrollTop = stuck ? list.scrollHeight : list.scrollTop + tall - now;
+    tall = now;
+  }).observe(list);
   return {
     el: h('div', { class: 'jump-wrap' }, btn),
     near: () => stuck,

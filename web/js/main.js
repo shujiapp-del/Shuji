@@ -1,4 +1,5 @@
 // Arranque, rutas y barra inferior.
+import { watchKeyboard } from './keyboard.js';
 import { skelScreen } from './skeleton.js';
 import { swipeTabs } from './tab-swipe.js';
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal, uploading, wantsNotice } from './core.js';
@@ -330,6 +331,7 @@ function start() {
     if (store.me) paintNav(currentTab);
   });
   startTimeLimit();
+  watchKeyboard();
   startGroupAlerts();
   startCallAlerts();
   bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Ajustes → Premium`));

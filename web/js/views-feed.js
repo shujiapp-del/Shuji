@@ -306,6 +306,17 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   if (isVideo) {
     media = h('video', { class: 'fmain', src: post.media, loop: true, playsinline: true, preload: 'metadata', 'aria-label': post.caption || 'Vídeo' });
     media.muted = true;
+    // Recién publicado puede venir en un formato que este aparato no entiende: el servidor lo está convirtiendo. Se
+    // vuelve a mirar unas cuantas veces hasta que esté listo.
+    let tries = 0;
+    media.addEventListener('error', () => {
+      if (++tries > 6) return;
+      setTimeout(async () => {
+        if (!media.isConnected) return;
+        const fresh = await api('GET', `/api/posts/${post.id}`).then((r) => r.post.media, () => null);
+        if (fresh && fresh !== post.media) { post.media = fresh; media.src = fresh; } else if (fresh) media.load();
+      }, 5000);
+    });
   } else if (!isText && post.imageCount > 1) {
     // carrusel: varias fotos en la misma publicación, deslizable, con puntos como Instagram
     const slides = Array.from({ length: post.imageCount }, (_, i) =>
