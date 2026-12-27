@@ -4,6 +4,7 @@ import type { ChatMedia } from "./chat-media";
 import { FILE_RE, IMG_RE, ONCE_RE, PLACE_RE, searchHit, searchable } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldSql, foldText } from "./fold";
+import { EVENT_RE, createGroupEventsSchema, registerGroupEvents } from "./group-events";
 import { mutedNow, muteUntil } from "./mute";
 import { TIMERS } from "./timers";
 import { neverReuseIds, nextId } from "./ids";
@@ -117,7 +118,7 @@ export interface GroupsContext {
   /** Si la persona tiene la app abierta (conectada) en este instante, en algún aparato. */
   online: (userId: number) => boolean;
   /** Guarda en "Actividad": te dieron un rol, o te mencionaron en un canal de un grupo. */
-  notify: (userId: number, type: "grouprole" | "groupmention", actorId: number, extra?: { postId?: number; noteText?: string }) => void;
+  notify: (userId: number, type: "grouprole" | "groupmention" | "eventsoon", actorId: number, extra?: { postId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -834,7 +835,7 @@ export function registerGroups(c: GroupsContext) {
     if (/^:post:\d{1,9}:$/.test(msg) || /^:story:\d{1,9}:$/.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg) || PLACE_RE.test(msg)) return false;
     if (/^:stk:[a-z0-9]{2,20}:$/.test(msg) || /^:cs:[a-z0-9]{16}:$/.test(msg)) return false;
     if (/^:voice:[a-z0-9]{16}:\d{1,6}:$/.test(msg) || IMG_RE.test(msg) || ONCE_RE.test(msg) || FILE_RE.test(msg)) return false;
-    if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
+    if (/^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg) || EVENT_RE.test(msg)) return false;
     return true;
   }
 
@@ -1692,6 +1693,26 @@ export function registerGroups(c: GroupsContext) {
     return json({ poll: pollView(db.query("SELECT * FROM group_polls WHERE id = ?").get(p.id) as Row, me) });
   });
 
+  // ---------- eventos (server/group-events.ts) ----------
+  createGroupEventsSchema(db);
+  const events = registerGroupEvents({
+    db, route, json, body, text, HttpError, userById, publicUser, blockedEither: c.blockedEither, member: mustBeMember, isMember,
+    canManage: (g, uid) => hasPerm(g, uid, "messages"),
+    announce: (g, channel, me, msg) => {
+      const ch = channelOf(g.id, channel);
+      if (!ch || ch.kind === "forum") throw new HttpError(404, "Ese canal no existe");
+      assertCanPost(g, ch, me.id);
+      if (!c.sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
+      return messageView(postChannelMessage(g, me, ch.id as number, msg), me, roleColorMap(g));
+    },
+    changed: (g, id) => broadcast(g.id, { t: "group", event: "groupevent", group: g.id, ev: id }),
+    remind: (uid, ev, g) => {
+      notify(uid, "eventsoon", ev.created_by, { noteText: JSON.stringify({ id: String(g.id), name: g.name, eventId: ev.id, title: ev.title, startsAt: ev.starts_at }) });
+      push(uid, { t: "eventsoon", group: g.id, groupName: g.name, title: ev.title, startsAt: ev.starts_at });
+      if (!c.online(uid) && c.noticeOn(uid, "groups")) c.sendPush(uid, { title: `${ev.title}, dentro de poco`, body: g.name, url: `#/grupo/${g.id}`, tag: `event-${ev.id}` });
+    },
+  });
+
   // ---------- hilos dentro de un canal (como en Discord) ----------
   /** Crea un hilo a partir de un mensaje del canal (o devuelve el que ya existía, sin duplicar). */
   route("POST", "/api/groups/:id/messages/:mid/thread", true, async ({ req, params, me }) => {
@@ -2499,5 +2520,5 @@ export function registerGroups(c: GroupsContext) {
     postChannelMessage(g, me, channelId, msgBody);
   }
 
-  return { leaveAllVoiceEverywhere, isMember, broadcastTyping, sendScheduledGroupMessage, sweepExpired };
+  return { leaveAllVoiceEverywhere, isMember, broadcastTyping, sendScheduledGroupMessage, sweepExpired, sweepEvents: events.sweep };
 }

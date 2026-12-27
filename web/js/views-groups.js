@@ -26,6 +26,7 @@ import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
 import { openCropper } from './cropper.js';
 import { openReport, setBlocked } from './safety.js';
+import { eventEl, openEventForm, upcomingEvents } from './events.js';
 import { openSheet, confirmSheet } from './sheet.js';
 import { messageHover, openErase, openMessageMenu, wireMessage } from './msg-menu.js';
 import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, photoEl, photoHeaders, photoOf, wirePasteAndDrop } from './chat-photo.js';
@@ -480,7 +481,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const goTo = (m) => (!m.channelId || m.channelId === currentChannel ? jumpTo(m.id) : (location.hash = `#/grupo/${id}/mensaje/${m.id}`));
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMoreMenu }, icon('more'));
   // En una ventana ancha, la gente del grupo a la derecha: quién está conectado de un vistazo (desktop.css la muestra).
-  const peopleSide = h('aside', { class: 'gm-people', 'aria-label': 'Miembros' });
+  const peopleSide = h('aside', { class: 'gm-people', 'aria-label': 'Eventos y miembros' });
+  const nextUp = upcomingEvents(root, id);
   let peopleOpen = true;
   try { peopleOpen = localStorage.getItem('gm-people') !== '0'; } catch {}
   const peopleBtn = h('button', { class: 'icon-btn gm-people-btn', type: 'button', 'aria-label': 'Miembros', onClick: () => {
@@ -501,7 +503,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       return h('button', { class: `gp-row${here(m) ? '' : ' off'}`, type: 'button', onClick: () => openGroupMiniProfile(root, m.user.username, members) },
         avatar({ ...m.user, online: here(m) }, { size: 36, presence: true }), h('span', null, h('b', color ? { class: 'rc', style: { '--rc': color } } : null, m.user.name), sub && h('small', null, sub)));
     })];
-    peopleSide.replaceChildren(...[block('En línea', sorted.filter(here)), block('Sin conexión', sorted.filter((m) => !here(m)))].flat().filter(Boolean));
+    peopleSide.replaceChildren(nextUp.el, ...[block('En línea', sorted.filter(here)), block('Sin conexión', sorted.filter((m) => !here(m)))].flat().filter(Boolean));
   }
   const pinCount = () => channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
   // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje" en el chat 1 a 1 y en el
@@ -696,7 +698,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
   const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
   const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
-  composer.append(attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, send)], ['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption, once) => sendPhotos(shots, caption, once), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
+  composer.append(attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, send)], ['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()], ['calendar', 'Evento', () => openEventForm(root, id, { channel: currentChannel })]], onSend: (shots, caption, once) => sendPhotos(shots, caption, once), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
   wirePasteAndDrop(input, root, (shots, caption, once) => sendPhotos(shots, caption, once), () => !composer.hidden && composer.isConnected, (f) => sendFile(f));
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
@@ -1355,7 +1357,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (file) return fileEl(file);
     return voice ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voice.token}`, voice.ms, !!m.voicePreview && m.pending)
       : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true })
-        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
+        : pollCardEl(m.body) ?? eventEl(m.body, id, root) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
   };
   /** Una fila: lo tuyo a la derecha; lo de los demás a la izquierda, con su foto al lado y su nombre dentro. */
   function rowEl(m, { cont = false, more: hasNext = false, thread = true } = {}) {
@@ -1939,6 +1941,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         if (i >= 0) { messages[i] = { ...messages[i], ...ev.message }; paint(); }
         return;
       }
+      if (ev.event === 'groupevent') nextUp.reload();
       if (ev.event === 'pollvote') {
         if (pollStates.has(ev.poll)) loadPoll(ev.poll); // solo si ya se pintó esta encuesta aquí
         return;
@@ -2225,6 +2228,12 @@ export async function groupInfoView(root, id) {
     return rows.length ? [infoLabel('Ajustes'), optGroup(...rows)] : [];
   }
 
+  // Lo próximo que hay quedado; sin nada, no ocupa sitio.
+  const nextUp = upcomingEvents(root, id, { onCount: (n) => { if (eventsLabel) eventsLabel.hidden = !n; } });
+  const eventsLabel = infoLabel('Próximos eventos');
+  eventsLabel.hidden = true;
+  const eventsSection = () => [eventsLabel, nextUp.el];
+
   let allMembers = false;
   function membersList() {
     // Primero quien lo creó, después quien administra; el resto, en su orden de llegada.
@@ -2250,6 +2259,7 @@ export async function groupInfoView(root, id) {
           act('user-plus', 'Invitar', openInvite),
           act(group.muted ? 'bell-off' : 'bell', group.muted ? 'Silenciado' : 'Con avisos', toggleMuted),
           isOwner() && act('edit', 'Editar', editGroup)),
+        ...eventsSection(),
         ...boardSection(),
         ...membersList(),
         ...settingsList(),

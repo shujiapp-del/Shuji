@@ -18,6 +18,7 @@ const CARDS = [
   [PLACE_RE, 'map-pin', (m) => m[3] || 'Ubicación'],
   [/^:ttt:\d{1,9}:$/, 'grid', () => '3 en raya'],
   [/^:poll:\d{1,9}:$/, 'poll', () => 'Encuesta'],
+  [/^:event:\d{1,9}:$/, 'calendar', () => 'Evento'],
 ];
 
 /** { ic, text }: el icono y el resumen de un mensaje que no es texto; null si lo es. */

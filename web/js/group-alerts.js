@@ -6,6 +6,7 @@ import { badgeFx, boostFx, verifiedFx } from './fx.js';
 /** Muestra las animaciones de grupo que llegan en tiempo real, estés donde estés. */
 export function startGroupAlerts() {
   bus.on('grouprole', (ev) => badgeFx({ name: ev.role.name, emoji: '🏷️', color: ev.role.color, eyebrow: 'Nuevo rol', text: `${ev.by.name} te lo dio en ${ev.group.name}` }));
+  bus.on('eventsoon', (ev) => toast(`${ev.title} empieza dentro de poco`));
   return bus.on('group', (ev) => {
     if (ev.event === 'award' && ev.to.username === store.me.username) {
       const g = store.groups.find((x) => x.id === ev.group);

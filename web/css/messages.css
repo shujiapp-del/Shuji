@@ -107,7 +107,7 @@
 
 /* ---------- principio de la conversación: con quién hablas y qué tenéis en común ---------- */
 .chat-intro { display: grid; justify-items: center; gap: 4px; padding: 28px 16px 24px; text-align: center; }
-.chat-intro h2 { margin-top: 10px; font-size: 22px; font-weight: 700; }
+.chat-intro h2 { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px 8px; margin-top: 10px; font-size: 22px; font-weight: 700; }
 .chat-intro > p { font-size: 15px; color: var(--muted); }
 .chat-intro .btn { margin-top: 12px; }
 .chat-bond { display: flex; align-items: center; gap: 12px; width: min(100%, 340px); margin-top: 20px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 18px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }

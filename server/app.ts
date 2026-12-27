@@ -13,6 +13,7 @@ import { createQuiet } from "./quiet";
 import { registerLinkPreview, type LinkFetch } from "./link-preview";
 import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema, PLACE_RE } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
+import { EVENT_RE } from "./group-events";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { createStoriesSchema, registerStories } from "./stories";
@@ -735,11 +736,11 @@ export function createApp(opts: AppOptions) {
 
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
-    if (userId === actorId) return;
+    if (userId === actorId && type !== "eventsoon") return; // un evento propio también se recuerda
     const postId = extra.postId ?? null;
     const kind = KIND_OF[type];
     const wanted = !kind || noticeOn(userId, kind);
@@ -1131,7 +1132,7 @@ export function createApp(opts: AppOptions) {
     if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg) || PLACE_RE.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
     if (VOICE_RE.test(msg) || IMG_RE.test(msg) || ONCE_RE.test(msg) || FILE_RE.test(msg)) return false;
-    if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
+    if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg) || EVENT_RE.test(msg)) return false;
     return true;
   }
 
@@ -1339,7 +1340,7 @@ export function createApp(opts: AppOptions) {
           commentBody = cm ? (cm.body as string) : null;
         }
         let group: { id: string; name: string; channelId?: string; channelName?: string; roleName?: string; roleColor?: string } | null = null;
-        if ((type === "grouprole" || type === "groupmention") && n.note_text) {
+        if ((type === "grouprole" || type === "groupmention" || type === "eventsoon") && n.note_text) {
           try { group = JSON.parse(n.note_text as string); } catch { group = null; }
         }
         return {
@@ -3267,7 +3268,7 @@ export function createApp(opts: AppOptions) {
   // caducadas porque aquí "a tiempo" importa de verdad — a alguien le puede molestar que su mensaje
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
-  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); }, 15_000);
+  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); }, 15_000);
   const sweepMedia = () => { media.sweep(); linkPreviews.sweep(); };
   sweepMedia();
   const mediaTimer = setInterval(sweepMedia, 3_600_000);
@@ -3407,6 +3408,7 @@ export function createApp(opts: AppOptions) {
     // instante, en vez de esperar de verdad los 15s reales del intervalo (ver scheduledMessagesSweep).
     sweepScheduledMessages: scheduledMessagesSweep,
     sweepMessages: expiredMessagesSweep,
+    sweepEvents: () => groupsApi.sweepEvents(),
     stop() {
       clearInterval(scheduledTimer);
       clearInterval(mediaTimer);

@@ -34,16 +34,21 @@ export function sharedStoryEl(body, { big = false } = {}) {
   const id = m[1];
   const line = (title, text) => h('span', { class: 'sc-body' }, h('b', null, title), h('small', null, text));
   const el = h('button', { class: `sharecard${big ? ' story' : ''}`, type: 'button', 'aria-label': 'Historia compartida' }, line('Historia', 'Cargando…'));
-  if (!storyShareCache.has(id)) storyShareCache.set(id, api('GET', `/api/stories/${id}`).then((d) => d.story).catch(() => null));
+  if (!storyShareCache.has(id)) storyShareCache.set(id, api('GET', `/api/stories/${id}`).then(async ({ story }) => {
+    // Una historia que comparte una publicación no tiene foto propia: enseña la de la publicación.
+    if (story?.kind === 'post') story.post = await api('GET', `/api/posts/${story.sharedPostId}`).then((d) => d.post).catch(() => null);
+    return story;
+  }).catch(() => null));
   storyShareCache.get(id).then((s) => {
     if (!s || s.expired) { el.classList.add('gone'); el.classList.remove('story'); el.disabled = true; el.replaceChildren(line('Historia', 'Ya no está disponible')); return; }
     el.setAttribute('aria-label', `Ver la historia de ${s.user.name}`);
     el.onclick = () => openViewer([{ user: s.user, stories: [s] }], 0);
-    const pic = s.kind === 'image' ? h('img', { src: `${s.image}?thumb=1`, alt: '', loading: 'lazy' }) : s.kind === 'video' ? videoThumb(s.video) : null;
+    const pic = s.kind === 'image' ? h('img', { src: `${s.image}?thumb=1`, alt: '', loading: 'lazy' }) : s.kind === 'video' ? videoThumb(s.video)
+      : s.post?.kind === 'image' ? h('img', { src: `${s.post.media}?thumb=1&v=${s.post.thumbV ?? 0}`, alt: '', loading: 'lazy' }) : s.post?.kind === 'video' ? videoThumb(s.post.media) : null;
     if (big) {
       el.replaceChildren(...[
-        pic ?? h('span', { class: `sc-bg sbg-${s.bg}` }, s.kind === 'post' ? icon('repost', 28) : h('span', null, s.text)),
-        s.kind === 'video' && h('span', { class: 'mplay', 'aria-hidden': 'true' }, icon('play', 22)),
+        pic ?? h('span', { class: `sc-bg sbg-${s.bg}` }, s.kind === 'post' && !s.post?.caption ? icon('repost', 28) : h('span', null, s.post?.caption ?? s.text)),
+        (s.kind === 'video' || s.post?.kind === 'video') && h('span', { class: 'mplay', 'aria-hidden': 'true' }, icon('play', 22)),
         h('span', { class: 'sc-who' }, avatar(s.user, { size: 28 }), h('b', null, s.user.username)),
       ].filter(Boolean));
       grew(el);

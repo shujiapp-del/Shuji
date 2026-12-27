@@ -50,6 +50,7 @@ function lineFor(n) {
   if (n.type === 'storyvote') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más votaron en tu encuesta` : 'votó en tu encuesta';
   if (n.type === 'storyrepost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más republicaron tu historia` : 'republicó tu historia';
   if (n.type === 'storymention') return 'te mencionó en su historia';
+  if (n.type === 'eventsoon') return n.group ? `${n.group.title}: empieza dentro de poco, en ${n.group.name}` : 'Un evento empieza dentro de poco';
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
   if (n.type === 'mention' && n.post && n.commentBody) return `te mencionó en un comentario: «${n.commentBody}»`;
@@ -61,7 +62,7 @@ function lineFor(n) {
 }
 
 function hrefFor(n) {
-  if (n.type === 'grouprole' || n.type === 'groupmention') return n.group ? `#/grupo/${enc(n.group.id)}` : `#/u/${enc(n.actor.username)}`;
+  if (n.type === 'grouprole' || n.type === 'groupmention' || n.type === 'eventsoon') return n.group ? `#/grupo/${enc(n.group.id)}` : `#/u/${enc(n.actor.username)}`;
   if (n.post) return `#/post/${n.post.id}`;
   return `#/u/${enc(n.actor.username)}`;
 }
@@ -94,8 +95,8 @@ function row(n) {
   const media = n.post || n.story;
   const side = n.type === 'follow' ? followBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
-    avatar(n.actor, { size: 48 }),
-    h('div', { class: 'body notif-text' }, h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ` ${lineFor(n)} `, h('span', { class: 'notif-ago' }, ago(n.at))),
+    n.type === 'eventsoon' ? h('span', { class: 'cs-ic' }, icon('calendar', 24)) : avatar(n.actor, { size: 48 }),
+    h('div', { class: 'body notif-text' }, n.type === 'eventsoon' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ` ${lineFor(n)}`], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
     side);
 }
 
@@ -165,6 +166,6 @@ export function bellBadge() {
     bus.on('follow', refresh), bus.on('visit', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
     bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
     bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storyrepost', refresh),
-    bus.on('grouprole', refresh), bus.on('groupmention', refresh)];
+    bus.on('grouprole', refresh), bus.on('groupmention', refresh), bus.on('eventsoon', refresh)];
   return { el: dot, stop: () => offs.forEach((off) => off()) };
 }

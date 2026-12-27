@@ -11,6 +11,7 @@ export const KIND_OF: Record<string, NoticeKind> = {
   mention: "mentions", storymention: "mentions", groupmention: "mentions", tag: "mentions",
   repost: "shares", storyrepost: "shares",
   visit: "visits",
+  eventsoon: "groups",
 };
 
 /** Lo que dice el aviso del teléfono. Sin entrada no se manda: las visitas y los niveles solo se ven dentro, y la
