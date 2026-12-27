@@ -125,7 +125,9 @@ export function openViewer(groups, startGroup, onClose) {
   const head = h('div', { class: 'shead' });
   const stage = h('div', { class: 'sstage' });
   const foot = h('div', { class: 'sfoot' });
-  layer.append(stage, bars, head, foot);
+  // En pantallas anchas, dos flechas a los lados (en el móvil se toca o se desliza).
+  const side = (cls, label, run) => h('button', { class: `snav ${cls}`, type: 'button', 'aria-label': label, onClick: () => run() }, icon('back', 24));
+  layer.append(stage, bars, head, foot, side('l', 'Historia anterior', () => prev()), side('r', 'Historia siguiente', () => next()));
 
   let player = null;
   let muted = false;

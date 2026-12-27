@@ -1305,7 +1305,15 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .stories-row::-webkit-scrollbar { display: none; }
 
 .sview { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; color: #fff; animation: fade .2s ease-out; }
-@media (min-width: 700px) { .sview { inset: 0 auto 0 50%; width: min(440px, 100vw); transform: translateX(-50%); border-radius: 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .8); } }
+@media (min-width: 700px) { .sview { inset: 0 auto 0 50%; width: min(440px, 100vw); transform: translateX(-50%); border-radius: 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .94); } }
+.snav { display: none; }
+@media (min-width: 700px) {
+  .snav { position: absolute; top: 50%; z-index: 4; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; }
+  .snav:hover { background: rgba(255, 255, 255, .24); }
+  .snav.l { left: -64px; }
+  .snav.r { right: -64px; }
+  .snav.r .icon { transform: rotate(180deg); }
+}
 .sstage { position: absolute; inset: 0; display: grid; place-items: center; overflow: hidden; }
 .sstage.enter .stext, .sstage.enter img { animation: storyIn .4s ease-out; }
 @keyframes storyIn { from { opacity: 0; transform: scale(.96); } to { opacity: 1; transform: none; } }
