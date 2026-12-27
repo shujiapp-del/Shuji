@@ -21,12 +21,14 @@ function sectionOf(n) {
   return days <= 0 ? 'Hoy' : days < 7 ? 'Esta semana' : 'Antes';
 }
 
-/** Varios comentarios seguidos de la misma persona en la misma publicación son una sola fila. */
+/** Lo mismo hecho varias veces seguidas por la misma persona es una sola fila: comentarios en una publicación, etiquetas y
+ *  reacciones en varias. */
 function merge(items) {
   const out = [];
   for (const n of items) {
     const prev = out.at(-1);
-    const same = prev && n.type === 'comment' && prev.type === 'comment' && prev.actor.username === n.actor.username && prev.post?.id === n.post?.id && sectionOf(prev) === sectionOf(n);
+    const same = prev && n.type === prev.type && prev.actor.username === n.actor.username
+      && ((n.type === 'comment' && prev.post?.id === n.post?.id) || (['tag', 'react'].includes(n.type) && !!n.post && (n.groupCount || 1) === 1 && (prev.groupCount || 1) === 1)) && sectionOf(prev) === sectionOf(n);
     if (same) prev.times += 1; else out.push({ ...n, times: 1 });
   }
   return out;
@@ -41,6 +43,7 @@ function lineFor(n) {
   if (n.type === 'visit') return 'visitó tu perfil';
   if (n.type === 'comment' && n.times > 1) return `comentó ${n.times} veces tu publicación${n.commentBody ? `: «${n.commentBody}»` : ''}`;
   if (n.type === 'comment') return n.commentBody ? `comentó: «${n.commentBody}»` : 'comentó tu publicación';
+  if (n.type === 'react' && n.times > 1) return `reaccionó a ${n.times} publicaciones tuyas`;
   if (n.type === 'react') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu publicación` : 'reaccionó a tu publicación';
   if (n.type === 'repost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más compartieron tu publicación` : 'compartió tu publicación';
   if (n.type === 'storyreact') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu historia` : 'reaccionó a tu historia';
@@ -50,6 +53,7 @@ function lineFor(n) {
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
   if (n.type === 'mention' && n.post && n.commentBody) return `te mencionó en un comentario: «${n.commentBody}»`;
+  if (n.type === 'tag' && n.times > 1) return `te etiquetó en ${n.times} publicaciones`;
   if (n.type === 'tag') return 'te etiquetó en una publicación';
   if (n.type === 'reachlevel') return `te siguió y te hizo llegar al nivel ${n.noteText} de tu insignia de alcance`;
   if (n.post) return 'te mencionó en una publicación';
