@@ -271,7 +271,7 @@ const label = { top: 'Destacados', new: 'Recientes' };
   input.addEventListener('input', () => { sendBtn.disabled = input.value.trim() === ''; });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
   sendBtn.addEventListener('click', () => send());
-  composer.append(h('div', { class: 'cmt-row' }, avatar(store.me, { size: 34 }), input, stickerButton(composer, (st) => send(st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`)), sendBtn));
+  composer.append(h('div', { class: 'cmt-row' }, avatar(store.me, { size: 34 }), h('div', { class: 'cmt-field' }, input, stickerButton(composer, (st) => send(st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`))), sendBtn));
 
   let close = () => {};
   if (page) {
@@ -720,7 +720,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   );
   // Pellizcar una foto la acerca, como en Instagram; en un carrusel, la que se está viendo.
   const box = !isText && !isVideo && el.querySelector('.fmediabox');
-  if (box) pinchPeek(box, () => { const b = box.getBoundingClientRect(); const cx = b.left + b.width / 2; return [...box.querySelectorAll('img')].find((im) => { const r = im.getBoundingClientRect(); return r.left <= cx && r.right >= cx; }); });
+  if (box) pinchPeek(box, () => { const b = box.getBoundingClientRect(); const cx = b.left + b.width / 2; return [...box.querySelectorAll('img:not(.fback)')].find((im) => { const r = im.getBoundingClientRect(); return r.left <= cx && r.right >= cx; }); });
 const ctl = {
     el, post,
     play() {
@@ -1035,6 +1035,8 @@ export async function postView(root, id, { focusCommentId = null } = {}) {
   const comments = h('section', { class: 'post-cmts', 'aria-label': 'Comentarios' });
   const c = postCard(post, { root, onGone: (what) => { if (what === 'refresh') return location.reload(); goBack(); }, onComments: () => focusField() });
   root.append(h('div', { class: 'feed single' }, c.el, comments));
+  // En pantallas anchas el hueco alrededor de la foto lo rellena la propia foto, desenfocada.
+  if (post.cover || post.media) c.el.querySelector('.fmediabox')?.prepend(h('img', { class: 'fback', src: post.cover || post.media, alt: '', 'aria-hidden': 'true', loading: 'lazy' }));
   if (post.commentsOn) openComments(root, post, c.showCount, focusCommentId, comments).then((f) => { focusField = f; });
   else comments.append(h('p', { class: 'hint' }, 'Los comentarios están desactivados.'));
   c.play();

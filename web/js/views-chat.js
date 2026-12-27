@@ -501,13 +501,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       mine: m.mine,
       react: blocked ? null : { current: (m.reactions ?? []).find((r) => r.mine)?.emoji, pick: (e) => react(m, e), more: () => openStickerReactPicker(m) },
       actions: [
-        !blocked && { ic: 'reply', label: 'Responder', run: () => startReply(m) },
-        isPlainText(m) && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
-        canForward(m) && { ic: 'share', label: 'Reenviar', run: () => openForward(m) },
+        !blocked && { ic: 'reply', label: 'Responder', top: true, run: () => startReply(m) },
+        isPlainText(m) && navigator.clipboard && { ic: 'copy', label: 'Copiar', top: true, run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
+        canForward(m) && { ic: 'share', label: 'Reenviar', top: true, run: () => openForward(m) },
         canForward(m) && { ic: 'star', label: starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', run: () => toggleStar(m) },
         { ic: 'clock', label: 'Recordármelo', run: () => openReminder(root, 'chat', m) },
         !blocked && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
-        (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionList(m) },
         m.mine && isPlainText(m) && !blocked && { ic: 'edit', label: 'Editar', run: () => startEdit(m) },
         { ic: 'check-circle', label: 'Seleccionar', run: () => select(m) },
         !m.mine && { ic: 'flag', label: 'Denunciar', run: () => openReport(root, other, m), danger: true },
@@ -649,7 +648,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${m.story ? ' to-story' : ''}${once ? ' once-msg' : voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo && !m.story ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.story && storyReplyEl(m.story, m.mine),
       ...(m.story ? [h('div', { class: 'sr-bub' }, ...inside)] : inside),
-      reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
+      reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openReactionList(m)) }),
       canAct(m) && messageHover({ menu: () => openMsgMenu(m, el), reply: !blocked && (() => startReply(m)) }),
     );
     if (canAct(m)) wireMsg(el, m);

@@ -1201,10 +1201,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           react: { current: (m.reactions ?? []).find((r) => r.mine)?.value, pick: (e) => reactGroupMsg(m, e), more: () => openGroupReactPicker(m) },
           // Mismo orden que en el chat de dos: lo que más se usa arriba y eliminar al final.
           actions: [
-            { ic: 'reply', label: 'Responder', run: () => startReply(m) },
+            { ic: 'reply', label: 'Responder', top: true, run: () => startReply(m) },
             { ic: 'thread', label: m.thread ? 'Ver el hilo' : 'Abrir un hilo', run: () => (m.thread ? openThread(m) : createThread(m)) },
-            isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
-            canForwardBody(m.body) && { ic: 'share', label: 'Reenviar', run: openForward },
+            isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', top: true, run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
+            canForwardBody(m.body) && { ic: 'share', label: 'Reenviar', top: true, run: openForward },
             { ic: 'clock', label: 'Recordármelo', run: () => openReminder(root, 'group', m) },
             canPin && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
             (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers) },

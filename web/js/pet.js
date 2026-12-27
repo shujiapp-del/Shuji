@@ -4,7 +4,7 @@ import { h, icon, toast } from './dom.js';
 import { openSheet } from './sheet.js';
 
 export const TIERS = [
-  { name: 'Recién llegados', color: '#C9CCD6' },
+  { name: 'Recién llegados', color: '#FFC27A' },
   { name: 'Una semana', color: '#4FD1FF' },
   { name: 'Un mes', color: '#3DDC84' },
   { name: 'Tres meses', color: '#7C86FF' },
@@ -15,13 +15,13 @@ export const TIERS = [
 const DARK = '#0B0B0F';
 const STAGES = {
   egg: null,
-  baby: { R: 22, cy: 64 },
-  teen: { R: 28, cy: 60 },
+  baby: { R: 27, cy: 61 },
+  teen: { R: 30, cy: 59 },
   grown: { R: 32, cy: 57 },
   legend: { R: 32, cy: 57 },
   mythic: { R: 32, cy: 57 },
 };
-const STAGE_NAMES = { egg: 'Huevo', baby: 'Cría', teen: 'Joven', grown: 'Grande', legend: 'Legendaria', mythic: 'Mítica' };
+const STAGE_TEXT = { baby: 'Todavía es pequeña.', teen: 'Está creciendo.', grown: 'Ya es mayor.', legend: 'Es legendaria.', mythic: 'Es única.' };
 
 let uid = 0;
 
@@ -45,7 +45,10 @@ export function petSvg(pet, tier = 0, size = 64) {
   const back = [];
   const parts = [];
   const front = [];
-  const defs = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FD1FF"/><stop offset=".55" stop-color="#B07CFF"/><stop offset="1" stop-color="#FF8FC8"/></linearGradient></defs>`;
+  const defs = `<defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#4FD1FF"/><stop offset=".55" stop-color="#B07CFF"/><stop offset="1" stop-color="#FF8FC8"/></linearGradient>`
+    // luz desde arriba a la izquierda y sombra abajo: el mismo volumen con cualquier color
+    + `<radialGradient id="${id}v" cx=".34" cy=".24" r=".86"><stop offset="0" stop-color="#fff" stop-opacity=".62"/><stop offset=".42" stop-color="#fff" stop-opacity=".08"/><stop offset=".62" stop-color="#5A1E00" stop-opacity="0"/><stop offset="1" stop-color="#5A1E00" stop-opacity=".3"/></radialGradient></defs>`;
+  const vol = `url(#${id}v)`;
   const fill = tier === 5 ? `url(#${id})` : c;
   const R = st ? st.R : 26;
   const cy = st ? st.cy : 58;
@@ -67,29 +70,29 @@ export function petSvg(pet, tier = 0, size = 64) {
 
   // ----- cuerpo
   if (!st) {
-    parts.push(`<ellipse cx="50" cy="58" rx="26" ry="33" fill="${fill}"/>`);
+    parts.push(`<ellipse cx="50" cy="58" rx="26" ry="33" fill="${fill}"/><ellipse cx="50" cy="58" rx="26" ry="33" fill="${vol}"/>`);
     parts.push(`<circle cx="42" cy="48" r="4" fill="${DARK}" opacity=".18"/><circle cx="58" cy="64" r="5" fill="${DARK}" opacity=".18"/><circle cx="46" cy="72" r="3" fill="${DARK}" opacity=".18"/>`);
   } else {
-    if (pet.stage !== 'baby') {
-      parts.push(`<circle cx="${X - R * 0.7}" cy="${cy - R * 0.75}" r="${R * 0.28}" fill="${fill}"/><circle cx="${X + R * 0.7}" cy="${cy - R * 0.75}" r="${R * 0.28}" fill="${fill}"/>`);
-    }
+    const ear = (s, k = pet.stage === 'baby' ? 0.24 : 0.3) => `<circle cx="${X + s * R * 0.7}" cy="${cy - R * 0.76}" r="${R * k}" fill="${fill}"/><circle cx="${X + s * R * 0.7}" cy="${cy - R * 0.76}" r="${R * k}" fill="${vol}"/><circle cx="${X + s * R * 0.7}" cy="${cy - R * 0.74}" r="${R * k * 0.5}" fill="#FF6FA8" opacity=".5"/>`;
+    parts.push(ear(-1), ear(1));
     if (pet.stage === 'grown' || pet.stage === 'legend' || pet.stage === 'mythic') {
       parts.push(`<circle cx="${X - R * 0.42}" cy="${cy + R}" r="${R * 0.2}" fill="${fill}"/><circle cx="${X + R * 0.42}" cy="${cy + R}" r="${R * 0.2}" fill="${fill}"/>`);
     }
-    parts.push(`<circle cx="50" cy="${cy}" r="${R}" fill="${fill}"/>`);
+    parts.push(`<circle cx="50" cy="${cy}" r="${R}" fill="${fill}"/><circle cx="50" cy="${cy}" r="${R}" fill="${vol}"/>`);
     // brazo que saluda (solo se ve en la acción "saludar")
     parts.push(`<g class="arm"><ellipse cx="${X + R * 1.0}" cy="${cy - R * 0.1}" rx="${R * 0.2}" ry="${R * 0.34}" fill="${fill}"/></g>`);
     // cara
     const ey = cy - R * 0.08;
     const dx = R * 0.36;
-    const er = Math.max(2.2, R * 0.09);
+    const er = R * 0.125;
     const my = cy + R * 0.3;
     if (pet.mood === 'sleepy') {
       parts.push(`<path d="M${X - dx - er * 1.4} ${ey} q${er * 1.4} ${er * 1.5} ${er * 2.8} 0M${X + dx - er * 1.4} ${ey} q${er * 1.4} ${er * 1.5} ${er * 2.8} 0" fill="none" stroke="${DARK}" stroke-width="2" stroke-linecap="round"/>`);
     } else {
-      parts.push(`<circle cx="${X - dx}" cy="${ey}" r="${er}" fill="${DARK}"/><circle cx="${X + dx}" cy="${ey}" r="${er}" fill="${DARK}"/>`);
+      for (const x of [X - dx, X + dx]) parts.push(`<ellipse cx="${x}" cy="${ey}" rx="${er}" ry="${er * 1.18}" fill="${DARK}"/><circle cx="${x + er * 0.34}" cy="${ey - er * 0.42}" r="${er * 0.38}" fill="#fff"/><circle cx="${x - er * 0.36}" cy="${ey + er * 0.44}" r="${er * 0.18}" fill="#fff" opacity=".8"/>`);
     }
-    if (pet.mood === 'happy') parts.push(`<path d="M${X - R * 0.2} ${my} q${R * 0.2} ${R * 0.22} ${R * 0.4} 0" fill="none" stroke="${DARK}" stroke-width="2" stroke-linecap="round"/>`);
+    for (const x of [X - dx * 1.6, X + dx * 1.6]) parts.push(`<ellipse cx="${x}" cy="${ey + R * 0.25}" rx="${R * 0.13}" ry="${R * 0.085}" fill="#FF6FA8" opacity=".42"/>`);
+    if (pet.mood === 'happy') parts.push(`<path d="M${X - R * 0.17} ${my - R * 0.09} h${R * 0.34} a${R * 0.17} ${R * 0.2} 0 0 1 -${R * 0.34} 0 Z" fill="${DARK}" stroke="${DARK}" stroke-width="1.6" stroke-linejoin="round"/><ellipse cx="50" cy="${my + R * 0.05}" rx="${R * 0.09}" ry="${R * 0.045}" fill="#FF6FA8"/>`);
     else if (pet.mood === 'waiting') parts.push(`<circle cx="50" cy="${my + 1}" r="${R * 0.07}" fill="${DARK}"/>`);
     else parts.push(`<path d="M${X - R * 0.12} ${my + 1} h${R * 0.24}" stroke="${DARK}" stroke-width="2" stroke-linecap="round"/>`);
     // cara
@@ -176,13 +179,13 @@ const SLOTS = [
   ['held', 'En la mano'],
 ];
 const MOODS = {
-  egg: 'Es un huevo. Hablad los dos el mismo día para que nazca.',
-  happy: 'Hoy ya habéis hablado los dos: está feliz.',
-  waiting: 'Escribid hoy los dos para no perder la racha.',
-  sleepy: 'Está dormida. Hablad hoy para despertarla.',
+  egg: 'Escribíos los dos el mismo día y nacerá.',
+  happy: 'Hoy os habéis escrito y está feliz.',
+  waiting: 'Escribíos hoy los dos para que siga contenta.',
+  sleepy: 'Está dormida: escribíos hoy y despertará.',
 };
 
-const needText = (need) => (need.level ? `Nv ${need.level}` : need.streak ? `Racha ${need.streak}` : '');
+const needText = (need) => (need.level ? `Nivel ${need.level}` : need.streak ? `${need.streak} días` : '');
 
 /** Ver, jugar y vestir a la mascota: ella arriba, siempre a la vista, y debajo una pestaña por cada cosa. */
 export function openPetPanel(root, username, pet, onChange, onAction) {
@@ -211,15 +214,15 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
     onAction?.(action);
     try { await api('POST', `${base}/act`, { action }); } catch (err) { toast(err.message, true); }
   }
-  const lockedNote = (it) => toast(it.need.level ? `Se consigue en el nivel ${it.need.level} de vuestro vínculo` : `Se consigue con una racha de ${it.need.streak} días`);
+  const lockedNote = (it) => toast(it.need.level ? `Hablad más: se abre en el nivel ${it.need.level}` : `Se abre al escribiros ${it.need.streak} días seguidos`);
   const tile = (it, on, art, run) => h('button', { class: `pet-tile${it.unlocked ? '' : ' locked'}`, type: 'button', 'aria-pressed': on == null ? null : String(on), 'aria-label': it.unlocked ? it.label : `${it.label}, bloqueado`, onClick: () => (it.unlocked ? run() : lockedNote(it)) }, art, h('span', null, it.label), !it.unlocked && h('small', null, icon('lock', 12), needText(it.need)));
 
   function paint() {
     const { link } = current;
     const stat = (n, label) => h('div', null, h('b', null, String(n)), h('span', null, label));
     preview.replaceChildren(petSvg(current, link.tier, 150));
-    stats.replaceChildren(stat(link.days, link.days === 1 ? 'día' : 'días'), stat(link.streak, 'racha'), stat(link.best, 'mejor racha'));
-    mood.textContent = `${STAGE_NAMES[current.stage]} · ${TIERS[link.tier].name}. ${current.stage === 'egg' ? MOODS.egg : MOODS[current.mood]}`;
+    stats.replaceChildren(stat(link.level, 'nivel'), stat(link.streak, link.streak === 1 ? 'día seguido' : 'días seguidos'), stat(link.best, 'récord'));
+    mood.textContent = current.stage === 'egg' ? MOODS.egg : `${STAGE_TEXT[current.stage]} ${MOODS[current.mood]}`;
     tabs.replaceChildren(...[['play', 'Jugar'], ...SLOTS].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: (e) => { tab = id; const at = tabs.scrollLeft; paint(); tabs.scrollLeft = at; [...tabs.children].find((b) => b.getAttribute('aria-selected') === 'true')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.preventDefault(); } }, label)));
     grid.replaceChildren(...(tab === 'play'
       ? current.actions.map((ac) => tile(ac, null, h('span', { class: 'pet-tile-art' }, petSvg(current, link.tier, 72)), () => act(ac.id)))

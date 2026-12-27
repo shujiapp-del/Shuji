@@ -19,7 +19,10 @@ export function openMessageMenu(root, el, { mine, react, actions }) {
   const bar = react && h('div', { class: 'mmenu-bar', role: 'group', 'aria-label': 'Reaccionar' },
     ...MSG_REACTIONS.map((e) => h('button', { type: 'button', class: e === react.current ? 'on' : null, 'aria-label': e === react.current ? `Quitar ${e}` : `Reaccionar ${e}`, 'aria-pressed': String(e === react.current), onClick: run(() => react.pick(e)) }, e)),
     h('button', { type: 'button', class: 'mmenu-more', 'aria-label': 'Reaccionar con un sticker', onClick: run(react.more) }, icon('plus', 22)));
-  const list = h('div', { class: 'mmenu-list' }, ...actions.filter(Boolean).map((a) => h('button', { class: a.danger ? 'danger' : null, type: 'button', onClick: run(a.run) }, h('span', null, a.label), icon(a.ic, 22))));
+  // Lo de todos los días, de un toque y en fila; el resto, debajo y agrupado.
+  const all = actions.filter(Boolean);
+  const top = all.filter((a) => a.top);
+  const list = h('div', { class: 'mmenu-list' }, top.length > 0 && h('div', { class: 'mmenu-top' }, ...top.map((a) => h('button', { type: 'button', onClick: run(a.run) }, icon(a.ic, 22), h('span', null, a.label)))), ...all.filter((a) => !a.top).map((a) => h('button', { class: a.danger ? 'danger' : null, type: 'button', onClick: run(a.run) }, h('span', null, a.label), icon(a.ic, 22))));
 
   // El mensaje elegido se queda nítido entre las dos: una copia que se mueve lo justo para que quepa todo.
   const copy = el.cloneNode(true);
@@ -39,22 +42,22 @@ export function openMessageMenu(root, el, { mine, react, actions }) {
   const listH = Math.min(list.offsetHeight, box.height - PAD * 2 - barH - GAP - 72);
   const msgH = Math.min(r.height, box.height - PAD * 2 - barH - listH - GAP);
   const from = r.top - box.top;
-  const top = Math.max(PAD + barH, Math.min(from, box.height - PAD - listH - GAP - msgH));
+  const tail = el.querySelector(':scope > .mreacts') ? 20 : 0; // las reacciones cuelgan por debajo de la burbuja
+  const y = Math.max(PAD + barH, Math.min(from, box.height - PAD - listH - GAP - tail - msgH));
   const side = (node) => { node.style.left = `${Math.max(PAD, Math.min(mine ? r.right - box.left - node.offsetWidth : r.left - box.left, box.width - node.offsetWidth - PAD))}px`; };
-  Object.assign(focus.style, { top: `${top}px`, left: `${r.left - box.left}px`, width: `${r.width}px` });
+  Object.assign(focus.style, { top: `${y}px`, left: `${r.left - box.left}px`, width: `${r.width}px` });
   focus.style.setProperty('--ar', r.width / r.height);
   if (msgH < r.height) { focus.style.height = `${msgH}px`; focus.classList.add('cut'); }
-  if (!desk && Math.abs(from - top) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) focus.animate([{ transform: `translateY(${from - top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .9, .3, 1)' });
-  const listTop = desk ? Math.min(Math.max(PAD + barH, from + r.height + GAP), box.height - PAD - listH) : top + msgH + GAP;
-  if (bar) { bar.style.top = `${desk ? Math.max(PAD, Math.min(from, listTop) - barH) : top - barH}px`; side(bar); }
+  if (!desk && Math.abs(from - y) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) focus.animate([{ transform: `translateY(${from - y}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+  const listTop = desk ? Math.min(Math.max(PAD + barH, from + r.height + GAP), box.height - PAD - listH) : y + msgH + GAP + tail;
   list.style.top = `${listTop}px`;
   list.style.maxHeight = `${listH}px`;
   side(list);
   // sin sitio debajo, al costado del mensaje en vez de encima de él
-  if (desk && listTop < from + r.height) {
-    const left = mine ? r.left - box.left - list.offsetWidth - GAP : r.right - box.left + GAP;
-    if (left >= PAD && left + list.offsetWidth + PAD <= box.width) list.style.left = `${left}px`;
-  }
+  const left = mine ? r.left - box.left - list.offsetWidth - GAP : r.right - box.left + GAP;
+  const beside = desk && listTop < from + r.height && left >= PAD && left + list.offsetWidth + PAD <= box.width;
+  if (beside) list.style.left = `${left}px`;
+  if (bar) { bar.style.top = `${desk ? Math.max(PAD, (beside ? from : Math.min(from, listTop)) - barH) : y - barH}px`; side(bar); }
   wrap.querySelector('button')?.focus({ preventScroll: true });
 }
 

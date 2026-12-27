@@ -106,6 +106,31 @@
 .composer > .sticker-panel { border-top: 0; border-radius: var(--r-sheet) var(--r-sheet) 0 0; }
 .panel-tabs button[aria-selected="true"] { background: var(--tab-on); color: var(--text); }
 
+/* ---------- comentar: el mismo cuadro que en los chats; enviar aparece al escribir ---------- */
+.cmt-compose { border-top: 0; }
+.cmt-field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; border-radius: 999px; background: var(--surface-2); }
+.cmt-field .input { min-height: 46px; padding: 0 4px 0 18px; border: 0; background: none; text-overflow: ellipsis; }
+.cmt-field .input:focus { box-shadow: none; outline: none; }
+.cmt-field:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
+.cmt-field > .icon-btn { flex: none; color: var(--muted); }
+.cmt-send { flex: none; width: 46px; height: 46px; margin: 0; border-radius: 50%; background: var(--act); color: var(--on-act); transition: width .2s, opacity .2s, transform .2s cubic-bezier(.2, 1.3, .4, 1), margin .2s; }
+.cmt-send[disabled] { width: 0; min-width: 0; margin-left: -8px; padding: 0; opacity: 0; transform: scale(.4); overflow: hidden; }
+
+/* ---------- menú de un mensaje: arriba lo de siempre en botones, debajo el resto ---------- */
+.mmenu-bar, .mmenu-list { border-color: var(--glass-line); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+.mmenu-list { min-width: 260px; border-radius: var(--r-card); }
+.mmenu-top { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 8px 8px 6px; }
+.mmenu-top button, .mmenu-wrap.desk .mmenu-list .mmenu-top button { flex-direction: column; justify-content: center; gap: 6px; height: 60px; padding: 0 4px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 9%, transparent); font-size: 13px; font-weight: 500; }
+.mmenu-list button + button, .mmenu-top + button { border-top: 0; }
+.mmenu-list > button { height: 46px; padding: 0 18px; }
+.mmenu-list > button:last-child { margin-bottom: 6px; }
+.mmenu-list > button:first-child { margin-top: 6px; }
+.mmenu-list > button:not(.danger) + .danger { height: 53px; padding-top: 6px; border-top: 1px solid var(--glass-line); margin-top: 5px; }
+
+/* ---------- la mascota ---------- */
+.pet-tile { border-radius: var(--r-card); }
+.pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--act); }
+
 /* ---------- cuadrícula del perfil: cada foto, su propia pieza ---------- */
 .pgrid { gap: 4px; padding: 0 8px; }
 .gitem { border-radius: 14px; }
@@ -183,4 +208,20 @@
   .pgrid { gap: 8px; padding: 0 16px; }
   .gitem { border-radius: 18px; }
 }
-@media (min-width: 1024px) { .feed.single .fpost > .fmediabox:not(:has(video)) { background: var(--surface-2); } }
+.fback { display: none; }
+@media (min-width: 1024px) {
+  .feed.single .fmediabox > .fback { display: block; position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(48px) brightness(.5) saturate(1.3); }
+  .feed.single .fmediabox > .fback + .fmain { position: relative; }
+}
+
+/* ---------- móviles muy estrechos ---------- */
+@media (max-width: 359px) {
+  .edit-top { padding-inline: 2px; }
+  .edit-top h1 { font-size: 16px; white-space: nowrap; }
+  .edit-top .txt-btn { padding: 0 8px; font-size: 16px; }
+  .mmenu-bar button { width: 38px; font-size: 22px; }
+  .ph-user { padding-inline: 12px; }
+  .ph-top .avatar { --s: 64px !important; }
+  .ph-top .soc-stats { justify-content: space-between; }
+  .soc span { font-size: 11.5px; letter-spacing: -.01em; }
+}
