@@ -1,7 +1,8 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
+import { formatBar, rich } from './rich.js';
 import { chatInfo } from './chat-info.js';
 import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload, gone } from './core.js';
-import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
+import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
@@ -198,12 +199,13 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     paintPinBanner();
   }
   const micBtn = voiceButton(() => composerEl, sendVoiceBlob);
+  const format = formatBar(input);
   function paintComposer() {
     composerEl.classList.toggle('blocked', blocked);
     composerEl.replaceChildren(
       ...(blocked
         ? [h('p', { class: 'blocked-note' }, `Has bloqueado a ${other.name}.`), h('button', { class: 'btn line', type: 'button', onClick: toggleBlock }, 'Desbloquear')]
-        : [attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, sendCard)], ['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos, onFile: sendFile }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
+        : [format, attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, sendCard)], ['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos, onFile: sendFile }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
     );
   }
   paintComposer();
@@ -632,7 +634,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const inside = [
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
       !m.pending && linkCardEl(m.body),
-      once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : callEl(m.body, m.mine, other) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
+      once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : callEl(m.body, m.mine, other) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? rich(m.body),
       metaLine(m, { status: true }),
     ];
     const el = h(
@@ -860,6 +862,10 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       send();
+    } else if (e.key === 'ArrowUp' && !input.value && !editingMessage) {
+      // Como en Discord: con el cuadro vacío, la flecha de arriba corrige lo último que has escrito.
+      const last = messages.findLast((m) => m.mine && canAct(m) && isPlainText(m) && !m.deleted);
+      if (last) { e.preventDefault(); startEdit(last); }
     } else if (e.key === 'Escape' && editingMessage) {
       cancelEdit();
     } else if (e.key === 'Escape' && replyingTo) {

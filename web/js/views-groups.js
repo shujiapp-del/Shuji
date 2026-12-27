@@ -1,11 +1,12 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
+import { formatBar, rich } from './rich.js';
 import { callGroup, inRoom, joinRoom } from './voice-room.js';
 import { communityPeek } from './community-row.js';
 import { openInvite } from './invite.js';
 import { groupRow } from './group-row.js';
 import { openInLists } from './chat-lists.js';
 import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload, gone } from './core.js';
-import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
+import { insertAtCursor, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
 import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
@@ -301,7 +302,7 @@ async function openGroupMiniProfile(root, username, members = []) {
 // menciones reales (miembros del grupo), así que aquí solo se busca ese mismo texto exacto.
 const MENTION_RE = /(^|[^\w])@([a-z0-9._]{3,20})/gi;
 function mentionBody(bodyText, mentions) {
-  if (!mentions?.length) return linkText(bodyText);
+  if (!mentions?.length) return rich(bodyText);
   const set = new Set(mentions.map((u) => u.toLowerCase()));
   const out = [];
   let last = 0;
@@ -316,7 +317,7 @@ function mentionBody(bodyText, mentions) {
     last = start + 1 + m[2].length;
   }
   out.push(bodyText.slice(last));
-  return out.flatMap((x) => (typeof x === 'string' ? linkText(x) : x));
+  return out.flatMap((x) => (typeof x === 'string' ? rich(x) : x));
 }
 
 export async function groupChatView(root, id, { focusMessageId = null } = {}) {
@@ -1485,7 +1486,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
 
   // ---------- autocompletado de @menciones, como en Discord/Telegram ----------
   const mentionBox = h('div', { class: 'mention-box' });
-  composer.append(mentionBox);
+  composer.append(mentionBox, formatBar(input));
   let mentionMatches = [];
   let mentionActive = 0;
   function mentionQuery() {
@@ -1555,6 +1556,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
       e.preventDefault();
       send();
+    } else if (e.key === 'ArrowUp' && !input.value && !editingMessage) {
+      const last = messages.findLast((m) => m.mine && typeof m.id === 'number' && !m.deleted && isPlain(m.body));
+      if (last) { e.preventDefault(); startEdit(last); }
     } else if (e.key === 'Escape' && editingMessage) {
       cancelEdit();
     }

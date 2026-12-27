@@ -11,7 +11,7 @@
 @keyframes callRing { from { transform: scale(1); opacity: .7; } to { transform: scale(1.7); opacity: 0; } }
 .call h2 { max-width: 100%; margin: 24px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
 .call-status { margin: 6px 0 0; color: rgba(255, 255, 255, .78); font-size: 17px; font-variant-numeric: tabular-nums; }
-.call-actions { position: relative; z-index: 2; display: flex; justify-content: center; gap: clamp(12px, 5vw, 28px); padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); }
+.call-actions { position: relative; z-index: 2; display: flex; justify-content: center; gap: clamp(8px, 4vw, 28px); padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); }
 .call-actions.two { gap: clamp(24px, 11vw, 56px); }
 .call-btn { display: grid; justify-items: center; gap: 8px; min-width: 68px; padding: 0; border: 0; background: none; color: #fff; font: 400 14px/1.2 var(--font); cursor: pointer; }
 .call-btn i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .18); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transition: transform .12s, background .15s; }
@@ -25,10 +25,13 @@
 /* Vídeo: el otro lado llena la pantalla y tú vas en una esquina; mientras suena, te ves tú. */
 .call-remote, .call-self.full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
 .call-self { transform: scaleX(-1); }
+.call-self.back { transform: none; }
+.call-remote.screen { object-fit: contain; }
+.call-top .flip { margin-left: auto; }
+.call-sharing { margin: auto 8px auto auto; padding: 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, .18); font-size: 14px; }
 .call-self:not(.full) { position: absolute; z-index: 2; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px); width: 104px; height: 148px; border-radius: 18px; object-fit: cover; background: #000; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
 .call.video .call-who { padding-top: 0; }
 .call.video:not(.in) .call-face { display: none; }
-.call.video.cam-off:not(.seen) .call-face { display: grid; margin-top: 8vh; }
 .call.video h2 { margin-top: 0; font-size: 22px; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
 .call.video .call-status { text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
 .call.video.in h2 { margin-top: 24px; font-size: 28px; }

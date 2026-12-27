@@ -2,6 +2,7 @@
 // las citas, los menús y las burbujas de los chats y de los grupos digan siempre lo mismo.
 import { h, icon, timerOf, timerText } from './dom.js';
 import { callOf, callText } from './call-log.js';
+import { unmark } from './marks.js';
 import { photoOf } from './chat-photo.js';
 import { placeOf, PLACE_RE } from './place-card.js';
 import { onceOf } from './once.js';
@@ -46,9 +47,9 @@ export const isPlain = (body) => !!body && !summary(body);
 export const canForwardBody = (body) => isPlain(body) || !!photoOf(body) || !!voiceNoteOf(body) || !!fileOf(body) || /^:user:/.test(body ?? '') || !!placeOf(body);
 
 /** Resumen en texto (citas, avisos). */
-export const previewText = (body) => summary(body)?.text ?? body ?? '';
+export const previewText = (body) => summary(body)?.text ?? unmark(body);
 /** Resumen para listas: con el icono delante cuando no es texto, como en WhatsApp. */
 export function previewEl(body) {
   const s = summary(body);
-  return s ? [h('span', { class: 'pv-ic', 'aria-hidden': 'true' }, icon(s.ic, 16)), s.text] : [body ?? ''];
+  return s ? [h('span', { class: 'pv-ic', 'aria-hidden': 'true' }, icon(s.ic, 16)), s.text] : [unmark(body)];
 }

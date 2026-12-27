@@ -80,8 +80,16 @@ export function attachButton(root, { extra = [], onSend, onFile }) {
 export function wirePasteAndDrop(input, area, onSend, allowed = () => true, onFile = () => {}) {
   const images = (list) => [...(list ?? [])].filter(isMedia);
   input.addEventListener('paste', (e) => { const f = images(e.clipboardData?.files); if (f.length && allowed()) { e.preventDefault(); openPhotoSend(f, onSend); } });
+  // Al arrastrar archivos encima se ve dónde caen. `depth` cuenta entradas y salidas: pasar por encima de un hijo también las lanza.
+  const veil = h('div', { class: 'drop-veil', hidden: true }, icon('image', 32), h('b', null, 'Suelta para enviar'));
+  let depth = 0;
+  const show = (on) => { if (!on) depth = 0; veil.hidden = !on; if (on && !veil.isConnected) area.append(veil); };
+  const files = (e) => e.dataTransfer?.types.includes('Files') && allowed();
+  area.addEventListener('dragenter', (e) => { if (files(e)) { depth++; show(true); } });
+  area.addEventListener('dragleave', (e) => { if (files(e) && --depth <= 0) show(false); });
   area.addEventListener('dragover', (e) => { if (e.dataTransfer?.types.includes('Files')) e.preventDefault(); });
   area.addEventListener('drop', (e) => {
+    show(false);
     const all = [...(e.dataTransfer?.files ?? [])];
     if (!all.length || !allowed()) return;
     e.preventDefault();
