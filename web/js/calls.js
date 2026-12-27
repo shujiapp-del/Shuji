@@ -124,6 +124,7 @@ async function onSignal(ev) {
 // ---------- acciones ----------
 export async function startCall(other, video) {
   if (call) return void toast('Ya tienes una llamada en curso', true);
+  bus.emit('leaveroom'); // una sola llamada a la vez: se sale de la del grupo
   call = { id: null, username: other.username, name: other.name, photo: other.photo, video, role: 'caller', status: 'out' };
   const mine = call;
   paint();
@@ -151,6 +152,7 @@ function onRing(ev) {
 async function accept() {
   clearTimeout(ringTimer);
   stopTone();
+  bus.emit('leaveroom');
   const mine = call;
   call.status = 'active';
   link = 'Conectando…';

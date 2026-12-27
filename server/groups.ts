@@ -346,6 +346,9 @@ export function createGroupsSchema(db: Database) {
     );
     CREATE INDEX IF NOT EXISTS idx_group_voice_user ON group_voice_members (user_id);
   `);
+  const voiceCols = (db.query("PRAGMA table_info(group_voice_members)").all() as Row[]).map((c) => c.name);
+  for (const col of ["cam", "screen"]) if (!voiceCols.includes(col)) db.exec(`ALTER TABLE group_voice_members ADD COLUMN ${col} INTEGER NOT NULL DEFAULT 0`);
+  db.exec("DELETE FROM group_voice_members"); // al arrancar no hay nadie conectado: si el servidor se cerró a media llamada, las filas mienten
   const grcols = (db.query("PRAGMA table_info(group_reports)").all() as Row[]).map((c) => c.name);
   if (!grcols.includes("status")) db.exec("ALTER TABLE group_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'");
   // Canal de solo anuncios (26-dic): si está encendido, solo quien tiene el permiso de gestionar
@@ -947,7 +950,7 @@ export function registerGroups(c: GroupsContext) {
     const groups = rows.map((g) => {
       const last = db.query("SELECT * FROM group_messages WHERE group_id = ? AND kind = 'text' AND id NOT IN (SELECT message_id FROM group_message_hides WHERE user_id = ?) ORDER BY id DESC LIMIT 1").get(g.id, me.id) as Row | null;
       const unread = [...unreadByChannel(g.id, me.id).values()].reduce((a, n) => a + n, 0);
-      return { ...groupView(g, me), unread, last: last ? { body: last.deleted_at != null ? "" : last.body, deleted: last.deleted_at != null, deletedBy: last.deleted_at != null ? deletedByFor(me.id, last) : null, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
+      return { ...groupView(g, me), inCall: (db.query("SELECT COUNT(*) AS n FROM group_voice_members WHERE group_id = ?").get(g.id) as Row).n as number, unread, last: last ? { body: last.deleted_at != null ? "" : last.body, deleted: last.deleted_at != null, deletedBy: last.deleted_at != null ? deletedByFor(me.id, last) : null, at: last.created_at, who: userById(last.sender)!.name, mine: last.sender === me.id } : null };
     });
     return json({ groups });
   });
@@ -1825,9 +1828,9 @@ export function registerGroups(c: GroupsContext) {
   // ---------- canales de voz (como en Discord): la señalización WebRTC se relaya por el WebSocket ----------
   /** Quién está conectado ahora mismo a un canal de voz, visto por "viewer" (respeta bloqueos/privacidad). */
   const voiceView = (cid: number, viewer: Row) =>
-    (db.query("SELECT user_id, muted FROM group_voice_members WHERE channel_id = ? ORDER BY joined_at").all(cid) as Row[]).map((r) => {
+    (db.query("SELECT user_id, muted, cam, screen FROM group_voice_members WHERE channel_id = ? ORDER BY joined_at, rowid").all(cid) as Row[]).map((r) => {
       const u = userById(r.user_id as number)!;
-      return { id: u.id, username: u.username, name: u.name, photo: publicUser(u, viewer).photo, muted: r.muted === 1 };
+      return { id: u.id, username: u.username, name: u.name, photo: publicUser(u, viewer).photo, muted: r.muted === 1, cam: r.cam === 1, screen: r.screen === 1 };
     });
   function voiceChannelOf(gid: number, cid: number): Row {
     const ch = channelOf(gid, cid);
@@ -1839,6 +1842,19 @@ export function registerGroups(c: GroupsContext) {
     for (const uid of memberIds(gid)) {
       if (actorId && uid !== actorId && hasBlocked(uid, actorId)) continue;
       push(uid, { t: "group", event: "voiceupdate", group: gid, channel: cid, voice: voiceView(cid, userById(uid)!) });
+    }
+  }
+  /** Alguien ha empezado una llamada: a quien tiene la app abierta se le ofrece entrar; a quien no, un aviso. Entrar y salir
+   *  varias veces seguidas no vuelve a avisar. */
+  const announced = new Map<number, number>();
+  function announceCall(g: Row, ch: Row, by: Row) {
+    if (Date.now() - (announced.get(ch.id) ?? 0) < 5 * 60_000) return;
+    announced.set(ch.id, Date.now());
+    for (const r of db.query("SELECT user_id, muted, muted_until FROM group_members WHERE group_id = ?").all(g.id) as Row[]) {
+      const uid = r.user_id as number;
+      if (uid === by.id || mutedNow(r) || hasBlocked(uid, by.id) || hasBlocked(by.id, uid) || !c.noticeOn(uid, "groups")) continue;
+      if (c.online(uid)) push(uid, { t: "group", event: "callstart", group: g.id, channel: ch.id, name: g.name, by: { username: by.username, name: by.name } });
+      else c.sendPush(uid, { title: `${by.name} ha empezado una llamada`, body: g.name, url: `#/grupo/${g.id}`, tag: `gcall-${g.id}` });
     }
   }
   /** Saca a alguien de un canal de voz y avisa a quien seguía dentro para que cierre su conexión con ella. */
@@ -1881,7 +1897,21 @@ export function registerGroups(c: GroupsContext) {
     const peers = (db.query("SELECT user_id FROM group_voice_members WHERE channel_id = ?").all(ch.id) as Row[]).map((r) => r.user_id as number);
     db.query("INSERT INTO group_voice_members (group_id, channel_id, user_id, joined_at) VALUES (?, ?, ?, ?)").run(g.id, ch.id, me.id, Date.now());
     broadcastVoice(g.id, ch.id, me.id);
+    if (!peers.length) announceCall(g, ch, me);
     return json({ voice: voiceView(ch.id, me), peers }, 201);
+  });
+  /** Llamar al grupo: la llamada que ya haya, o si no el primer canal de voz (se crea si el grupo no tiene ninguno). */
+  route("POST", "/api/groups/:id/call", true, ({ params, me }) => {
+    const g = mustBeMember(params[0], me);
+    const rooms = () => ensureChannels(g.id).filter((ch) => ch.kind === "voice");
+    const busy = db.query("SELECT channel_id AS id FROM group_voice_members WHERE group_id = ? GROUP BY channel_id ORDER BY COUNT(*) DESC LIMIT 1").get(g.id) as Row | null;
+    if (!rooms().length) {
+      const all = ensureChannels(g.id);
+      if (all.length >= MAX_CHANNELS) throw new HttpError(400, `Un grupo puede tener hasta ${MAX_CHANNELS} canales`);
+      db.query("INSERT INTO group_channels (group_id, name, pos, kind, created_at) VALUES (?, ?, ?, 'voice', ?)").run(g.id, all.some((ch) => ch.name === "llamada") ? "voz" : "llamada", all.length, Date.now());
+      broadcast(g.id, { t: "group", event: "channels", group: g.id });
+    }
+    return json({ channel: rooms().find((ch) => ch.id === busy?.id) ?? rooms()[0] });
   });
   route("POST", "/api/groups/:id/voice/:cid/leave", true, ({ params, me }) => {
     const g = mustBeMember(params[0], me);
@@ -1894,7 +1924,7 @@ export function registerGroups(c: GroupsContext) {
     const ch = voiceChannelOf(g.id, Number(params[1]));
     if (!inVoice(ch.id, me.id)) throw new HttpError(400, "No estás conectada a este canal de voz");
     const b = await body(req);
-    if (b.muted !== undefined) db.query("UPDATE group_voice_members SET muted = ? WHERE channel_id = ? AND user_id = ?").run(b.muted ? 1 : 0, ch.id, me.id);
+    for (const k of ["muted", "cam", "screen"] as const) if (b[k] !== undefined) db.query(`UPDATE group_voice_members SET ${k} = ? WHERE channel_id = ? AND user_id = ?`).run(b[k] ? 1 : 0, ch.id, me.id);
     broadcastVoice(g.id, ch.id);
     return json({ ok: true });
   });

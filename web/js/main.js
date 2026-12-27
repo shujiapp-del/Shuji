@@ -15,6 +15,7 @@ const chatMod = () => import('./views-chat.js');
 import { startGroupAlerts } from './group-alerts.js';
 const groupsMod = () => import('./views-groups.js');
 import { startCallAlerts } from './calls.js';
+import { startRoomAlerts } from './voice-room.js';
 import { startAwardAlerts } from './awards.js';
 const feedMod = () => import('./views-feed.js');
 const profileMod = () => import('./views-profile.js');
@@ -367,6 +368,7 @@ function start() {
   watchKeyboard();
   startGroupAlerts();
   startCallAlerts();
+  startRoomAlerts();
   startAwardAlerts();
   watchKeys(shell);
   bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Ajustes → Premium`));

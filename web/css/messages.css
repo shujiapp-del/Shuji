@@ -294,3 +294,5 @@ button.ci-head svg { transform: rotate(180deg); color: var(--muted); }
   .ci-top .icon-btn svg:first-child { display: none; }
   .ci-top .icon-btn svg:last-child { display: block; }
 }
+@media (max-width: 359px) { .chat-head > .gm-call { display: none; } }
+@media (max-width: 430px) { .group-view .chat-head > .icon-btn { width: 40px; } }

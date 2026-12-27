@@ -1,4 +1,5 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
+import { callGroup, inRoom, joinRoom } from './voice-room.js';
 import { communityPeek } from './community-row.js';
 import { openInvite } from './invite.js';
 import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, typingIn, upload, gone } from './core.js';
@@ -150,7 +151,7 @@ export async function groupsView(root) {
           { class: `row chat-row${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color } },
           groupIcon(g, 52),
           h('div', { class: 'body' }, h('div', { class: 'name' }, g.name, verifiedMark(g)), h('div', { class: `sub${g.unread ? ' strong' : ''}` }, last)),
-          h('div', { class: 'meta' }, h('span', { class: 'time-line' }, g.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), g.last && h('span', null, shortTime(g.last.at))), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
+          h('div', { class: 'meta' }, h('span', { class: 'time-line' }, g.inCall > 0 && h('span', { class: 'in-call', role: 'img', 'aria-label': `Llamada en curso, ${g.inCall} dentro` }, icon('phone', 15), String(g.inCall)), g.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), g.last && h('span', null, shortTime(g.last.at))), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
         );
       onHold(row, () => rowActions(g));
       swipeRow(row, { left: { ic: g.muted ? 'bell' : 'bell-off', label: g.muted ? 'Activar' : 'Silenciar', run: () => muteGroup(g) }, right: g.unread > 0 ? { ic: 'check', label: 'Leído', run: () => readGroup(g) } : null });
@@ -345,103 +346,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   let currentChannel = channels[0]?.id ?? 0;
   let openThreadId = null;
   let reloadOpenThread = null;
-  // ---------- canales de voz: estado de la llamada actual (mesh WebRTC, sin servidor de media) ----------
-  const voiceRosters = new Map(); // cid -> [{id, username, name, photo, muted}], se llena con los avisos 'voiceupdate' (lleguen o no estando conectada)
-  let joinedVoice = null; // cid del canal de voz al que estás conectada ahora mismo, o null
-  let micMuted = false;
-  let deafened = false;
-  let localStream = null;
-  // Vídeo en la llamada de grupo (11-dic): se decide SOLO al unirse ("Unirse"/"Unirse con cámara"),
-  // igual que ya funcionaba en las llamadas 1 a 1 (calls.js) — así nunca hace falta renegociar la
-  // conexión ya abierta (añadir una pista de vídeo a media llamada obligaría a repetir la oferta/
-  // respuesta con cada persona conectada, una por una). Para activar la cámara a mitad de la
-  // llamada, de alcance honesto, hay que salir y volver a entrar eligiendo "Con cámara".
-  let hasVideo = false; // si YO me uní con cámara a esta llamada
-  let camOff = false; // si, habiéndome unido con cámara, la apagué sin salir de la llamada
-  let localVideoEl = null; // <video> de mi propia cámara (se reutiliza el mismo nodo entre repintados, como en calls.js)
-  let studyTick = null; // intervalo que refresca la cuenta atrás de la sala de estudiar juntos mientras está a la vista
-  const peerConns = new Map(); // peerId -> RTCPeerConnection
-  const audioEls = new Map(); // peerId -> <audio> con su stream remoto (de cualquiera, tenga o no cámara)
-  const videoEls = new Map(); // peerId -> <video> con su cámara, solo para quien se unió con vídeo
-  // "Orador activo" tipo Zoom/Meet (11-dic, noche): quien habla más fuerte en cada momento pasa a
-  // una celda grande arriba, con el resto en una tira de miniaturas debajo — en vez de que todas
-  // las celdas midan siempre lo mismo, como en la cuadrícula plana de Discord. activeSpeaker guarda
-  // la clave (id de usuario, como string) de quien está destacada ahora mismo; activeSpeakerSince
-  // sirve para no cambiar de foco cada vez que el nivel sube un poco (evita un parpadeo molesto si
-  // dos personas hablan casi a la vez).
-  let activeSpeaker = null;
-  let activeSpeakerSince = 0;
-  const RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }; // solo STUN, sin TURN: puede fallar detrás de algunos NATs simétricos
-  // Aro de "quien habla" animado con el volumen real (11-dic, noche): Discord solo enciende un aro
-  // verde fijo en cuanto detecta cualquier sonido; aquí se mide el nivel de audio de verdad (Web
-  // Audio, un AnalyserNode por persona) y se pinta como un brillo continuo que sube y baja con la
-  // voz, más vistoso — "más cosas que Discord", pedido explícito. levelMeters guarda el analizador
-  // de cada persona (clave: su id de usuario, como string); voiceLevelRaf es el único bucle de
-  // animación compartido que aplica esos niveles a cualquier elemento visible con ese id.
-  const levelMeters = new Map(); // key -> { ctx, analyser, data, raf }
-  let voiceLevelRaf = null;
-  function attachLevelMeter(stream, key) {
-    stopLevelMeter(key);
-    try {
-      const ctx = new AudioContext();
-      ctx.resume().catch(() => {}); // los navegadores arrancan el AudioContext "suspended" hasta un gesto del usuario — unirse a la llamada ya cuenta como uno, pero hay que pedirlo explícitamente
-      const src = ctx.createMediaStreamSource(stream);
-      const analyser = ctx.createAnalyser();
-      analyser.fftSize = 256;
-      analyser.smoothingTimeConstant = 0.55;
-      src.connect(analyser);
-      levelMeters.set(key, { ctx, analyser, data: new Uint8Array(analyser.frequencyBinCount), level: 0 });
-    } catch {
-      /* AudioContext no disponible (navegador viejo, permiso denegado): sin aro animado, la llamada sigue igual */
-    }
-  }
-  function stopLevelMeter(key) {
-    const m = levelMeters.get(key);
-    if (!m) return;
-    m.ctx.close().catch(() => {});
-    levelMeters.delete(key);
-  }
-  // speakUntil: key -> hasta qué momento se le sigue considerando "hablando" — un pequeño margen
-  // (350ms) para que el borde no parpadee a cada rato si la voz baja un instante entre palabras.
-  const speakUntil = new Map();
-  function startVoiceLevelLoop() {
-    if (voiceLevelRaf) return;
-    const frame = () => {
-      const now = Date.now();
-      let maxKey = null;
-      let maxLevel = 0;
-      for (const [key, m] of levelMeters) {
-        m.analyser.getByteTimeDomainData(m.data);
-        let sum = 0;
-        for (let i = 0; i < m.data.length; i++) { const v = (m.data[i] - 128) / 128; sum += v * v; }
-        const rms = Math.sqrt(sum / m.data.length);
-        const level = Math.min(1, rms * 7); // amplificado: una voz normal no satura los ±128 de amplitud
-        if (level > 0.1) speakUntil.set(key, now + 350);
-        const speaking = (speakUntil.get(key) ?? 0) > now;
-        // Borde sólido, sin difuminar, igual que en las apps de llamadas más usadas: un simple
-        // on/off de "está hablando ahora mismo", no un halo que crece y se encoge con el volumen.
-        for (const el of root.querySelectorAll(`[data-voice-peer="${CSS.escape(key)}"]`)) el.classList.toggle('speaking', speaking);
-        if (level > maxLevel) { maxLevel = level; maxKey = key; }
-      }
-      // Cambiar de "orador activo" solo si de verdad alguien está hablando claramente más fuerte
-      // (0.15) y ya pasó al menos 600ms desde el último cambio — si no, con dos personas hablando
-      // a la vez el foco estaría saltando de una a otra varias veces por segundo, muy molesto.
-      if (maxKey && maxLevel > 0.15 && maxKey !== activeSpeaker && now - activeSpeakerSince > 600) {
-        activeSpeaker = maxKey;
-        activeSpeakerSince = now;
-        if (hasVideo || videoEls.size > 0) paintVoicePanel();
-      }
-      voiceLevelRaf = requestAnimationFrame(frame);
-    };
-    voiceLevelRaf = requestAnimationFrame(frame);
-  }
-  function stopVoiceLevelLoop() {
-    if (voiceLevelRaf) { cancelAnimationFrame(voiceLevelRaf); voiceLevelRaf = null; }
-    for (const key of [...levelMeters.keys()]) stopLevelMeter(key);
-    speakUntil.clear();
-    activeSpeaker = null;
-    activeSpeakerSince = 0;
-  }
+  // ---------- canales de voz: quién está en cada uno (la llamada en sí vive en voice-room.js) ----------
+  const voiceRosters = new Map(); // cid -> [{ id, username, name, photo, muted, cam, screen }]
+  const inThis = (cid) => inRoom(id, cid);
+  let studyTick = null; // refresca la cuenta atrás de la sala de estudiar juntos mientras está a la vista
   const unreadChans = new Map(); // id del canal -> mensajes sin leer
   const syncUnread = () => { unreadChans.clear(); for (const c of channels) if (c.unread && c.id !== currentChannel) unreadChans.set(c.id, c.unread); };
   syncUnread();
@@ -732,7 +640,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const isVoice = c.kind === 'voice';
     const isForum = c.kind === 'forum';
     const roster = isVoice ? (voiceRosters.get(c.id) ?? []) : [];
-    const row = h('button', { class: `chanrow${unreadChans.has(c.id) ? ' unread' : ''}${isVoice && joinedVoice === c.id ? ' voice-active' : ''}`, type: 'button', role: 'tab', 'aria-current': String(c.id === currentChannel), onClick: () => { switchChannel(c.id); closeSide(); } },
+    const row = h('button', { class: `chanrow${unreadChans.has(c.id) ? ' unread' : ''}${isVoice && inThis(c.id) ? ' voice-active' : ''}`, type: 'button', role: 'tab', 'aria-current': String(c.id === currentChannel), onClick: () => { switchChannel(c.id); closeSide(); } },
       isVoice ? icon(c.studyMode ? 'clock' : 'volume', 20) : isForum ? icon('thread', 20) : h('span', { class: 'hash', 'aria-hidden': 'true' }, '#'),
       h('span', { class: 'name' }, c.name),
       unreadChans.has(c.id) && h('span', { class: 'chan-n', 'aria-label': `${unreadChans.get(c.id)} sin leer` }, unreadChans.get(c.id) > 99 ? '99+' : unreadChans.get(c.id)),
@@ -775,6 +683,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const ch = channels.find((c) => c.id === cid);
     // Un canal de voz no reemplaza el chat: se ve la barra de llamada arriba y el chat de texto (con stickers) sigue debajo, igual que en Discord.
     voicePanel.hidden = ch?.kind !== 'voice';
+    paintCallBar();
     if (ch?.kind === 'voice') paintVoicePanel();
     else stopStudyTick();
     // Un canal de foro no tiene cuadro de escribir normal: se escribe creando una publicación nueva.
@@ -803,71 +712,33 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     }
   }
 
-  // ---------- canales de voz (como en Discord): unirse/salir y la malla WebRTC entre quienes están conectadas ----------
-  // El canal de voz es una barra fija encima del chat de texto del propio canal (no lo reemplaza): se puede
-  // hablar y, a la vez, escribir o mandar stickers en el mismo canal, como en Discord.
-  /** Cuadrícula de vídeo, como la llamada de grupo de Discord/Zoom: una celda por cada persona que
-   *  se unió con cámara (yo incluida), con su nombre debajo. Quien no activó cámara al unirse sigue
-   *  solo en la fila de chips de abajo, como siempre — no le falta nada, solo no tiene vídeo. */
-  function paintVoiceVideoGrid(roster) {
-    // El fondo de cada celda (se ve mientras carga la cámara, o del todo si alguien la apaga sin
-    // salir) usa el color del grupo — así la pantalla de llamada se siente parte del grupo en vez
-    // de una ventana genérica encima, en vez de un negro liso (pedido explícito, 11-dic: "la
-    // portada dependerá de los colores del grupo"). La imagen de la cámara en sí, cuando hay, tapa
-    // ese fondo por completo (object-fit: cover), así que no compiten entre sí.
-    const tint = { '--g': group.color };
-    const tiles = [];
-    // Foco de "orador activo" (quien habla más fuerte ahora mismo, ver startVoiceLevelLoop): su
-    // celda se marca "spotlight" y el CSS la pone grande arriba, con el resto como una tira de
-    // miniaturas debajo — en vez de que todas midan siempre lo mismo.
-    const spot = (key) => (activeSpeaker === key ? ' spotlight' : '');
-    if (hasVideo) {
-      if (!localVideoEl) localVideoEl = h('video', { class: 'voice-video-tile', autoplay: true, muted: true, playsinline: true });
-      if (localStream) localVideoEl.srcObject = localStream;
-      const meKey = String(store.me.id);
-      tiles.push(h('div', { class: `voice-video-cell${camOff ? ' camoff' : ''}${spot(meKey)}`, style: tint, 'data-voice-peer': meKey }, localVideoEl, camOff ? h('div', { class: 'voice-video-camoff-ic' }, icon('video', 22)) : null, h('span', { class: 'voice-video-name' }, 'Tú')));
-    }
-    for (const [peerId, v] of videoEls) {
-      const name = roster.find((r) => r.id === peerId)?.name ?? 'Alguien';
-      tiles.push(h('div', { class: `voice-video-cell${spot(String(peerId))}`, style: tint, 'data-voice-peer': String(peerId) }, v, h('span', { class: 'voice-video-name' }, name)));
-    }
-    return tiles.length ? h('div', { class: 'voice-video-grid' }, ...tiles) : null;
-  }
+  // ---------- canales de voz: su barra, encima del chat del propio canal ----------
+  const faces = (roster) => h('div', { class: 'vb-faces' }, ...roster.slice(0, 5).map((v) => { const av = avatar(v, { size: 32 }); av.dataset.voicePeer = String(v.id); return av; }), roster.length > 5 && h('span', { class: 'vb-more' }, `+${roster.length - 5}`));
+  const whoIn = (roster) => (roster.length > 2 ? `${roster[0].name}, ${roster[1].name} y ${roster.length - 2} más` : roster.map((v) => v.name).join(' y '));
   function paintVoicePanel() {
     const ch = channels.find((c) => c.id === currentChannel);
     if (!ch || ch.kind !== 'voice') { stopStudyTick(); return; }
     const roster = voiceRosters.get(ch.id) ?? [];
-    const connected = joinedVoice === ch.id;
-    // Una fila como la barra de llamada de Discord/Telegram: icono, canal y estado ("Estás en la llamada"
-    // o cuánta gente hay), y a la derecha Unirse o los controles. Debajo, quién está dentro.
-    const status = connected ? 'Estás en la llamada' : roster.length ? `${roster.length} en la llamada` : 'Nadie en la llamada todavía';
+    const connected = inThis(ch.id);
     voicePanel.classList.toggle('connected', connected);
-    // Antes los botones (Unirse/Con cámara, o los 4 controles ya conectada) iban en la misma fila
-    // que el icono y el nombre del canal, empujándolo hasta truncarlo aunque hubiera texto corto
-    // de sobra para mostrarse entero (ej. "voz-general" → "voz-gen…") — encontrado en auditoría del
-    // 21-dic. Ahora van en su propia fila debajo, así el nombre nunca compite por espacio con ellos.
     voicePanel.replaceChildren(
       h('div', { class: 'voice-bar-row' },
-        h('span', { class: 'voice-bar-ic', 'aria-hidden': 'true' }, icon(ch.studyMode ? 'clock' : 'volume', 18)),
-        h('div', { class: 'voice-bar-info' }, h('b', null, ch.name), h('span', { class: `vb-status${connected ? ' on' : ''}`, role: 'status' }, status))),
-      connected
-        ? h('div', { class: 'voice-controls' },
-            h('button', { class: `icon-btn${micMuted ? ' off' : ''}`, type: 'button', 'aria-label': micMuted ? 'Activar micrófono' : 'Silenciar micrófono', 'aria-pressed': String(micMuted), onClick: toggleMic }, icon(micMuted ? 'micoff' : 'mic', 18)),
-            h('button', { class: `icon-btn${!hasVideo ? ' off' : camOff ? ' off' : ''}`, type: 'button', 'aria-label': !hasVideo ? 'Te uniste sin cámara: sal y vuelve a entrar con cámara para activarla' : camOff ? 'Activar cámara' : 'Apagar cámara', 'aria-pressed': String(hasVideo && !camOff), onClick: toggleCam }, icon('video', 18)),
-            h('button', { class: `icon-btn${deafened ? ' off' : ''}`, type: 'button', 'aria-label': deafened ? 'Activar sonido' : 'Silenciar sonido', 'aria-pressed': String(deafened), onClick: toggleDeafen }, icon(deafened ? 'mute' : 'volume', 18)),
-            h('button', { class: 'icon-btn danger', type: 'button', 'aria-label': 'Salir de la llamada', onClick: voiceLeave }, icon('phoneoff', 18)))
-        : h('div', { class: 'voice-join-row' },
-            h('button', { class: 'btn primary voice-join-btn', type: 'button', onClick: () => voiceJoin(ch.id, false) }, 'Unirse'),
-            h('button', { class: 'btn soft voice-join-btn', type: 'button', onClick: () => voiceJoin(ch.id, true) }, icon('video', 16), 'Con cámara')),
-      connected ? paintVoiceVideoGrid(roster) : null,
-      roster.length > 0 && h('div', { class: 'voice-bar-members' }, ...roster.map((v) => {
-        const av = avatar({ username: v.username, name: v.name, photo: v.photo }, { size: 24 });
-        av.dataset.voicePeer = String(v.id);
-        return h('div', { class: 'voice-chip', title: v.name }, av, h('span', { class: 'n' }, v.name), v.muted && h('span', { class: 'voice-muted-tag', 'aria-label': 'Micrófono silenciado' }, icon('micoff', 12)));
-      })),
+        roster.length ? faces(roster) : h('span', { class: 'voice-bar-ic', 'aria-hidden': 'true' }, icon(ch.studyMode ? 'clock' : 'volume', 20)),
+        h('div', { class: 'voice-bar-info' }, h('b', null, connected ? 'Estás en la llamada' : roster.length ? `${roster.length} en la llamada` : 'Nadie en la llamada'), h('span', { class: 'vb-status', role: 'status' }, roster.length ? whoIn(roster) : 'Entra y quien quiera se une')),
+        connected
+          ? h('button', { class: 'btn soft small', type: 'button', onClick: () => joinRoom(group, ch) }, 'Abrir')
+          : [h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Entrar con cámara', onClick: () => joinRoom(group, ch, true) }, icon('video', 22)), h('button', { class: 'btn primary small', type: 'button', onClick: () => joinRoom(group, ch) }, 'Entrar')]),
       ch.studyMode ? studyTimerBar(ch, connected) : null,
     );
     if (ch.studyMode) ensureStudyTick(ch); else stopStudyTick();
+  }
+  /** En los demás canales, una línea avisa de que hay una llamada en marcha. */
+  const callBar = h('button', { class: 'gcall-bar', type: 'button', hidden: true, onClick: () => { const c = busy(); if (c) joinRoom(group, c); } });
+  const busy = () => channels.find((c) => c.kind === 'voice' && voiceRosters.get(c.id)?.length);
+  function paintCallBar() {
+    const c = busy();
+    callBar.hidden = !c || inRoom(id) || channels.find((x) => x.id === currentChannel)?.kind === 'voice';
+    if (!callBar.hidden) { const roster = voiceRosters.get(c.id); callBar.replaceChildren(faces(roster), h('span', null, h('b', null, 'Llamada en curso'), h('small', null, whoIn(roster))), h('i', null, 'Entrar')); }
   }
   // ---------- sala de "estudiar juntos": temporizador compartido encima del canal de voz (igual para todas las conectadas) ----------
   function fmtRemain(ms) {
@@ -916,161 +787,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (!fresh?.timerPhase || !fresh.timerEndsAt || fresh.timerEndsAt <= Date.now()) return paintVoicePanel();
       paintVoicePanel();
     }, 1000);
-  }
-  async function ensureMedia(withVideo) {
-    if (localStream) return localStream;
-    localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: withVideo ? { facingMode: 'user' } : false });
-    return localStream;
-  }
-  function makePeer(peerId) {
-    let pc = peerConns.get(peerId);
-    if (pc) return pc;
-    pc = new RTCPeerConnection(RTC_CONFIG);
-    // Par estable (comparando ids de usuario) para decidir quién cede si chocan dos ofertas a la vez
-    // — patrón estándar de "negociación perfecta" de WebRTC, ver handleVoiceSignal más abajo.
-    pc.polite = store.me.id > peerId;
-    pc.makingOffer = false;
-    peerConns.set(peerId, pc);
-    if (localStream) for (const t of localStream.getTracks()) pc.addTrack(t, localStream);
-    pc.onicecandidate = (e) => { if (e.candidate) sendSignal(peerId, { type: 'candidate', candidate: e.candidate.toJSON() }); };
-    // Esto NO es "añadir la cámara a media llamada" (eso sigue sin existir, a propósito: hay que
-    // salir y volver a entrar con "Con cámara"). Es solo terminar de encajar, justo al unirse, las
-    // pistas que ya tenía cada quien desde el principio: si quien llamó primero (el recién llegado)
-    // solo tenía audio pero yo ya tenía cámara, mi primera respuesta solo pudo negociar audio —
-    // el navegador dispara esto automáticamente para pedir una segunda ronda que añada mi vídeo.
-    pc.onnegotiationneeded = async () => {
-      try {
-        pc.makingOffer = true;
-        const offer = await pc.createOffer();
-        await pc.setLocalDescription(offer);
-        sendSignal(peerId, { type: 'offer', sdp: pc.localDescription.sdp });
-      } catch {
-        /* si falla, queda para la siguiente vez que cambie algo en la conexión */
-      } finally {
-        pc.makingOffer = false;
-      }
-    };
-    pc.ontrack = (e) => {
-      if (e.track.kind === 'video') {
-        // Ambas pistas (audio y vídeo) de la misma persona llegan sobre el mismo MediaStream, así
-        // que el <video> queda silenciado a propósito: su sonido ya se reproduce aparte, por el
-        // <audio> de abajo (que sí respeta "Silenciar sonido") — si no, se oiría dos veces.
-        let v = videoEls.get(peerId);
-        if (!v) { v = h('video', { class: 'voice-video-tile', autoplay: true, playsinline: true, muted: true }); videoEls.set(peerId, v); paintVoicePanel(); }
-        v.srcObject = e.streams[0];
-      } else {
-        let a = audioEls.get(peerId);
-        if (!a) { a = new Audio(); a.autoplay = true; audioEls.set(peerId, a); }
-        a.srcObject = e.streams[0];
-        a.muted = deafened;
-        attachLevelMeter(e.streams[0], String(peerId));
-      }
-    };
-    return pc;
-  }
-  function sendSignal(to, data) {
-    api('POST', `/api/groups/${id}/voice/${joinedVoice}/signal`, { to, data }).catch(() => {});
-  }
-  async function startCallTo(peerId) {
-    const pc = makePeer(peerId);
-    const offer = await pc.createOffer();
-    await pc.setLocalDescription(offer);
-    sendSignal(peerId, { type: 'offer', sdp: offer.sdp });
-  }
-  function teardownPeer(peerId) {
-    peerConns.get(peerId)?.close();
-    peerConns.delete(peerId);
-    const a = audioEls.get(peerId);
-    if (a) a.srcObject = null;
-    audioEls.delete(peerId);
-    const v = videoEls.get(peerId);
-    if (v) v.srcObject = null;
-    videoEls.delete(peerId);
-    stopLevelMeter(String(peerId));
-  }
-  function teardownCall() {
-    for (const peerId of [...peerConns.keys()]) teardownPeer(peerId);
-    if (localStream) { for (const t of localStream.getTracks()) t.stop(); localStream = null; }
-    if (localVideoEl) localVideoEl.srcObject = null;
-    hasVideo = false;
-    camOff = false;
-    stopVoiceLevelLoop();
-  }
-  async function voiceJoin(cid, withVideo) {
-    try {
-      await ensureMedia(withVideo);
-    } catch {
-      toast(withVideo ? 'No se pudo acceder a la cámara o el micrófono: revisa los permisos del navegador' : 'No se pudo acceder al micrófono: revisa los permisos del navegador', true);
-      return;
-    }
-    try {
-      const r = await api('POST', `/api/groups/${id}/voice/${cid}/join`, {});
-      joinedVoice = cid;
-      micMuted = false;
-      deafened = false;
-      hasVideo = withVideo;
-      camOff = false;
-      voiceRosters.set(cid, r.voice);
-      attachLevelMeter(localStream, String(store.me.id));
-      startVoiceLevelLoop();
-      for (const peerId of r.peers) startCallTo(peerId);
-      paintVoicePanel();
-      paintChans();
-    } catch (err) {
-      toast(err.message, true);
-    }
-  }
-  async function voiceLeave() {
-    if (!joinedVoice) return;
-    const cid = joinedVoice;
-    joinedVoice = null;
-    teardownCall();
-    paintVoicePanel();
-    paintChans();
-    try { await api('POST', `/api/groups/${id}/voice/${cid}/leave`, {}); } catch {}
-  }
-  function toggleMic() {
-    if (!localStream || !joinedVoice) return;
-    micMuted = !micMuted;
-    for (const t of localStream.getAudioTracks()) t.enabled = !micMuted;
-    api('POST', `/api/groups/${id}/voice/${joinedVoice}/state`, { muted: micMuted }).catch(() => {});
-    paintVoicePanel();
-  }
-  function toggleCam() {
-    if (!localStream || !joinedVoice || !hasVideo) return;
-    camOff = !camOff;
-    for (const t of localStream.getVideoTracks()) t.enabled = !camOff;
-    paintVoicePanel();
-  }
-  function toggleDeafen() {
-    deafened = !deafened;
-    for (const a of audioEls.values()) a.muted = deafened;
-    paintVoicePanel();
-  }
-  async function handleVoiceSignal(ev) {
-    if (ev.group !== Number(id) || !joinedVoice || ev.channel !== joinedVoice) return;
-    try {
-      const pc = makePeer(ev.from);
-      const d = ev.data;
-      if (d.type === 'offer') {
-        // Las dos personas pueden intentar renegociar a la vez (p. ej. al unirse dos con cámara casi
-        // al mismo tiempo). Si choca, la "educada" (la de mayor id) descarta su propia oferta a medio
-        // mandar y acepta la que llegó; la otra ignora la oferta ajena y espera a que le respondan.
-        const collision = d.type === 'offer' && (pc.makingOffer || pc.signalingState !== 'stable');
-        if (collision && !pc.polite) return;
-        if (collision) await pc.setLocalDescription({ type: 'rollback' });
-        await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
-        const answer = await pc.createAnswer();
-        await pc.setLocalDescription(answer);
-        sendSignal(ev.from, { type: 'answer', sdp: answer.sdp });
-      } else if (d.type === 'answer') {
-        await pc.setRemoteDescription({ type: 'answer', sdp: d.sdp });
-      } else if (d.type === 'candidate') {
-        await pc.addIceCandidate(d.candidate);
-      }
-    } catch {
-      /* señalización WebRTC perdida o fuera de orden: la persona puede reintentar saliendo y volviendo a entrar */
-    }
   }
   // crear, renombrar, ordenar y borrar canales y categorías (con el permiso de canales)
   function openChannels() {
@@ -1185,13 +901,14 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     h('header', { class: 'chat-head' },
       h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
+      h('button', { class: 'icon-btn gm-call', type: 'button', 'aria-label': 'Llamar al grupo', onClick: () => callGroup(group) }, icon('phone', 22)),
       chanToggle,
       peopleBtn,
       moreBtn),
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
-      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, bottom.el, replyBar, editBar, lockNote, composer),
+      h('div', { class: 'gm-main' }, voicePanel, callBar, pinBanner, list, bottom.el, replyBar, editBar, lockNote, composer),
       peopleSide,
     ),
   );
@@ -1329,6 +1046,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     api('GET', `/api/groups/${id}/voice`).then((r) => {
       for (const [cid, roster] of Object.entries(r.voice)) voiceRosters.set(Number(cid), roster);
       paintChans();
+      paintCallBar();
       if (channels.find((c) => c.id === currentChannel)?.kind === 'voice') paintVoicePanel();
     }).catch(() => {});
   }
@@ -1607,14 +1325,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       members = d.members ?? members;
       paintHead();
       paintPeople();
-      // si borraron el canal de voz en el que estabas, la fila ya se fue en cascada en el servidor:
-      // aquí solo se limpia el estado local (sin llamar a /leave, que ya no tendría sentido)
-      if (joinedVoice && !channels.some((c) => c.id === joinedVoice)) {
-        const was = joinedVoice;
-        joinedVoice = null;
-        teardownCall();
-        if (currentChannel === was) paintVoicePanel();
-      }
       if (!channels.some((c) => c.id === currentChannel) && channels.length) {
         currentChannel = 0;
         switchChannel(channels[0].id);
@@ -1626,6 +1336,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         api('GET', `/api/groups/${id}/voice`).then((r) => {
           for (const [cid, roster] of Object.entries(r.voice)) voiceRosters.set(Number(cid), roster);
           paintChans();
+          paintCallBar();
           if (channels.find((c) => c.id === currentChannel)?.kind === 'voice') paintVoicePanel();
         }).catch(() => {});
       }
@@ -1951,6 +1662,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (ev.event === 'voiceupdate') {
         voiceRosters.set(ev.channel, ev.voice);
         if (currentChannel === ev.channel) paintVoicePanel();
+        paintCallBar();
         paintChans();
         return;
       }
@@ -1970,11 +1682,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     }),
     bus.on('once', (ev) => { const m = messages.find((x) => onceOf(x.body)?.token === ev.token); if (m) { m.once = { opened: true }; paint(); } }),
     bus.on('outbox', onOutbox),
-    bus.on('voicesignal', handleVoiceSignal),
-    bus.on('voicepeerleft', (ev) => {
-      if (ev.group !== Number(id) || !joinedVoice || ev.channel !== joinedVoice) return;
-      teardownPeer(ev.from);
-    }),
+    bus.on('voiceroom', () => { paintVoicePanel(); paintCallBar(); paintChans(); }),
+    bus.on('voicechat', (cid) => { if (inRoom(id, cid) && channels.some((c) => c.id === cid)) switchChannel(cid); }),
     bus.on('reconnected', async () => {
       const d = await api('GET', `/api/groups/${id}/messages${currentChannel ? `?channel=${currentChannel}` : ''}`).catch(() => null);
       if (d) {
@@ -2004,12 +1713,6 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     document.removeEventListener('visibilitychange', onVisible);
     for (const off of offs) off();
     stopStudyTick();
-    // esta app no tiene un gestor de llamadas global: salir de la vista del grupo cuelga la llamada de voz
-    if (joinedVoice) {
-      const cid = joinedVoice;
-      teardownCall();
-      api('POST', `/api/groups/${id}/voice/${cid}/leave`, {}).catch(() => {});
-    }
   };
 }
 

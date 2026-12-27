@@ -2050,45 +2050,6 @@ button.grole.big { cursor: pointer; }
 .voice-roster { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px 30px; }
 .voice-roster-row { display: flex; align-items: center; gap: 7px; min-height: 26px; color: var(--muted); font-size: 13px; }
 .voice-roster-row .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Barra de llamada: no reemplaza el chat, va encima de él (lista de mensajes + composer siguen debajo,
-   igual que en Discord un canal de voz también tiene su propio chat de texto con stickers). */
-.voice-bar { flex: none; display: flex; justify-content: space-between; border-bottom: 1px solid var(--line-soft); background: var(--surface); }
-.voice-bar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
-.voice-bar-members { display: flex; align-items: center; }
-.voice-chip { display: flex; align-items: center; gap: 6px; max-width: 150px; padding: 2px 8px 2px 2px; border-radius: 999px; background: var(--surface-2); }
-.voice-chip .n { font-size: 12.5px; font-weight: 600; max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.voice-muted-tag { display: flex; color: var(--danger); }
-.voice-join-btn { flex: none; }
-.voice-join-row { display: flex; align-items: center; gap: 8px; flex: none; }
-.voice-controls { display: flex; align-items: center; gap: 8px; flex: none; }
-/* Vídeo en la llamada de grupo (11-dic): una celda por cada persona con cámara encendida, en una
-   cuadrícula que crece sola según cuánta gente haya — como la llamada de grupo de Discord/Zoom. */
-.voice-video-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 2px 0 4px; }
-.voice-video-cell { position: relative; aspect-ratio: 4/3; border-radius: 14px; overflow: hidden; background: linear-gradient(150deg, color-mix(in srgb, var(--g, #4F5DF0) 45%, #000) 0%, #000 75%); }
-.voice-video-tile { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-.voice-video-cell.camoff .voice-video-tile { visibility: hidden; }
-.voice-video-camoff-ic { position: absolute; inset: 0; display: grid; place-items: center; color: rgba(255,255,255,.5); }
-.voice-video-name { position: absolute; left: 8px; bottom: 6px; padding: 2px 8px; border-radius: 999px; background: rgba(0,0,0,.55); color: #fff; font-size: 11.5px; font-weight: 600; }
-/* Borde de "quien habla ahora mismo" (11-dic, noche). Primera versión: un halo difuso que crecía y
-   se encogía con el volumen — la persona lo probó y no le gustó ("quiero un borde fino y sólido,
-   sin difuminado, como en las apps de llamadas más usadas"). Corregido: ahora es solo un borde
-   sólido, sin desenfoque, que aparece o desaparece según si esa persona está hablando AHORA MISMO
-   (JS decide el on/off leyendo su micrófono de verdad, ver startVoiceLevelLoop) — nada de brillo
-   que sube y baja con el volumen, igual que Discord/Zoom/Meet. En el color del grupo, no verde. */
-.voice-video-cell[data-voice-peer].speaking { outline: 2.5px solid var(--g, var(--accent)); outline-offset: -2.5px; }
-.avatar[data-voice-peer].speaking { box-shadow: 0 0 0 2.5px var(--g, var(--accent)); }
-/* "Orador activo" tipo Zoom/Meet (11-dic, noche, ver startVoiceLevelLoop): en vez de que todas las
-   celdas midan siempre lo mismo como en Discord, quien habla más fuerte ahora mismo pasa a una
-   celda grande arriba (16:9, primera por "order"), con el resto como una tira de miniaturas
-   pequeñas debajo. Solo cambia la disposición cuando hay alguien marcado "spotlight"; con nadie
-   destacado (nadie ha hablado todavía) se queda la cuadrícula pareja de siempre. */
-.voice-video-grid:has(.voice-video-cell.spotlight) { display: flex; flex-wrap: wrap; align-content: flex-start; }
-.voice-video-cell.spotlight { order: -1; flex: 1 1 100%; aspect-ratio: 16/9; }
-.voice-video-grid:has(.voice-video-cell.spotlight) .voice-video-cell:not(.spotlight) { flex: 0 1 104px; aspect-ratio: 4/3; }
-.voice-controls .icon-btn { width: 36px; height: 36px; border-radius: 50%; background: var(--surface-2); }
-.voice-controls .icon-btn.off { background: var(--text); color: var(--bg); }
-.voice-controls .icon-btn.danger { background: var(--danger); color: #fff; }
-
 /* Temporizador compartido de una sala "estudiar juntos": su propia tarjeta dentro de la barra de voz,
    igual para todas las conectadas (viene por WebSocket), con controles solo para quien está en la llamada.
    Usa el color propio del grupo (--g, ya puesto en la raíz de la vista) en vez de un acento fijo, para que
@@ -2409,36 +2370,6 @@ button.grole.big { cursor: pointer; }
 .forum-card { border-color: var(--line-soft); }
 .forum-card-head { letter-spacing: -0.01em; }
 
-/* ---- barra de llamada (canales de voz y sala de estudiar) ---- */
-.voice-bar { flex-direction: column; align-items: stretch; flex-wrap: nowrap; gap: 10px; padding: 10px 12px 12px; transition: background .25s; }
-.voice-bar-row { display: flex; align-items: center; gap: 11px; }
-.voice-bar-ic { flex: none; width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; color: var(--act-text); background: color-mix(in srgb, var(--act-text) 15%, transparent); }
-/* El icono verde (antes --ok, se veía como una "brújula" fea) ya no es verde ni un morado
-   genérico: adopta el color propio del grupo (--g, puesto en la raíz de la vista). Quieto, sin
-   ningún brillo que parpada sola — la persona lo probó y no le gustó ("se ve feo, antiguo"): un
-   pulso decorativo sin información real detrás no encaja con el resto, sobrio, de la app. El
-   único brillo que queda en la pantalla de llamada es el que SÍ significa algo (quién está
-   hablando de verdad, más abajo), nunca uno ambiental solo por rellenar. */
-.voice-bar.connected { background: color-mix(in srgb, var(--act-text) 8%, var(--surface)); }
-.voice-bar.connected .voice-bar-ic { color: var(--act-text); background: color-mix(in srgb, var(--act-text) 18%, transparent); }
-.voice-bar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.voice-bar-info b { font-size: 15px; font-weight: 700; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.vb-status { font-size: 12.5px; color: var(--muted); }
-.vb-status.on { color: var(--act-text); font-weight: 600; }
-:root[data-theme="light"] .vb-status.on { color: color-mix(in srgb, var(--g, var(--accent)) 70%, #000); }
-:root[data-theme="light"] .voice-bar.connected .voice-bar-ic { color: color-mix(in srgb, var(--g, var(--accent)) 70%, #000); }
-.voice-bar .voice-join-btn { min-height: 38px; padding: 0 18px; font-size: 14px; }
-.voice-bar .voice-controls { gap: 6px; }
-.voice-bar .voice-controls .icon-btn { width: 38px; height: 38px; }
-/* 21-dic: estas dos filas de botones ya no van pegadas al nombre del canal (ver nota en
-   views-groups.js, paintVoicePanel) — ahora es su propia fila, con el mismo margen que deja el
-   icono de arriba (38px + 11px de separación) para que quede alineada bajo el nombre, no pegada
-   al borde izquierdo. */
-.voice-bar > .voice-join-row, .voice-bar > .voice-controls { margin-left: 49px; }
-.voice-bar-members { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; scrollbar-width: none; margin: 0 -12px; padding: 0 12px; }
-.voice-bar-members::-webkit-scrollbar { display: none; }
-.voice-bar .voice-chip { flex: none; max-width: 170px; background: var(--surface-2); }
-.voice-bar .study-card { margin-top: 0; }
 
 /* ---- historias ---- */
 /* tus vistas: una pastilla, no una barra a todo lo ancho */
