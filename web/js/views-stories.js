@@ -228,7 +228,7 @@ export function openViewer(groups, startGroup, onClose) {
     bars.replaceChildren(...groups[g].stories.map((_, k) => h('i', { class: 'sbar' }, h('b', { style: { width: k < i ? '100%' : '0%' } }))));
     head.replaceChildren(
       avatar(u, { size: 38 }),
-      h('div', { class: 'who' }, h('b', null, isMine() ? 'Tu historia' : u.name), h('small', null, shortTime(s.at), s.repostOf && h('span', { class: 'repostbadge' }, `↻ de @${s.repostOf}`), s.audience === 'close' && h('span', { class: 'closebadge' }, '★ Mejores amigos'))),
+      h('div', { class: 'who' }, h('b', null, isMine() ? 'Tu historia' : u.name), h('small', null, shortTime(s.at), s.repostOf && h('span', { class: 'repostbadge' }, icon('repost', 14), `de @${s.repostOf}`), s.audience === 'close' && h('span', { class: 'closebadge' }, icon('star', 14), 'Mejores amigos'))),
       (s.audio || s.music || s.kind === 'video') && h('button', { class: 'icon-btn snd', type: 'button', 'aria-label': muted ? 'Activar el sonido' : 'Silenciar', onClick: () => setMuted(!muted) }, icon(muted ? 'mute' : 'volume', 20)),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: () => openMenu(s) }, icon('more', 20)),
       h('button', { class: 'icon-btn x', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('close', 22)),
@@ -246,8 +246,8 @@ export function openViewer(groups, startGroup, onClose) {
         // llenar los 9:16 enteros, como una historia real) soluciona esto igual aquí.
         : h('div', { class: 'sframe' }, h('img', { src: s.image, alt: s.alt || s.caption || 'Foto de la historia', decoding: 'async', draggable: 'false' })),
       (s.kind === 'image' || s.kind === 'video') && s.caption && h('p', { class: 'scap' }, s.caption),
-      s.music ? h('div', { class: 'smusic' }, h('span', null, `♪ ${s.music.title} — ${s.music.artist}`), s.music.licenseName && !/propia|dominio/i.test(s.music.licenseName) && h('small', null, s.music.credit)) : null,
-      s.link ? h('button', { class: 'smusic link', type: 'button', onClick: () => { paused = true; openExternal(layer, { url: s.link.url, label: s.link.label || 'la canción' }); } }, h('span', null, `♪ ${s.link.label || 'Escuchar canción'}`), h('small', null, `Abrir en ${s.link.service || 'la plataforma'} ↗`)) : null,
+      s.music ? h('div', { class: 'smusic' }, h('span', null, icon('music', 16), `${s.music.title} · ${s.music.artist}`), s.music.licenseName && !/propia|dominio/i.test(s.music.licenseName) && h('small', null, s.music.credit)) : null,
+      s.link ? h('button', { class: 'smusic link', type: 'button', onClick: () => { paused = true; openExternal(layer, { url: s.link.url, label: s.link.label || 'la canción' }); } }, h('span', null, icon('music', 16), s.link.label || 'Escuchar canción'), h('small', null, `Abrir en ${s.link.service || 'la plataforma'}`)) : null,
       s.mentions?.length ? h('div', { class: 'smentions' }, ...s.mentions.map((u) => h('a', { class: 'smention', href: `#/u/${u}`, onClick: close }, `@${u}`))) : null,
       h('button', { class: 'tap l', type: 'button', 'aria-label': 'Anterior', onClick: prev }),
       h('button', { class: 'tap r', type: 'button', 'aria-label': 'Siguiente', onClick: next }),
@@ -399,7 +399,7 @@ export function openViewer(groups, startGroup, onClose) {
     const repost = s.mentionedMe && !s.reposted ? h('button', { class: 'chip repost', type: 'button', onClick: async (ev) => {
       const btn = ev.currentTarget; btn.disabled = true;
       try { await api('POST', `/api/stories/${s.id}/repost`, { audience: lastAudience() }); s.reposted = true; toast('Añadida a tu historia'); btn.remove(); } catch (err) { toast(err.message, true); btn.disabled = false; }
-    } }, '↻ Añadir a tu historia') : null;
+    } }, icon('repost', 18), 'Añadir a tu historia') : null;
     if (s.expired) { foot.replaceChildren(row); return; }
     foot.replaceChildren(repost, row, h('div', { class: 'sreacts' }, ...emojis.map((e) => h('button', { class: 'react', type: 'button', 'aria-label': `Reaccionar ${e}`, 'aria-pressed': String(s.reaction === e), onClick: async (ev) => {
       const btn = ev.currentTarget; // después de esperar al servidor ya no estaría disponible

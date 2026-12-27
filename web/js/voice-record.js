@@ -17,7 +17,7 @@ export function voiceButton(composer, onClip) {
 
   const begin = (locked) => {
     const time = h('span', { class: 'rec-hold-time' }, '0:00');
-    const hint = h('span', { class: 'rec-hold-hint' }, '◂ Desliza para cancelar');
+    const hint = h('span', { class: 'rec-hold-hint' }, icon('back', 16), 'Desliza para cancelar');
     const info = h('div', { class: 'rec-hold-info' }, h('span', { class: 'rec-dot', 'aria-hidden': 'true' }), time, hint);
     const recorder = createHoldRecorder(MAX_MS, (ms) => { time.textContent = clock(ms); });
     now = { recorder, info, hint, at: performance.now(), armed: false, locked: false };
@@ -68,7 +68,7 @@ export function voiceButton(composer, onClip) {
     if (armed !== now.armed) {
       now.armed = armed;
       now.info.classList.toggle('cancel-armed', armed);
-      now.hint.textContent = armed ? 'Suelta para cancelar' : '◂ Desliza para cancelar';
+      now.hint.replaceChildren(...(armed ? ['Suelta para cancelar'] : [icon('back', 16), 'Desliza para cancelar']));
     }
   });
   const release = (e) => {

@@ -2678,3 +2678,8 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .theme-row { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: -8px; }
 .theme-row b { font-size: 17px; }
 .theme-accents { display: flex; gap: 16px; padding: 4px; }
+
+/* Iconos dentro de una línea de texto */
+.rec-hold-hint .icon, .closebadge .icon, .repostbadge .icon, .smusic > span .icon { vertical-align: -3px; margin-right: 4px; }
+.closebadge .icon { fill: currentColor; }
+.sfoot .repost { display: inline-flex; align-items: center; gap: 8px; }
