@@ -1,7 +1,8 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
+import { skelGrid, skelPosts } from './skeleton.js';
 import { pinchPeek } from './zoom.js';
-import { api, bus, getDecor, putWithProgress, store, wantsNotice } from './core.js';
+import { api, bus, getDecor, putWithProgress, store, wantsNotice, gone } from './core.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, officialMark, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { openCropper } from './cropper.js';
@@ -870,7 +871,7 @@ export function feedView(root) {
     // en el servidor) — nada se repite ni se salta al paginar.
     const seed = Math.random().toString(36).slice(2);
     st = { items: [], next: null, loading: true, token, seed };
-    feed.append(h('div', { class: 'fskel', 'aria-label': 'Cargando' }, h('i'), h('i'), h('i')));
+    feed.append(skelPosts());
     try {
       const d = await api('GET', `/api/feed?tab=${tab}&seed=${seed}`);
       if (token !== st.token) return;
@@ -958,9 +959,14 @@ export async function postView(root, id, { focusCommentId = null } = {}) {
   root.classList.add('feedv');
   root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), h('h1', null, 'Publicación')));
   let post;
+  const wait = skelPosts(1);
+  root.append(wait);
   try {
     ({ post } = await api('GET', `/api/posts/${enc(id)}`));
+    wait.remove();
   } catch (e) {
+    wait.remove();
+    if (!gone(e)) throw e;
     root.append(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No está disponible'), h('p', null, e.status === 404 ? 'Esta publicación se eliminó o no puedes verla.' : e.message), h('a', { class: 'btn primary', href: '#/inicio' }, 'Ir al inicio')));
     return;
   }
@@ -1258,8 +1264,11 @@ export function createPostView(root) {
 }
 
 // ---------- perfil: números, seguir y cuadrícula ----------
+// Las cifras de cada perfil ya visto: al volver salen al momento, en vez de un cero (o un «Seguir») que luego cambia.
+const seenSocial = new Map();
+bus.on('logout', () => seenSocial.clear());
 export function profileSocial(user, self, onLoad = () => {}) {
-  let s = { followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null, newFollowers7d: null, reachNext: null };
+  let s = seenSocial.get(user.username) ?? { unknown: true, followers: 0, following: 0, posts: 0, iFollow: null, followsMe: null, newFollowers7d: null, reachNext: null };
   const stats = h('div', { class: 'soc-stats' });
   const btn = h('button', { class: 'btn primary', type: 'button' });
   // 24-dic: resumen de seguidores nuevos (pedido pendiente "más cosas de información... como
@@ -1273,7 +1282,7 @@ export function profileSocial(user, self, onLoad = () => {}) {
   // porque todavía no se ha ganado nada: es una meta, no un logro, a diferencia del de arriba),
   // solo en el propio perfil y solo mientras quede algún nivel por delante.
   const reachHint = h('p', { class: 'hint reach-hint', hidden: true });
-  const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, num(n)), h('span', null, label));
+  const item = (n, label, href) => h(href ? 'a' : 'div', { class: 'soc', ...(href ? { href } : {}) }, h('b', null, s.unknown ? '–' : num(n)), h('span', null, label));
   const paint = () => {
     stats.replaceChildren(item(s.posts, plural(s.posts, 'publicación', 'publicaciones')), item(s.followers, plural(s.followers, 'seguidor', 'seguidores'),`#/u/${enc(user.username)}/seguidores`), item(s.following, 'siguiendo', `#/u/${enc(user.username)}/siguiendo`));
     newFollowersHint.hidden = !s.newFollowers7d;
@@ -1284,6 +1293,7 @@ export function profileSocial(user, self, onLoad = () => {}) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
       btn.setAttribute('aria-pressed', String(!!s.iFollow));
+      btn.style.visibility = s.unknown ? 'hidden' : '';
     }
   };
   btn.addEventListener('click', async () => {
@@ -1292,12 +1302,13 @@ export function profileSocial(user, self, onLoad = () => {}) {
     try {
       const r = await api('POST', `/api/follow/${enc(user.username)}`, { on });
       s = { ...s, iFollow: r.following, followers: r.followers };
+      seenSocial.set(user.username, s);
       toast(on ? `Ahora sigues a ${user.name}` : `Dejaste de seguir a ${user.name}`);
       paint();
     } catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
   });
   paint();
-  api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; paint(); onLoad(d); }).catch(() => {});
+  api('GET', `/api/users/${enc(user.username)}/social`).then((d) => { s = d; seenSocial.set(user.username, d); paint(); onLoad(d); }).catch(() => { s = { ...s, unknown: !!s.unknown }; if (!self) btn.style.visibility = ''; });
   return { stats, followBtn: btn, newFollowersHint, reachHint };
 }
 
@@ -1409,6 +1420,10 @@ export function postsSection(user, self, awards) {
       return;
     }
     const asked = tab;
+    // Si tarda, la forma de lo que va a salir; si falla, por qué y un botón para volver a intentarlo.
+    let sk = null;
+    const wait = more ? 0 : setTimeout(() => { for (const el of [grid, textRow, empty, moreBtn]) el.hidden = true; sk = tab === 'texts' || tab === 'reposts' ? skelPosts() : skelGrid(); tabsEl.after(sk); }, 140);
+    const stop = () => { clearTimeout(wait); sk?.remove(); };
     try {
       // `kind=media`/`kind=text` filtra en el servidor ANTES de paginar (nuevo, `server/posts.ts`)
       // para que "Ver más" en Textos no gaste páginas enteras trayendo solo fotos descartadas.
@@ -1417,6 +1432,7 @@ export function postsSection(user, self, awards) {
         ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
         : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
       const d = await api('GET', path);
+      stop();
       if (tab !== asked) return; // se cambió de pestaña mientras cargaba
       if (d.has && JSON.stringify(d.has) !== JSON.stringify(has)) { has = d.has; paintTabs(); }
       const first = !loaded;
@@ -1428,7 +1444,15 @@ export function postsSection(user, self, awards) {
       items = more ? [...items, ...d.posts] : d.posts;
       next = d.next ?? null;
       loaded = true;
-    } catch (e) { toast(e.message, true); return; }
+    } catch (e) {
+      stop();
+      if (tab !== asked) return;
+      if (more) return void toast(e.message, true);
+      for (const el of [grid, textRow, moreBtn]) el.hidden = true;
+      empty.hidden = false;
+      empty.replaceChildren(h('b', null, 'No se pudo cargar'), h('span', null, e.message), h('button', { class: 'pempty-cta', type: 'button', onClick: () => load(false) }, 'Reintentar'));
+      return;
+    }
     // "Guardados" sigue siendo una bolsa mixta (lo que la persona guardó, foto o texto) — ahí sí se
     // muestran ambos bloques, cada uno en el suyo, nunca entrelazados. En "Publicaciones"/"Textos"
     // el servidor ya filtró, así que solo queda pintar lo que corresponde y ocultar el otro bloque.

@@ -1,5 +1,5 @@
 // Pantalla: conversación 1 a 1 en tiempo real.
-import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload } from './core.js';
+import { NetError, api, bus, getDecor, refreshChats, sendEvent, store, upload, gone } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceNoteEl, voiceNoteOf } from './voice-note.js';
 import { voiceButton } from './voice-record.js';
@@ -66,6 +66,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   try {
     data = await api('GET', `/api/chats/${encodeURIComponent(username)}/messages`);
   } catch (err) {
+    if (!gone(err)) throw err;
     root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Chat')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir el chat'), h('p', null, err.message)));
     return;
   }

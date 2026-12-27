@@ -1,4 +1,5 @@
 // Actividad: lo que ha pasado con lo tuyo (seguidores, comentarios, reacciones, menciones, grupos), agrupado y por fecha.
+import { skelRows } from './skeleton.js';
 import { api, bus } from './core.js';
 import { emptyArt, avatar, h, icon, nameWithMarks, toast } from './dom.js';
 import { videoThumb } from './views-stories.js';
@@ -122,13 +123,14 @@ export async function notificationsView(root) {
   async function loadMore() {
     if (loading || (items.length && next == null)) return;
     loading = true;
+    if (!items.length) list.replaceChildren(skelRows());
     try {
       const d = await api('GET', `/api/notifications${next ? `?offset=${next}` : ''}`);
       items.push(...d.items);
       next = d.next;
       paint();
     } catch (e) {
-      if (!items.length) list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message)));
+      if (!items.length) list.replaceChildren(h('div', { class: 'empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message), h('button', { class: 'btn primary', type: 'button', onClick: loadMore }, 'Reintentar')));
     } finally { loading = false; }
   }
 

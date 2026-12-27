@@ -78,7 +78,7 @@ a.soc:active { opacity: .6; }
 .pempty { display: grid; justify-items: center; gap: 8px; padding: 48px 32px; color: var(--muted); font-size: 16px; line-height: 1.45; text-align: center; text-wrap: balance; }
 .pempty b { color: var(--text); font-size: 20px; }
 .pempty-ic { width: 72px; height: 72px; border-radius: 50%; border: 1.5px solid var(--text); display: grid; place-items: center; margin-bottom: 8px; color: var(--text); }
-.pempty-cta { display: inline-flex; align-items: center; min-height: 44px; color: var(--act-text); font-size: 16px; font-weight: 600; text-decoration: none; }
+.pempty-cta { border: 0; background: none; display: inline-flex; align-items: center; min-height: 44px; color: var(--act-text); font-size: 16px; font-weight: 600; text-decoration: none; }
 .pawards .reach-hint { padding: 20px 16px 0; font-size: 15px; text-align: center; }
 .pawards .ach { border-top: 0; }
 .pawards .ach + .ach { border-top: 1px solid var(--line-soft); }

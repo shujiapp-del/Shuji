@@ -1,6 +1,6 @@
 // Pantallas: perfil (propio y de otras personas) y editar perfil.
 import { postsSection, profileSocial } from './views-feed.js';
-import { api, bus, getDecor, invalidateDecor, store, upload } from './core.js';
+import { api, bus, getDecor, invalidateDecor, store, upload, gone } from './core.js';
 import { openCropper } from './cropper.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openReport, setBlocked } from './safety.js';
@@ -246,6 +246,7 @@ export async function profileView(root, username) {
     try {
       ({ user } = await api('GET', `/api/users/${encodeURIComponent(username)}`));
     } catch (err) {
+      if (!gone(err)) throw err;
       root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Perfil')), h('div', { class: 'empty' }, h('h2', null, 'No encontramos esa cuenta'), h('p', null, err.message)));
       return;
     }

@@ -138,3 +138,25 @@
 .row-act.r { right: 100%; align-items: flex-end; }
 .row-swipe.armed .row-act { background: var(--act); color: #fff; }
 .toast button { margin-left: 14px; padding: 6px 4px; border: 0; background: none; color: var(--act-text); font: inherit; font-weight: 700; }
+
+/* ---------- mientras carga (skeleton.js) ---------- */
+.sk { display: block; border-radius: 7px; background: var(--surface-2); animation: sk 1.3s ease-in-out infinite alternate; }
+@keyframes sk { from { opacity: .55; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .sk { animation: none; } }
+.skeleton { animation: fade .2s ease-out; }
+.sk-disc { flex: none; border-radius: 50%; }
+.sk-row { display: flex; align-items: center; gap: 12px; min-height: 72px; padding: 0 16px; }
+.sk-row > div { flex: 1; display: grid; gap: 8px; }
+.sk-photo { width: 100%; aspect-ratio: 4 / 5; border-radius: 0; }
+.sk-lines { display: grid; gap: 8px; padding: 16px; }
+.sk-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px; }
+.sk-grid > .sk { aspect-ratio: 4 / 5; border-radius: 0; }
+.sk-chat { display: flex; flex-direction: column; height: 100%; }
+.sk-name { margin-left: 10px; font-size: 17px; font-weight: 600; }
+.sk-msgs { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 16px 12px 84px; }
+.sk-msgs .sk { height: 40px; border-radius: 20px; }
+.sk-msgs .mine { align-self: flex-end; }
+.sk-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px 0 16px; }
+.sk-head > div { display: grid; justify-items: center; gap: 8px; }
+.sk-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 24px; }
+.sk-btns .sk { border-radius: 12px; }

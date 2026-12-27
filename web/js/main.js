@@ -1,4 +1,5 @@
 // Arranque, rutas y barra inferior.
+import { skelScreen } from './skeleton.js';
 import { swipeTabs } from './tab-swipe.js';
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal, uploading, wantsNotice } from './core.js';
 import { forgetViews, keepView, takeView } from './kept-views.js';
@@ -270,15 +271,29 @@ async function render() {
     return;
   }
 
+  // Si tarda, se enseña la forma de la pantalla; se quita en cuanto la de verdad pinta algo.
+  let skel = null;
+  const mounting = view;
+  const seen = new MutationObserver(() => { if (skel && mounting.childElementCount > 1) { skel.remove(); skel = null; } });
+  const wait = setTimeout(() => {
+    if (id !== renderId || mounting.childElementCount) return;
+    skel = skelScreen(location.hash);
+    if (skel) { mounting.append(skel); seen.observe(mounting, { childList: true }); }
+  }, 140);
+  const ready = () => { clearTimeout(wait); seen.disconnect(); skel?.remove(); };
+
   let result;
   try {
     result = await route.mount(view);
+    ready();
   } catch (err) {
+    ready();
     if (id !== renderId) return;
     const offline = err instanceof NetError;
     if (!offline && !(err instanceof ApiError)) reportError(err, 'pantalla');
     view.classList.remove('fixed');
-    view.replaceChildren(errorScreen(offline ? { title: 'Sin conexión', text: 'No podemos llegar al servidor. Revisa tu internet y vuelve a intentarlo.', retry: render, offline: true } : { title: 'Algo no salió bien', text: 'Ya hemos anotado el fallo. Prueba de nuevo o vuelve al inicio.', retry: render }));
+    const up = route.nav || route.guest ? null : h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: () => { if (before != null) history.back(); else location.hash = '#/'; } }, icon('back')));
+    view.replaceChildren(...[up, errorScreen(offline ? { title: 'Sin conexión', text: 'No podemos llegar al servidor. Revisa tu internet y vuelve a intentarlo.', retry: render, offline: true } : { title: 'Algo no salió bien', text: 'Ya hemos anotado el fallo. Prueba de nuevo o vuelve al inicio.', retry: render })].filter(Boolean));
     return;
   }
   if (id !== renderId) {

@@ -30,6 +30,8 @@ export class ApiError extends Error {
   }
 }
 /** No se pudo llegar al servidor. */
+/** ¿Es algo que no existe o no se puede ver (y no un fallo de la red o del servidor, que se puede reintentar)? */
+export const gone = (err) => err instanceof ApiError && err.status < 500;
 export class NetError extends Error {}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

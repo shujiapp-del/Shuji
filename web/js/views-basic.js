@@ -1,4 +1,5 @@
 // Pantallas: acceso, lista de chats y búsqueda.
+import { skelRows } from './skeleton.js';
 import { api, bus, refreshChats, refreshGroups, store, typingIn } from './core.js';
 import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { statusMark } from './bubble.js';
@@ -417,6 +418,7 @@ export function searchView(root) {
       paintSuggestions();
       return;
     }
+    if (!results.childElementCount) results.replaceChildren(skelRows(5));
     try {
       ({ suggestions } = await api('GET', '/api/users/suggestions'));
     } catch {

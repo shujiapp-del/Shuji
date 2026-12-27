@@ -1,5 +1,5 @@
 // Pantallas de grupos estilo Discord: lista, invitación, chat, información y administración.
-import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, typingIn, upload } from './core.js';
+import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, typingIn, upload, gone } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
@@ -327,6 +327,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   try {
     [data, page] = await Promise.all([api('GET', `/api/groups/${id}`), api('GET', `/api/groups/${id}/messages`)]);
   } catch (err) {
+    if (!gone(err)) throw err;
     root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Grupo')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir el grupo'), h('p', null, err.message), h('a', { class: 'btn primary', href: '#/grupos' }, 'Volver a mis grupos')));
     return;
   }
@@ -1993,6 +1994,7 @@ export async function groupInfoView(root, id) {
   try {
     data = await api('GET', `/api/groups/${id}`);
   } catch (err) {
+    if (!gone(err)) throw err;
     root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Grupo')), h('div', { class: 'empty' }, h('h2', null, 'No se pudo abrir el grupo'), h('p', null, err.message)));
     return;
   }
