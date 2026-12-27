@@ -17,6 +17,7 @@ import { makeJpeg } from './resize.js';
 import { anonOpenFor, openAnonSend } from './views-anon.js';
 import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme, TEXT_SIZES, getTextSize, setTextSize } from './theme.js';
 import './drafts.js';
+import { awardStrip, awardsBoard, loadAwards } from './awards.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { highlightsRow, storyRing } from './views-stories.js';
@@ -85,7 +86,7 @@ function headCard(root, user, self, extras = {}, statsEl) {
     h('div', { class: 'ph-info' },
       h('div', { class: 'ph-name' },
         h('h2', { class: `name with-marks${user.nameStyle && user.nameStyle !== 'none' ? ` ns-${user.nameStyle}` : ''}`, style: { '--tint': user.nameColor || user.cover?.color || '#8F7BF6' } }, ...nameWithMarks(user.name, user)),
-        user.pronouns && h('small', null, user.pronouns)),
+        extras.awards, user.pronouns && h('small', null, user.pronouns)),
       extras.category && h('span', { class: 'ph-cat' }, extras.category),
       user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, 'Añadir biografía'),
       profileLinks(root, user.links ?? []),
@@ -270,8 +271,9 @@ export async function profileView(root, username) {
   const bar = () => h('div', { class: 'ph-bar' },
     !self && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')),
     self ? h('h1', null, h('button', { class: 'acc-name', type: 'button', 'aria-label': `${user.username}, cambiar de cuenta`, onClick: () => openAccounts(root) }, h('span', null, user.username), icon('down', 20))) : h('h1', null, user.username), menuBtn);
+  let awardData = null; // logros: la pestaña y, junto al nombre, los que se han elegido
   const paint = () => {
-    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { note, story, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
+    head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { awards: awardData && awardStrip(root, awardData, user, self, paintAwards), note, story, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
   };
   paint();
@@ -280,6 +282,9 @@ export async function profileView(root, username) {
   getDecor().then((d) => { catalog = d.stickers; purposes = d.purposes ?? []; paint(); }).catch(() => {});
   api('GET', `/api/users/${encodeURIComponent(user.username)}/note`).then((d) => { note = d.note; paint(); }).catch(() => {});
   loadAchievements();
+  const boardBox = h('div');
+  const paintAwards = () => { boardBox.replaceChildren(awardsBoard(root, awardData, user, self, paintAwards) ?? ''); paint(); };
+  if (!user.limited) loadAwards(user).then((d) => { awardData = d; paintAwards(); }).catch(() => {});
 
   async function loadAchievements() {
     try {
@@ -304,11 +309,11 @@ export async function profileView(root, username) {
         toast(err.message, true);
       }
     } }, icon(visible ? 'eye' : 'eyeoff', 16), visible ? 'Visibles' : 'Ocultos');
-    const header = h('h3', null, h('span', null, self ? 'Tus logros' : 'Logros en grupos que compartís'), toggle);
+    const header = h('h3', null, h('span', null, self ? 'De tus grupos' : 'En grupos que compartís'), toggle);
     if (!data.groups.length) {
       // Sin logros todavía: tú ves una línea que explica de dónde salen (sin caja ni promoción);
       // a otras personas no se les muestra nada, como antes.
-      achBox.replaceChildren(self ? h('div', { class: 'ach' }, h('h3', null, h('span', null, 'Tus logros')), h('p', { class: 'hint' }, 'Los logros salen dentro de los grupos: la administración de cada grupo puede darte insignias y un rol.')) : '');
+      achBox.replaceChildren(self ? h('div', { class: 'ach' }, h('h3', null, h('span', null, 'De tus grupos'), toggle), h('p', { class: 'hint' }, 'Quien administra un grupo puede darte insignias y roles. Saldrán aquí.')) : '');
       return;
     }
     const rows =data.groups.map((g) => h('div', { class: 'ach-g' }, h('span', { class: 'gicon', style: { '--s': '40px', '--g': g.group.color } }, h('span', null, g.group.icon)), h('div', { class: 'body' }, h('div', { class: 'gname' }, g.group.name, verifiedMark(g.group)), (g.awards.length || g.badges.length || g.role !== 'member') ? h('div', { class: 'tags' }, g.role === 'owner' && h('span', { class: 'gbadge' }, 'Creó el grupo'), g.role === 'admin' && h('span', { class: 'gbadge' }, 'Administrador'), ...g.awards.map((a) => awardChip(a)), ...g.badges.filter((b) => b !== 'founder').map((b) => h('span', { class: 'gbadge' }, BADGE_LABELS[b] ?? b))) : null)));
@@ -402,7 +407,7 @@ export async function profileView(root, username) {
     menuBtn = h('div', { class: 'ph-top-actions' }, createBtn, menuBtn);
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
-  const awards = h('div', { class: 'pawards' }, social.reachHint, vitrinaSection(user, self), achBox);
+  const awards = h('div', { class: 'pawards' }, boardBox, social.reachHint, vitrinaSection(user, self), achBox);
   root.append(...[head, card, steps?.el, highlightsRow(user, self, root)].filter(Boolean), postsSection(user, self, awards));
 
   // la presencia de otras personas se actualiza en vivo

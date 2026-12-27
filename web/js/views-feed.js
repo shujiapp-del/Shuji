@@ -1412,7 +1412,7 @@ function thumb(p) {
 
 /** `awards`: bloque de logros. Va en su propia pestaña, para que lo primero sean las publicaciones. */
 export function postsSection(user, self, awards) {
-  let tab = self && location.hash === '#/perfil/guardado' ? 'saved' : 'posts';
+  let tab = self && location.hash === '#/perfil/guardado' ? 'saved' : self && location.hash === '#/perfil/logros' ? 'awards' : 'posts';
   let items = [];
   let next = null;
   let loaded = false;
@@ -1439,7 +1439,7 @@ export function postsSection(user, self, awards) {
   // que sus fotos lo tapen.
   let has = {}; // qué pestañas opcionales tienen algo: { video, tagged }
   // Solo las pestañas que tienen algo: siete iconos en fila no los distingue nadie. Guardados siempre, porque es donde se buscan.
-  const won = () => !!awards.querySelector('.ach-g, .showcase-it, .gaward, .grole');
+  const won = () => !!awards.querySelector('.ach-g, .showcase-it, .gaward, .grole, .aw-item, .aw-streak');
   const tabDefs = () => [['posts', 'Fotos y vídeos', 'grid', true], ['videos', 'Vídeos', 'video', has.video], ['texts', 'Textos', 'text', has.text], ['reposts', 'Compartidos', 'repost', has.reposts],
     ['tagged', 'Donde aparece', 'user', has.tagged], ['saved', 'Guardados', 'bookmark', self], ['awards', 'Logros', 'award', won()]].filter(([id, , , show]) => show || id === tab);
   const paintTabs = () => tabsEl.replaceChildren(...tabDefs().map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
@@ -1448,6 +1448,8 @@ export function postsSection(user, self, awards) {
     awards.hidden = tab !== 'awards';
     if (tab === 'awards') {
       for (const el of [grid, textRow, empty, moreBtn]) el.hidden = true;
+      // Al entrar directamente aquí todavía no se sabe qué otras pestañas hay.
+      if (!loaded) api('GET', `/api/users/${enc(user.username)}/posts?kind=media`).then((d) => { if (d.has) { has = d.has; paintTabs(); } }).catch(() => {});
       return;
     }
     const asked = tab;

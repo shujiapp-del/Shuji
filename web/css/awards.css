@@ -1,0 +1,68 @@
+/* Logros. Los metales son lo único con color propio en el perfil: por eso todo lo demás aquí es neutro. */
+.aw { position: relative; display: inline-grid; place-items: center; flex: none; width: var(--s); height: calc(var(--s) * 1.1); }
+.aw > svg:first-child { position: absolute; inset: 0; width: 100%; height: 100%; }
+.aw > .icon { position: relative; stroke-width: 2; }
+.aw .r1 { stop-color: var(--r1); } .aw .r2 { stop-color: var(--r2); } .aw .r3 { stop-color: var(--r3); } .aw .r4 { stop-color: var(--r4); }
+.aw .f1 { stop-color: var(--f1); } .aw .f2 { stop-color: var(--f2); }
+.aw > .icon { color: var(--ink); }
+.aw .pips { fill: var(--ink); opacity: .92; }
+.aw .glint { fill: rgba(255, 255, 255, .0); }
+.aw.t0 { --r1: var(--surface-2); --r2: var(--surface-2); --r3: var(--surface-2); --r4: var(--surface-2); --f1: var(--surface); --f2: var(--surface); --ink: var(--muted); }
+.aw.t1 { --r1: #F7FAFC; --r2: #A9B4BF; --r3: #EDF1F5; --r4: #6F7B87; --f1: #56616C; --f2: #2D353D; --ink: #F1F5F9; }
+.aw.t2 { --r1: #FFF3BF; --r2: #E8A90C; --r3: #FFE58A; --r4: #9A6200; --f1: #A86E05; --f2: #563400; --ink: #FFE9A3; }
+.aw.t3 { --r1: #F2FFFE; --r2: #63C6D8; --r3: #D6FBFF; --r4: #2C6E8E; --f1: #1F6E86; --f2: #0B2E44; --ink: #D9FAFF; }
+.aw.t4 { --r1: #FFD36E; --r2: #FF5D8F; --r3: #C77DFF; --r4: #3AB8FF; --f1: #57218F; --f2: #1B0E3D; --ink: #FFF; }
+.aw:is(.t2, .t3, .t4) > svg:first-child { filter: drop-shadow(0 calc(var(--s) * .03) calc(var(--s) * .07) color-mix(in srgb, var(--r2) 34%, transparent)); }
+
+.aw-board { display: grid; gap: 20px; padding: 20px 16px 8px; }
+.aw-streak { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface); }
+.aw-flame { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--muted); }
+.aw-streak.on .aw-flame { background: #FF7A1A; color: #fff; }
+.aw-streak b { display: block; font-size: 17px; font-weight: 600; }
+.aw-streak small { color: var(--muted); font-size: 14px; }
+.aw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; }
+.aw-item { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; cursor: pointer; }
+.aw-item .aw { margin-bottom: 6px; transition: transform .18s cubic-bezier(.2, .9, .3, 1.3); }
+.aw-item b { font-size: 15px; font-weight: 600; line-height: 1.25; text-align: center; }
+.aw-item small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.aw-item:active .aw { transform: scale(.94); }
+.aw-bar { display: block; width: 64px; height: 4px; margin-top: 4px; border-radius: 2px; background: var(--surface-2); overflow: hidden; }
+.aw-bar i { display: block; height: 100%; min-width: 4px; border-radius: 2px; background: var(--muted); }
+.aw-bar i.t1 { background: #A9B4BF; } .aw-bar i.t2 { background: #E8A90C; } .aw-bar i.t3 { background: #63C6D8; } .aw-bar i.t4 { background: linear-gradient(90deg, #FF5D8F, #C77DFF, #3AB8FF); }
+
+.aw-page { display: grid; justify-items: center; gap: 4px; padding: 8px 0; text-align: center; }
+.aw-page > * { max-width: 100%; }
+.aw-hero { display: grid; place-items: center; padding: 8px 0 12px; }
+.aw-hero .aw { animation: awIn .5s cubic-bezier(.2, .9, .3, 1.2); }
+.aw-hero .glint, .aw-won .glint { fill: rgba(255, 255, 255, .5); transform: translateX(-70px); animation: awGlint 1.1s .35s ease-in-out both; }
+@keyframes awIn { from { opacity: 0; transform: scale(.7) rotate(-8deg); } }
+@keyframes awGlint { from { transform: translateX(-70px); } to { transform: translateX(190px); } }
+.aw-tier { margin: 0; font-size: 22px; font-weight: 700; letter-spacing: -.01em; }
+.aw-tier.t0 { color: var(--muted); }
+.aw-what, .aw-rare { margin: 0; color: var(--muted); font-size: 16px; line-height: 1.4; text-wrap: balance; }
+.aw-rare { color: var(--text); font-weight: 600; margin-top: 4px; }
+.aw-goal { width: 100%; display: grid; justify-items: center; gap: 8px; margin-top: 16px; }
+.aw-goal .aw-bar { width: 100%; height: 8px; border-radius: 4px; }
+.aw-goal .aw-bar i { border-radius: 4px; min-width: 8px; }
+.aw-goal p { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
+.aw-steps { width: 100%; box-sizing: border-box; margin: 20px 0 16px; padding: 4px 16px; border-radius: 16px; background: var(--surface); list-style: none; text-align: left; }
+.aw-steps li { display: flex; align-items: center; gap: 12px; min-height: 60px; color: var(--muted); font-size: 15px; }
+.aw-steps li + li { border-top: 1px solid var(--line-soft); }
+.aw-steps li b { flex: 1; color: inherit; font-size: 16px; font-weight: 600; }
+.aw-steps li.got b { color: var(--text); }
+.aw-page .opts { width: 100%; text-align: left; }
+
+.aw-strip { display: inline-flex; gap: 2px; align-self: center; margin-block: -6px; }
+.aw-strip button { position: relative; display: grid; place-items: center; width: 30px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
+.aw-strip button::after { content: ""; position: absolute; inset: -6px 0; }
+
+.aw-won { position: fixed; z-index: 80; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; display: flex; align-items: center; gap: 14px; min-width: 260px; max-width: calc(100vw - 32px); padding: 10px 20px 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 24px; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); color: var(--text); transform: translateX(-50%); animation: awDrop .45s cubic-bezier(.2, .9, .3, 1.15); }
+.aw-won.out { opacity: 0; transform: translate(-50%, -24px); transition: opacity .3s, transform .3s; }
+.aw-won > span:last-child { display: grid; gap: 1px; }
+.aw-won small { color: var(--muted); font-size: 14px; }
+.aw-won b { font-size: 17px; font-weight: 600; }
+@keyframes awDrop { from { opacity: 0; transform: translate(-50%, -48px) scale(.95); } }
+@media (min-width: 900px) { .aw-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 28px 12px; } .aw-board { padding: 28px 24px; } }
+@media (hover: hover) { .aw-item:hover .aw { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .aw-hero .aw, .aw-hero .glint, .aw-won, .aw-won .glint { animation: none; } }
+.cs-ic.bare { background: none; }

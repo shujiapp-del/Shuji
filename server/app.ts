@@ -14,6 +14,7 @@ import { registerLinkPreview, type LinkFetch } from "./link-preview";
 import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema, PLACE_RE } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { EVENT_RE } from "./group-events";
+import { registerAwards } from "./awards";
 import { CALL_RE, registerCalls } from "./calls";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -737,11 +738,11 @@ export function createApp(opts: AppOptions) {
 
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
-    if (userId === actorId && type !== "eventsoon") return; // un evento propio también se recuerda
+    if (userId === actorId && type !== "eventsoon" && type !== "award") return; // lo propio que sí se avisa
     const postId = extra.postId ?? null;
     const kind = KIND_OF[type];
     const wanted = !kind || noticeOn(userId, kind);
@@ -1324,7 +1325,7 @@ export function createApp(opts: AppOptions) {
           commentBody = cm ? (cm.body as string) : null;
         }
         let group: { id: string; name: string; channelId?: string; channelName?: string; roleName?: string; roleColor?: string } | null = null;
-        if ((type === "grouprole" || type === "groupmention" || type === "eventsoon") && n.note_text) {
+        if ((type === "grouprole" || type === "groupmention" || type === "eventsoon" || type === "award") && n.note_text) {
           try { group = JSON.parse(n.note_text as string); } catch { group = null; }
         }
         return {
@@ -2833,6 +2834,25 @@ export function createApp(opts: AppOptions) {
     },
   });
 
+  // ---------- logros (server/awards.ts) ----------
+  const awards = registerAwards({
+    db, route, json: (d, st) => json(d, st), body, HttpError, userByName, blockedEither,
+    streak: (uid) => {
+      let now = 0;
+      let best = 0;
+      for (const r of db.query("SELECT DISTINCT CASE WHEN a = ?1 THEN b ELSE a END AS other FROM messages WHERE a = ?1 OR b = ?1").all(uid) as Row[]) {
+        const l = linkStats(uid, r.other);
+        now = Math.max(now, l.streak);
+        best = Math.max(best, l.best);
+      }
+      return { now, best };
+    },
+    won: (uid, award, tier) => {
+      notify(uid, "award", uid, { noteText: JSON.stringify({ award, tier }) });
+      push(uid, { t: "award", award, tier });
+    },
+  });
+
   /** Destacar o quitar de destacados (26-dic). Solo texto normal: un sticker, nota de voz o contenido
    *  compartido no se destaca (sus tokens no se leen como texto en la lista). Solo lo ve quien lo destaca. */
   route("PUT", "/api/chats/:username/messages/:id/star", true, async ({ req, me, params }) => {
@@ -3215,7 +3235,7 @@ export function createApp(opts: AppOptions) {
   // caducadas porque aquí "a tiempo" importa de verdad — a alguien le puede molestar que su mensaje
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
-  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); calls.sweep(); }, 15_000);
+  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); calls.sweep(); awards.sweep(sockets.keys()); }, 15_000);
   const sweepMedia = () => { media.sweep(); linkPreviews.sweep(); };
   sweepMedia();
   const mediaTimer = setInterval(sweepMedia, 3_600_000);

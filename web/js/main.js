@@ -15,6 +15,7 @@ const chatMod = () => import('./views-chat.js');
 import { startGroupAlerts } from './group-alerts.js';
 const groupsMod = () => import('./views-groups.js');
 import { startCallAlerts } from './calls.js';
+import { startAwardAlerts } from './awards.js';
 const feedMod = () => import('./views-feed.js');
 const profileMod = () => import('./views-profile.js');
 import { paintSideNav } from './desktop.js';
@@ -354,6 +355,7 @@ function start() {
   watchKeyboard();
   startGroupAlerts();
   startCallAlerts();
+  startAwardAlerts();
   bus.on('gift', (ev) => toast(`${ev.from.name} te ha regalado Premium. Míralo en Ajustes → Premium`));
   bus.on('mention', (ev) => toast(`${ev.from.name} te mencionó en su nota`));
   bus.on('groupmention', (ev) => wantsNotice('mentions') && toast(`${ev.from.name} te mencionó en #${ev.channelName} · ${ev.groupName}`));
