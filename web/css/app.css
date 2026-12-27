@@ -397,27 +397,12 @@ body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); 
 .toast.bad { border-color: #5A2A2D; color: #FFB4B7; }
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
-/* ---------- tablets y ordenadores: barra lateral y contenido centrado ---------- */
+/* ---------- tablets y ordenadores (el armazón está en desktop.css) ---------- */
 @media (min-width: 768px) {
-  .shell { max-width: 1040px; display: grid; grid-template-columns: 104px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); border: none; }
-  .shell .nav { grid-column: 1; grid-row: 1; flex-direction: column; justify-content: flex-start; gap: 6px; border-top: none; border-right: 1px solid var(--line-soft); padding: 24px 10px; }
-  .shell .nav a { flex: none; width: 100%; min-height: 68px; }
-  .shell .nav .count { left: calc(50% + 8px); }
-  .shell .view { grid-column: 2; grid-row: 1; width: 100%; max-width: 720px; margin: 0 auto; }
-  .shell.no-nav { grid-template-columns: minmax(0, 1fr); }
-  .shell.no-nav .view { grid-column: 1; }
-  .shell .nav { display: flex; }
-  .shell.no-nav .nav { display: none; }
-  .shell.has-side { max-width: 1320px; grid-template-columns: 104px 380px minmax(0, 1fr); }
-  .shell.has-side .side { grid-column: 2; grid-row: 1; display: flex; flex-direction: column; min-height: 0; overflow-y: auto; border-right: 1px solid var(--line-soft); }
-  .shell.has-side .view { grid-column: 3; max-width: none; border-right: none; }
-
   .messages { padding: 16px 24px 4px; }
   .composer { padding: 10px 24px 16px; }
   .toast { bottom: 32px; }
 }
-@media (min-width: 768px) and (max-width: 1320px) { .shell, .shell.has-side { max-width: 100%; } }
-@media (min-width: 768px) and (max-width: 1023px) { .shell { grid-template-columns: 80px minmax(0, 1fr); } .shell.has-side { grid-template-columns: 80px 300px minmax(0, 1fr); } .shell .nav { padding: 20px 4px; } }
 @media (hover: hover) {
   .row, .btn, .chip, .icon-btn, .nav a { transition: background .15s, transform .12s, opacity .15s; }
   .nav a:hover { background: var(--surface); }
@@ -2664,12 +2649,6 @@ button.grole.big { cursor: pointer; }
 .jump-down[hidden], .jump-n[hidden] { display: none; }
 .jump-n { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--act); color: #fff; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
 
-@media (min-width: 768px) {
-
-  /* El chat de un grupo usa todo el ancho, igual que el individual, y no una columna con vacío a los lados. */
-  .shell .view.fixed.group-view { max-width: none; border-right: 0; }
-  .shell:has(> .view.fixed.group-view) { max-width: 1320px; }
-}
 
 /* Al deslizar entre pestañas, la pantalla nueva entra desde el lado hacia el que se va. */
 @media (prefers-reduced-motion: no-preference) {

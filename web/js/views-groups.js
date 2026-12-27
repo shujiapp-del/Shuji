@@ -161,7 +161,7 @@ export async function groupsView(root) {
   return off;
 }
 
-function openCreateSheet(root) {
+export function openCreateSheet(root) {
   openGroupForm(root, null, { title: 'Nuevo grupo', action: 'Crear', onSave: async ({ iconBlob, coverBlob, ...data }) => {
     const { group } = await api('POST', '/api/groups', data);
     // Las imágenes se suben ahora, que el grupo ya existe.
@@ -479,6 +479,30 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   const goTo = (m) => (!m.channelId || m.channelId === currentChannel ? jumpTo(m.id) : (location.hash = `#/grupo/${id}/mensaje/${m.id}`));
   const moreBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMoreMenu }, icon('more'));
+  // En una ventana ancha, la gente del grupo a la derecha: quién está conectado de un vistazo (desktop.css la muestra).
+  const peopleSide = h('aside', { class: 'gm-people', 'aria-label': 'Miembros' });
+  let peopleOpen = true;
+  try { peopleOpen = localStorage.getItem('gm-people') !== '0'; } catch {}
+  const peopleBtn = h('button', { class: 'icon-btn gm-people-btn', type: 'button', 'aria-label': 'Miembros', onClick: () => {
+    peopleOpen = !peopleOpen;
+    try { localStorage.setItem('gm-people', peopleOpen ? '1' : '0'); } catch {}
+    paintPeople();
+  } }, icon('group'));
+  function paintPeople() {
+    peopleSide.hidden = !peopleOpen;
+    peopleBtn.setAttribute('aria-pressed', String(peopleOpen));
+    const rank = { owner: 0, admin: 1 };
+    const sorted = [...members].sort((a, b) => (rank[a.role] ?? 2) - (rank[b.role] ?? 2) || a.user.name.localeCompare(b.user.name, 'es'));
+    const here = (m) => m.user.online || m.user.username === store.me.username;
+    const block = (title, some) => some.length > 0 && [h('h3', null, `${title} · ${some.length}`), ...some.map((m) => {
+      const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
+      const color = m.nameColor ?? m.roles?.[0]?.color ?? ROLE_COLORS[tier];
+      const sub = tier === 'owner' ? 'Creador' : tier === 'admin' ? 'Admin' : m.roles?.[0]?.name;
+      return h('button', { class: `gp-row${here(m) ? '' : ' off'}`, type: 'button', onClick: () => openGroupMiniProfile(root, m.user.username, members) },
+        avatar({ ...m.user, online: here(m) }, { size: 36, presence: true }), h('span', null, h('b', color ? { class: 'rc', style: { '--rc': color } } : null, m.user.name), sub && h('small', null, sub)));
+    })];
+    peopleSide.replaceChildren(...[block('En línea', sorted.filter(here)), block('Sin conexión', sorted.filter((m) => !here(m)))].flat().filter(Boolean));
+  }
   const pinCount = () => channels.find((c) => c.id === currentChannel)?.pinCount ?? 0;
   // Barra de fijado (23-dic, pedido directo tras construir "fijar mensaje" en el chat 1 a 1 y en el
   // grupo: "que la gente pueda ver que escribieron" sin abrir la lista) — el más reciente fijado del
@@ -1158,13 +1182,16 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')),
       h('a', { class: 'who', href: `#/grupo/${id}/info` }, headIcon, h('div', { class: 't' }, headTitle, headSub)),
       chanToggle,
+      peopleBtn,
       moreBtn),
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
       h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, bottom.el, replyBar, editBar, lockNote, composer),
+      peopleSide,
     ),
   );
+  paintPeople();
 
   let stickers = [];
   getDecor().then((d) => { stickers = d.stickers; paint(); }).catch(() => {});
@@ -1575,6 +1602,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       myPerms = new Set(d.myPermissions ?? []);
       members = d.members ?? members;
       paintHead();
+      paintPeople();
       // si borraron el canal de voz en el que estabas, la fila ya se fue en cascada en el servidor:
       // aquí solo se limpia el estado local (sin llamar a /leave, que ya no tendría sentido)
       if (joinedVoice && !channels.some((c) => c.id === joinedVoice)) {
@@ -1853,6 +1881,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const openMiniProfile = (username) => openGroupMiniProfile(root, username, members);
 
   const offs = [
+    bus.on('presence', (ev) => { const m = members.find((x) => x.user.username === ev.user); if (m) { m.user.online = ev.online; paintPeople(); } }),
     bus.on('gmsg', (ev) => {
       if (ev.group !== Number(id)) return;
       addMessage(ev.message);

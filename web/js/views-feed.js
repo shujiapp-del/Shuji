@@ -19,6 +19,7 @@ import { openExternal } from './external-link.js';
 import { tagRows } from './people-pick.js';
 import { clearLeaveGuard, leaveGuard } from './leave-guard.js';
 import { dropPostDraft, openPostDrafts, postDrafts, savePostDraft } from './post-drafts.js';
+import { homeRail } from './desktop.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
@@ -757,7 +758,7 @@ function openCreateMenu(root) {
 
 // ---------- Inicio ----------
 export function feedView(root) {
-  root.classList.add('feedv');
+  root.classList.add('feedv', 'home');
   const tabs = [['foryou', 'Para ti'], ['people', 'Siguiendo']];
   let tab = 'foryou';
   try { tab = sessionStorage.getItem('feedTab') === 'people' ? 'people' : 'foryou'; } catch {}
@@ -783,6 +784,7 @@ export function feedView(root) {
     h('div', { class: 'feed-tabbar' }, tabsEl),
     memSlot,
     pull, h('div', { class: 'feed-new-at' }, newer), feed, sentinel);
+  if (matchMedia('(min-width: 1160px)').matches) root.append(homeRail(root));
 
   // "Recuerdos" (23-dic, objetivo 2: algo que haga volver a abrir la app sin depender de nadie más
   // activo) — publicaciones propias de un día como hoy en un año anterior. Discreto: una sola tira
@@ -1410,7 +1412,7 @@ function thumb(p) {
 
 /** `awards`: bloque de logros. Va en su propia pestaña, para que lo primero sean las publicaciones. */
 export function postsSection(user, self, awards) {
-  let tab = 'posts';
+  let tab = self && location.hash === '#/perfil/guardado' ? 'saved' : 'posts';
   let items = [];
   let next = null;
   let loaded = false;

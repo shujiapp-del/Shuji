@@ -12,6 +12,7 @@ import { optGroup } from './options.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
 import { swipeRow } from './row-actions.js';
+import { suggestionReason } from './suggestions.js';
 
 // ---------- lista de chats ----------
 export async function chatsView(root) {
@@ -282,17 +283,6 @@ export async function requestsView(root) {
 
 // ---------- búsqueda ----------
 // ---------- gente que quizás conozcas (por amigos o grupos en común) ----------
-function suggestionReason(s) {
-  if (s.mutualFollows > 0) {
-    const extra = s.mutualFollows - 1;
-    return `${s.sampleMutual ?? 'Alguien que sigues'}${extra > 0 ? ` y ${extra} más` : ''} ${s.mutualFollows === 1 ? 'sigue' : 'seguís'} a esta persona`;
-  }
-  if (s.sharedGroups > 0) {
-    const extra = s.sharedGroups - 1;
-    return `También está en ${s.sampleGroup ?? 'un grupo tuyo'}${extra > 0 ? ` y ${extra} más` : ''}`;
-  }
-  return '';
-}
 
 // 21-dic: "Buscar" entraba siempre sin nada propio que mostrar hasta escribir algo — ni una sola
 // app real hace esto (Instagram, Twitter, Discord, todas recuerdan a quién buscaste la última vez,

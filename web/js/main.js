@@ -17,6 +17,7 @@ const groupsMod = () => import('./views-groups.js');
 import { startCallAlerts } from './calls.js';
 const feedMod = () => import('./views-feed.js');
 const profileMod = () => import('./views-profile.js');
+import { paintSideNav } from './desktop.js';
 import { initTheme } from './theme.js';
 import { startTimeLimit } from './time-limit.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
@@ -122,6 +123,7 @@ function paintAppBadge() {
 
 function paintNav(active) {
   paintAppBadge();
+  if (wideQuery.matches && store.me) return paintSideNav(nav, active, { counts: { chats: unreadTotal(), grupos: unreadGroups() }, repaint: () => paintNav(currentTab), shell });
   nav.replaceChildren(
     ...TABS.map((t) => {
       const count = t.id === 'chats' ? unreadTotal() : t.id === 'grupos' ? unreadGroups() : 0;
@@ -151,7 +153,7 @@ function resolve(hash) {
   if (!a) return { tab: 'chats', nav: true, mount: wideQuery.matches ? placeholderView : chatsView };
   if (a === 'grupos' && b === 'unirse' && parts[2]) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.joinView(root, parts[2])) };
   if (a === 'comunidades') return { tab: 'grupos', nav: true, mount: (root) => groupsMod().then((m) => m.communitiesView(root)) };
-  if (a === 'grupos') return { tab: 'grupos', nav: true, mount: (root) => groupsMod().then((m) => m.groupsView(root)) };
+  if (a === 'grupos') return { tab: 'grupos', nav: true, mount: wideQuery.matches ? groupPlaceholder : (root) => groupsMod().then((m) => m.groupsView(root)) };
   if (a === 'grupo' && b && parts[2] === 'info') return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupInfoView(root, b)) };
   // 24-dic: enlace directo a un mensaje concreto (desde el panel de denuncias) — mismo groupChatView
   // de siempre, pero le pasa qué mensaje enfocar en cuanto cargue.
@@ -159,8 +161,8 @@ function resolve(hash) {
   if (a === 'grupo' && b) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.groupChatView(root, b)) };
   if (a === 'inicio') return { tab: 'inicio', nav: true, mount: (root) => feedMod().then((m) => m.feedView(root)) };
   if (a === 'informacion') return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.informationView(root)) };
-  if (a === 'actividad') return { tab: 'inicio', nav: false, mount: (root) => import('./views-notifications.js').then((m) => m.notificationsView(root)) };
-  if (a === 'crear') return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.createPostView(root)) };
+  if (a === 'actividad') return { tab: 'actividad', nav: false, mount: (root) => import('./views-notifications.js').then((m) => m.notificationsView(root)) };
+  if (a === 'crear') return { tab: 'crear', nav: false, mount: (root) => feedMod().then((m) => m.createPostView(root)) };
   // 24-dic: enlace directo a un comentario concreto (desde el panel de denuncias) — mismo postView
   // de siempre, pero le pasa qué comentario abrir y enfocar en cuanto cargue.
   if (a === 'post' && b && parts[2] === 'comentario' && parts[3]) return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.postView(root, b, { focusCommentId: Number(parts[3]) })) };
@@ -196,22 +198,39 @@ function placeholderView(root) {
   root.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('chat', 28)), h('h2', null, 'Elige una conversación'), h('p', null, 'Tus chats están a la izquierda. También puedes buscar a alguien nuevo.'), h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien')));
 }
 
-// En pantallas anchas la lista de chats se queda a un lado (como WhatsApp Web o Discord).
-function syncSide(show) {
-  if (show && !side.isConnected) {
-    shell.insertBefore(side, nav);
-    const r = chatsView(side);
-    Promise.resolve(r).then((fn) => {
-      if (typeof fn === 'function') sideCleanup = side.isConnected ? fn : (fn(), null);
-    });
-  } else if (!show && side.isConnected) {
+function groupPlaceholder(root) {
+  root.classList.add('fixed');
+  root.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('group', 28)), h('h2', null, 'Tus grupos'), h('p', null, 'Elige uno de la lista, crea el tuyo o descubre comunidades.'),
+    h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => groupsMod().then((m) => m.openCreateSheet(shell)) }, 'Crear un grupo'), h('a', { class: 'btn', href: '#/comunidades' }, 'Ver comunidades'))));
+}
+
+// En pantallas anchas la lista (de chats o de grupos) se queda a un lado, como en WhatsApp Web o Discord.
+const SIDES = { chats: chatsView, grupos: (root) => groupsMod().then((m) => m.groupsView(root)) };
+let sideKind = null;
+function syncSide(kind) {
+  if (kind !== sideKind) {
     sideCleanup?.();
     sideCleanup = null;
     side.remove();
     side.replaceChildren();
+    sideKind = kind;
+    if (kind) {
+      side.setAttribute('aria-label', kind === 'chats' ? 'Conversaciones' : 'Grupos');
+      shell.insertBefore(side, nav);
+      Promise.resolve(SIDES[kind](side)).then((fn) => {
+        if (typeof fn === 'function') { if (sideKind === kind) sideCleanup = fn; else fn(); }
+      });
+    }
   }
-  shell.classList.toggle('has-side', show);
+  markSide();
+  shell.classList.toggle('has-side', !!kind);
 }
+/** En la lista del lado queda marcada la conversación abierta. */
+function markSide() {
+  const open = location.hash.split('/').slice(0, 3).join('/');
+  for (const a of side.querySelectorAll('a.row')) a.toggleAttribute('data-open', a.getAttribute('href') === open);
+}
+new MutationObserver(markSide).observe(side, { childList: true, subtree: true });
 
 // La flecha de una página vuelve de verdad a la anterior cuando es la misma a la que apunta; si no, se
 // irían apilando pantallas y el «atrás» del teléfono daría vueltas en redondo.
@@ -260,7 +279,7 @@ async function render() {
   shell.insertBefore(view, nav);
   const wide = wideQuery.matches;
   shell.classList.toggle('no-nav', !(route.nav || (wide && !route.guest)));
-  syncSide(wide && route.tab === 'chats' && !route.guest);
+  syncSide(wide && !route.guest && SIDES[route.tab] ? route.tab : null);
   currentTab = route.tab;
   if (route.nav && before) useFresh();
   paintNav(currentTab);

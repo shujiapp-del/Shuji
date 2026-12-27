@@ -1,0 +1,161 @@
+/* La app en tablet y ordenador (27-dic). Se carga la última. Antes era la pantalla del móvil centrada en medio de
+   la ventana; ahora ocupa la ventana entera: barra lateral pegada a la izquierda, contenido centrado en lo que
+   queda y, donde aporta, una segunda columna. */
+@media (min-width: 768px) {
+  .shell { --side-w: 76px; --col: 640px; max-width: none; display: grid; grid-template-columns: var(--side-w) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); border: 0; }
+  .shell > .netbar { grid-column: 1 / -1; grid-row: 1; }
+  .shell > .nav { grid-column: 1; grid-row: 2; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden auto; scrollbar-width: none; padding: 16px 12px; border-top: 0; border-right: 1px solid var(--line-soft); background: var(--bg); }
+  .shell > .view { grid-column: 2; grid-row: 2; width: 100%; max-width: none; padding-inline: max(0px, calc((100% - var(--col)) / 2)); }
+  .shell > .view.fixed { padding-inline: 0; }
+  .shell.no-nav { grid-template-columns: minmax(0, 1fr); }
+  .shell.no-nav > .nav { display: none; }
+  .shell.no-nav > .view { grid-column: 1; }
+  .shell.has-side { grid-template-columns: var(--side-w) 340px minmax(0, 1fr); }
+  .shell.has-side > .side { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; min-height: 0; overflow: hidden auto; border-right: 1px solid var(--line-soft); }
+  .shell.has-side > .view { grid-column: 3; }
+
+  /* ---------- barra lateral ---------- */
+  .shell > .nav > :is(a, button) { flex: none; position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; width: 100%; min-height: 52px; padding: 0 12px; box-sizing: border-box; border: 0; border-radius: 12px; background: none; color: var(--text); font: 400 16px/1.2 var(--font); text-align: left; cursor: pointer; }
+  .shell > .nav .nicon { position: relative; flex: none; display: grid; place-items: center; width: 28px; min-height: 28px; }
+  .shell > .nav .nlabel { display: none; white-space: nowrap; }
+  .shell > .nav a[aria-current="page"] { font-weight: 700; }
+  .shell > .nav .count { top: -7px; left: 15px; }
+  .shell > .nav > .dk-logo { min-height: 56px; margin-bottom: 12px; }
+  .dk-star { flex: none; width: 28px; height: 28px; }
+  .dk-logo b { display: none; font: italic 800 26px/1 var(--font-display, var(--font)); letter-spacing: -.02em; }
+  .shell > .nav > .dk-more { margin-top: auto; }
+
+  /* ---------- menú junto al botón ---------- */
+  .pop-wrap { position: fixed; inset: 0; z-index: 60; }
+  .pop-back { position: absolute; inset: 0; }
+  .pop { position: absolute; display: flex; flex-direction: column; min-width: 240px; padding: 8px; border: 1px solid var(--line); border-radius: 16px; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); animation: popIn .14s cubic-bezier(.2, .9, .3, 1); }
+  .pop-row { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 12px; border: 0; border-radius: 10px; background: none; color: var(--text); font: 400 15px/1.2 var(--font); text-align: left; cursor: pointer; }
+  .pop-row:is(:hover, :focus-visible) { background: var(--surface-2); outline: 0; }
+  .pop hr { width: 100%; height: 1px; margin: 8px 0; border: 0; background: var(--line); }
+
+  /* ---------- lista del lado ---------- */
+  .side a.row { width: auto; margin: 0 8px; padding-inline: 8px; border-radius: 12px; }
+  .side a.row[data-open] { background: var(--surface-2); }
+
+  /* ---------- Inicio ---------- */
+  .home > header.top { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; overflow: hidden; clip-path: inset(50%); }
+  .shell > .view.home { padding-top: 24px; }
+  .shell > .view.feedv { --col: 520px; }
+}
+@keyframes popIn { from { opacity: 0; transform: scale(.97) translateY(4px); } }
+@media (prefers-reduced-motion: reduce) { .pop { animation: none; } }
+
+@media (min-width: 1024px) { .shell.has-side { grid-template-columns: var(--side-w) 380px minmax(0, 1fr); } }
+
+/* Con sitio de sobra la barra lateral enseña los nombres. Con una lista al lado se queda en iconos. */
+@media (min-width: 1264px) {
+  .shell:not(.has-side) { --side-w: 244px; }
+  .shell:not(.has-side) > .nav .nlabel, .shell:not(.has-side) .dk-logo b { display: block; }
+}
+
+/* ---------- Inicio con columna derecha ---------- */
+.home-rail { display: none; }
+@media (min-width: 1160px) {
+  .shell > .view.home { display: grid; grid-template-columns: minmax(0, 1fr) 520px 352px minmax(0, 1fr); grid-auto-rows: max-content; align-content: start; padding-inline: 0; }
+  .shell > .view.home > * { grid-column: 2; min-width: 0; }
+  .shell > .view.home > .home-rail { display: block; grid-column: 3; grid-row: 1 / span 40; position: sticky; top: 24px; height: 0; }
+  .hr-in { display: grid; gap: 24px; width: 288px; margin-left: 64px; padding-top: 8px; }
+  .hr-box { display: grid; gap: 4px; }
+  .hr-box[hidden] { display: none; }
+  .hr-head { display: flex; align-items: center; justify-content: space-between; min-height: 36px; }
+  .hr-head h2 { margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
+  .hr-head a { color: var(--text); font-size: 13px; font-weight: 600; }
+  .hr-row { display: flex; align-items: center; gap: 12px; min-height: 56px; }
+  .hr-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--text); }
+  .hr-who > span:last-child { min-width: 0; display: grid; gap: 2px; }
+  .hr-who b { font-size: 14px; font-weight: 600; }
+  .hr-who b:not(.with-marks), .hr-who small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .hr-who small { color: var(--muted); font-size: 13px; }
+  .hr-row .text-btn { flex: none; min-height: 40px; padding: 0; border: 0; background: none; cursor: pointer; color: var(--act-text); font-size: 13px; font-weight: 600; }
+  .hr-row .text-btn.off { color: var(--muted); }
+  .hr-tag { display: grid; gap: 2px; padding: 8px 0; color: var(--text); }
+  .hr-tag b { font-size: 15px; font-weight: 600; }
+  .hr-tag small { color: var(--muted); font-size: 13px; }
+  .hr-foot { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+  .hr-foot a { color: var(--muted); font-size: 12px; }
+}
+@media (hover: hover) and (min-width: 768px) {
+  .shell > .nav > :is(a, button):hover { background: var(--surface-2); }
+  .shell > .nav > .dk-logo:hover { background: none; }
+  .hr-foot a:hover, .hr-head a:hover { text-decoration: underline; }
+}
+
+/* ---------- grupos: lista, canales, conversación y miembros ---------- */
+.gm-people, .gm-people-btn { display: none; }
+@media (min-width: 1280px) {
+  .shell.has-side:has(> .group-view) { grid-template-columns: var(--side-w) 312px minmax(0, 1fr); }
+  .gm-people-btn { display: grid; }
+  .gm-people-btn[aria-pressed="false"] { color: var(--muted); }
+  .gm-people:not([hidden]) { flex: none; display: flex; flex-direction: column; gap: 2px; width: 232px; min-height: 0; overflow: hidden auto; padding: 12px 8px; box-sizing: border-box; border-left: 1px solid var(--line-soft); }
+  .gm-people h3 { margin: 12px 8px 4px; color: var(--muted); font: 600 13px/1.3 var(--font); }
+  .gm-people h3:first-child { margin-top: 4px; }
+  .gp-row { flex: none; display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 0 8px; border: 0; border-radius: 10px; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+  .gp-row:hover { background: var(--surface-2); }
+  .gp-row > span:last-child { min-width: 0; display: grid; gap: 1px; }
+  .gp-row b { font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .gp-row small { color: var(--muted); font-size: 13px; }
+  .gp-row.off :is(.avatar, b) { opacity: .55; }
+}
+
+/* ---------- perfil ---------- */
+@media (min-width: 900px) {
+  .shell:not(.has-side) > .view:has(> .profile-card) { --col: 900px; padding-top: 16px; }
+  .view:has(> .profile-card) .ph-user { display: grid; grid-template-columns: 168px minmax(0, 1fr); grid-template-rows: auto auto auto 1fr; column-gap: 48px; align-items: start; padding: 16px 16px 8px 48px; }
+  .view:has(> .profile-card) .ph-user > .note-above { grid-column: 1 / -1; }
+  .view:has(> .profile-card) .ph-top { display: contents; }
+  .view:has(> .profile-card) .ph-top .avatar-wrap { grid-row: 2 / span 3; }
+  .view:has(> .profile-card) .ph-top-actions { display: none; } /* Crear y Ajustes están en la barra lateral */
+  .view:has(> .profile-card) .ph-top .avatar { --s: 152px !important; font-size: 52px; }
+  .view:has(> .profile-card) .ph-plus { right: 8px; bottom: 8px; width: 36px; height: 36px; }
+  .view:has(> .profile-card) .ph-top .soc-stats { grid-column: 2; grid-row: 2; justify-content: flex-start; gap: 40px; max-width: none; }
+  .view:has(> .profile-card) .ph-top .soc { display: flex; align-items: baseline; gap: 6px; min-height: 40px; }
+  .view:has(> .profile-card) .ph-info { grid-column: 2; grid-row: 3; margin-top: 4px; }
+  .view:has(> .profile-card) .ph-name .name { font-size: 20px; }
+  .view:has(> .profile-card) .pgrid { grid-template-columns: repeat(4, 1fr); }
+  .view:has(> .profile-card) .hl-row { gap: 28px; padding: 32px 24px 8px; }
+  .view:has(> .profile-card) .hl { width: 88px; }
+  .view:has(> .profile-card) .hl-ring { width: 84px; height: 84px; }
+  .view:has(> .profile-card) .psec { margin-top: 32px; }
+  .view:has(> .profile-card) .ptabs { justify-content: center; }
+  .view:has(> .profile-card) .ptabs button { flex: 0 1 112px; cursor: pointer; }
+}
+
+/* ---------- hojas: en un ordenador son una ventana centrada, no un panel que sube desde abajo ---------- */
+@media (min-width: 768px) {
+  .sheet-wrap { position: fixed; z-index: 50; align-items: center; justify-content: center; }
+  .sheet { width: min(480px, calc(100vw - 48px)); max-width: 480px; max-height: min(82%, 760px); margin: 0; padding-bottom: 20px; border: 1px solid var(--line); border-radius: 24px; background: var(--bg); box-shadow: 0 24px 80px rgba(0, 0, 0, .5); animation: dlgIn .18s cubic-bezier(.2, .9, .3, 1); }
+  .sheet-head { min-height: 60px; padding: 16px 56px 12px; }
+  .sheet-head::before { display: none; }
+  .sheet-head .icon-btn { top: 8px; right: 12px; }
+  .sheet-head .icon-btn svg { display: none; }
+  .sheet-head .icon-btn::after { content: ""; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--x) center / contain no-repeat; mask: var(--x) center / contain no-repeat; --x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M5 5l14 14M19 5 5 19'/%3E%3C/svg%3E"); }
+}
+@keyframes dlgIn { from { opacity: 0; transform: scale(.96); } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
+
+/* ---------- publicación abierta: la foto a un lado y la conversación al otro ---------- */
+@media (min-width: 1024px) {
+  .shell > .view.feedv:has(> .single .fmediabox) { --col: 1120px; }
+  .view.feedv:has(> .single .fmediabox) > header.top.has-back { max-width: none; }
+  .view.feedv > .feed.single:has(.fmediabox) { flex: none; display: grid; grid-template-columns: minmax(0, 1fr) 400px; grid-template-rows: auto auto auto minmax(0, 1fr) auto auto auto; width: calc(100% - 32px); max-width: none; height: calc(100dvh - 96px); max-height: 860px; margin: 8px auto 0; padding: 0; box-sizing: border-box; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+  .feed.single:has(.fmediabox) > .fpost { display: contents; }
+  .feed.single:has(.fmediabox) .fpost > *, .feed.single:has(.fmediabox) > * { grid-column: 2; min-width: 0; }
+  .feed.single .fpost > .fmediabox { grid-column: 1; grid-row: 1 / -1; width: 100%; height: 100%; max-height: none; min-height: 0; aspect-ratio: auto !important; border-right: 1px solid var(--line); background: #000; }
+  .feed.single .fmediabox :is(.fmain, .ftrack img, .ftrack video) { width: 100%; height: 100%; object-fit: contain; }
+  .feed.single:has(.fmediabox) .fhead { grid-row: 1; border-bottom: 1px solid var(--line-soft); }
+  .feed.single:has(.fmediabox) .fcap { grid-row: 2; max-height: 30vh; overflow-y: auto; padding-top: 12px; }
+  .feed.single:has(.fmediabox) .fedited { grid-row: 3; }
+  .feed.single:has(.fmediabox) > .post-cmts { grid-row: 4; min-height: 0; overflow: hidden auto; border-top: 0; }
+  .feed.single:has(.fmediabox) .facts { grid-row: 5; border-top: 1px solid var(--line-soft); }
+  .feed.single:has(.fmediabox) .finfo { grid-row: 6; }
+  .feed.single:has(.fmediabox) .fcomments { display: none; }
+  .feed.single:has(.fmediabox) > .pcbar { grid-row: 7; position: static; }
+}
+@media (min-width: 768px) {
+  .sheet-wrap.full .sheet { height: auto; max-height: min(86%, 820px); padding: 0 0 8px; border: 1px solid var(--line); border-radius: 24px; overflow: hidden auto; }
+}
