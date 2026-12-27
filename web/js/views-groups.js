@@ -40,7 +40,7 @@ import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
 import { openBadges, openFxForm, openMyColor, openPerson, openRoles } from './group-manage.js';
-import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
+import { openFind, openGallery, openMessages, openReminder, openSchedule, openScheduled } from './chat-tools.js';
 import { openChannelManager } from './channel-manage.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
@@ -1195,6 +1195,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
             { ic: 'thread', label: m.thread ? 'Ver el hilo' : 'Abrir un hilo', run: () => (m.thread ? openThread(m) : createThread(m)) },
             isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
             canForwardBody(m.body) && { ic: 'share', label: 'Reenviar', run: openForward },
+            { ic: 'clock', label: 'Recordármelo', run: () => openReminder(root, 'group', m) },
             canPin && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
             (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionSheet(root, () => api('GET', `/api/groups/${id}/messages/${m.id}/reactions`), stickers) },
             m.mine && { ic: 'eye', label: 'Visto por', run: () => openSeen(m) },

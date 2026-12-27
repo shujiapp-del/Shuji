@@ -41,3 +41,18 @@ test('citar enseña la publicación de dentro solo a quien puede verla', async (
   await eva('DELETE', `/api/posts/${post.id}`);
   expect((await fran('GET', `/api/posts/${quote.id}`)).body.post).toMatchObject({ caption: 'Muy de acuerdo', quote: { gone: true } });
 });
+
+test('al terminar la encuesta se avisa una vez a quien la publicó y a quien votó', async () => {
+  const [ana, beto, carla] = [await person('pe.ana'), await person('pe.beto'), await person('pe.carla')];
+  const { post } = (await ana('PUT', `/api/posts?kind=text&caption=x&${poll(['A', 'B'])}`)).body;
+  await ana('PUT', `/api/posts?kind=text&caption=sin%20votos&${poll(['A', 'B'])}`);
+  await beto('POST', `/api/posts/${post.id}/vote`, { choice: 1 });
+  const ends = async (p: any) => (await p('GET', '/api/notifications')).body.items.filter((n: any) => n.type === 'pollend');
+  app.sweepPolls();
+  expect(await ends(ana)).toEqual([]);
+  app.sweepPolls(Date.now() + 2 * 86_400_000);
+  app.sweepPolls(Date.now() + 2 * 86_400_000);
+  expect(await ends(ana)).toMatchObject([{ mine: true, post: { id: post.id } }]);
+  expect(await ends(beto)).toMatchObject([{ mine: false, post: { id: post.id } }]);
+  expect(await ends(carla)).toEqual([]);
+});

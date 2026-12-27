@@ -137,7 +137,8 @@
 .row-act.l { left: 100%; align-items: flex-start; }
 .row-act.r { right: 100%; align-items: flex-end; }
 .row-swipe.armed .row-act { background: var(--act); color: #fff; }
-.toast button { margin-left: 14px; padding: 6px 4px; border: 0; background: none; color: var(--act-text); font: inherit; font-weight: 700; }
+.toast:has(button) { display: flex; align-items: center; gap: 14px; text-align: left; }
+.toast button { flex: none; padding: 6px 4px; border: 0; background: none; color: var(--act-text); font: inherit; font-weight: 700; }
 
 /* ---------- mientras carga (skeleton.js) ---------- */
 .sk { display: block; border-radius: 7px; background: var(--surface-2); animation: sk 1.3s ease-in-out infinite alternate; }
@@ -232,3 +233,4 @@ button.ppoll-opt { justify-content: center; font-weight: 600; cursor: pointer; }
 .cr-quote .fquote { margin: 0; }
 .cr-quote[hidden] { display: none; }
 @media (hover: hover) { a.fquote:hover { background: var(--surface); } }
+.notif-row .cs-ic { width: 48px; height: 48px; }

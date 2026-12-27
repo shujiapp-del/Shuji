@@ -61,7 +61,7 @@ function watchAlerts() {
   watching = true;
   readAlerts();
   bus.on('notifications-read', () => { alerts = 0; onAlerts(); });
-  for (const ev of ['reconnected', 'follow', 'visit', 'postcomment', 'mention', 'postreact', 'postrepost', 'postmention', 'commentmention', 'posttag', 'storymention', 'storyreact', 'storyvote', 'storyrepost', 'grouprole', 'groupmention', 'eventsoon', 'award']) bus.on(ev, readAlerts);
+  for (const ev of ['reconnected', 'follow', 'visit', 'postcomment', 'mention', 'postreact', 'postrepost', 'postmention', 'commentmention', 'posttag', 'storymention', 'storyreact', 'storyvote', 'storyrepost', 'grouprole', 'groupmention', 'eventsoon', 'reminder', 'pollend', 'award']) bus.on(ev, readAlerts);
 }
 
 /** Pinta la barra lateral. `counts` son los mensajes sin leer; `repaint` se llama al cambiar los avisos. */

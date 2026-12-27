@@ -66,7 +66,7 @@ export interface PostsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
-  notify: (userId: number, type: "follow" | "comment" | "mention" | "react" | "repost" | "tag" | "reachlevel" | "collab" | "collabok", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
+  notify: (userId: number, type: "follow" | "comment" | "mention" | "react" | "repost" | "tag" | "reachlevel" | "collab" | "collabok" | "pollend", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -1490,5 +1490,14 @@ export function registerPosts(c: PostsContext) {
     const p = postById(postId);
     return !!p && canSee(p, me);
   };
-  return { checkShare, canSeePost };
+  /** Encuestas que terminan: se avisa a quien la publicó y a quienes votaron y todavía pueden verla. */
+  const sweepPolls = (now?: number) => polls.sweep((id, voters) => {
+    const p = db.query("SELECT * FROM posts WHERE id = ? AND hidden = 0 AND archived = 0").get(id) as Row | null;
+    if (!p) return;
+    for (const uid of new Set([p.user_id as number, ...voters])) {
+      const u = c.userById(uid);
+      if (u && canSee(p, u)) { c.notify(uid, "pollend", p.user_id, { postId: id }); c.push(uid, { t: "pollend", post: id }); }
+    }
+  }, now);
+  return { checkShare, canSeePost, sweepPolls };
 }

@@ -9,7 +9,7 @@ import { customStickerEl, stickerBody } from './mystickers.js';
 import { sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
-import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
+import { openFind, openGallery, openMessages, openReminder, openSchedule, openScheduled } from './chat-tools.js';
 import { pickPersonToSend, sharedUserEl } from './person-card.js';
 import { openPlaceSend, placeEl } from './place-card.js';
 import { sharedStoryEl, storyReplyEl } from './views-stories.js';
@@ -499,6 +499,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         isPlainText(m) && navigator.clipboard && { ic: 'copy', label: 'Copiar', run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
         canForward(m) && { ic: 'share', label: 'Reenviar', run: () => openForward(m) },
         canForward(m) && { ic: 'star', label: starred.has(m.id) ? 'Quitar de destacados' : 'Destacar', run: () => toggleStar(m) },
+        { ic: 'clock', label: 'Recordármelo', run: () => openReminder(root, 'chat', m) },
         !blocked && { ic: 'pin', label: m.pinned ? 'Quitar de fijados' : 'Fijar', run: togglePin },
         (m.reactions ?? []).length > 0 && { ic: 'heart', label: 'Ver reacciones', run: () => openReactionList(m) },
         m.mine && isPlainText(m) && !blocked && { ic: 'edit', label: 'Editar', run: () => startEdit(m) },

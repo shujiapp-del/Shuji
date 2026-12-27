@@ -115,6 +115,7 @@
 .ct-row > button:first-child { cursor: pointer; }
 .ct-row > button:first-child:active { background: var(--surface); }
 .ct-t { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.ct-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 .ct-top { display: flex; align-items: baseline; gap: 8px; }
 .ct-t b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
 .ct-top time { margin-left: auto; flex: none; color: var(--muted); font-size: 13px; }

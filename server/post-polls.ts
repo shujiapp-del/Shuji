@@ -8,7 +8,17 @@ const DAY = 86_400_000;
 export function createPostPolls(db: Database, HttpError: new (status: number, message: string) => Error, text: (v: unknown, max: number) => string) {
   db.exec(`CREATE TABLE IF NOT EXISTS post_polls (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, options TEXT NOT NULL, ends_at INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS post_poll_votes (post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, choice INTEGER NOT NULL, PRIMARY KEY (post_id, user_id))`);
+  const cols = (db.query("PRAGMA table_info(post_polls)").all() as Row[]).map((c) => c.name);
+  if (!cols.includes("told")) db.exec("ALTER TABLE post_polls ADD COLUMN told INTEGER NOT NULL DEFAULT 0"); // ya se avisó de que terminó
   return {
+    /** Las que acaban de cerrarse: una sola vez cada una, con quien votó. Sin votos no hay nada que contar. */
+    sweep(done: (postId: number, voters: number[]) => void, now = Date.now()) {
+      for (const p of db.query("SELECT post_id FROM post_polls WHERE told = 0 AND ends_at <= ?").all(now) as Row[]) {
+        db.query("UPDATE post_polls SET told = 1 WHERE post_id = ?").run(p.post_id);
+        const voters = (db.query("SELECT user_id FROM post_poll_votes WHERE post_id = ?").all(p.post_id) as Row[]).map((r) => r.user_id as number);
+        if (voters.length) done(p.post_id, voters);
+      }
+    },
     /** Lo que llega al publicar (`poll=["Sí","No"]&polldays=1`), comprobado; null si no hay encuesta. */
     read(url: URL): { options: string[]; days: number } | null {
       const raw = url.searchParams.get("poll");

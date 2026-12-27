@@ -17,6 +17,7 @@ import { EVENT_RE } from "./group-events";
 import { registerAwards } from "./awards";
 import { createInvites } from "./invites";
 import { registerChatLists } from "./chat-lists";
+import { registerReminders, type Ref } from "./reminders";
 import { CALL_RE, registerCalls } from "./calls";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -740,11 +741,11 @@ export function createApp(opts: AppOptions) {
 
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined" | "collab" | "collabok",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined" | "collab" | "collabok" | "reminder" | "pollend",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
-    if (userId === actorId && type !== "eventsoon" && type !== "award") return; // lo propio que sí se avisa
+    if (userId === actorId && type !== "eventsoon" && type !== "award" && type !== "reminder" && type !== "pollend") return; // lo propio que sí se avisa
     const postId = extra.postId ?? null;
     const kind = KIND_OF[type];
     const wanted = !kind || noticeOn(userId, kind);
@@ -922,6 +923,7 @@ export function createApp(opts: AppOptions) {
   let checkShare: (msg: string, me: Row) => void = () => {};
   /** Visibilidad de una publicación para "Compartir en tu historia" (se asigna más abajo, tras registrar posts.ts). */
   let canSeePost: (postId: number, me: Row) => boolean = () => false;
+  let sweepPolls = (_now?: number) => {};
   /** Un mensaje «:story:id:» comparte una historia dentro de un chat (se asigna tras registrar stories.ts). */
   const STORY_SHARE_RE = /^:story:(\d{1,9}):$/;
   let canSeeStoryToShare: (storyId: number, me: Row) => boolean = () => false;
@@ -1321,7 +1323,7 @@ export function createApp(opts: AppOptions) {
         if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
         const type = n.type as string;
         let post: { id: number; kind: string; media: string | null; thumbV?: number } | null = null;
-        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost" || type === "tag" || type === "collab" || type === "collabok")) {
+        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost" || type === "tag" || type === "collab" || type === "collabok" || type === "pollend")) {
           const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
           if (p && !p.hidden && !p.archived) {
             post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
@@ -1348,12 +1350,20 @@ export function createApp(opts: AppOptions) {
           commentBody = cm ? (cm.body as string) : null;
         }
         let group: { id: string; name: string; channelId?: string; channelName?: string; roleName?: string; roleColor?: string } | null = null;
-        if ((type === "grouprole" || type === "groupmention" || type === "eventsoon" || type === "award") && n.note_text) {
+        if ((type === "grouprole" || type === "groupmention" || type === "eventsoon" || type === "award" || type === "reminder") && n.note_text) {
           try { group = JSON.parse(n.note_text as string); } catch { group = null; }
+        }
+        let remind: ReturnType<typeof reminders.find> = null;
+        if (type === "reminder") {
+          const ref = group as unknown as Ref | null;
+          remind = ref && reminders.find(ref.group ? "group" : "chat", ref.message, me.id);
+          if (!remind) return null; // el mensaje se borró: el recordatorio se va con él
         }
         return {
           id: n.id as number,
           type,
+          ...(type === "pollend" ? { mine: actor.id === me.id } : {}),
+          ...(remind ? { remind: { ...remind.ref, body: remind.body, mine: remind.sender === me.id } } : {}),
           actor: publicUser(actor, me),
           ...(type === "follow" || type === "joined" ? { following: isFollowing(me.id, actor.id) } : {}),
           post,
@@ -3110,6 +3120,14 @@ export function createApp(opts: AppOptions) {
   // ---------- grupos (server/groups.ts) ----------
   const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, noticeOn, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken }, media });
   registerChatLists({ db, route, json: (d, st) => json(d, st), body, text, HttpError });
+  const reminders = registerReminders({
+    db, route, json: (d, st) => json(d, st), body, HttpError,
+    due: (uid, sender, ref) => {
+      notify(uid, "reminder", sender, { noteText: JSON.stringify(ref) });
+      push(uid, { t: "reminder", ...ref });
+      if (!online(uid)) sendPush(uid, { title: "Me pediste que te lo recordara", body: `Un mensaje de ${ref.name}`, url: ref.group ? `#/grupo/${ref.group}/mensaje/${ref.message}` : `#/chat/${ref.chat}/mensaje/${ref.message}`, tag: `reminder-${ref.message}` });
+    },
+  });
   isGroupMember = groupsApi.isMember;
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
@@ -3170,6 +3188,7 @@ export function createApp(opts: AppOptions) {
     const postsApi = registerPosts({ hiddenWords, quiet, canTag, storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
+    sweepPolls = postsApi.sweepPolls;
   }
 
   // ---------- presencia ----------
@@ -3265,7 +3284,7 @@ export function createApp(opts: AppOptions) {
   // caducadas porque aquí "a tiempo" importa de verdad — a alguien le puede molestar que su mensaje
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
-  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); calls.sweep(); awards.sweep(sockets.keys()); }, 15_000);
+  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); reminders.sweep(); sweepPolls(); calls.sweep(); awards.sweep(sockets.keys()); }, 15_000);
   const sweepMedia = () => { media.sweep(); linkPreviews.sweep(); };
   sweepMedia();
   const mediaTimer = setInterval(sweepMedia, 3_600_000);
@@ -3406,6 +3425,8 @@ export function createApp(opts: AppOptions) {
     sweepScheduledMessages: scheduledMessagesSweep,
     sweepMessages: expiredMessagesSweep,
     sweepEvents: () => groupsApi.sweepEvents(),
+    sweepPolls: (now?: number) => sweepPolls(now),
+    sweepReminders: (now?: number) => reminders.sweep(now),
     sweepCalls: () => calls.sweep(),
     stop() {
       clearInterval(scheduledTimer);

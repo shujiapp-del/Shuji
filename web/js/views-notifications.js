@@ -62,6 +62,8 @@ function lineFor(n) {
   if (n.type === 'storyrepost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más republicaron tu historia` : 'republicó tu historia';
   if (n.type === 'storymention') return 'te mencionó en su historia';
   if (n.type === 'award') return awardText(n.group ?? {});
+  if (n.type === 'reminder') return ['Me pediste que te recordara ', n.remind.mine ? 'tu mensaje' : 'este mensaje', ` de ${n.remind.name}: `, ...said(n.remind.body)];
+  if (n.type === 'pollend') return n.mine ? 'Tu encuesta ha terminado. Mira el resultado' : `La encuesta de ${n.actor.name} en la que votaste ha terminado`;
   if (n.type === 'eventsoon') return n.group ? `${n.group.title}: empieza dentro de poco, en ${n.group.name}` : 'Un evento empieza dentro de poco';
   if (n.type === 'grouprole') return n.group ? `te dio el rol "${n.group.roleName}" en ${n.group.name}` : 'te dio un rol en un grupo';
   if (n.type === 'groupmention') return n.group ? `te mencionó en #${n.group.channelName} de ${n.group.name}` : 'te mencionó en un grupo';
@@ -75,6 +77,7 @@ function lineFor(n) {
 
 function hrefFor(n) {
   if (n.type === 'award') return '#/perfil/logros';
+  if (n.type === 'reminder') return n.remind.group ? `#/grupo/${enc(n.remind.group)}/mensaje/${n.remind.message}` : `#/chat/${enc(n.remind.chat)}/mensaje/${n.remind.message}`;
   if (n.type === 'grouprole' || n.type === 'groupmention' || n.type === 'eventsoon') return n.group ? `#/grupo/${enc(n.group.id)}` : `#/u/${enc(n.actor.username)}`;
   if (n.post) return `#/post/${n.post.id}`;
   return `#/u/${enc(n.actor.username)}`;
@@ -114,17 +117,21 @@ function collabBtn(n) {
   return btn;
 }
 
+/** Lo que avisa la propia app, no una persona: lleva un icono en vez de una cara. */
+const ICON_OF = { eventsoon: 'calendar', reminder: 'clock', pollend: 'poll' };
+
 function row(n) {
   const media = n.post || n.story;
   const side = n.type === 'follow' || n.type === 'joined' ? followBtn(n) : n.type === 'collab' && n.pending && n.post ? collabBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
-    n.type === 'award' && n.group ? h('span', { class: 'cs-ic bare' }, awardBadge(n.group.award, n.group.tier, 44)) : n.type === 'eventsoon' ? h('span', { class: 'cs-ic' }, icon('calendar', 24)) : avatar(n.actor, { size: 48 }),
-    h('div', { class: 'body notif-text' }, n.type === 'eventsoon' || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
+    n.type === 'award' && n.group ? h('span', { class: 'cs-ic bare' }, awardBadge(n.group.award, n.group.tier, 44)) : ICON_OF[n.type] ? h('span', { class: 'cs-ic' }, icon(ICON_OF[n.type], 24)) : avatar(n.actor, { size: 48 }),
+    h('div', { class: 'body notif-text' }, ICON_OF[n.type] || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
     side);
 }
 
 export async function notificationsView(root) {
-  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver a Inicio' }, icon('back')), h('h1', null, 'Actividad')));
+  const later = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Recordatorios', title: 'Recordatorios', onClick: () => import('./chat-tools.js').then((m) => m.openReminders(root)) }, icon('clock'));
+  root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/inicio', 'aria-label': 'Volver a Inicio' }, icon('back')), h('h1', null, 'Actividad'), later));
   const list = h('div', { class: 'notif-list' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   root.append(list, sentinel);
@@ -190,6 +197,6 @@ export function bellBadge() {
     bus.on('follow', refresh), bus.on('visit', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
     bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
     bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storyrepost', refresh),
-    bus.on('grouprole', refresh), bus.on('groupmention', refresh), bus.on('eventsoon', refresh), bus.on('award', refresh)];
+    bus.on('grouprole', refresh), bus.on('groupmention', refresh), bus.on('eventsoon', refresh), bus.on('reminder', refresh), bus.on('pollend', refresh), bus.on('award', refresh)];
   return { el: dot, stop: () => offs.forEach((off) => off()) };
 }

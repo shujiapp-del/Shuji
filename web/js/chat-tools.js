@@ -124,31 +124,44 @@ export function futureText(ts) {
   return days <= 0 ? whenText(new Date(ts)) : `${new Date(ts).toLocaleDateString('es-ES', { weekday: 'short', day: 'numeric', month: 'short' })}, ${hour(ts)}`;
 }
 
-/** Elegir cuándo se envía lo que está escrito: horas sueltas a un toque o una fecha concreta. */
-export function openSchedule(root, send) {
+/** Elegir cuándo se envía lo que está escrito. */
+export const openSchedule = (root, send) => openWhen(root, { title: 'Programar mensaje', action: 'Programar', done: 'Se enviará', run: send });
+
+/** «Recordármelo»: el mensaje vuelve a su hora, en Actividad y en el teléfono. `kind`: 'chat' o 'group'. */
+export const openReminder = (root, kind, m) => openWhen(root, { title: 'Recordármelo', action: 'Guardar', done: 'Te lo recordaremos', run: (at) => api('POST', '/api/me/reminders', { kind, message: m.id, at }) });
+
+/** Lo que he pedido que me recuerden, lo más próximo primero. */
+export const openReminders = (root, onChange = () => {}) => openScheduled(root, {
+  title: 'Recordatorios', none: ['Sin recordatorios', 'Mantén pulsado un mensaje y elige «Recordármelo» para que vuelva cuando te haga falta.'], dropLabel: 'Quitar este recordatorio', dropped: 'Recordatorio quitado',
+  load: async () => (await api('GET', '/api/me/reminders')).reminders.map((r) => ({ ...r, sendAt: r.at, href: r.group ? `#/grupo/${encodeURIComponent(r.group)}/mensaje/${r.message}` : `#/chat/${encodeURIComponent(r.chat)}/mensaje/${r.message}`, where: r.name })),
+  drop: async (id) => { await api('DELETE', `/api/me/reminders/${id}`); onChange(); },
+});
+
+/** Horas sueltas a un toque o una fecha concreta. `run(ms)` lo guarda; la hoja se cierra si sale bien. */
+function openWhen(root, { title, action, done, run }) {
   const pad = (n) => String(n).padStart(2, '0');
   const soon = new Date(Date.now() + 3_600_000);
   const quick = [['En una hora', soon], new Date().getHours() < 20 && ['Esta noche', atTime(0, 21)], ['Mañana por la mañana', atTime(1, 9)], ['Mañana por la tarde', atTime(1, 17)]].filter(Boolean);
   const pick = async (date) => {
     if (!(+date > Date.now())) return toast('Elige una hora que no haya pasado', true);
-    try { await send(+date); close(); toast(`Se enviará ${futureText(+date).replace(/^./, (c) => c.toLowerCase())}`); } catch (err) { toast(err.message, true); }
+    try { await run(+date); close(); toast(`${done} ${futureText(+date).replace(/^./, (c) => c.toLowerCase())}`); } catch (err) { toast(err.message, true); }
   };
   const day = h('input', { type: 'date', 'aria-label': 'Día', min: `${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}`, value: `${soon.getFullYear()}-${pad(soon.getMonth() + 1)}-${pad(soon.getDate())}` });
   const time = h('input', { type: 'time', 'aria-label': 'Hora', value: `${pad(soon.getHours())}:${pad(soon.getMinutes())}` });
   const field = (label, el) => h('label', { class: 'opt field' }, h('span', { class: 'lb' }, label), el);
-  const close = openSheet(root, 'Programar mensaje', h('div', { class: 'opts-menu' },
+  const close = openSheet(root, title, h('div', { class: 'opts-menu' },
     optGroup(...quick.map(([label, date]) => h('button', { class: 'opt', type: 'button', onClick: () => pick(date) }, h('span', { class: 'lb' }, label), h('span', { class: 'vl' }, hour(+date))))),
     h('h2', { class: 'opts-title' }, 'Otro momento'),
     optGroup(field('Día', day), field('Hora', time)),
-    h('button', { class: 'btn primary block', type: 'button', onClick: () => pick(new Date(`${day.value}T${time.value}`)) }, 'Programar')));
+    h('button', { class: 'btn primary block', type: 'button', onClick: () => pick(new Date(`${day.value}T${time.value}`)) }, action)));
 }
 
 /** Los mensajes que esperan su hora, con la opción de quitarlos. `drop(id)` lo cancela en el servidor. */
-export async function openScheduled(root, { load, drop }) {
+export async function openScheduled(root, { load, drop, title = 'Mensajes programados', dropLabel = 'Cancelar este mensaje', dropped = 'Mensaje cancelado', none = ['Nada programado', 'Escribe un mensaje y mantén pulsado el botón de enviar para elegir cuándo sale.'] }) {
   const box = h('div', { class: 'ct-list' });
-  const close = openSheet(root, 'Mensajes programados', box);
+  const close = openSheet(root, title, box);
   const paint = (list) => box.replaceChildren(...(list.length ? list.map((s) => h('div', { class: 'ct-row' },
-    h('div', { class: 'ct-item' }, h('span', { class: 'ct-ic' }, icon('clock', 22)), h('span', { class: 'ct-t' }, h('b', null, futureText(s.sendAt)), h('span', { class: 'ct-body' }, ...previewEl(s.body)))),
-    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar este mensaje', onClick: async () => { try { await drop(s.id); paint(list.filter((x) => x !== s)); toast('Mensaje cancelado'); } catch (err) { toast(err.message, true); } } }, icon('trash', 20)))) : [empty('clock', 'Nada programado', 'Escribe un mensaje y mantén pulsado el botón de enviar para elegir cuándo sale.')]));
+    h(s.href ? 'a' : 'div', { class: 'ct-item', href: s.href, onClick: s.href && (() => close()) }, h('span', { class: 'ct-ic' }, icon('clock', 22)), h('span', { class: 'ct-t' }, h('b', null, futureText(s.sendAt)), h('span', { class: 'ct-body' }, ...previewEl(s.body)), s.where && h('small', null, s.where))),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': dropLabel, onClick: async () => { try { await drop(s.id); paint(list.filter((x) => x !== s)); toast(dropped); } catch (err) { toast(err.message, true); } } }, icon('trash', 20)))) : [empty('clock', ...none)]));
   try { paint(await load()); } catch (err) { close(); toast(err.message, true); }
 }
