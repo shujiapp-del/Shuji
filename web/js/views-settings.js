@@ -57,7 +57,7 @@ export function settingsView(root) {
       optGroup(
         go('crown', 'Premium', '#/perfil/premium', store.me.premium ? 'Activo' : ''),
         go('boost', 'Promoción', '#/perfil/promocion', store.me.sponsored ? 'Activa' : ''),
-        go('info', 'Novedades y ayuda', '#/informacion'),
+        go('info', 'Información', '#/informacion'),
         store.me.isAdmin && go('shield', 'Administración', '#/perfil/admin')),
       h('div', { class: 'opts-gap' }),
       optGroup(h('button', { class: 'opt', type: 'button', onClick: () => openAccounts(root) }, icon('group', 24), h('span', { class: 'lb' }, 'Cambiar de cuenta')), h('button', { class: 'opt danger', type: 'button', onClick: logout }, icon('logout', 24), h('span', { class: 'lb' }, 'Cerrar sesión')))));
