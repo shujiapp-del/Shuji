@@ -254,3 +254,6 @@
 /* ---------- crear publicación: cabecera alineada con el cuerpo ---------- */
 @media (min-width: 768px) { .edit-top:has(+ .cr-body) { max-width: 560px; margin: 0 auto; padding-inline: 16px; box-sizing: border-box; width: 100%; } }
 .edit-top:has(+ .cr-body) h1 { padding-inline: 12px; }
+
+/* ---------- cabecera de crear publicación en móvil: título con aire ---------- */
+@media (max-width: 767px) { .edit-top:has(+ .cr-body) { gap: 8px; } .edit-top:has(+ .cr-body) h1 { flex: 1; min-width: 0; text-align: center; font-size: 16px; } }
