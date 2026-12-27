@@ -3166,6 +3166,17 @@ export function createApp(opts: AppOptions) {
     return html.replace('<script type="module" src="/js/main.js"></script>', `${tags}<script type="module" src="/js/main.js"></script>`);
   }
 
+  /** Las respuestas de datos largas (listas de chats, mensajes, grupos) viajan comprimidas: ocupan unas diez veces menos. */
+  async function squeeze(req: Request, res: Response): Promise<Response> {
+    if (!/\bgzip\b/.test(req.headers.get("accept-encoding") ?? "") || !res.headers.get("content-type")?.startsWith("application/json") || res.headers.has("content-disposition") || res.headers.has("set-cookie")) return res;
+    const raw = new Uint8Array(await res.arrayBuffer());
+    const headers = new Headers(res.headers);
+    if (raw.length < 1500) return new Response(raw, { status: res.status, headers });
+    headers.set("Content-Encoding", "gzip");
+    headers.append("Vary", "Accept-Encoding");
+    return new Response(Bun.gzipSync(raw, { level: 4 }), { status: res.status, headers });
+  }
+
   async function serveStatic(pathname: string, req: Request): Promise<Response> {
     if (pathname === "/favicon.ico") pathname = "/icons/icon-192.png";
     const hasExt = extname(pathname) !== "";
@@ -3275,7 +3286,7 @@ export function createApp(opts: AppOptions) {
             const res = await r.fn({ req, url, me: me as Row, params: m.slice(1), server: srv });
             logSlow(method, url.pathname, performance.now() - started, res.status);
             if (method === "HEAD") return new Response(null, { status: res.status, headers: res.headers });
-            return res;
+            return await squeeze(req, res);
           }
           throw new HttpError(404, "No existe");
         }

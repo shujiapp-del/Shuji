@@ -63,6 +63,7 @@ export async function api(method, path, data) {
     const fallback = res.status >= 500 ? 'El servidor tuvo un problema. Inténtalo en un momento.' : res.status === 413 ? 'Eso pesa demasiado.' : 'Algo salió mal';
     throw new ApiError(body.error || fallback, res.status);
   }
+  if (method !== 'GET') bus.emit('changed', { method, path });
   return body;
 }
 
@@ -98,6 +99,7 @@ async function sendBlob(method, path, blob, extraHeaders) {
   }
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(body.error || 'No se pudo subir la foto', res.status);
+  bus.emit('changed', { method, path });
   return body;
 }
 
@@ -115,18 +117,28 @@ export function putWithProgress(path, body, onProgress, method = 'PUT', headers 
     x.onload = () => {
       let b = {};
       try { b = JSON.parse(x.responseText); } catch {}
-      if (x.status >= 200 && x.status < 300) ok(b); else no(new ApiError(b.error || 'No se pudo publicar', x.status));
+      if (x.status >= 200 && x.status < 300) { bus.emit('changed', { method, path }); ok(b); } else no(new ApiError(b.error || 'No se pudo publicar', x.status));
     };
     x.send(body);
   }));
 }
 
 /** Recorta la imagen elegida a un cuadrado de 512 px y la comprime (JPEG) antes de subirla. */
-export async function refreshChats() {
+/** Si ya se está pidiendo, no se pide en paralelo: se repite una vez al terminar, con lo último. */
+function oneAtATime(job) {
+  let running = null;
+  let again = false;
+  return () => {
+    if (running) { again = true; return running; }
+    running = (async () => { do { again = false; await job(); } while (again); })().finally(() => { running = null; });
+    return running;
+  };
+}
+export const refreshChats = oneAtATime(async () => {
   const [{ chats }] = await Promise.all([api('GET', '/api/chats'), refreshChatRequests()]);
   store.chats = chats;
   bus.emit('chats');
-}
+});
 export const unreadTotal = () => store.chats.reduce((n, c) => n + c.unread, 0);
 // Solicitudes de mensaje pendientes dirigidas a mí (24-dic): se refrescan siempre junto a los chats
 // (mismo evento en vivo que los avisa — un mensaje nuevo puede ser justo una solicitud nueva), para
@@ -136,11 +148,11 @@ export async function refreshChatRequests() {
   store.chatRequests = requests;
   bus.emit('chatRequests');
 }
-export async function refreshGroups() {
+export const refreshGroups = oneAtATime(async () => {
   const { groups } = await api('GET', '/api/groups');
   store.groups = groups;
   bus.emit('groups');
-}
+});
 export const unreadGroups = () => store.groups.reduce((n, g) => n + g.unread, 0);
 
 // ---------- tiempo real ----------

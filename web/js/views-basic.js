@@ -96,7 +96,7 @@ export async function chatsView(root) {
   paintNotes(null);
   const loadNotes = () => api('GET', '/api/notes').then(paintNotes).catch(() => {});
   loadNotes();
-  const offNotes = [bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
+  const offNotes = [bus.on('shown', ({ view }) => { if (view.contains(rail)) loadNotes(); }), bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
   // Mantener pulsada una fila (o clic derecho) abre sus acciones, como en WhatsApp (26-dic).
   const attachRowActions = (row, c) => {
@@ -142,6 +142,19 @@ export async function chatsView(root) {
     close = openSheet(root, c.user.name, h('div', { class: 'opts-menu' }, optGroup(...options)));
   };
 
+  // Con cientos de chats, cada mensaje repintaba la lista entera: ahora una fila que no ha cambiado se reutiliza y solo
+  // se crean las que se van a ver (el resto, al acercarse al final).
+  const kept = new Map(); // usuario -> { sig, el }
+  const rowFor = (c) => {
+    const name = c.user.username;
+    const sig = JSON.stringify([c, draftOf(`u:${name}`), typingIn(`u:${name}`), location.hash === `#/chat/${encodeURIComponent(name)}`, shortTime(c.last.at)]);
+    if (kept.get(name)?.sig !== sig) kept.set(name, { sig, el: chatRow(c) });
+    return kept.get(name).el;
+  };
+  let shown = 40;
+  const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
+  const grow = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) { shown += 60; paint(); } }, { rootMargin: '900px' });
+
   const chatRow = (c) => {
     const href = `#/chat/${encodeURIComponent(c.user.username)}`;
     const draft = draftOf(`u:${c.user.username}`);
@@ -166,6 +179,7 @@ export async function chatsView(root) {
   };
 
   const paint = () => {
+    grow.disconnect();
     list.replaceChildren();
     // Si ya no quedan archivados (los desarchivaste o te escribieron), la pestaña desaparece sola.
     if (filter === 'archived' && !store.chats.some(isArchived)) filter = 'all';
@@ -208,7 +222,9 @@ export async function chatsView(root) {
     // fijadas): así lo recién fijado se ve arriba y no al final del bloque. Después, el resto por último mensaje.
     const pinnedRows = visible.filter((c) => c.prefs?.pinnedAt != null).sort((x, y) => y.prefs.pinnedAt - x.prefs.pinnedAt);
     const restRows = visible.filter((c) => c.prefs?.pinnedAt == null);
-    for (const c of [...pinnedRows, ...restRows]) list.append(chatRow(c));
+    const all = [...pinnedRows, ...restRows];
+    list.append(...all.slice(0, shown).map(rowFor));
+    if (all.length > shown) { list.append(sentinel); grow.observe(sentinel); }
   };
 
   paint();
@@ -216,6 +232,7 @@ export async function chatsView(root) {
   window.addEventListener('hashchange', paint);
   refreshChats().catch(() => {});
   return () => {
+    grow.disconnect();
     off.forEach((f) => f());
     offNotes.forEach((f) => f());
     stories.destroy();

@@ -84,7 +84,7 @@ export function storiesRow({ ownNote = null } = {}) {
   const reload = () => api('GET', '/api/stories').then((d) => { data = d; paint(); }).catch(() => {});
   paint();
   reload();
-  const offs = [bus.on('reconnected', reload), bus.on('storiesreload', reload), bus.on('storyreact', (ev) => wantsNotice('reacts') && toast(`${ev.from.name} reaccionó ${ev.emoji} a tu historia`)), bus.on('storymention', (ev) => { if (wantsNotice('mentions')) toast(`${ev.from.name} te mencionó en su historia`); reload(); }), bus.on('storyrepost', (ev) => wantsNotice('shares') && toast(`${ev.from.name} compartió tu historia`)), bus.on('storyvote', (ev) => wantsNotice('reacts') && toast(`${ev.from.name} votó en tu encuesta`))];
+  const offs = [bus.on('shown', ({ view }) => { if (view.contains(el)) reload(); }), bus.on('reconnected', reload), bus.on('storiesreload', reload), bus.on('storyreact', (ev) => wantsNotice('reacts') && toast(`${ev.from.name} reaccionó ${ev.emoji} a tu historia`)), bus.on('storymention', (ev) => { if (wantsNotice('mentions')) toast(`${ev.from.name} te mencionó en su historia`); reload(); }), bus.on('storyrepost', (ev) => wantsNotice('shares') && toast(`${ev.from.name} compartió tu historia`)), bus.on('storyvote', (ev) => wantsNotice('reacts') && toast(`${ev.from.name} votó en tu encuesta`))];
   return { el, reload, destroy: () => offs.forEach((f) => f()) };
 }
 

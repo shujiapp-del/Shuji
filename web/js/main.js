@@ -1,6 +1,7 @@
 // Arranque, rutas y barra inferior.
 import { swipeTabs } from './tab-swipe.js';
 import { ApiError, NetError, api, bus, connect, disconnect, refreshChats, refreshGroups, reportError, store, unreadGroups, unreadTotal, uploading, wantsNotice } from './core.js';
+import { forgetViews, keepView, takeView } from './kept-views.js';
 import { layersOpen } from './layers.js';
 import { flush } from './outbox.js';
 import { avatar, emptyArt, h, icon, onHold, toast } from './dom.js';
@@ -212,6 +213,8 @@ function syncSide(show) {
 // irían apilando pantallas y el «atrás» del teléfono daría vueltas en redondo.
 let here = location.hash;
 let before = null;
+let settled = false; // la pantalla terminó de montarse sin fallos: se puede conservar
+let visits = Date.now();
 document.addEventListener('click', (e) => {
   const a = e.target.closest?.('.has-back > a.icon-btn');
   if (!a || before !== a.getAttribute('href')) return;
@@ -233,16 +236,23 @@ async function render() {
   }
   if (location.hash !== leaveGuard.hash) clearLeaveGuard();
   const id = ++renderId;
+  const left = here;
   if (location.hash !== here) { before = here; here = location.hash; }
+  // Una entrada nueva del historial empieza de cero; al volver atrás (o a una pestaña) se recupera lo que había.
+  const entry = history.state?.nav;
+  if (entry == null) history.replaceState({ ...history.state, nav: ++visits }, '');
   const route = resolve(location.hash);
   if (!store.me && route.ok === false) return void (location.hash = '#/entrar');
   if (route.redirect) return void (location.hash = route.redirect);
 
-  cleanup?.();
+  const kept = left !== location.hash && (entry != null || TABS.some((t) => t.href === (location.hash || '#/'))) ? takeView(location.hash || '#/') : null;
+  if (!(settled && left !== location.hash && keepView(left || '#/', view, cleanup))) cleanup?.();
   cleanup = null;
+  settled = false;
   view?.remove();
-  view = h('main', { class: `view${shell.dataset.from ? ` from-${shell.dataset.from}` : ''}`, id: 'main' });
+  view = kept?.view ?? h('main', { class: `view${shell.dataset.from ? ` from-${shell.dataset.from}` : ''}`, id: 'main' });
   delete shell.dataset.from;
+  if (kept) view.className = view.className.replace(/ ?from-\w+/, '');
   shell.insertBefore(view, nav);
   const wide = wideQuery.matches;
   shell.classList.toggle('no-nav', !(route.nav || (wide && !route.guest)));
@@ -251,6 +261,13 @@ async function render() {
   if (route.nav && before) useFresh();
   paintNav(currentTab);
   document.title = 'Shuji';
+  if (kept) {
+    cleanup = kept.cleanup;
+    settled = true;
+    kept.place();
+    bus.emit('shown', { view }); // lo que cambia solo (historias, notas) se pone al día sin mover nada
+    return;
+  }
 
   let result;
   try {
@@ -268,8 +285,18 @@ async function render() {
     return;
   }
   cleanup = typeof result === 'function' ? result : null;
+  settled = true;
   view.scrollTop = 0;
 }
+
+/** Tocar la pestaña en la que ya se está: sube arriba del todo y, si ya se estaba arriba, la vuelve a cargar. */
+nav.addEventListener('click', (e) => {
+  const a = e.target.closest('a');
+  if (!a || a.getAttribute('href') !== (location.hash || '#/')) return;
+  e.preventDefault();
+  if (view && view.scrollTop > 4) view.scrollTo({ top: 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  else render();
+});
 
 function start() {
   // El botón flotante de "Publicar" se quitó (26-dic): en Chats no tenía sentido y Inicio y Perfil ya tienen su "+".
@@ -277,7 +304,7 @@ function start() {
   swipeTabs(shell, () => TABS.map((t) => t.href), () => (wideQuery.matches || shell.classList.contains('no-nav') ? -1 : TABS.findIndex((t) => t.href === (location.hash || '#/'))));
   app.replaceChildren(shell);
   window.addEventListener('hashchange', render);
-  wideQuery.addEventListener('change', render);
+  wideQuery.addEventListener('change', () => { forgetViews(); render(); });
 
   bus.on('net', (ev) => showNet(ev.online));
   bus.on('chats', () => {
@@ -324,9 +351,19 @@ function start() {
 
 // Versión nueva ya descargada: se cambia cuando no molesta (al dejar la app en segundo plano o al ir a otra pestaña).
 let fresh = null;
+const busy = () => leaveGuard.ask || uploading() || layersOpen() || document.querySelector('.call-overlay') || document.activeElement?.value;
 function useFresh() {
-  if (!fresh || leaveGuard.ask || uploading() || layersOpen() || document.querySelector('.call-overlay')) return;
+  if (!fresh || busy()) return;
   fresh.postMessage({ type: 'activate' });
+  // A veces el navegador no suelta la versión vieja mientras la página siga abierta: recargar lo resuelve. Como mucho
+  // una vez cada diez minutos, para no recargar en bucle si algo falla.
+  setTimeout(() => {
+    let last = 0;
+    try { last = Number(sessionStorage.getItem('fresh-reload')) || 0; } catch { return; }
+    if (busy() || Date.now() - last < 600_000) return;
+    sessionStorage.setItem('fresh-reload', String(Date.now()));
+    location.reload();
+  }, 1200);
 }
 function watchUpdates(reg) {
   const ready = () => { if (reg.waiting && navigator.serviceWorker.controller) fresh = reg.waiting; };

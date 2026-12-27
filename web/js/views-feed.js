@@ -348,11 +348,21 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   };
   reactSummary.addEventListener('click', () => openReactions(root, post, reactions, () => setReaction(null)));
   getDecor().then((d) => { reactCatalog = d.stickers ?? []; paintReact(); }).catch(() => {});
+  // La misma publicación puede estar a la vez en otra pantalla conservada (Inicio y su página): se avisan los cambios.
+  const self = {};
+  const tell = (what) => bus.emit('postsync', { id: post.id, from: self, ...what });
+  const offSync = bus.on('postsync', (ev) => {
+    if (ev.id !== post.id || ev.from === self) return;
+    if (ev.reactions) { reactions = ev.reactions; paintReact(); }
+    if (ev.comments != null) showCount(ev.comments, false);
+    if (ev.saved != null) { saved = ev.saved; paintSave(); }
+    if (ev.reposted != null) { reposted = ev.reposted; nrep = ev.reposts; paintRepost(); }
+  });
   async function setReaction(code) {
     const prev = reactions;
     reactions = { ...reactions, mine: code }; // apunte optimista; el total/top real llega del servidor
     paintReact();
-    try { reactions = (await api('POST', `/api/posts/${post.id}/react`, { sticker: code })).reactions; }
+    try { reactions = (await api('POST', `/api/posts/${post.id}/react`, { sticker: code })).reactions; tell({ reactions }); }
     catch (e) { reactions = prev; toast(e.message, true); }
     paintReact();
   }
@@ -363,8 +373,9 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     if (!post.commentsOn) return toast('Los comentarios están desactivados en esta publicación');
     openComments(root, post, showCount, focusId);
   };
-  const showCount = (n) => {
+  const showCount = (n, own = true) => {
     if (typeof n !== 'number') return;
+    if (own && n !== ncom) tell({ comments: n });
     ncom = n;
     comBtn.lastChild.textContent = n > 0 ? num(n) : '';
     allComments.hidden = !!onComments || !post.commentsOn || n < 1;
@@ -388,7 +399,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   saveBtn.addEventListener('click', async () => {
     const on = !saved;
     saved = on; paintSave();
-    try { await api('POST', `/api/posts/${post.id}/save`, { on }); toast(on ? 'Guardado. Lo ves en tu perfil → Guardados' : 'Quitado de guardados'); } catch (e) { saved = !on; paintSave(); toast(e.message, true); }
+    try { await api('POST', `/api/posts/${post.id}/save`, { on }); tell({ saved: on }); toast(on ? 'Guardado. Lo ves en tu perfil → Guardados' : 'Quitado de guardados'); } catch (e) { saved = !on; paintSave(); toast(e.message, true); }
   });
 
   const shareBtn = h('button', { class: 'fbtn share', type: 'button', 'aria-label': 'Enviar a alguien', onClick: () => openShare(root, post) }, icon('share', 23));
@@ -408,7 +419,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   repostBtn.addEventListener('click', async () => {
     const on = !reposted;
     reposted = on; nrep += on ? 1 : -1; paintRepost();
-    try { const r = await api('POST', `/api/posts/${post.id}/repost`, { on }); reposted = r.post.reposted; nrep = r.post.reposts; toast(on ? 'Compartido en tu feed' : 'Ya no está en tu feed'); }
+    try { const r = await api('POST', `/api/posts/${post.id}/repost`, { on }); reposted = r.post.reposted; nrep = r.post.reposts; tell({ reposted, reposts: nrep }); toast(on ? 'Compartido en tu feed' : 'Ya no está en tu feed'); }
     catch (e) { reposted = !on; nrep += on ? -1 : 1; toast(e.message, true); }
     paintRepost();
   });
@@ -676,7 +687,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       if (username === post.user.username) { following = on; paintFollow(); }
     },
     showCount,
-    destroy() { this.pause(); cards.delete(ctl); clearTimeout(tapTimer); },
+    destroy() { offSync(); this.pause(); cards.delete(ctl); clearTimeout(tapTimer); },
   };
   cards.add(ctl);
   paintSave(); paintFollow(); paintSound(); paintReact(); paintRepost();
@@ -804,7 +815,7 @@ export function feedView(root) {
     const { openVideos } = await import('./video-viewer.js');
     openVideos(st.items.filter((p) => p.kind === 'video'), post, tab);
   };
-  const offVideos = bus.on('videosclosed', () => current?.play());
+  const offVideos = bus.on('videosclosed', () => root.isConnected && current?.play());
   function addCards(posts) {
     for (const p of posts) {
       const c = postCard(p, { root, onVideo: watch, onGone: (what) => { if (what === 'refresh') return reload(); remove(p.id); } });
@@ -904,7 +915,7 @@ export function feedView(root) {
   root.addEventListener('touchmove', onPullMove, { passive: false });
   root.addEventListener('touchend', onPullEnd);
 
-  const vis = () => { if (document.hidden) current?.pause(); else current?.play(); };
+  const vis = () => { if (document.hidden) current?.pause(); else if (root.isConnected) current?.play(); };
   document.addEventListener('visibilitychange', vis);
   paintTabs();
   reload();

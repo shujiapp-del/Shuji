@@ -6999,3 +6999,14 @@ describe("reenvío sin duplicar", () => {
     expect([g1.status, g2.status, g2.body.message.id]).toEqual([201, 200, g1.body.message.id]);
   });
 });
+
+test("las listas largas viajan comprimidas, y sin pedirlo llegan tal cual", async () => {
+  const a = await register("gz.a", "Gz");
+  for (let i = 0; i < 12; i++) { const b = await register(`gz.b${i}`, `Persona ${i}`); await b.call("POST", "/api/chats/gz.a/messages", { body: "hola ".repeat(20) }); }
+  const ask = (enc: string) => fetch(base + "/api/chats", { headers: { cookie: a.cookie(), "accept-encoding": enc }, decompress: false } as any);
+  const [zip, plain] = [await ask("gzip"), await ask("identity")];
+  expect([zip.headers.get("content-encoding"), plain.headers.get("content-encoding")]).toEqual(["gzip", null]);
+  const [z, p] = [new Uint8Array(await zip.arrayBuffer()), await plain.text()];
+  expect(z.length).toBeLessThan(p.length / 3);
+  expect(JSON.parse(new TextDecoder().decode(Bun.gunzipSync(z))).chats.length).toBe(12);
+});
