@@ -27,7 +27,7 @@ import { linkCardEl } from './link-card.js';
 import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
-import { messageSlide, stickToBottom } from './msg-motion.js';
+import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
 import { avatar, dayLabel, h, icon, lastSeenText, nameWithMarks, sortConversation, toast, deletedLabel, timerOf, timerOptions, timerText, onlyEmoji } from './dom.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
 import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
@@ -434,7 +434,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
 
   async function jumpTo(id) {
     // Si es más antiguo que lo cargado, se piden páginas anteriores (como mucho 20).
-    for (let i = 0; i < 20 && !list.querySelector(`.msg[data-id="${id}"]`) && more; i += 1) await loadOlder();
+    for (let i = 0; i < 20 && !list.querySelector(`.msg[data-id="${id}"]`) && more; i += 1) await older.load();
     const el = list.querySelector(`.msg[data-id="${id}"]`);
     if (!el) { toast('Ese mensaje ya no está disponible', true); return; }
     el.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -661,7 +661,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const prevHeight = list.scrollHeight;
     const prevTop = list.scrollTop;
     list.replaceChildren();
-    list.append(more ? h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores') : introEl());
+    list.append(more ? older.row() : introEl());
     const animFrom = seenLen === null || mode === 'older' ? messages.length : seenLen;
     seenLen = messages.length;
     let lastDay = '';
@@ -693,13 +693,14 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     typingEl.hidden = !typingTimer;
     list.append(typingEl);
     let wentDown = false;
-    if (mode === 'older') list.scrollTop = list.scrollHeight - prevHeight;
+    if (mode === 'older') list.scrollTop = prevTop + list.scrollHeight - prevHeight; // lo que se leía no se mueve
     else if (firstPaint && sepEl) list.scrollTop += sepEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; // al abrir, se ve el primer no leído (como WhatsApp)
     else if (mode === 'bottom' || nearBottom) { wentDown = true; list.scrollTop = list.scrollHeight; slide(messages.length - animFrom, prevTop); }
     firstPaint = false;
     bottom.sync(wentDown);
   }
 
+  const older = olderLoader(list, loadOlder);
   async function loadOlder() {
     const firstId = messages.find((m) => !m.pending)?.id;
     const d = await api('GET', `/api/chats/${encodeURIComponent(other.username)}/messages?before=${firstId}`).catch((e) => toast(e.message, true));

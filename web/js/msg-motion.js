@@ -99,3 +99,20 @@ export function stickToBottom(list) {
 }
 /** Lo que avisa la tarjeta cuando ya tiene su contenido. */
 export const grew = (el) => el.dispatchEvent(new CustomEvent('grew', { bubbles: true }));
+
+/** Los mensajes anteriores se cargan solos al acercarse arriba. `job` trae una página y repinta; nunca corren dos a la vez.
+ *  `row()` da el botón que va el primero de la lista: es lo que se vigila, y sirve para reintentar si falla la red. */
+export function olderLoader(list, job) {
+  let running = null;
+  const load = () => (running ??= job().finally(() => { running = null; }));
+  const io = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting) && list.scrollHeight > list.clientHeight) load(); }, { root: list, rootMargin: '800px 0px 0px 0px' });
+  return {
+    load,
+    row: () => {
+      const btn = h('button', { class: 'older', type: 'button', onClick: load }, 'Cargar mensajes anteriores');
+      io.disconnect();
+      io.observe(btn);
+      return btn;
+    },
+  };
+}

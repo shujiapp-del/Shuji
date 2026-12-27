@@ -15,7 +15,7 @@ import { linkCardEl } from './link-card.js';
 import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
-import { messageSlide, stickToBottom } from './msg-motion.js';
+import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
 import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { pushLayer } from './layers.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
@@ -639,7 +639,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   async function jumpTo(mid) {
     // Si es más antiguo que lo cargado, se piden páginas anteriores (como mucho 20).
-    for (let i = 0; i < 20 && !messages.some((m) => m.id === mid) && more; i += 1) await loadOlder();
+    for (let i = 0; i < 20 && !messages.some((m) => m.id === mid) && more; i += 1) await older.load();
     // En un foro no hay burbujas: se abre la publicación.
     const post = channels.find((c) => c.id === currentChannel)?.kind === 'forum' && messages.find((m) => m.id === mid && m.thread);
     if (post) return openThread(post);
@@ -1375,7 +1375,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const prev = list.scrollHeight;
     const prevTop = list.scrollTop;
     list.replaceChildren();
-    list.append(more ? h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores')
+    list.append(more ? older.row()
       : h('div', { class: 'chat-intro' }, groupIcon(group, 96), h('h2', null, group.name), h('p', { class: 'ci-count' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`),
         h('a', { class: 'btn', href: `#/grupo/${id}/info` }, group.members < 3 ? 'Invitar a gente' : 'Ver el grupo')));
     let lastDay = '';
@@ -1464,7 +1464,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     groupAlbums(list);
     if (messages.at(-1)?.failed) list.append(h('p', { class: 'mfail', role: 'alert' }, 'No se envió. Toca el mensaje para reintentar'));
     let wentDown = false;
-    if (mode === 'older') list.scrollTop = list.scrollHeight - prev;
+    if (mode === 'older') list.scrollTop = prevTop + list.scrollHeight - prev; // lo que se leía no se mueve
     else if (mode === 'bottom' || nearBottom) { wentDown = true; list.scrollTop = list.scrollHeight; (slide ??= messageSlide(list))(messages.length - animFrom, prevTop); }
     firstPaint = false;
     bottom.sync(wentDown);
@@ -1538,6 +1538,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     setTimeout(() => titleIn.focus(), 60);
   }
 
+  const older = olderLoader(list, loadOlder);
   async function loadOlder() {
     const firstId = messages.find((m) => typeof m.id === 'number')?.id;
     const d = await api('GET', `/api/groups/${id}/messages?channel=${currentChannel}&before=${firstId}`).catch((e) => toast(e.message, true));

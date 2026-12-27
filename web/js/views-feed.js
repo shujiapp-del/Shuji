@@ -1019,9 +1019,9 @@ export function createPostView(root) {
   const error = h('p', { class: 'error', role: 'alert' });
   const text = h('textarea', { class: 'cr-text', rows: '2', placeholder: '¿Qué quieres contar?', 'aria-label': 'Texto de la publicación' });
   const count = h('span', { class: 'cr-count' });
-  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm', hidden: true, 'aria-label': 'Elegir foto o vídeo' });
+  const file = h('input', { type: 'file', accept: 'image/*,video/mp4,video/quicktime,video/webm', multiple: true, hidden: true, 'aria-label': 'Elegir fotos o vídeo' });
   const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
-  const extraInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', hidden: true, 'aria-label': 'Añadir otra foto' });
+  const extraInput = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-label': 'Añadir más fotos' });
   const people = tagRows(root);
   const place = h('input', { maxlength: '80', placeholder: 'Añadir', autocomplete: 'off', 'aria-label': 'Ubicación' });
   const pick = h('div', { class: 'cr-pick' },
@@ -1041,27 +1041,42 @@ export function createPostView(root) {
   text.addEventListener('input', () => { error.textContent = ''; paintState(); autoGrow(); });
   function autoGrow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 320) + 'px'; }
 
-  // Tira de miniaturas del carrusel: la portada ya se ve arriba en grande, aquí solo las fotos
-  // extra añadidas, cada una con su quitar, más una miniatura "+" al final para seguir añadiendo
-  // (hasta POST_IMAGES_MAX en total, igual que el límite real del servidor).
+  // Las fotos: `media` es la primera (la portada) y `extra` las demás. `sel` es la que se ve en grande y se edita.
+  let sel = 0;
+  const shots = () => (media?.kind === 'image' ? [media, ...extra] : []);
+  const setShots = (list) => {
+    media = list[0] ? { ...list[0], kind: 'image' } : null;
+    extra = list.slice(1);
+    sel = Math.min(sel, Math.max(0, list.length - 1));
+    paintPreview();
+  };
+  // Tira con todas las fotos: se toca una para verla y editarla, y al final un «+» para añadir más.
   const paintExtra = () => {
-    const canAddMore = media?.kind === 'image' && 1 + extra.length < POST_IMAGES_MAX;
-    extraStrip.hidden = media?.kind !== 'image' || (!extra.length && !canAddMore);
-    extraStrip.replaceChildren(
-      ...extra.map((ex, i) => h('div', { class: 'cr-thumb' },
-        h('img', { src: ex.url, alt: `Foto ${i + 2} del carrusel` }),
-        h('button', { class: 'cr-thumb-x', type: 'button', 'aria-label': 'Quitar esta foto', onClick: () => { extra.splice(i, 1); paintExtra(); } }, icon('close', 14)))),
-      canAddMore ? h('button', { class: 'cr-thumb cr-thumb-add', type: 'button', 'aria-label': 'Añadir otra foto al carrusel', onClick: () => extraInput.click() }, icon('plus', 20)) : null);
+    const all = shots();
+    const canAddMore = all.length > 0 && all.length < POST_IMAGES_MAX;
+    extraStrip.hidden = !canAddMore && all.length < 2;
+    extraStrip.replaceChildren(...[
+      ...(all.length > 1 ? all.map((x, i) => h('button', { class: 'cr-thumb', type: 'button', 'aria-label': `Ver la foto ${i + 1} de ${all.length}`, 'aria-pressed': String(i === sel), onClick: () => { sel = i; paintPreview(); } }, h('img', { src: x.url, alt: '' }))) : []),
+      canAddMore && h('button', { class: 'cr-thumb cr-thumb-add', type: 'button', 'aria-label': 'Añadir más fotos', onClick: () => extraInput.click() }, icon('plus', 24))].filter(Boolean));
   };
 
   const paintPreview = () => {
     preview.hidden = !media;
     pick.hidden = !!media;
-    if (media) preview.replaceChildren(
-      media.kind === 'video' ? h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }) : h('img', { src: media.url, alt: 'Vista previa de tu foto' }),
-      h('div', { class: 'cr-over' },
-        media.kind === 'image' && h('button', { type: 'button', onClick: editPhoto }, icon('edit', 18), 'Editar'),
-        h('button', { type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: () => { if (media.kind === 'video') URL.revokeObjectURL(media.url); media = null; extra = []; paintPreview(); } }, icon('close', 18))));
+    const all = shots();
+    const shown = all[sel] ?? media;
+    const remove = () => {
+      if (media.kind === 'video') { URL.revokeObjectURL(media.url); media = null; extra = []; paintPreview(); } else setShots(all.filter((_, i) => i !== sel));
+    };
+    const first = () => { const x = all[sel]; const rest = all.filter((y) => y !== x); sel = 0; setShots([x, ...rest]); };
+    if (media) preview.replaceChildren(...[
+      media.kind === 'video' ? h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }) : h('img', { src: shown.url, alt: `Vista previa de la foto ${sel + 1}` }),
+      h('div', { class: 'cr-over' }, h('button', { type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: remove }, icon('close', 18))),
+      media.kind === 'image' && h('div', { class: 'cr-under' },
+        h('button', { type: 'button', onClick: cropPhoto }, icon('frame', 18), 'Recortar'),
+        h('button', { type: 'button', onClick: editPhoto }, icon('edit', 18), 'Editar'),
+        sel > 0 && h('button', { type: 'button', onClick: first }, 'Poner la primera')),
+      all.length > 1 && h('span', { class: 'cr-num' }, `${sel + 1}/${all.length}`)].filter(Boolean));
     paintExtra();
     paintState();
   };
@@ -1078,70 +1093,76 @@ export function createPostView(root) {
     paintPreview();
   }
 
-  // la vista previa va como dato en línea: la política de seguridad no admite blob: en imágenes
-  function setPhotoBlob(blob) {
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const { width, height } = await createImageBitmap(blob); // el tamaño real: con él se reserva su hueco en Inicio
-      media = { kind: 'image', blob, url: String(reader.result), w: width, h: height };
-      paintPreview();
-    };
-    reader.readAsDataURL(blob);
+  /** Una foto elegida, lista para publicar: entera (o recortada por el centro si es muy alargada) y con un peso razonable. */
+  async function readShot(f) {
+    let bmp;
+    try { bmp = await createImageBitmap(f); } catch { throw new Error('Una de las fotos no se puede abrir en este aparato. Prueba con JPG, PNG o WebP.'); }
+    const ratio = Math.min(1.91, Math.max(0.8, bmp.width / bmp.height));
+    const [cw, ch] = bmp.width / bmp.height > ratio ? [bmp.height * ratio, bmp.height] : [bmp.width, bmp.width / ratio];
+    const c = document.createElement('canvas');
+    c.width = Math.round(Math.min(1440, cw));
+    c.height = Math.round(c.width / ratio);
+    const x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    x.fillStyle = '#fff'; // un PNG transparente no debe quedar negro
+    x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(bmp, (bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch, 0, 0, c.width, c.height);
+    bmp.close();
+    for (const q of [0.9, 0.82, 0.72, 0.6]) {
+      const blob = await new Promise((ok) => { c.toBlob(ok, 'image/jpeg', q); });
+      if (blob && blob.size <= 1_400_000) return { blob, url: URL.createObjectURL(blob), w: c.width, h: c.height, src: f };
+    }
+    throw new Error('Una de las fotos pesa demasiado');
   }
-
-  // abre el mismo editor de texto/stickers/dibujo/filtros de las historias, sobre la foto ya encuadrada en 4:5
+  /** Cambia la foto que se está viendo por otra versión suya (recortada o editada). */
+  async function swapShot(blob, src) {
+    const { width: w, height: h2 } = await createImageBitmap(blob);
+    setShots(shots().map((x, i) => (i === sel ? { blob, url: URL.createObjectURL(blob), w, h: h2, src } : x)));
+  }
+  async function cropPhoto() {
+    const x = shots()[sel];
+    try {
+      const blob = await openCropper(x.src ?? x.blob, { aspect: 'auto', title: 'Recortar', maxBytes: 1_400_000 });
+      if (blob) await swapShot(blob, x.src);
+    } catch (e) { toast(e.message, true); }
+  }
+  // el mismo editor de las historias: texto, stickers, dibujo y filtros
   async function editPhoto() {
     try {
-      const bmp = await createImageBitmap(media.blob);
-      openOverlayEditor(bmp, {
-        title: 'Editar tu foto', doneLabel: 'Usar foto', imageMaxKb: 1400,
-        onDone: (outBlob) => setPhotoBlob(outBlob),
-      });
+      openOverlayEditor(await createImageBitmap(shots()[sel].blob), { title: 'Editar tu foto', doneLabel: 'Listo', imageMaxKb: 1400, onDone: (blob) => swapShot(blob) });
     } catch (e) { toast(e.message, true); }
   }
 
-  async function onPick(f) {
+  /** Lo elegido en la galería: varias fotos de una vez, o un vídeo. */
+  async function onPick(files) {
     error.textContent = '';
     try {
-      if (/^video\//.test(f.type)) { await pickVideo(f); return; }
-      if (!/^image\//.test(f.type)) throw new Error('Usa una foto (PNG, JPG o WebP) o un vídeo (MP4, MOV o WebM).');
-      const blob = await openCropper(f, { aspect: 'auto', title: 'Ajusta tu foto', maxBytes: 1_400_000 });
-      if (!blob) return;
-      const bmp = await createImageBitmap(blob);
-      // tras encuadrar, se puede embellecer con el mismo editor que las historias: texto, stickers, dibujo y filtros
-      openOverlayEditor(bmp, {
-        title: 'Edita tu foto', doneLabel: 'Usar foto', imageMaxKb: 1400,
-        onDone: (outBlob) => setPhotoBlob(outBlob),
-        onCancel: () => setPhotoBlob(blob),
-      });
+      const clip = files.find((f) => /^video\//.test(f.type));
+      if (clip && !media) {
+        if (files.length > 1) toast('Un vídeo va solo en su publicación');
+        return void await pickVideo(clip);
+      }
+      const pics = files.filter((f) => /^image\//.test(f.type));
+      if (!pics.length) throw new Error('Usa una foto (PNG, JPG o WebP) o un vídeo (MP4, MOV o WebM).');
+      const room = POST_IMAGES_MAX - shots().length;
+      if (pics.length > room) toast(`Caben hasta ${POST_IMAGES_MAX} fotos`);
+      const had = shots().length;
+      for (const f of pics.slice(0, room)) {
+        const shot = await readShot(f);
+        if (!root.isConnected) return;
+        if (had) sel = had; // al añadir más, se enseña la primera de las nuevas
+        setShots([...shots(), shot]);
+      }
     } catch (e) { error.textContent = e.message; }
   }
-
-  for (const input of [file, camInput]) {
-    input.addEventListener('change', () => { const f = input.files?.[0]; input.value = ''; if (f) onPick(f); });
-  }
-  extraInput.addEventListener('change', async () => {
-    const f = extraInput.files?.[0]; extraInput.value = '';
-    if (!f) return;
-    error.textContent = '';
-    try {
-      if (!/^image\//.test(f.type)) throw new Error('Las fotos extra del carrusel solo admiten PNG, JPG o WebP.');
-      const blob = await openCropper(f, { aspect: 'auto', title: 'Ajusta tu foto', maxBytes: 1_400_000 });
-      if (!blob) return;
-      const bmp = await createImageBitmap(blob);
-      openOverlayEditor(bmp, {
-        title: 'Edita tu foto', doneLabel: 'Usar foto', imageMaxKb: 1400,
-        onDone: (outBlob) => { extra.push({ blob: outBlob, url: URL.createObjectURL(outBlob) }); paintExtra(); },
-        onCancel: () => { extra.push({ blob, url: URL.createObjectURL(blob) }); paintExtra(); },
-      });
-    } catch (e) { error.textContent = e.message; }
-  });
+  for (const input of [file, camInput, extraInput]) input.addEventListener('change', () => { const files = [...input.files]; input.value = ''; if (files.length) onPick(files); });
 
   let made = null; // la publicación ya creada, si se quedó a medias subiendo las fotos
   let extraDone = 0;
   publish.addEventListener('click', async () => {
     if (busy) return;
     busy = true; publish.disabled = true; error.textContent = '';
+    if (media?.kind === 'image' && !media.w) { const b = await createImageBitmap(media.blob); media.w = b.width; media.h = b.height; b.close(); } // las de un borrador vienen sin medida
     const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience, location: place.value.trim(), tags: people.names().join(',') });
     if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
     if (!commentsOn) q.set('comments', 'off');
@@ -1178,6 +1199,7 @@ export function createPostView(root) {
     ({ audience, commentsOn, hideReacts } = d);
     media = d.media && { ...d.media, url: URL.createObjectURL(d.media.blob) };
     extra = d.extra.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
+    sel = 0;
     before = snapshot();
     audRow.paint();
     moreRow.paint();
@@ -1214,7 +1236,7 @@ export function createPostView(root) {
     text.value = shared.text.slice(0, CAP_MAX);
     autoGrow();
     paintState();
-    if (shared.files[0]) onPick(shared.files[0]);
+    if (shared.files.length) onPick(shared.files);
   } else setTimeout(() => text.focus(), 60);
 }
 
