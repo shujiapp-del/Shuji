@@ -740,7 +740,7 @@ export function createApp(opts: AppOptions) {
 
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined" | "collab" | "collabok",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
@@ -1321,7 +1321,7 @@ export function createApp(opts: AppOptions) {
         if (!actor || blockedEither(actor.id, me.id)) return null; // quien bloqueaste, o cuenta ya borrada: no vuelve a aparecer
         const type = n.type as string;
         let post: { id: number; kind: string; media: string | null; thumbV?: number } | null = null;
-        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost" || type === "tag")) {
+        if (n.post_id != null && (type === "comment" || type === "mention" || type === "react" || type === "repost" || type === "tag" || type === "collab" || type === "collabok")) {
           const p = db.query("SELECT id, kind, hidden, archived FROM posts WHERE id = ?").get(n.post_id) as Row | null;
           if (p && !p.hidden && !p.archived) {
             post = { id: p.id as number, kind: p.kind as string, media: p.kind === "text" ? null : `/api/posts/${p.id}/media` };
@@ -1357,6 +1357,7 @@ export function createApp(opts: AppOptions) {
           actor: publicUser(actor, me),
           ...(type === "follow" || type === "joined" ? { following: isFollowing(me.id, actor.id) } : {}),
           post,
+          ...(type === "collab" ? { pending: !!db.query("SELECT 1 FROM post_collabs WHERE post_id = ? AND user_id = ? AND accepted = 0").get(n.post_id, me.id) } : {}),
           story,
           group,
           commentBody,

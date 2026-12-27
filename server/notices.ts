@@ -8,7 +8,7 @@ export const KIND_OF: Record<string, NoticeKind> = {
   follow: "follows", joined: "follows", reachlevel: "follows",
   react: "reacts", storyreact: "reacts", storyvote: "reacts",
   comment: "comments",
-  mention: "mentions", storymention: "mentions", groupmention: "mentions", tag: "mentions",
+  mention: "mentions", collab: "mentions", collabok: "mentions", storymention: "mentions", groupmention: "mentions", tag: "mentions",
   repost: "shares", storyrepost: "shares",
   visit: "visits",
   eventsoon: "groups",
@@ -26,6 +26,8 @@ export const PUSH_TEXT: Record<string, (name: string) => string> = {
   mention: (n) => `${n} te mencionó`,
   storymention: (n) => `${n} te mencionó en su historia`,
   tag: (n) => `${n} te etiquetó en una publicación`,
+  collab: (n) => `${n} te invita a publicar juntos`,
+  collabok: (n) => `${n} ha aceptado publicar contigo`,
   repost: (n) => `${n} compartió tu publicación`,
   storyrepost: (n) => `${n} republicó tu historia`,
 };

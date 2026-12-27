@@ -48,6 +48,8 @@ const said = (body) => (isPlain(body) ? [`«${body}»`] : [h('span', { class: 'n
 function lineFor(n) {
   const more = (n.groupCount || 1) - 1;
   if (n.type === 'follow') return 'empezó a seguirte';
+  if (n.type === 'collab') return n.pending ? 'te invita a publicar juntos' : 'te invitó a publicar juntos';
+  if (n.type === 'collabok') return 'ha aceptado publicar contigo';
   if (n.type === 'joined') return 'se ha unido con tu invitación';
   if (n.type === 'visit') return 'visitó tu perfil';
   if (n.type === 'comment' && n.times > 1) return [`comentó ${n.times} veces tu publicación${n.commentBody ? ': ' : ''}`, ...(n.commentBody ? said(n.commentBody) : [])];
@@ -102,9 +104,19 @@ function followBtn(n) {
   return btn;
 }
 
+/** Aceptar la invitación a publicar juntos desde la propia fila. */
+function collabBtn(n) {
+  const btn = h('button', { class: 'btn small primary', type: 'button', onClick: async (e) => {
+    e.preventDefault();
+    btn.disabled = true;
+    try { await api('POST', `/api/posts/${n.post.id}/collab`, { accept: true }); n.pending = false; btn.replaceWith(thumbOf(n)); toast('Ahora también es tuya: sale en tu perfil'); } catch (err) { btn.disabled = false; toast(err.message, true); }
+  } }, 'Aceptar');
+  return btn;
+}
+
 function row(n) {
   const media = n.post || n.story;
-  const side = n.type === 'follow' || n.type === 'joined' ? followBtn(n) : media?.media ? thumbOf(n) : null;
+  const side = n.type === 'follow' || n.type === 'joined' ? followBtn(n) : n.type === 'collab' && n.pending && n.post ? collabBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
     n.type === 'award' && n.group ? h('span', { class: 'cs-ic bare' }, awardBadge(n.group.award, n.group.tier, 44)) : n.type === 'eventsoon' ? h('span', { class: 'cs-ic' }, icon('calendar', 24)) : avatar(n.actor, { size: 48 }),
     h('div', { class: 'body notif-text' }, n.type === 'eventsoon' || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),

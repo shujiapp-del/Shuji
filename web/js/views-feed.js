@@ -476,7 +476,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     } }, 'Listo');
     const check = () => { save.disabled = isText && !ta.value.trim(); };
     const close = pageSheet(root, 'Editar publicación', save, h('div', { class: 'fnew fedit' }, post.kind === 'image' && h('img', { class: 'fedit-img', src: post.media, alt: '' }), ta,
-      optGroup(h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Ubicación'), loc), aud), people.el, error));
+      optGroup(h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Ubicación'), loc), aud), optGroup(people.el), error));
     check();
     requestAnimationFrame(grow);
   };
@@ -549,6 +549,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     } }) },
   ];
   const viewerActions = () => [
+    post.coauthors?.some((u) => u.username === store.me.username) && { ic: 'group', label: 'Dejar de publicarla juntos', run: () => answer(false) },
     { ic: 'user', label: `Ver perfil de ${post.user.name}`, run: () => { location.hash = `#/u/${enc(post.user.username)}`; } },
     { ic: 'eyeoff', label: 'No me interesa', run: async () => {
       await api('POST', `/api/posts/${post.id}/not-interested`);
@@ -561,7 +562,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     // imagen como prueba en el momento de denunciar.
     { ic: 'flag', label: 'Denunciar publicación', danger: true, run: () => openReport(root, post.user, null, () => onGone(post), { kind: 'post', id: post.id }) },
   ];
-  const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', post.mine ? ownerActions() : viewerActions()) }, icon('more', 22));
+  const moreBtn = h('button', { class: 'fmore', type: 'button', 'aria-label': 'Más opciones', onClick: () => actionSheet(root, 'Publicación', (post.mine ? ownerActions() : viewerActions()).filter(Boolean)) }, icon('more', 22));
 
   // quién publica y seguir
   const followChip = h('button', { class: 'ffollow', type: 'button' }, 'Seguir');
@@ -573,7 +574,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       toast(`Ahora sigues a ${post.user.name}`);
     } catch (e) { toast(e.message, true); followChip.disabled = false; }
   });
-  const paintFollow = () => { followChip.hidden = following !== false; };
+  const paintFollow = () => { followChip.hidden = following !== false || !!post.coauthors?.length; }; // con dos nombres arriba no cabe, y no diría a quién
 
   // Con foto o vídeo, el pie va debajo de las acciones y empieza por el nombre de usuario en negrita.
   const capText = richText(post.caption ?? '', post.mentions);
@@ -590,6 +591,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const info = h('div', { class: 'finfo' },
     post.mine && post.pinned ? h('div', { class: 'faud' }, icon('pin', 13), 'Fijada en tu perfil') : null,
     post.mine && post.audience !== 'everyone' ? h('div', { class: 'faud' }, icon('lock', 13), AUD[post.audience]) : null,
+    post.invited?.length ? h('div', { class: 'faud' }, icon('group', 13), `Esperando a que acepte ${post.invited.map((x) => `@${x}`).join(', ')}`) : null,
     post.mine && post.hidden ? h('div', { class: 'faud warn' }, 'Oculta por denuncias: solo la ves tú') : null,
     post.mine && post.archived ? h('div', { class: 'faud' }, icon('archive', 13), 'Archivada: solo tú la ves') : null);
 
@@ -667,6 +669,22 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       } }, 'Quitarme'));
     const close = openSheet(root, 'En esta publicación', h('div', { class: 'ct-list' }, ...post.taggedUsers.map(row)));
   };
+  // Publicada entre varias personas: los dos nombres arriba; al tocar, quiénes son.
+  const crew = [post.user, ...(post.coauthors ?? [])];
+  const openCrew = () => {
+    const close = openSheet(root, 'Publicado por', h('div', { class: 'ct-list' }, ...crew.map((u) => h('div', { class: 'ct-row' }, h('a', { class: 'ct-item', href: `#/u/${enc(u.username)}`, onClick: () => close() }, avatar(u, { size: 48 }), h('span', { class: 'ct-t' }, h('b', { class: 'with-marks' }, ...nameWithMarks(u.name, u)), h('span', { class: 'ct-body' }, `@${u.username}`)))))));
+  };
+  const who = crew.length > 1
+    ? h('button', { class: 'fuser crew', type: 'button', onClick: openCrew }, h('span', { class: 'fcrew', 'aria-hidden': 'true' }, avatar(crew[0], { size: 30 }), avatar(crew[1], { size: 30 })), h('span', null, h('b', null, crew.length > 2 ? `${crew[0].name} y ${crew.length - 1} más` : `${crew[0].name} y ${crew[1].name}`), h('span', { class: 'fline' }, h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at)))))
+    : null;
+  const answer = async (accept) => {
+    try {
+      const r = await api('POST', `/api/posts/${post.id}/collab`, { accept });
+      toast(accept ? 'Ahora también es tuya: sale en tu perfil' : 'Ya no sale con tu nombre');
+      if (r.post && el.isConnected) el.replaceWith(postCard(r.post, { onGone }).el); else onGone(post);
+    } catch (err) { toast(err.message, true); }
+  };
+  const invite = post.invitedMe ? h('div', { class: 'finvite' }, h('p', null, h('b', null, post.user.name), ' te invita a publicarla juntos. Saldrá también en tu perfil.'), h('button', { class: 'btn soft small', type: 'button', onClick: () => answer(false) }, 'No'), h('button', { class: 'btn primary small', type: 'button', onClick: () => answer(true) }, 'Aceptar')) : null;
   const n = post.taggedUsers?.length ?? 0;
   const withText = () => `con ${post.taggedUsers[0].name}${post.taggedUsers.length > 1 ? ` y ${post.taggedUsers.length - 1} más` : ''}`;
   const taggedBtn = n > 0 && (isText
@@ -674,12 +692,12 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     : h('button', { class: 'ftagged', type: 'button', 'aria-label': `Ver ${n === 1 ? 'a la persona etiquetada' : `a las ${n} personas etiquetadas`}`, onClick: (e) => { e.stopPropagation(); openTagged(); } }, icon('user', 18)));
 
   const el = h('article', { class: 'fpost', 'data-id': String(post.id), 'aria-label': `Publicación de ${post.user.name}` },
-    repostBanner,
-    h('header', { class: 'fhead' },
+    repostBanner, invite,
+    h('header', { class: 'fhead' }, ...(who ? [who] : [
       // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
       // piezas separadas por aire (sin la cadena "@usuario · hora")
       post.story && storyRing(avatar(post.user, { size: 40 }), post.user, post.story),
-      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), h('span', null, post.location)) : null)),
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), h('span', null, post.location)) : null))]),
       followChip, moreBtn),
     isText ? [cap, taggedBtn, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, !carousel && tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
@@ -1079,6 +1097,7 @@ export function createPostView(root) {
   const camInput = h('input', { type: 'file', accept: 'video/*', capture: 'environment', hidden: true, 'aria-label': 'Grabar vídeo' });
   const extraInput = h('input', { type: 'file', accept: 'image/*', multiple: true, hidden: true, 'aria-label': 'Añadir más fotos' });
   const people = tagRows(root);
+  const together = tagRows(root, [], { ic: 'group', label: 'Publicar con alguien', max: 3 }); // al aceptar, también será suya
   const place = h('input', { maxlength: '80', placeholder: 'Añadir', autocomplete: 'off', 'aria-label': 'Ubicación' });
   const pick = h('div', { class: 'cr-pick' },
     h('button', { type: 'button', onClick: () => file.click() }, icon('image', 28), 'Foto o vídeo'),
@@ -1230,7 +1249,7 @@ export function createPostView(root) {
     if (busy) return;
     busy = true; publish.disabled = true; error.textContent = '';
     if (media?.kind === 'image' && !media.w) { const b = await createImageBitmap(media.blob); media.w = b.width; media.h = b.height; b.close(); } // las de un borrador vienen sin medida
-    const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience, location: place.value.trim(), tags: people.names().join(',') });
+    const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience, location: place.value.trim(), tags: people.names().join(','), with: together.names().join(',') });
     if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
     if (media?.clip) { q.set('from', String(media.clip.from)); q.set('to', String(media.clip.to)); }
     if (!commentsOn) q.set('comments', 'off');
@@ -1258,13 +1277,14 @@ export function createPostView(root) {
   });
 
   // ---------- borradores: al salir con algo a medias se ofrece guardarlo ----------
-  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h, clip: media.clip, coverAt: media.coverAt }, extra: extra.map((x) => x.blob) });
-  const same = (a, z) => a.text === z.text && a.place === z.place && a.media?.blob === z.media?.blob && a.audience === z.audience && a.extra.length === z.extra.length && a.extra.every((x, k) => x === z.extra[k]) && a.people.map((u) => u.username).join() === z.people.map((u) => u.username).join();
+  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), together: together.list(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h, clip: media.clip, coverAt: media.coverAt }, extra: extra.map((x) => x.blob) });
+  const same = (a, z) => a.text === z.text && a.place === z.place && a.media?.blob === z.media?.blob && a.audience === z.audience && a.extra.length === z.extra.length && a.extra.every((x, k) => x === z.extra[k]) && [a, z].map((x) => [...x.people, '', ...(x.together ?? [])].map((u) => u.username ?? '').join()).every((x, _, all) => x === all[0]);
   const restore = (d) => {
     draftId = d.id;
     text.value = d.text;
     place.value = d.place;
     people.set(d.people);
+    together.set(d.together ?? []);
     ({ audience, commentsOn, hideReacts } = d);
     media = d.media && { ...d.media, url: URL.createObjectURL(d.media.blob) };
     extra = d.extra.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
@@ -1296,7 +1316,7 @@ export function createPostView(root) {
       drafts,
       h('div', { class: 'cr-row' }, avatar(store.me, { size: 44 }), h('div', { class: 'cr-main' }, h('b', null, store.me.name), text, count)),
       preview, extraStrip, pick, error,
-      people.el,
+      optGroup(people.el, together.el),
       optGroup(h('label', { class: 'opt field cr-place' }, icon('map-pin', 24), h('span', { class: 'lb' }, 'Ubicación'), place), audRow, moreRow)));
   paintPreview();
   paintState();
@@ -1480,6 +1500,7 @@ export function postsSection(user, self, awards) {
     try {
       // `kind=media`/`kind=text` filtra en el servidor ANTES de paginar (nuevo, `server/posts.ts`)
       // para que "Ver más" en Textos no gaste páginas enteras trayendo solo fotos descartadas.
+      if (!more && !Object.keys(has).length && tab === 'saved') api('GET', `/api/users/${enc(user.username)}/posts?kind=media`).then((x) => { if (x.has) { has = x.has; paintTabs(); } }).catch(() => {}); // al entrar aquí directamente no se sabe qué otras pestañas hay
       const kindParam = { reposts: 'kind=reposts', texts: 'kind=text', posts: 'kind=media', videos: 'kind=video', tagged: 'kind=tagged' }[tab] ?? '';
       const path = tab === 'saved'
         ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
@@ -1659,4 +1680,4 @@ onNotice('postrepost', 'shares', throttledToast((ev) => `${ev.from.name} compart
 // una publicación (esta última ni siquiera tenía un aviso durable en Actividad hasta hoy).
 onNotice('postmention', 'mentions', (ev) => toast(`${ev.from.name} te mencionó en su publicación`));
 onNotice('commentmention', 'mentions', (ev) => toast(`${ev.from.name} te mencionó en un comentario`));
-onNotice('posttag', 'mentions', throttledToast((ev) => `${ev.from.name} te etiquetó en una publicación`));
+onNotice('posttag', 'mentions', throttledToast((ev) => (ev.collab ? `${ev.from.name} te invita a publicar juntos. Míralo en Actividad` : `${ev.from.name} te etiquetó en una publicación`)));

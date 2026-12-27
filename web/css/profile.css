@@ -100,7 +100,7 @@ a.soc:active { opacity: .6; }
 button.opt, a.opt, label.opt { cursor: pointer; }
 .opt { position: relative; }
 [hidden].opt { display: none; }
-.opt + .opt::before, .opt-msg + .opt::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line-soft); }
+.opt + .opt::before, .tag-rows + .tag-rows > .opt:first-child::before, .opt-msg + .opt::before { content: ""; position: absolute; left: 16px; right: 0; top: 0; height: 1px; background: var(--line-soft); }
 .opt > svg:first-child { flex: none; }
 .opt .lb { flex: none; }
 .opt .vl { flex: 1; min-width: 0; color: var(--muted); text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

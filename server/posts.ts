@@ -1,5 +1,6 @@
 // Publicaciones estilo TikTok/Instagram: foto o vídeo corto, "Para ti" y "Siguiendo", seguir, likes,
 // comentarios con respuestas, guardar, denunciar y compartir. Respeta bloqueos y la privacidad del perfil.
+import { COLLABS_MAX, createCollabs } from "./collabs";
 import { nextId } from "./ids";
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -64,7 +65,7 @@ export interface PostsContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
-  notify: (userId: number, type: "follow" | "comment" | "mention" | "react" | "repost" | "tag" | "reachlevel", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
+  notify: (userId: number, type: "follow" | "comment" | "mention" | "react" | "repost" | "tag" | "reachlevel" | "collab" | "collabok", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -391,12 +392,15 @@ export function registerPosts(c: PostsContext) {
   const iFollow = (me: number, other: number) => !!db.query("SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?").get(me, other);
 
   /** Quién puede ver una publicación: la persona, o quien no tiene bloqueos y cumple la audiencia. Lo denunciado y oculto solo lo ve su autor. */
+  const collabs = createCollabs(db);
   function canSee(p: Row, me: Row): boolean {
     if (p.user_id === me.id) return true;
     if (p.hidden || p.archived || p.audience === "only_me") return false;
     const owner = c.userById(p.user_id);
     if (!owner || c.blockedEither(owner.id, me.id)) return false;
-    const follows = iFollow(me.id, owner.id);
+    const together = collabs.ids(p.id);
+    if (together.includes(me.id) || collabs.invited(p.id, me.id)) return true; // también es suya, o tiene que decidir si lo es
+    const follows = iFollow(me.id, owner.id) || together.some((id) => iFollow(me.id, id) && !c.blockedEither(id, me.id));
     if (p.audience === "close") return !!db.query("SELECT 1 FROM close_friends WHERE owner_id = ? AND friend_id = ?").get(owner.id, me.id);
     if (p.audience === "followers") return follows;
     return follows || c.hasChat(owner.id, me.id) || !c.publicUser(owner, me).limited;
@@ -486,6 +490,9 @@ export function registerPosts(c: PostsContext) {
       hashtags,
       location: p.location || "",
       taggedUsers,
+      coauthors: collabs.ids(p.id).map((id) => c.userById(id)).filter((u): u is Row => !!u && !c.blockedEither(u.id, me.id)).map((u) => c.publicUser(u, me)),
+      invited: owner.id === me.id ? collabs.ids(p.id, false).map((id) => c.userById(id)?.username as string) : undefined, // a quién se espera: solo lo ve quien publica
+      invitedMe: collabs.invited(p.id, me.id),
       audience: p.audience,
       commentsOn: p.comments_on === 1,
       hideReacts: p.hide_likes === 1,
@@ -545,7 +552,7 @@ export function registerPosts(c: PostsContext) {
     if (!u || (u.id !== me.id && c.blockedEither(u.id, me.id))) throw new HttpError(404, "No encontramos a esa persona");
     // el número de publicaciones del perfil cuenta lo mismo que de verdad se ve en su cuadrícula:
     // lo archivado no suma, ni siquiera para quien lo publicó (ya no está "en el perfil").
-    const visible = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0").all(u.id) as Row[]).filter((p) => canSee(p, me)).length;
+    const visible = (db.query("SELECT * FROM posts WHERE (user_id = ?1 OR id IN (SELECT post_id FROM post_collabs WHERE user_id = ?1 AND accepted = 1)) AND archived = 0").all(u.id) as Row[]).filter((p) => canSee(p, me)).length;
     const followerCount = num("SELECT COUNT(*) AS n FROM follows WHERE followed_id = ?", u.id);
     // 24-dic, pedido directo "un verificado distinto según la cantidad de seguidores, para que haya
     // más esfuerzo en conseguir seguidores": progreso hacia el siguiente nivel de la insignia de
@@ -602,6 +609,7 @@ export function registerPosts(c: PostsContext) {
       const made0 = postById(Number(r0.lastInsertRowid))!;
       saveMentionsAndTags(made0, me, caption0);
       setTaggedUsers(made0, me, taggedUsernames0);
+      inviteAll(made0, me, url);
       return json({ post: view(made0, me) }, 201);
     }
     const len = Number(req.headers.get("content-length") ?? 0);
@@ -649,7 +657,28 @@ export function registerPosts(c: PostsContext) {
     if (!made) throw new HttpError(404, "Esa publicación ya no está");
     saveMentionsAndTags(made, me, caption);
     setTaggedUsers(made, me, taggedUsernames0);
+    inviteAll(made, me, url);
     return json({ post: view(made, me) }, 201);
+  });
+  /** `with=ana,beto`: se les invita a publicarla juntos. */
+  function inviteAll(p: Row, me: Row, url: URL) {
+    let n = 0;
+    for (const name of new Set((url.searchParams.get("with") ?? "").split(",").map((x) => x.trim()).filter(Boolean))) {
+      const u = c.userByName(name);
+      if (!u || u.id === me.id || n >= COLLABS_MAX || p.audience === "only_me" || p.audience === "close" || !c.canTag(u, me) || !collabs.invite(p.id, u.id)) continue;
+      n++;
+      c.notify(u.id, "collab", me.id, { postId: p.id });
+      c.push(u.id, { t: "posttag", post: p.id, from: { username: me.username, name: me.name }, collab: true });
+    }
+  }
+  /** Aceptar que la publicación sea también suya, decir que no, o salirse después. */
+  route("POST", "/api/posts/:id/collab", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    const b = await c.body(req);
+    const mine = p && (collabs.invited(p.id, me.id) || collabs.isAuthor(p.id, me.id));
+    if (!p || !mine || !canSee(p, me)) throw new HttpError(404, "Esa invitación ya no está");
+    if (b.accept === true) { if (collabs.accept(p.id, me.id)) c.notify(p.user_id, "collabok", me.id, { postId: p.id }); } else collabs.leave(p.id, me.id);
+    return json({ post: canSee(p, me) ? view(p, me) : null });
   });
 
   route("GET", "/api/posts/:id/media", true, ({ req, url, params, me }) => {
@@ -959,7 +988,7 @@ export function registerPosts(c: PostsContext) {
       // (repost) aunque no sigas a quien las publicó — igual que un retweet en el inicio de
       // Twitter. Si una publicación llega por las dos vías, manda la más reciente de las dos: casi
       // siempre el repost, que es justo lo que la hace sentir "nueva" otra vez en el feed.
-      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND (p.user_id = ?1 OR p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1)) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id) && !hush.has(p.user_id));
+      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND (p.user_id = ?1 OR p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) OR p.id IN (SELECT x.post_id FROM post_collabs x WHERE x.accepted = 1 AND (x.user_id = ?1 OR x.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1)))) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id) && !hush.has(p.user_id));
       const repostRows = db.query(`SELECT pr.post_id AS post_id, pr.user_id AS reposter_id, pr.created_at AS repost_at FROM post_reposts pr WHERE pr.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY pr.created_at DESC LIMIT 300`).all(me.id) as Row[];
       const byId = new Map<number, { p: Row; at: number; by: Row | null }>();
       for (const p of organic) byId.set(p.id, { p, at: p.created_at, by: null });
@@ -1029,7 +1058,7 @@ export function registerPosts(c: PostsContext) {
       const list = tagged();
       return json({ posts: list.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < list.length ? offset + 18 : null });
     }
-    let all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    let all = (db.query("SELECT *, CASE WHEN user_id = ?1 THEN pinned_at END AS my_pin FROM posts WHERE (user_id = ?1 OR id IN (SELECT post_id FROM post_collabs WHERE user_id = ?1 AND accepted = 1)) AND archived = 0 ORDER BY (my_pin IS NULL), my_pin DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
     const texts = all.reduce((n, p) => n + Number(p.kind === "text"), 0);
     if (kindFilter === "text") all = all.filter((p) => p.kind === "text");
     else if (kindFilter === "video") all = all.filter((p) => p.kind === "video");
