@@ -65,7 +65,7 @@ const openShareStory = (root, storyId) => openSendTo(root, 'Enviar', `:story:${s
 // «ownNote»: la nota propia (la pinta views-basic.js) va justo después de la historia propia, para que lo tuyo
 // vaya primero y no quede detrás de las historias de los demás.
 export function storiesRow({ ownNote = null } = {}) {
-  const el = h('div', { class: 'stories-row', 'aria-label': 'Historias' });
+  const el = h('div', { class: 'stories-row', role: 'group', 'aria-label': 'Historias' });
   let data = { mine: [], people: [] };
 
   const paint = () => {

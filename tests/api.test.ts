@@ -6813,11 +6813,11 @@ describe("perfil: vídeos y publicaciones donde te etiquetan", () => {
     expect((await list(b, "etiq.b", "tagged")).posts.map((p: any) => p.id)).toContain(open.id);
     expect((await list(d, "etiq.b", "tagged")).posts.map((p: any) => p.id)).toEqual([open.id]);
     expect((await list(d, "etiq.b", "tagged")).posts.map((p: any) => p.id)).not.toContain(mine.id);
-    expect((await list(d, "etiq.b", "media")).has).toEqual({ video: false, tagged: true });
+    expect((await list(d, "etiq.b", "media")).has).toEqual({ video: false, tagged: true, text: false, reposts: false });
     expect((await d.call("DELETE", `/api/posts/${open.id}/tag`)).status).toBe(404);
     expect((await b.call("DELETE", `/api/posts/${open.id}/tag`)).status).toBe(200);
     expect((await list(d, "etiq.b", "tagged")).posts).toEqual([]);
-    expect((await list(d, "etiq.b", "media")).has).toEqual({ video: false, tagged: false });
+    expect((await list(d, "etiq.b", "media")).has).toEqual({ video: false, tagged: false, text: false, reposts: false });
   });
 
   test("kind=video en un perfil trae solo sus vídeos", async () => {

@@ -967,11 +967,12 @@ export function registerPosts(c: PostsContext) {
       return json({ posts: list.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < list.length ? offset + 18 : null });
     }
     let all = (db.query("SELECT * FROM posts WHERE user_id = ? AND archived = 0 ORDER BY (pinned_at IS NULL), pinned_at DESC, id DESC").all(u.id) as Row[]).filter((p) => canSee(p, me));
+    const texts = all.reduce((n, p) => n + Number(p.kind === "text"), 0);
     if (kindFilter === "text") all = all.filter((p) => p.kind === "text");
     else if (kindFilter === "video") all = all.filter((p) => p.kind === "video");
     else if (kindFilter === "media") all = all.filter((p) => p.kind !== "text");
     // La primera página dice qué otras pestañas tienen algo dentro: las vacías no se enseñan.
-    const has = kindFilter === "media" && !offset ? { video: all.some((p) => p.kind === "video"), tagged: tagged().length > 0 } : undefined;
+    const has = kindFilter === "media" && !offset ? { video: all.some((p) => p.kind === "video"), tagged: tagged().length > 0, text: texts > 0, reposts: !!db.query("SELECT 1 FROM post_reposts WHERE user_id = ? LIMIT 1").get(u.id) } : undefined;
     return json({ posts: all.slice(offset, offset + 18).map((p) => view(p, me)), next: offset + 18 < all.length ? offset + 18 : null, has });
   });
 

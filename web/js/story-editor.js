@@ -3,7 +3,6 @@
 // ves es lo que se publica). Con vídeo, el vídeo se sube tal cual y lo que pongas encima (texto, stickers, dibujo,
 // menciones, hora, canción) se publica como una capa transparente aparte que el visor pone encima del vídeo.
 import { api, putWithProgress, upload } from './core.js';
-import { openCropper } from './cropper.js';
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
@@ -149,12 +148,57 @@ async function bgFull(name, w, hh) {
 }
 
 // ---------- el editor ----------
+/** Cómo de grande va la foto para verse entera y para llenar la pantalla. */
+const fitOf = (img) => Math.min(LW / img.width, LH / img.height);
+const fillOf = (img) => Math.max(LW / img.width, LH / img.height);
+/** Lee la foto elegida (como mucho 2400 px, bien girada) y prepara el fondo con sus propios colores, muy difuminados. */
+async function readPhoto(file) {
+  let img;
+  try { img = await createImageBitmap(file); } catch { throw new Error('Esa foto no se puede abrir en este aparato. Prueba con una JPG, PNG o WebP.'); }
+  const big = Math.max(img.width, img.height) / 2400;
+  if (big > 1) {
+    const small = await createImageBitmap(img, { resizeWidth: Math.round(img.width / big), resizeHeight: Math.round(img.height / big), resizeQuality: 'high' });
+    img.close();
+    img = small;
+  }
+  // Encogerla a unos pocos píxeles y volver a ampliarla por pasos la deja como un desenfoque muy grande, y es barato.
+  const step = (src, w, hh, k = null) => {
+    const c = document.createElement('canvas');
+    c.width = w; c.height = hh;
+    const x = c.getContext('2d');
+    x.imageSmoothingQuality = 'high';
+    if (k) x.drawImage(src, (w - src.width * k) / 2, (hh - src.height * k) / 2, src.width * k, src.height * k); else x.drawImage(src, 0, 0, w, hh);
+    return c;
+  };
+  const soft = step(step(step(img, 9, 16, Math.max(9 / img.width, 16 / img.height)), 36, 64), 180, 320);
+  const x = soft.getContext('2d');
+  x.fillStyle = 'rgba(0, 0, 0, .25)';
+  x.fillRect(0, 0, soft.width, soft.height);
+  // Casi del tamaño de la pantalla: la llena. Si no, entera sobre ese fondo.
+  const nearly = fillOf(img) / fitOf(img) < 1.16;
+  return { img, soft, x: LW / 2, y: LH / 2, k: nearly ? fillOf(img) : fitOf(img) };
+}
+/** La foto en su sitio, al tamaño pedido. */
+function placed(photo, w, hh) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = hh;
+  const x = c.getContext('2d');
+  const z = w / LW;
+  x.imageSmoothingQuality = 'high';
+  const { img, soft, k } = photo;
+  const [pw, ph] = [img.width * k * z, img.height * k * z];
+  const [px, py] = [photo.x * z - pw / 2, photo.y * z - ph / 2];
+  if (px > 0 || py > 0 || px + pw < w || py + ph < hh) x.drawImage(soft, 0, 0, w, hh);
+  x.drawImage(img, px, py, pw, ph);
+  return c;
+}
+
 export async function openStoryEditor(onDone, { openCloseFriends, file: first = null } = {}) {
   let opts = { imageMaxKb: 700, videoMaxMb: 30, videoMaxSecs: 60, maxActive: 20 };
   try { opts = await api('GET', '/api/stories/options'); } catch { /* valores por defecto */ }
   const previous = document.activeElement;
   let bgName = 'amanecer';
-  let photo = null; // ImageBitmap 1080×1920
+  let photo = null; // { img, soft, x, y, k }: la foto, su fondo difuminado y cómo está colocada (en unidades del lienzo)
   let video = null; // { file, url, secs } — vídeo de fondo (sin filtros: se publica tal cual)
   let filterId = 'none';
   let audience = lastAudience();
@@ -200,10 +244,20 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     }
     startChoice.hidden = !!(items.length || photo || video || strokes.length);
   }
+  function dropPhoto() { photo?.img.close(); photo = null; }
+  /** Mover o ampliar la foto: se repinta como mucho una vez por fotograma. */
+  let painting = 0;
+  function movePhoto(x, y, k) {
+    const [fit, fill] = [fitOf(photo.img), fillOf(photo.img)];
+    photo.k = Math.min(fill * 4, Math.max(fit * 0.5, k));
+    photo.x = Math.min(LW, Math.max(0, x));
+    photo.y = Math.min(LH, Math.max(0, y));
+    painting ||= requestAnimationFrame(() => { painting = 0; if (photo) rebuildBg(); });
+  }
   function rebuildBg() {
     const w = LW * PS; const hh = LH * PS;
     if (video) { redraw(); return; } // con vídeo, el lienzo no lleva fondo
-    bgPrev = photo ? filtered(photo, w, hh, filterId) : bgCanvas(bgName, w, hh, () => rebuildBg());
+    bgPrev = photo ? filtered(placed(photo, w, hh), w, hh, filterId) : bgCanvas(bgName, w, hh, () => rebuildBg());
     redraw();
   }
 
@@ -233,6 +287,13 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
       downAt = Date.now(); moved = 0;
       if (it) { sel = it; items.splice(items.indexOf(it), 1); items.push(it); drag = { it, ox: x - it.x, oy: y - it.y }; trash.classList.add('on'); } else { sel = null; drag = null; }
       paintContext(); redraw();
+      if (!it && photo) drag = { photo: true, ox: x - photo.x, oy: y - photo.y };
+    } else if (pts.size === 2 && !sel && photo) {
+      const [a, b] = [...pts.values()];
+      const r = canvas.getBoundingClientRect();
+      const mid = [(((a[0] + b[0]) / 2 - r.left) / r.width) * LW, (((a[1] + b[1]) / 2 - r.top) / r.height) * LH];
+      pinch = { photo: true, d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, k: photo.k, ox: (photo.x - mid[0]) / photo.k, oy: (photo.y - mid[1]) / photo.k };
+      drag = null;
     } else if (pts.size === 2 && sel) {
       const [a, b] = [...pts.values()];
       pinch = { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, ang: Math.atan2(b[1] - a[1], b[0] - a[0]), scale: sel.scale, rot: sel.rot };
@@ -245,7 +306,15 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const prev = pts.get(e.pointerId);
     moved += Math.hypot(e.clientX - prev[0], e.clientY - prev[1]);
     pts.set(e.pointerId, [e.clientX, e.clientY]);
-    if (pinch && pts.size >= 2 && sel) {
+    if (pinch?.photo && pts.size >= 2 && photo) {
+      const [a, b] = [...pts.values()];
+      const r = canvas.getBoundingClientRect();
+      const k = pinch.k * (Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d);
+      movePhoto((((a[0] + b[0]) / 2 - r.left) / r.width) * LW + pinch.ox * k, (((a[1] + b[1]) / 2 - r.top) / r.height) * LH + pinch.oy * k, k);
+    } else if (drag?.photo) {
+      const [x, y] = toL(e);
+      if (moved > 6 && photo) movePhoto(x - drag.ox, y - drag.oy, photo.k);
+    } else if (pinch && pts.size >= 2 && sel) {
       const [a, b] = [...pts.values()];
       sel.scale = Math.min(4, Math.max(0.3, pinch.scale * (Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch.d)));
       sel.rot = pinch.rot + (Math.atan2(b[1] - a[1], b[0] - a[0]) - pinch.ang);
@@ -261,7 +330,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
   const up = (e) => {
     if (curStroke) { curStroke = null; return; }
     const wasTap = moved < 6 && Date.now() - downAt < 350;
-    if (drag && overTrash(e) && !wasTap) { removeItem(drag.it); }
+    if (drag?.photo) { /* la foto se queda donde se soltó */ } else if (drag && overTrash(e) && !wasTap) { removeItem(drag.it); }
     else if (drag && wasTap && drag.it.type === 'text') openText(drag.it);
     pts.delete(e.pointerId);
     if (pts.size < 2) pinch = null;
@@ -269,7 +338,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
   };
   canvas.addEventListener('pointerup', up);
   canvas.addEventListener('pointercancel', up);
-  canvas.addEventListener('wheel', (e) => { if (!sel) return; e.preventDefault(); sel.scale = Math.min(4, Math.max(0.3, sel.scale * (e.deltaY < 0 ? 1.06 : 0.94))); redraw(); paintContext(); }, { passive: false });
+  canvas.addEventListener('wheel', (e) => { if (!sel && photo) { e.preventDefault(); movePhoto(photo.x, photo.y, photo.k * (e.deltaY < 0 ? 1.06 : 0.94)); return; } if (!sel) return; e.preventDefault(); sel.scale = Math.min(4, Math.max(0.3, sel.scale * (e.deltaY < 0 ? 1.06 : 0.94))); redraw(); paintContext(); }, { passive: false });
   canvas.addEventListener('keydown', (e) => {
     if (!sel) return;
     const st = 8;
@@ -309,11 +378,11 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
   const onMediaFile = async (file) => {
     try {
       if (/^video\//.test(file.type)) { await pickVideo(file); return; }
-      const blob = await openCropper(file, { aspect: 9 / 16, outW: 1080, outH: 1920, title: 'Ajusta tu foto', maxBytes: 1200 * 1024 });
-      if (!blob) return;
+      // Sin paso de recorte: la foto entra entera y se coloca con los dedos, como en Instagram.
+      const next = await readPhoto(file);
       dropVideo();
-      photo?.close?.();
-      photo = await createImageBitmap(blob);
+      dropPhoto();
+      photo = next;
       filterId = 'none';
       thumbs = null;
       rebuildBg(); paintContext();
@@ -340,7 +409,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     // si el navegador no sabe la duración (algunos WebM grabados), lo deja pasar: el visor igualmente corta al máximo
     if (Number.isFinite(meta.secs) && meta.secs > opts.videoMaxSecs + 0.5) { URL.revokeObjectURL(url); throw new Error(`Tu vídeo dura ${Math.round(meta.secs)} s y una historia puede durar hasta ${opts.videoMaxSecs} s. Recórtalo antes en tu galería.`); }
     dropVideo();
-    photo?.close?.(); photo = null; filterId = 'none'; thumbs = null;
+    dropPhoto(); filterId = 'none'; thumbs = null;
     // el vídeo ya trae su sonido: el audio grabado aparte no se mezcla con él
     if (audio) { audio = null; toast('Quitamos el audio grabado: el vídeo ya tiene su propio sonido'); }
     video = { file, url, secs: Number.isFinite(meta.secs) ? meta.secs : null };
@@ -361,7 +430,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
         h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); camInput.click(); } }, 'Hacer una foto'),
         h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); vidCamInput.click(); } }, 'Grabar un vídeo'),
         h('p', { class: 'hint' }, `Vídeos de hasta ${opts.videoMaxSecs} segundos y ${opts.videoMaxMb} MB (MP4, MOV o WebM).`),
-        (photo || video) && h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); dropVideo(); photo?.close?.(); photo = null; filterId = 'none'; thumbs = null; rebuildBg(); paintContext(); } }, video ? 'Quitar el vídeo' : 'Quitar la foto')));
+        (photo || video) && h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); dropVideo(); dropPhoto(); filterId = 'none'; thumbs = null; rebuildBg(); paintContext(); } }, video ? 'Quitar el vídeo' : 'Quitar la foto')));
   }
 
   let thumbs = null;
@@ -369,8 +438,9 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     if (thumbs) return thumbs;
     const sq = document.createElement('canvas'); sq.width = 64; sq.height = 64;
     const sctx = sq.getContext('2d');
-    const k = Math.max(64 / photo.width, 64 / photo.height);
-    sctx.drawImage(photo, 32 - (photo.width * k) / 2, 32 - (photo.height * k) / 2, photo.width * k, photo.height * k);
+    const { img } = photo;
+    const k = Math.max(64 / img.width, 64 / img.height);
+    sctx.drawImage(img, 32 - (img.width * k) / 2, 32 - (img.height * k) / 2, img.width * k, img.height * k);
     thumbs = FILTERS.map((f) => ({ f, cv: filtered(sq, 64, 64, f.id) }));
     return thumbs;
   }
@@ -411,6 +481,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const repaint = () => {
       const toolsGrid = h('div', { class: 'etools-grid', role: 'toolbar', 'aria-label': 'Herramientas' },
         tool(video ? 'Vídeo' : 'Foto', icon(video ? 'video' : 'plus', 20), () => { close(); openPhotoChoice(); }, !!video),
+        photo && tool(photo.k >= fillOf(photo.img) * 0.99 ? 'Ver entera' : 'Llenar', icon('frame', 20), () => { const full = photo.k >= fillOf(photo.img) * 0.99; movePhoto(LW / 2, LH / 2, full ? fitOf(photo.img) : fillOf(photo.img)); close(); }),
         tool('Texto', h('b', null, 'Aa'), () => { close(); openText(null); }),
         tool('Stickers', icon('smile', 20), () => { close(); openStickers(); }),
         tool('Mención', h('b', null, '@'), () => { close(); openMention(); }),
@@ -659,7 +730,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
       const w = LW * ES; const hh = LH * ES;
       const out = document.createElement('canvas'); out.width = w; out.height = hh;
       const octx = out.getContext('2d');
-      octx.drawImage(photo ? filtered(photo, w, hh, filterId) : await bgFull(bgName, w, hh), 0, 0);
+      octx.drawImage(photo ? filtered(placed(photo, w, hh), w, hh, filterId) : await bgFull(bgName, w, hh), 0, 0);
       for (const it of items) if (!isWidget(it)) drawItem(octx, it, ES);
       drawStrokes(octx, strokes, ES);
       let blob = null;
@@ -716,7 +787,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     onDone?.();
   }
 
-  const close = () => { free(); dropVideo(); layer.remove(); photo?.close?.(); previous?.focus?.(); };
+  const close = () => { free(); dropVideo(); layer.remove(); dropPhoto(); previous?.focus?.(); };
   // Con algo ya hecho, la X (o el botón de volver) pregunta antes de tirarlo.
   const started = () => !!(photo || video || items.length || strokes.length);
   function askClose() {

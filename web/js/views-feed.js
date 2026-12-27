@@ -378,6 +378,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     if (own && n !== ncom) tell({ comments: n });
     ncom = n;
     comBtn.lastChild.textContent = n > 0 ? num(n) : '';
+    if (post.commentsOn) comBtn.setAttribute('aria-label', n > 0 ? `Ver comentarios, ${n}` : 'Ver comentarios');
     allComments.hidden = !!onComments || !post.commentsOn || n < 1;
     allComments.textContent = n === 1 ? 'Ver 1 comentario' : `Ver los ${num(n)} comentarios`;
   };
@@ -1356,8 +1357,12 @@ export function postsSection(user, self, awards) {
   // para cualquier perfil, no solo el propio, para que se pueda ver el texto de otra persona sin
   // que sus fotos lo tapen.
   let has = {}; // qué pestañas opcionales tienen algo: { video, tagged }
-  const tabDefs = () => [['posts', 'Fotos y vídeos', 'grid'], ...(has.video ? [['videos', 'Vídeos', 'video']] : []), ['texts', 'Textos', 'text'], ['reposts', 'Compartidos', 'repost'], ...(has.tagged ? [['tagged', 'Donde aparece', 'user']] : []), ...(self ? [['saved', 'Guardados', 'bookmark']] : []), ...(self || awards.textContent ? [['awards', 'Logros', 'award']] : [])];
+  // Solo las pestañas que tienen algo: siete iconos en fila no los distingue nadie. Guardados siempre, porque es donde se buscan.
+  const won = () => !!awards.querySelector('.ach-g, .showcase-it, .gaward, .grole');
+  const tabDefs = () => [['posts', 'Fotos y vídeos', 'grid', true], ['videos', 'Vídeos', 'video', has.video], ['texts', 'Textos', 'text', has.text], ['reposts', 'Compartidos', 'repost', has.reposts],
+    ['tagged', 'Donde aparece', 'user', has.tagged], ['saved', 'Guardados', 'bookmark', self], ['awards', 'Logros', 'award', won()]].filter(([id, , , show]) => show || id === tab);
   const paintTabs = () => tabsEl.replaceChildren(...tabDefs().map(([id, label, ic]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), 'aria-label': label, onClick: () => { tab = id; paintTabs(); load(false); } }, icon(ic, 24))));
+  new MutationObserver(() => { if (won() !== !!tabsEl.querySelector('[aria-label="Logros"]')) paintTabs(); }).observe(awards, { childList: true, subtree: true });
   async function load(more) {
     awards.hidden = tab !== 'awards';
     if (tab === 'awards') {
@@ -1374,7 +1379,7 @@ export function postsSection(user, self, awards) {
         : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
       const d = await api('GET', path);
       if (tab !== asked) return; // se cambió de pestaña mientras cargaba
-      if (d.has && (d.has.video !== has.video || d.has.tagged !== has.tagged)) { has = d.has; paintTabs(); }
+      if (d.has && JSON.stringify(d.has) !== JSON.stringify(has)) { has = d.has; paintTabs(); }
       const first = !loaded;
       if (first && tab === 'posts' && !d.posts.length) {
         // Quien solo publica textos abre directamente en ellos, en vez de en una cuadrícula vacía.

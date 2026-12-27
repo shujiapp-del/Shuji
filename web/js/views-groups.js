@@ -437,7 +437,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   const headSub = h('span', { class: 'gsub' });
-  const headTitle = h('b');
+  const headTitle = h('b', { role: 'heading', 'aria-level': '1' });
   const headIcon = h('span', { class: 'hi' });
   const openMoreMenu = () => {
     const item = (label, ic, fn) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); fn(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));

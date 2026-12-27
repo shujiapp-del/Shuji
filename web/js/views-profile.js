@@ -215,6 +215,29 @@ async function backfillAvatar() {
   } catch {}
 }
 
+/** «Completa tu perfil»: lo que falta en una cuenta recién hecha, con un paso por tarjeta. Desaparece al terminar o al quitarla. */
+function firstSteps(user) {
+  const key = `shuji-pasos-${user.username}`;
+  const box = h('section', { class: 'steps', hidden: true, 'aria-label': 'Completa tu perfil' });
+  try { if (localStorage.getItem(key)) return { el: box, paint: () => {} }; } catch { /* sin almacenamiento: se enseña */ }
+  const paint = ({ following, posts }) => {
+    const all = [
+      { done: !!user.photo, ic: 'camera', title: 'Pon una foto', sub: 'Para que tus amigos te reconozcan.', act: 'Añadir foto', href: '#/perfil/editar' },
+      { done: !!user.bio, ic: 'edit', title: 'Escribe tu biografía', sub: 'Cuenta algo sobre ti.', act: 'Escribir', href: '#/perfil/editar' },
+      { done: following > 0, ic: 'user-plus', title: 'Sigue a gente', sub: 'Verás lo que publican en Inicio.', act: 'Buscar gente', href: '#/buscar' },
+      { done: posts > 0, ic: 'image', title: 'Publica algo', sub: 'Una foto, un vídeo o una idea.', act: 'Publicar', href: '#/crear' },
+    ];
+    const left = all.filter((x) => !x.done);
+    box.hidden = !left.length;
+    if (!left.length) { try { localStorage.setItem(key, '1'); } catch { /* da igual */ } return; }
+    box.replaceChildren(
+      h('div', { class: 'steps-head' }, h('div', null, h('h2', null, 'Completa tu perfil'), h('p', null, `${all.length - left.length} de ${all.length} hechos`)),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar esta sección', onClick: () => { box.hidden = true; try { localStorage.setItem(key, '1'); } catch { /* volverá la próxima vez */ } } }, icon('close', 20))),
+      h('div', { class: 'steps-row' }, ...left.map((x) => h('div', { class: 'step' }, h('span', { class: 'step-ic', 'aria-hidden': 'true' }, icon(x.ic, 26)), h('b', null, x.title), h('p', null, x.sub), h('a', { class: 'btn soft small', href: x.href }, x.act)))));
+  };
+  return { el: box, paint };
+}
+
 export async function profileView(root, username) {
   const self = !username || username === store.me.username;
   if (self) backfillAvatar();
@@ -231,7 +254,8 @@ export async function profileView(root, username) {
   const head = h('div');
   const purposeBox = h('div');
   let story = null;
-  const social = profileSocial(user, self, (d) => { if (d.story) { story = d.story; paint(); } });
+  const steps = self ? firstSteps(user) : null;
+  const social = profileSocial(user, self, (d) => { steps?.paint(d); if (d.story) { story = d.story; paint(); } });
   social.stats.classList.add('inline');
   let note = null;
   let catalog = [];
@@ -377,7 +401,7 @@ export async function profileView(root, username) {
     paint(); // repinta la cabecera ahora que el botón ya existe
   }
   const awards = h('div', { class: 'pawards' }, social.reachHint, vitrinaSection(user, self), achBox);
-  root.append(head, card, highlightsRow(user, self, root), postsSection(user, self, awards));
+  root.append(...[head, card, steps?.el, highlightsRow(user, self, root)].filter(Boolean), postsSection(user, self, awards));
 
   // la presencia de otras personas se actualiza en vivo
   if (!self) {
@@ -525,7 +549,7 @@ export function editView(root) {
   } });
 
   // La foto se sube al elegirla (no espera a "Guardar cambios").
-  const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr-only', id: 'e-photo', tabindex: '-1' });
+  const fileInput = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', class: 'sr-only', id: 'e-photo', tabindex: '-1', 'aria-label': 'Elegir foto de perfil' });
   const photoBtn = h('button', { class: 'btn line', type: 'button', onClick: () => fileInput.click() }, 'Elegir foto');
   const removeBtn = h('button', { class: 'btn danger', type: 'button', onClick: async () => {
     try {

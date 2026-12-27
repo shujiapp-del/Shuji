@@ -92,7 +92,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   const paintHead = () => {
     statusEl.className = `st${other.online ? ' on' : ''}${typingTimer ? ' typing-now' : ''}`;
     statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other);
-    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks' }, ...nameWithMarks(other.name, other), timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(timer)}` }, icon('clock', 16))), statusEl));
+    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks', role: 'heading', 'aria-level': '1' }, ...nameWithMarks(other.name, other), timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(timer)}` }, icon('clock', 16))), statusEl));
   };
 
   // Mensajes fijados (23-dic): mismo mecanismo ya probado en los grupos (ver views-groups.js), aquí sin

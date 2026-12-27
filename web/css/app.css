@@ -1988,7 +1988,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .plan-card b { font-size: 14px; margin-top: 2px; }
 .plan-price { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin-top: 2px; }
 .plan-card small { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
-.plan-badge { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 10px; background: var(--ok); color: #071A3D; font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 10px rgba(59, 130, 246, .35); }
+.plan-badge { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); padding: 3px 10px; border-radius: 10px; background: var(--act); color: var(--on-act); font-size: 11px; font-weight: 800; white-space: nowrap; box-shadow: 0 4px 10px rgba(59, 130, 246, .35); }
 
 .prem-actions { display: flex; flex-direction: column; gap: 10px; }
 .prem-note { color: var(--muted); font-size: 12.5px; line-height: 1.5; text-align: center; margin: 0; padding: 0 8px; }
@@ -2203,7 +2203,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .fcomments { display: block; min-height: 36px; margin: -4px 0 8px; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; }
 .fcomments[hidden] { display: none; }
 .fpost > .ftext { padding: 0 16px 8px; font-size: 17px; line-height: 1.45; }
-.fmediabox { margin: 0; border-radius: 0; background: #000; }
+.fmediabox { margin: 0 auto; border-radius: 0; background: #000; }
 
 /* fila de acciones: iconos en el color del texto, números al lado; cada estado con su color propio */
 .fbtn { gap: 6px; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; transition: color .15s; }

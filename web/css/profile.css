@@ -328,3 +328,17 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .tf-qr { justify-self: center; width: 200px; padding: 8px; border-radius: 20px; background: #fff; }
 .tf-qr .qr { display: block; width: 100%; height: auto; }
 .opt.dev { cursor: default; }
+
+/* ---------- completa tu perfil ---------- */
+.steps { padding: 20px 0 12px; }
+.steps[hidden] { display: none; }
+.steps-head { display: flex; align-items: center; justify-content: space-between; padding: 0 8px 12px 16px; }
+.steps-head h2 { font-size: 17px; font-weight: 600; }
+.steps-head p { font-size: 14px; color: var(--muted); }
+.steps-row { display: flex; gap: 12px; padding: 0 16px; overflow-x: auto; scroll-snap-type: x proximity; scroll-padding: 16px; scrollbar-width: none; }
+.steps-row::-webkit-scrollbar { display: none; }
+.step { flex: 0 0 200px; display: grid; justify-items: center; align-content: start; gap: 4px; padding: 20px 16px 16px; border: 1px solid var(--line); border-radius: 18px; text-align: center; scroll-snap-align: start; }
+.step-ic { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 50%; }
+.step b { font-size: 16px; font-weight: 600; }
+.step p { font-size: 14px; line-height: 1.35; color: var(--muted); min-height: 38px; }
+.step .btn { margin-top: 10px; }

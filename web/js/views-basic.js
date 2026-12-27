@@ -17,8 +17,8 @@ export async function chatsView(root) {
   setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
   // Lo tuyo primero: tu nota va dentro de la misma fila, justo después de «Tu historia» y «Añadir».
   // Las notas de los demás van al final, después de sus historias.
-  const ownNote = h('div', { class: 'notes-row', 'aria-label': 'Tu nota' });
-  const notes = h('div', { class: 'notes-row', 'aria-label': 'Notas de otras personas' });
+  const ownNote = h('div', { class: 'notes-row', role: 'group', 'aria-label': 'Tu nota' });
+  const notes = h('div', { class: 'notes-row', role: 'group', 'aria-label': 'Notas de otras personas' });
   const stories = storiesRow({ ownNote });
   // Un solo control de segmentos, arriba de la lista: Todos · No leídos · Solicitudes. Así la lista
   // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la

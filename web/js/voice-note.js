@@ -46,7 +46,7 @@ export function voiceNoteEl(src, ms, pending) {
   const time = h('span', { class: 'vn-time' }, fmtVoiceDur(ms));
   const bars = [h('div', { class: 'vn-bars' }), h('div', { class: 'vn-bars on' })];
   const draw = (heights) => bars.forEach((b) => b.replaceChildren(...heights.map((v) => h('span', { style: { height: `${Math.round(v * 100)}%` } }))));
-  const wave = h('div', { class: 'vn-wave', role: 'slider', tabindex: pending ? null : '0', 'aria-label': 'Posición de la nota de voz', 'aria-valuemin': '0', 'aria-valuemax': String(Math.round(total)) }, ...bars);
+  const wave = h('div', { class: 'vn-wave', role: 'slider', tabindex: pending ? null : '0', 'aria-label': 'Posición de la nota de voz', 'aria-valuemin': '0', 'aria-valuenow': '0', 'aria-valuemax': String(Math.round(total)) }, ...bars);
   const el = h('div', { class: 'voice-note' }, play, wave, rate, time);
 
   let raf = 0;

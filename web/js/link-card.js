@@ -17,7 +17,6 @@ function fill(el, p) {
   const wide = p.image && p.image.w >= 280 && p.image.w / p.image.h >= 1.2;
   const pic = p.image && h('span', { class: 'lk-pic', style: wide ? { 'aspect-ratio': String(Math.min(2, p.image.w / p.image.h)) } : null }, h('img', { src: p.image.src, alt: '', loading: 'lazy', decoding: 'async' }));
   el.classList.toggle('wide', !!wide);
-  el.setAttribute('aria-label', `Enlace: ${p.title}, ${p.site}`);
   el.replaceChildren(...[pic, h('span', { class: 'lk-body' }, h('b', null, p.title), p.text && h('span', { class: 'lk-text' }, p.text), h('small', null, icon('link', 13), p.site))].filter(Boolean));
   el.hidden = false;
 }
