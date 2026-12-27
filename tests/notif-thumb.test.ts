@@ -30,3 +30,12 @@ test('el aviso de una historia que comparte una publicación lleva una miniatura
   expect((await fetch(base + conFoto.story.media, { headers: { cookie } })).status).toBe(200);
   expect((await aviso(texto.id)).story.media).toBeNull();
 });
+
+test('volver a seguir a alguien no repite el aviso: se queda solo el último', async () => {
+  const [ana, beto, caro] = [await person('nt.ana2'), await person('nt.beto2'), await person('nt.caro2')];
+  await caro('POST', '/api/follow/nt.ana2', { on: true });
+  for (const on of [true, false, true, false, true]) await beto('POST', '/api/follow/nt.ana2', { on });
+  const items = (await ana('GET', '/api/notifications')).body.items.filter((n: any) => n.type === 'follow');
+  expect(items.map((n: any) => n.actor.username)).toEqual(['nt.beto2', 'nt.caro2']);
+  expect((await ana('GET', '/api/notifications/unread-count')).body.count).toBe(2);
+});

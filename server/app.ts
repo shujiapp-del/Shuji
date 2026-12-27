@@ -753,6 +753,10 @@ export function createApp(opts: AppOptions) {
         return;
       }
     }
+    // dejar de seguir y volver a seguir, o dar otra vez el mismo rol: queda solo el último aviso, no uno por vez
+    if (type === "follow" || type === "grouprole") {
+      db.query("DELETE FROM notifications WHERE user_id = ? AND type = ? AND actor_id = ? AND note_text IS ?").run(userId, type, actorId, extra.noteText ?? null);
+    }
     db.query("INSERT INTO notifications (user_id, type, actor_id, post_id, comment_id, note_text, created_at, read_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)")
       .run(userId, type, actorId, postId, extra.commentId ?? null, extra.noteText ?? null, Date.now(), wanted ? null : Date.now());
     const say = PUSH_TEXT[type];
