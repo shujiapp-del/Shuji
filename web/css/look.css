@@ -264,3 +264,10 @@ input#q.input { border: 0; background: var(--surface-2); box-shadow: none; }
 input#q.input:focus { box-shadow: none; border: 0; background: color-mix(in srgb, var(--surface-2) 80%, var(--text) 8%); }
 input#q.input, input#q.input:focus { border-radius: 999px; }
 input#q.input, input#q.input:focus { background: transparent; }
+
+/* ---------- historias en escritorio: barra y cabecera con el ancho del marco 9:16 ---------- */
+@media (min-width: 700px) {
+  .sview.editor .estage { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); }
+  .sview.editor .ectl { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); }
+}
+@media (min-width: 700px) { .sview.editor .ctop { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); } }
