@@ -3,6 +3,9 @@ chcp 65001 >nul
 cd /d "%~dp0"
 title App social
 
+rem Antes de arrancar se baja lo ultimo. Va en una sola linea porque git puede cambiar este mismo archivo mientras se ejecuta.
+if not "%~1"=="listo" (echo Buscando mejoras... & (git pull --ff-only || echo No se pudo actualizar: se abre la version que ya tienes.) & "%~f0" listo)
+
 where bun >nul 2>nul
 if errorlevel 1 (
   echo Bun no esta instalado. Se instala ahora con su instalador oficial...
