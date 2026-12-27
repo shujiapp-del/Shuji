@@ -297,3 +297,6 @@ input#q.input, input#q.input:focus { background: transparent; }
   .chat-head:not(.dm) .av, .chat-head:not(.dm) > .who > .av, .chat-head:not(.dm) .avatar { width: 36px; height: 36px; }
   .chat-head:not(.dm) .who .t, .chat-head:not(.dm) .who h1, .chat-head:not(.dm) .who b { font-size: 16px; }
 }
+
+/* ---------- archivo de historias: la rejilla se alinea con la sangría de la página ---------- */
+.arc-grid { margin: 16px 0 0; gap: 6px; }
