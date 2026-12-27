@@ -285,7 +285,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 .estart-btn small { text-shadow: 0 1px 4px rgba(0, 0, 0, .7), 0 0 1px rgba(0, 0, 0, .6); }
 
 /* ---------- feed: la fila de historias no se monta sobre el título "Inicio" ---------- */
-.top + .stories-row { margin-top: 0; padding-top: 34px; }
+.top + .stories-row { margin-top: -6px; padding-top: 34px; }
 
 /* ---------- nombres de participantes en grupos: colores más calmados ---------- */
 .rc { color: color-mix(in srgb, var(--rc) 72%, currentColor); }
