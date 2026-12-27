@@ -3217,8 +3217,7 @@ export function createApp(opts: AppOptions) {
   // import ESTÁTICOS desde main.js y los pone como <link rel="modulepreload"> en index.html, para que
   // se pidan todos a la vez. Los import() dinámicos (pantallas poco usadas) no se precargan a propósito.
   const STATIC_IMPORT_RE = /(?:^|\n)\s*(?:import|export)\b[^'"`;]*?\bfrom\s*['"](\.{1,2}\/[^'"]+)['"]|(?:^|\n)\s*import\s*['"](\.{1,2}\/[^'"]+)['"]/g;
-  function startupModules(): string[] {
-    const seen = new Set<string>();
+  function startupModules(entry = "js/main.js", seen = new Set<string>()): string[] {
     const order: string[] = [];
     const walk = (rel: string) => {
       if (seen.has(rel)) return;
@@ -3228,11 +3227,17 @@ export function createApp(opts: AppOptions) {
       order.push(rel);
       for (const m of src.matchAll(STATIC_IMPORT_RE)) walk(join(dirname(rel), m[1] ?? m[2]));
     };
-    walk("js/main.js");
+    walk(entry);
     return order;
   }
   function indexWithPreloads(html: string): string {
-    const tags = startupModules().map((rel) => `<link rel="modulepreload" href="/${rel}">`).join("");
+    const first = startupModules();
+    // Y los de cada pantalla, por la primera parte de la dirección (el # no llega al servidor): route-boot.js pide los de
+    // la que se está abriendo a la vez que el arranque, en vez de esperar a que main.js los descubra.
+    const view = (name: string) => startupModules(`js/views-${name}.js`, new Set(first));
+    const [feed, chat, groups, profile] = ["feed", "chat", "groups", "profile"].map(view);
+    const screens = JSON.stringify({ inicio: feed, post: feed, tag: feed, crear: feed, chat, grupos: groups, grupo: groups, perfil: profile, u: profile });
+    const tags = `<script type="application/json" id="screens">${screens}</script><script src="/js/route-boot.js"></script>${first.map((rel) => `<link rel="modulepreload" href="/${rel}">`).join("")}`;
     return html.replace('<script type="module" src="/js/main.js"></script>', `${tags}<script type="module" src="/js/main.js"></script>`);
   }
 

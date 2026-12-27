@@ -1,7 +1,6 @@
 // Stickers propios: se crean desde una foto y se mandan como «:cs:código:»; los demás pueden guardarlos en
 // favoritos. Cada sticker puede llevar, además, un sonido corto grabado aparte (o no llevar ninguno).
 import { api, upload } from './core.js';
-import { openCropper } from './cropper.js';
 import { h, icon, toast } from './dom.js';
 import { pushLayer } from './layers.js';
 import { optGroup } from './options.js';
@@ -85,7 +84,7 @@ export async function openStickerMaker() {
   });
   if (!file) return null;
   let blob;
-  try { blob = await openCropper(file, { aspect: 1, outW: 480, outH: 480, round: false, title: 'Recorta tu sticker', maxBytes: 260 * 1024 }); } catch (e) { toast(e.message, true); return null; }
+  try { blob = await (await import('./cropper.js')).openCropper(file, { aspect: 1, outW: 480, outH: 480, round: false, title: 'Recorta tu sticker', maxBytes: 260 * 1024 }); } catch (e) { toast(e.message, true); return null; }
   if (!blob) return null;
   const bmp = await createImageBitmap(blob);
   return new Promise((resolve) => {

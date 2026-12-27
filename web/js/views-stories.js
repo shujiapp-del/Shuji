@@ -1,5 +1,5 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
-import { onlyClip } from './video-trim.js';
+import { onlyClip } from './video-clip.js';
 import { api, bus, store, wantsNotice } from './core.js';
 import { openReport } from './safety.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';

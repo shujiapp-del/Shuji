@@ -325,8 +325,9 @@ function typing(key, name) {
 // ---------- catálogo de estilo del perfil (efectos, stickers, notas) ----------
 let decorCache = null;
 export async function getDecor() {
-  decorCache ??= await api('GET', '/api/decor');
-  return decorCache;
+  // se guarda la petición, no la respuesta: así ocho sitios que lo piden a la vez hacen una sola
+  const asked = (decorCache ??= api('GET', '/api/decor'));
+  try { return await asked; } catch (err) { if (decorCache === asked) decorCache = null; throw err; }
 }
 /** Olvida el catálogo guardado: hace falta tras cambiar el tema, porque el orden de portadas/efectos depende de él. */
 export function invalidateDecor() {

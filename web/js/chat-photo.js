@@ -3,7 +3,6 @@ import { viewerGestures } from './zoom.js';
 import { dayLabel, h, hour, icon, toast } from './dom.js';
 import { pushLayer } from './layers.js';
 import { sendable } from './file-msg.js';
-import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet } from './sheet.js';
 
 const IMG_RE = /^:(?:img|vid\d{1,4}):([a-z0-9]{16}):(\d{1,5}):(\d{1,5}):(?: ([\s\S]+))?$/;
@@ -131,7 +130,7 @@ export async function openPhotoSend(files, onSend, text = '') {
   onceBtn.setAttribute('aria-pressed', 'false');
   const send = () => { sent = true; close(); onSend(shots, once ? '' : caption.value.trim(), once); };
   const edit = async () => {
-    openOverlayEditor(await createImageBitmap(shots[at].blob), { title: 'Editar foto', doneLabel: 'Listo', onDone: async (blob) => { const next = await shrink(blob); URL.revokeObjectURL(shots[at].url); shots[at] = next; paint(); } });
+    (await import('./overlay-editor.js')).openOverlayEditor(await createImageBitmap(shots[at].blob), { title: 'Editar foto', doneLabel: 'Listo', onDone: async (blob) => { const next = await shrink(blob); URL.revokeObjectURL(shots[at].url); shots[at] = next; paint(); } });
   };
   const drop = () => {
     forget(shots[at]);

@@ -1,7 +1,10 @@
 // Animaciones de grupo que llegan en tiempo real, en cualquier pantalla (antes en views-groups.js).
 import { bus, store } from './core.js';
 import { toast } from './dom.js';
-import { badgeFx, boostFx, verifiedFx } from './fx.js';
+
+// las animaciones pesan y salen pocas veces: se cargan al hacer falta
+const fx = (name) => (opts) => import('./fx.js').then((m) => m[name](opts)).catch(() => {});
+const [badgeFx, boostFx, verifiedFx] = ['badgeFx', 'boostFx', 'verifiedFx'].map(fx);
 
 /** Muestra las animaciones de grupo que llegan en tiempo real, estés donde estés. */
 export function startGroupAlerts() {

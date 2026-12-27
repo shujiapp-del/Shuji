@@ -21,7 +21,8 @@ import { pollEditor, postPollEl, quotedEl } from './post-extras.js';
 import { clearLeaveGuard, leaveGuard } from './leave-guard.js';
 import { dropPostDraft, openPostDrafts, postDrafts, savePostDraft } from './post-drafts.js';
 import { homeRail, openPop } from './desktop.js';
-import { coverOf, onlyClip, openTrim } from './video-trim.js';
+import { onlyClip } from './video-clip.js';
+import { coverOf, openTrim } from './video-trim.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
