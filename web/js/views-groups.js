@@ -719,7 +719,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     voicePanel.replaceChildren(
       h('div', { class: 'voice-bar-row' },
         roster.length ? faces(roster) : h('span', { class: 'voice-bar-ic', 'aria-hidden': 'true' }, icon(ch.studyMode ? 'clock' : 'volume', 20)),
-        h('div', { class: 'voice-bar-info' }, h('b', null, connected ? 'Estás en la llamada' : roster.length ? `${roster.length} en la llamada` : 'Nadie en la llamada'), h('span', { class: 'vb-status', role: 'status' }, roster.length ? whoIn(roster) : 'Entra y quien quiera se une')),
+        h('div', { class: 'voice-bar-info' }, h('b', null, connected ? 'Estás en la llamada' : roster.length ? `${roster.length} en la llamada` : 'Nadie en la llamada'), h('span', { class: 'vb-status', role: 'status' }, roster.length ? whoIn(roster) : 'Entra cuando quieras')),
         connected
           ? h('button', { class: 'btn soft small', type: 'button', onClick: () => joinRoom(group, ch) }, 'Abrir')
           : [h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Entrar con cámara', onClick: () => joinRoom(group, ch, true) }, icon('video', 22)), h('button', { class: 'btn primary small', type: 'button', onClick: () => joinRoom(group, ch) }, 'Entrar')]),
@@ -2037,6 +2037,7 @@ export async function groupInfoView(root, id) {
     const autoColor = topRole?.color ?? (tier === 'owner' ? ROLE_COLORS.owner : tier === 'admin' ? ROLE_COLORS.admin : null);
     const nameColor = m.nameColor ?? autoColor;
     const extra = [...(m.roles ?? []).slice(tier ? 0 : 1).map((r) => h('span', { class: 'gi-dot', style: { '--c': r.color } }, r.name)), ...m.awards.map((a) => awardChip(a))];
+    if (extra.length > 3) extra.splice(2, Infinity, h('span', { class: 'gi-dot more' }, `+${extra.length - 2}`)); // el resto, en su ficha
     const tag = tier === 'owner' ? 'Creador' : tier === 'admin' ? 'Admin' : topRole?.name;
     const identity = [
       avatar(u, { size: 46, presence: true }),

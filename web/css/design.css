@@ -231,11 +231,9 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 :root[data-theme="light"] { --muted: #666666; }
 
 /* Publicación abierta: la cabecera y la tarjeta comparten borde. El texto de la tarjeta va a 16 px,
-   así que el avatar pasa a 16 px también y la flecha de volver se alinea con ese mismo borde.
+   así que el avatar pasa a 16 px también y la flecha de volver queda como en todas las demás pantallas.
    En escritorio la cabecera se limita a los 520 px de la columna de la publicación, no a los 720 de la vista. */
 .fhead { padding-left: 16px; }
-.view.feedv > header.top.has-back { padding-left: 0; }
-.view.feedv > header.top.has-back .icon-btn { margin-left: -3px; }
 @media (min-width: 768px) {
   .view.feedv > header.top, .feedv > .feed-tabbar { max-width: 520px; margin: 0 auto; width: 100%; }
 

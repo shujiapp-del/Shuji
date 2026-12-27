@@ -158,13 +158,15 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
       h('div', { class: 'cbody' },
         h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, pending ? 'Enviando…' : ago(c.at))),
         h('div', { class: `ctext${isSticker(c.body) ? ' stk' : ''}` }, isSticker(c.body) ? bodyEl(c.body) : richText(c.body, c.mentions)),
-        !pending && h('div', { class: 'cacts' }, h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder'))),
-      h('div', { class: 'cside' }, like, more));
+        !pending && h('div', { class: 'cacts' }, h('button', { type: 'button', onClick: () => startReply(c) }, 'Responder'), more)),
+      like);
   }
 
   function paint() {
     sorter.hidden = items.length < 2;
-    sorter.replaceChildren(...[['top', 'Destacados'], ['new', 'Recientes']].map(([id, label]) => h('button', { class: 'chip small', type: 'button', 'aria-pressed': String(sort === id), onClick: () => { sort = id; load(); } }, label)));
+const label = { top: 'Destacados', new: 'Recientes' };
+    const pick = (id, text) => ({ ic: sort === id ? 'check' : id === 'top' ? 'heart' : 'clock', label: text, run: () => { sort = id; load(); } });
+    sorter.replaceChildren(h('button', { class: 'cmt-order', type: 'button', 'aria-label': `Orden: ${label[sort]}. Cambiar`, onClick: () => actionSheet(root, 'Ordenar comentarios', [pick('top', 'Destacados primero'), pick('new', 'Los más recientes primero')]) }, label[sort], icon('down', 16)));
     if (!items.length) { list.replaceChildren(h('div', { class: 'cmt-empty' }, h('b', null, 'Aún no hay comentarios'), h('span', null, 'Escribe el primero.')), ...(hiddenCount ? [hiddenRow()] : [])); return; }
     const tops = items.filter((x) => !x.parentId);
     if (sort === 'new') tops.sort((a, b) => b.id - a.id);

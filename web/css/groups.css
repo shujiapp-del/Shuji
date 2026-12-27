@@ -17,6 +17,8 @@
 .gi-extra { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 2px; font-size: 14px; color: var(--muted); }
 .gi-dot { display: inline-flex; align-items: center; gap: 6px; }
 .gi-dot::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+.gi-dot.more { color: var(--muted); }
+.gi-dot.more::before { display: none; }
 .gi-all { justify-content: center; color: var(--act-text); font-weight: 600; }
 .gi-emoji { font-size: 24px; line-height: 1; }
 .gi-code { letter-spacing: .08em; }

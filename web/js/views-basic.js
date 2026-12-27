@@ -5,7 +5,6 @@ import { api, bus, refreshChats, store, typingIn } from './core.js';
 import { emptyArt, avatar, foldText, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast } from './dom.js';
 import { statusMark } from './bubble.js';
 import { previewEl } from './msg-kinds.js';
-import { noteBubble } from './decor.js';
 import { draftOf } from './drafts.js';
 import { storiesRow } from './views-stories.js';
 import { openSheet } from './sheet.js';
@@ -23,11 +22,7 @@ import { suggestionReason } from './suggestions.js';
 export async function chatsView(root) {
   const list = h('div', { class: 'list enter' });
   setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
-  // Lo tuyo primero: tu nota va dentro de la misma fila, justo después de «Tu historia» y «Añadir».
-  // Las notas de los demás van al final, después de sus historias.
-  const ownNote = h('div', { class: 'notes-row', role: 'group', 'aria-label': 'Tu nota' });
-  const notes = h('div', { class: 'notes-row', role: 'group', 'aria-label': 'Notas de otras personas' });
-  const stories = storiesRow({ ownNote });
+  const stories = storiesRow({ withNotes: true });
   // Un solo control de segmentos, arriba de la lista: Todos · No leídos · Solicitudes. Así la lista
   // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la
   // última elección en la pestaña.
@@ -92,7 +87,7 @@ export async function chatsView(root) {
   };
 
   // Orden de la pantalla: título y acción principal, buscador, personas (historias y notas), filtro y lista.
-  const rail = h('div', { class: 'rail' }, stories.el, notes);
+  const rail = h('div', { class: 'rail' }, stories.el);
   const segmentsWrap = h('div', { class: 'chat-segments-wrap' }, segments);
   const search = chatSearch(() => [rail, segmentsWrap, list]);
   root.append(
@@ -105,14 +100,7 @@ export async function chatsView(root) {
   );
 
   // Notas de la gente con quien hablas (duran 24 horas), como en Instagram.
-  const paintNotes = (data) => {
-    const mine = data?.mine ?? null;
-    const me = h('a', { class: 'nitem me', href: '#/perfil/nota', 'aria-label': mine ? 'Tu nota' : 'Crear una nota' }, mine ? noteBubble(mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…'), h('span', { class: 'av' }, avatar(store.me, { size: 60 })), h('small', null, 'Tu nota'));
-    ownNote.replaceChildren(me);
-    notes.replaceChildren(...(data?.notes ?? []).map((n) => h('a', { class: 'nitem', href: `#/chat/${encodeURIComponent(n.user.username)}` }, noteBubble(n.note, { compact: true, mention: n.mentionsMe }), h('span', { class: 'av' }, avatar(n.user, { size: 60 })), h('small', null, n.mentionsMe ? 'Te mencionó' : n.user.name))));
-  };
-  paintNotes(null);
-  const loadNotes = () => api('GET', '/api/notes').then(paintNotes).catch(() => {});
+  const loadNotes = () => api('GET', '/api/notes').then(stories.setNotes).catch(() => {});
   loadNotes();
   const offNotes = [bus.on('shown', ({ view }) => { if (view.contains(rail)) loadNotes(); }), bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
