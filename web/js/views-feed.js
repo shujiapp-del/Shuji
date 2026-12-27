@@ -310,7 +310,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     // carrusel: varias fotos en la misma publicación, deslizable, con puntos como Instagram
     const slides = Array.from({ length: post.imageCount }, (_, i) =>
       h('img', { class: 'fslide', src: i === 0 ? post.media : `${post.media}?i=${i}`, alt: i === 0 ? (post.caption || `Foto de ${post.user.name}`) : `Foto ${i + 1} de ${post.imageCount}`, decoding: 'async', draggable: 'false', loading: i === 0 ? 'eager' : 'lazy' }));
-    const track = h('div', { class: 'ftrack' }, ...slides);
+    const track = h('div', { class: 'ftrack', tabindex: '0', role: 'group', 'aria-label': `${post.imageCount} fotos` }, ...slides);
     const dots = h('div', { class: 'fdots', 'aria-hidden': 'true' }, ...slides.map((_, i) => h('i', { class: i === 0 ? 'on' : '' })));
     const counter = h('span', { class: 'fcounter', 'aria-hidden': 'true' }, `1/${slides.length}`);
     // con ratón no se puede deslizar: dos flechas, que solo salen donde hay más fotos

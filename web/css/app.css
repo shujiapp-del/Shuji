@@ -1716,7 +1716,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ffollow[hidden] { display: none; }
 .fmore { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
 .fmore:hover { background: var(--surface-2); }
-.fmediabox { touch-action: pan-x pan-y; position: relative; background: #000; max-height: 88vh; overflow: hidden; }
+.fmediabox { touch-action: pan-x pan-y; position: relative; background: var(--surface-2); max-height: 88vh; overflow: hidden; }
 .fmain { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Carrusel de varias fotos en una publicación: una tira que se desliza con scroll-snap (como
  * Instagram), con puntos abajo que marcan en cuál se está. */
@@ -2221,7 +2221,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 :root[data-text="l"] { --read: 1.14; }
 :root[data-text="xl"] { --read: 1.28; }
 .fpost > .ftext { padding: 0 16px 8px; font-size: calc(17px * var(--read, 1)); line-height: 1.45; }
-.fmediabox { margin: 0 auto; border-radius: 0; background: #000; }
+.fmediabox { margin: 0 auto; border-radius: 0; background: var(--surface-2); }
 
 /* fila de acciones: iconos en el color del texto, números al lado; cada estado con su color propio */
 .fbtn { gap: 6px; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; transition: color .15s; }
@@ -2686,3 +2686,5 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .rec-hold-hint .icon, .closebadge .icon, .repostbadge .icon, .smusic > span .icon { vertical-align: -3px; margin-right: 4px; }
 .closebadge .icon { fill: currentColor; }
 .sfoot .repost { display: inline-flex; align-items: center; gap: 8px; }
+.fmediabox:has(video) { background: #000; }
+.ftrack:focus-visible { outline: 2px solid var(--act); outline-offset: -4px; }

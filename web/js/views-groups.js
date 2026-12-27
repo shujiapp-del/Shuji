@@ -2214,7 +2214,7 @@ export async function groupInfoView(root, id) {
     const act = (ic, label, onClick) => h('button', { type: 'button', onClick }, icon(ic, 24), label);
     body.replaceChildren(
       cover(group.cover),
-      h('div', { class: 'gi-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 96)), h('h2', null, group.name, verifiedMark(group)),
+      h('div', { class: 'gi-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 96)), h('h1', null, group.name, verifiedMark(group)),
         h('p', null, `Grupo de ${members.length} ${members.length === 1 ? 'persona' : 'personas'}`), group.description && h('p', { class: 'gi-desc' }, group.description)),
       h('div', { class: 'gi' },
         h('div', { class: 'gi-acts' },
