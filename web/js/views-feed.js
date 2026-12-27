@@ -676,7 +676,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       // el nombre tiene la primera línea entera para él; debajo, el @usuario y la hora como dos
       // piezas separadas por aire (sin la cadena "@usuario · hora")
       post.story && storyRing(avatar(post.user, { size: 40 }), post.user, post.story),
-      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), post.location) : null)),
+      h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), h('span', null, post.location)) : null)),
       followChip, moreBtn),
     isText ? [cap, taggedBtn, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, !carousel && tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),

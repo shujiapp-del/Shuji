@@ -2717,3 +2717,5 @@ button.grole.big { cursor: pointer; }
 .notif-text .biz-badge { margin-left: 6px; }
 .ph-info { grid-template-columns: minmax(0, 1fr); } /* un nombre o una palabra larga no ensanchan la columna */
 .ph-name .name { min-width: 0; max-width: 100%; }
+.floc { min-width: 0; max-width: 100%; }
+.floc > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* un sitio largo se recorta dentro de la cabecera */
