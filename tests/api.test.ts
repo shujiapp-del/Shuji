@@ -1188,7 +1188,7 @@ describe("privacidad", () => {
     const me = await c.call("GET", "/api/me");
     expect(me.body.user.privacy).toEqual({ showOnline: true, readReceipts: true, profile: "everyone", ghost: false, achievements: true, messagePolicy: "everyone", tagPolicy: "everyone" });
     const r = await c.call("PATCH", "/api/me", { privacy: { showOnline: false, readReceipts: false, profile: "contacts" } });
-    expect(r.body.user.privacy).toEqual({ showOnline: false, readReceipts: false, profile: "contacts", ghost: false, achievements: true, messagePolicy: "everyone" });
+    expect(r.body.user.privacy).toEqual({ showOnline: false, readReceipts: false, profile: "contacts", ghost: false, achievements: true, messagePolicy: "everyone", tagPolicy: "everyone" });
   });
 
   test("valida los ajustes", async () => {

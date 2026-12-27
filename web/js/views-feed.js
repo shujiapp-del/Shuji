@@ -1,5 +1,6 @@
 // Inicio: publicaciones de foto y vídeo a pantalla completa, me gusta, comentarios, seguir, compartir y crear.
 // Es nuestro propio estilo: dos pestañas (Para ti / Siguiendo), audiencias con «mejores amigos» y el número de me gusta es opcional.
+import { pinchPeek } from './zoom.js';
 import { api, bus, getDecor, putWithProgress, store, wantsNotice } from './core.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, officialMark, shortTime, toast } from './dom.js';
 import { confirmSheet, openSheet } from './sheet.js';
@@ -307,16 +308,22 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   } else if (!isText && post.imageCount > 1) {
     // carrusel: varias fotos en la misma publicación, deslizable, con puntos como Instagram
     const slides = Array.from({ length: post.imageCount }, (_, i) =>
-      h('img', { class: 'fslide', src: i === 0 ? post.media : `${post.media}?i=${i}`, alt: i === 0 ? (post.caption || `Foto de ${post.user.name}`) : '', decoding: 'async', draggable: 'false', loading: i === 0 ? 'eager' : 'lazy' }));
+      h('img', { class: 'fslide', src: i === 0 ? post.media : `${post.media}?i=${i}`, alt: i === 0 ? (post.caption || `Foto de ${post.user.name}`) : `Foto ${i + 1} de ${post.imageCount}`, decoding: 'async', draggable: 'false', loading: i === 0 ? 'eager' : 'lazy' }));
     const track = h('div', { class: 'ftrack' }, ...slides);
     const dots = h('div', { class: 'fdots', 'aria-hidden': 'true' }, ...slides.map((_, i) => h('i', { class: i === 0 ? 'on' : '' })));
     const counter = h('span', { class: 'fcounter', 'aria-hidden': 'true' }, `1/${slides.length}`);
+    // con ratón no se puede deslizar: dos flechas, que solo salen donde hay más fotos
+    const step = (d) => track.scrollBy({ left: d * track.clientWidth, behavior: 'smooth' });
+    const arrow = (d, label) => h('button', { class: `farrow ${d < 0 ? 'l' : 'r'}`, type: 'button', 'aria-label': label, hidden: d < 0, onClick: (e) => { e.stopPropagation(); step(d); } }, icon('back', 20));
+    const [prevBtn, nextBtn] = [arrow(-1, 'Foto anterior'), arrow(1, 'Foto siguiente')];
     track.addEventListener('scroll', () => {
       const i = Math.round(track.scrollLeft / Math.max(1, track.clientWidth));
+      prevBtn.hidden = i === 0;
+      nextBtn.hidden = i === slides.length - 1;
       counter.textContent = `${i + 1}/${slides.length}`;
       dots.querySelectorAll('i').forEach((d, n) => d.classList.toggle('on', n === i));
     }, { passive: true });
-    media = h('div', { class: 'fmain fcarousel' }, track, dots, counter);
+    media = h('div', { class: 'fmain fcarousel' }, track, prevBtn, nextBtn, dots, counter);
   } else if (!isText) {
     // carga diferida: en el feed casi todas las fotos están bajo el pliegue; sin esto, el feed
     // baja cada foto completa (hasta 1,5 MB) al abrirse
@@ -576,7 +583,9 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const burstLayer = h('div', { class: 'fburstbox', 'aria-hidden': 'true' });
   let lastTap = 0;
   let tapTimer = null;
-  const tap = h('div', { class: 'ftap' });
+  // En un carrusel se escucha en la propia tira: una capa encima no dejaría deslizarla con el dedo.
+  const carousel = !!media?.matches('.fcarousel');
+  const tap = carousel ? media : h('div', { class: 'ftap' });
   tap.addEventListener('click', (e) => {
     const now = Date.now();
     if (now - lastTap < 300) {
@@ -658,16 +667,19 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), post.location) : null)),
       followChip, moreBtn),
     isText ? [cap, taggedBtn, editedTag] : null,
-    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
+    isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, !carousel && tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
     factsRow,
     isText ? null : [cap, editedTag],
     allComments,
     info);
   // el panel de stickers se abre hacia arriba desde la fila de acciones: mientras esté abierto, la
   // tarjeta deja de recortar su contenido para que no se corte contra la esquina redondeada.
-  new MutationObserver(() => el.classList.toggle('sticker-open', allStickers.getAttribute('aria-expanded') === 'true')).observe(allStickers, { attributes: true, attributeFilter: ['aria-expanded'] });
-
-  const ctl = {
+  new MutationObserver(() => el.classList.toggle('sticker-open', allStickers.getAttribute('aria-expanded') === 'true')).observe(allStickers, { attributes: true, attributeFilter: ['aria-expanded'] }
+  );
+  // Pellizcar una foto la acerca, como en Instagram; en un carrusel, la que se está viendo.
+  const box = !isText && !isVideo && el.querySelector('.fmediabox');
+  if (box) pinchPeek(box, () => { const b = box.getBoundingClientRect(); const cx = b.left + b.width / 2; return [...box.querySelectorAll('img')].find((im) => { const r = im.getBoundingClientRect(); return r.left <= cx && r.right >= cx; }); });
+const ctl = {
     el, post,
     play() {
       onSeen(post);

@@ -1,4 +1,5 @@
 // Fotos y vídeos en los mensajes: elegirlas, la pantalla previa con pie de foto, cómo se ven en la burbuja y el visor.
+import { viewerGestures } from './zoom.js';
 import { dayLabel, h, hour, icon, toast } from './dom.js';
 import { pushLayer } from './layers.js';
 import { sendable } from './file-msg.js';
@@ -185,23 +186,13 @@ export function openPhotoViewer(list, start) {
     prev.hidden = at === 0;
     next.hidden = at === list.length - 1;
   };
-  const go = (d) => { const n = at + d; if (n < 0 || n >= list.length) return; at = n; paint(); };
+  const go = (d) => { const n = at + d; if (n < 0 || n >= list.length) return false; at = n; paint(); hands.reset(); return true; };
   const close = () => { free(); layer.remove(); document.removeEventListener('keydown', onKey); };
   const onKey = (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(e.key === 'ArrowLeft' ? -1 : 1); } };
-  // Deslizar de lado cambia de foto; hacia abajo, cierra.
-  let from = null;
-  stage.addEventListener('pointerdown', (e) => { from = e.isPrimary && !(e.target.tagName === 'VIDEO' && e.offsetY > e.target.clientHeight - 70) /* la barra del vídeo */ ? [e.clientX, e.clientY] : null; });
-  stage.addEventListener('pointerup', (e) => {
-    if (!from) return;
-    const dx = e.clientX - from[0];
-    const dy = e.clientY - from[1];
-    from = null;
-    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy)) go(dx < 0 ? 1 : -1);
-    else if (dy > 90) close();
-  });
   const layer = h('div', { class: 'pv', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Foto' },
     h('div', { class: 'pv-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back', 26)), h('div', { class: 'pv-who' }, who, when), save),
     stage, prev, next, cap);
+  const hands = viewerGestures(stage, { media: () => stage.firstElementChild, go, close, backdrop: layer });
   document.addEventListener('keydown', onKey);
   (document.getElementById('app') ?? document.body).append(layer);
   const free = pushLayer(layer, close);
