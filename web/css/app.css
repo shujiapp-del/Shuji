@@ -1777,9 +1777,10 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 
 /* Deslizar hacia abajo en la parte de arriba del feed para refrescar: crece suave con el dedo
    (ver onPullMove) y gira solo mientras de verdad está recargando (.spin). */
-.pull { overflow: hidden; height: 0; opacity: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); transition: height .18s ease, opacity .18s ease; }
+.pull { flex: none; overflow: hidden; height: 0; opacity: 0; display: flex; align-items: center; justify-content: center; color: var(--muted); transition: height .18s ease, opacity .18s ease; }
 .pull.ready { color: var(--text); }
-.pull.spin svg { animation: pull-spin .7s linear infinite; }
+.spin-ring { width: 24px; height: 24px; box-sizing: border-box; border: 2.5px solid var(--line); border-top-color: currentColor; border-radius: 50%; }
+.pull.spin .spin-ring { animation: pull-spin .7s linear infinite; }
 @keyframes pull-spin { to { transform: rotate(360deg); } }
 @keyframes dots { 50% { opacity: 1; transform: translateY(-4px); } }
 .feed-empty { padding: 56px 24px; }

@@ -755,7 +755,7 @@ export function feedView(root) {
   let seenTimer = null;
 
   const tabsEl = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Qué ver' });
-  const pull = h('div', { class: 'pull', 'aria-hidden': 'true' }, icon('undo', 20));
+  const pull = h('div', { class: 'pull', 'aria-hidden': 'true' }, h('i', { class: 'spin-ring' }));
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
   const bell = bellBadge();
@@ -923,7 +923,8 @@ export function feedView(root) {
       pull.firstChild.style.transform = '';
       pull.classList.add('spin');
       pull.style.height = '48px'; pull.style.opacity = '1';
-      reload().finally(() => { pull.classList.remove('spin', 'ready'); resetPull(); });
+      bus.emit('storiesreload');
+      Promise.all([reload(), new Promise((ok) => { setTimeout(ok, 500); })]).finally(() => { pull.classList.remove('spin', 'ready'); resetPull(); });
     } else resetPull();
     pulling = 0;
   };
