@@ -257,3 +257,7 @@
 
 /* ---------- cabecera de crear publicación en móvil: título con aire ---------- */
 @media (max-width: 767px) { .edit-top:has(+ .cr-body) { gap: 8px; } .edit-top:has(+ .cr-body) h1 { flex: 1; min-width: 0; text-align: center; font-size: 16px; } }
+
+/* ---------- buscar: campo con relleno, sin borde ---------- */
+input[type="search"] { border: 0; background: var(--surface-2); box-shadow: none; }
+input#q.input { border: 0; background: var(--surface-2); box-shadow: none; }
