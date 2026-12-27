@@ -76,9 +76,10 @@ export function storiesRow({ ownNote = null } = {}) {
         h('span', { class: 'ring' }, avatar(store.me, { size: 60 })),
         h('small', null, 'Tu historia')),
       h('button', { class: 'plus', type: 'button', 'aria-label': 'Añadir a tu historia', onClick: () => openCreator(reload) }, icon('plus', 14)));
-    const others = data.people.map((p, i) => h('button', { class: `sitem${p.unseen ? ' unseen' : ''}${p.stories.some((x) => x.audience === 'close') ? ' close' : ''}`, type: 'button', 'aria-label': `Historia de ${p.user.name}`, onClick: () => openViewer(data.people, i, reload) },
+    const loud = data.people.filter((p) => !p.quiet);
+    const others = data.people.map((p) => onHold(h('button', { class: `sitem${p.quiet ? ' quiet' : p.unseen ? ' unseen' : ''}${p.stories.some((x) => x.audience === 'close') ? ' close' : ''}`, type: 'button', 'aria-label': `Historia de ${p.user.name}`, onClick: () => (p.quiet ? openViewer([p], 0, reload) : openViewer(loud, loud.indexOf(p), reload)) },
       h('span', { class: 'ring' }, avatar(p.user, { size: 60 })),
-      h('small', null, p.user.name)));
+      h('small', null, p.user.name)), () => import('./quiet.js').then((m) => m.openQuiet(el.closest('.view') ?? document.body, p.user))));
     el.replaceChildren(...[me, ownNote, ...others].filter(Boolean));
   };
   const reload = () => api('GET', '/api/stories').then((d) => { data = d; paint(); }).catch(() => {});

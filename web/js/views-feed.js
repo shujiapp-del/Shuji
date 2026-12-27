@@ -533,6 +533,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       toast('No verás más esta publicación');
       onGone(post);
     } },
+    { ic: 'bell-off', label: `Silenciar a ${post.user.name}`, run: () => import('./quiet.js').then((m) => m.openQuiet(root, post.user, (n) => bus.emit('quiet', { username: post.user.username, posts: n.posts }))) },
     // 21-dic: igual que en comentarios, ahora pasa por el panel completo (motivo + detalle) en vez
     // de un solo clic sin contexto; si la publicación es de foto, el servidor guarda una copia de la
     // imagen como prueba en el momento de denunciar.
@@ -816,6 +817,8 @@ export function feedView(root) {
     const { openVideos } = await import('./video-viewer.js');
     openVideos(st.items.filter((p) => p.kind === 'video'), post, tab);
   };
+  // al silenciar a alguien desde aquí, lo suyo desaparece del inicio al momento
+  const offQuiet = bus.on('quiet', ({ username, posts }) => { if (posts) for (const c of [...ctls.values()]) if (c.post.user.username === username || c.post.repostedBy?.username === username) remove(c.post.id); });
   const offVideos = bus.on('videosclosed', () => root.isConnected && current?.play());
   function addCards(posts) {
     for (const p of posts) {
@@ -931,6 +934,7 @@ export function feedView(root) {
     bell.stop();
     stories.destroy();
     offVideos();
+    offQuiet();
     for (const c of ctls.values()) c.destroy();
     ctls.clear();
   };

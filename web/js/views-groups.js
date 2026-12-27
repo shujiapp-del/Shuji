@@ -8,6 +8,7 @@ import { sharedPostEl } from './views-feed.js';
 import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
 import { pickPersonToSend, sharedUserEl } from './person-card.js';
+import { openPlaceSend, placeEl } from './place-card.js';
 import { sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { onceEl, onceOf } from './once.js';
@@ -471,7 +472,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // canal actual, siempre visible debajo de la cabecera. Por canal, como el propio fijado de grupo.
   let pins = [];
   const pinBanner = h('div', { class: 'pin-banner', hidden: true });
-  const pinPreviewEl = (m) => stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? sharedUserEl(m.body) ?? mentionBody(m.body, m.mentions);
+  const pinPreviewEl = (m) => stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? sharedUserEl(m.body) ?? placeEl(m.body) ?? mentionBody(m.body, m.mentions);
   function paintPinBanner() {
     const top = pins[0];
     pinBanner.hidden = !top;
@@ -658,7 +659,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
   const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
   const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
-  composer.append(attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption, once) => sendPhotos(shots, caption, once), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
+  composer.append(attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, send)], ['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()]], onSend: (shots, caption, once) => sendPhotos(shots, caption, once), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
   wirePasteAndDrop(input, root, (shots, caption, once) => sendPhotos(shots, caption, once), () => !composer.hidden && composer.isConnected, (f) => sendFile(f));
   const voicePanel = h('div', { class: 'voice-bar' });
   voicePanel.hidden = true;
@@ -1314,7 +1315,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (file) return fileEl(file);
     return voice ? voiceNoteEl(m.voicePreview ? m.voicePreview.url : `/api/voice-note/${voice.token}`, voice.ms, !!m.voicePreview && m.pending)
       : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true })
-        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
+        : pollCardEl(m.body) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? mentionBody(m.body, m.mentions);
   };
   /** Una fila: lo tuyo a la derecha; lo de los demás a la izquierda, con su foto al lado y su nombre dentro. */
   function rowEl(m, { cont = false, more: hasNext = false, thread = true } = {}) {
@@ -1480,7 +1481,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       list.append(h('button', { class: `forum-card${m.thread.closed ? ' closed' : ''}`, type: 'button', onClick: () => openThread(m) },
         h('div', { class: 'forum-card-head' }, h('b', null, m.thread.name), m.thread.closed && h('span', { class: 'thread-closed-tag' }, 'Cerrado')),
         m.thread.tags.length > 0 && h('div', { class: 'forum-tags' }, ...m.thread.tags.map((t) => h('span', { class: 'forum-tag' }, t))),
-        h('div', { class: 'forum-card-body' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? sharedUserEl(m.body) ?? mentionBody(m.body, m.mentions)),
+        h('div', { class: 'forum-card-body' }, stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers)) : customStickerEl(m.body) ?? sharedPostEl(m.body) ?? sharedStoryEl(m.body) ?? sharedUserEl(m.body) ?? placeEl(m.body) ?? mentionBody(m.body, m.mentions)),
         h('div', { class: 'forum-card-foot' },
           avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 20 }),
           h('span', { class: 'n' }, m.sender.name),

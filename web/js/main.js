@@ -168,6 +168,7 @@ function resolve(hash) {
   if (a === 'perfil' && b === 'archivo') return { tab: 'perfil', nav: false, mount: (root) => import('./views-archive.js').then((m) => m.archiveView(root)) };
   if (a === 'perfil' && b === 'anonimos') return { tab: 'perfil', nav: false, mount: (root) => import('./views-anon.js').then((m) => m.anonInboxView(root)) };
   if (a === 'perfil' && b === 'bloqueados') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.blockedView(root)) };
+  if (a === 'perfil' && b === 'silenciados') return { tab: 'perfil', nav: false, mount: (root) => import('./quiet.js').then((m) => m.quietView(root)) };
   if (a === 'perfil' && b === 'historia-oculta') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.hiddenStoriesView(root)) };
   if (a === 'perfil' && b === 'visitas') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.visitsView(root)) };
   const setting = { ajustes: 'settingsView', privacidad: 'privacyView', seguridad: 'securityView', avisos: 'noticesView', tiempo: 'timeView', datos: 'dataView', palabras: 'wordsView' }[b];

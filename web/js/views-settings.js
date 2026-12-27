@@ -87,7 +87,7 @@ export function privacyView(root) {
       title('Comentarios y mensajes'),
       optGroup(optRow({ label: 'Palabras ocultas', href: '#/perfil/palabras' })),
       title('Personas'),
-      optGroup(optRow({ label: 'Personas bloqueadas', href: '#/perfil/bloqueados' }), optRow({ label: 'Sin acceso a tus historias', href: '#/perfil/historia-oculta' }))));
+      optGroup(optRow({ label: 'Personas silenciadas', href: '#/perfil/silenciados' }), optRow({ label: 'Personas bloqueadas', href: '#/perfil/bloqueados' }), optRow({ label: 'Sin acceso a tus historias', href: '#/perfil/historia-oculta' }))));
 }
 
 /** Palabras ocultas: los comentarios que las llevan dejan de verse en tus publicaciones, sin avisar a quien los escribió. */

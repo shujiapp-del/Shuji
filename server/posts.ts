@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseMentions } from "./stories";
 import type { HiddenWordsApi } from "./hidden-words";
+import type { QuietApi } from "./quiet";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
@@ -73,6 +74,7 @@ export interface PostsContext {
   makeLimiter: (max: number, windowMs: number) => (key: string) => boolean;
   checkSticker: (msg: string, me: Row) => void;
   hiddenWords: HiddenWordsApi;
+  quiet: QuietApi;
   checkReactionSticker: (code: string, me: Row) => void;
   mediaDir: string;
   reportReasons: string[];
@@ -889,6 +891,7 @@ export function registerPosts(c: PostsContext) {
     let repostedBy: Map<number, Row | null> | null = null;
     // publicaciones que la persona marcó como "No me interesa": no vuelven a salir en ningún feed suyo
     const notInterested = new Set((db.query("SELECT post_id FROM post_not_interested WHERE user_id = ?").all(me.id) as Row[]).map((r) => r.post_id as number));
+    const hush = c.quiet.ids(me.id, "posts"); // sus publicaciones silenciadas, y lo que esas personas comparten
     const snapKey = seed ? `${me.id}|${seed}` : "";
     const snap = tab === "following" || !snapKey || offset === 0 ? undefined : forYouSnapshots.get(snapKey);
     if (tab === "following") {
@@ -896,14 +899,14 @@ export function registerPosts(c: PostsContext) {
       // (repost) aunque no sigas a quien las publicó — igual que un retweet en el inicio de
       // Twitter. Si una publicación llega por las dos vías, manda la más reciente de las dos: casi
       // siempre el repost, que es justo lo que la hace sentir "nueva" otra vez en el feed.
-      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND (p.user_id = ?1 OR p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1)) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
+      const organic = (db.query(`SELECT p.* FROM posts p WHERE p.hidden = 0 AND p.archived = 0 AND (p.user_id = ?1 OR p.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1)) ORDER BY p.id DESC LIMIT 300`).all(me.id) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id) && !hush.has(p.user_id));
       const repostRows = db.query(`SELECT pr.post_id AS post_id, pr.user_id AS reposter_id, pr.created_at AS repost_at FROM post_reposts pr WHERE pr.user_id IN (SELECT followed_id FROM follows WHERE follower_id = ?1) ORDER BY pr.created_at DESC LIMIT 300`).all(me.id) as Row[];
       const byId = new Map<number, { p: Row; at: number; by: Row | null }>();
       for (const p of organic) byId.set(p.id, { p, at: p.created_at, by: null });
       for (const r of repostRows) {
-        if (notInterested.has(r.post_id as number)) continue;
+        if (notInterested.has(r.post_id as number) || hush.has(r.reposter_id as number)) continue;
         const p = postById(r.post_id as number);
-        if (!p || p.archived || !canSee(p, me)) continue;
+        if (!p || p.archived || hush.has(p.user_id) || !canSee(p, me)) continue;
         const existing = byId.get(p.id);
         if (!existing || (r.repost_at as number) > existing.at) byId.set(p.id, { p, at: r.repost_at as number, by: c.userById(r.reposter_id as number) });
       }
@@ -912,10 +915,10 @@ export function registerPosts(c: PostsContext) {
       repostedBy = new Map(merged.map((x) => [x.p.id, x.by]));
     } else if (snap && now - snap.at < FOR_YOU_SNAPSHOT_TTL) {
       // siguientes páginas de una sesión que ya tiene lista guardada: la misma que la primera página
-      list = snap.ids.map((id) => postById(id)).filter((p): p is Row => !!p && p.hidden === 0 && p.archived === 0 && p.audience === "everyone" && p.user_id !== me.id && canSee(p, me) && !notInterested.has(p.id));
+      list = snap.ids.map((id) => postById(id)).filter((p): p is Row => !!p && p.hidden === 0 && p.archived === 0 && p.audience === "everyone" && p.user_id !== me.id && canSee(p, me) && !notInterested.has(p.id) && !hush.has(p.user_id));
     } else {
       const seen = new Set((db.query("SELECT post_id FROM post_views WHERE user_id = ?").all(me.id) as Row[]).map((r) => r.post_id as number));
-      const cand = (db.query("SELECT * FROM posts WHERE hidden = 0 AND archived = 0 AND audience = 'everyone' AND user_id != ? AND created_at > ? ORDER BY id DESC LIMIT 300").all(me.id, now - 30 * DAY) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id));
+      const cand = (db.query("SELECT * FROM posts WHERE hidden = 0 AND archived = 0 AND audience = 'everyone' AND user_id != ? AND created_at > ? ORDER BY id DESC LIMIT 300").all(me.id, now - 30 * DAY) as Row[]).filter((p) => canSee(p, me) && !notInterested.has(p.id) && !hush.has(p.user_id));
       // etiquetas de todos los candidatos, en una sola consulta (no una por publicación) — y los
       // intereses reales de la persona, para que lo que de verdad le importa suba en el orden.
       const tagsByPost = new Map<number, string[]>();

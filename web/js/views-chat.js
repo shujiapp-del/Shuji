@@ -9,6 +9,7 @@ import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
 import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
 import { pickPersonToSend, sharedUserEl } from './person-card.js';
+import { openPlaceSend, placeEl } from './place-card.js';
 import { sharedStoryEl, storyReplyEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
@@ -200,7 +201,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     composerEl.replaceChildren(
       ...(blocked
         ? [h('p', { class: 'blocked-note' }, `Has bloqueado a ${other.name}.`), h('button', { class: 'btn line', type: 'button', onClick: toggleBlock }, 'Desbloquear')]
-        : [attachButton(root, { extra: [['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos, onFile: sendFile }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
+        : [attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, sendCard)], ['user', 'Perfil', () => pickPersonToSend(root, sendCard)], ['grid', '3 en raya', challengeToGame]], onSend: sendPhotos, onFile: sendFile }), h('div', { class: 'cfield' }, input, stickerButton(composerEl, (st) => sendSticker(st), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn]),
     );
   }
   paintComposer();
@@ -633,7 +634,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const inside = [
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
       !m.pending && linkCardEl(m.body),
-      once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
+      once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
       metaLine(m, { status: true }),
     ];
     const el = h(

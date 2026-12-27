@@ -348,6 +348,7 @@ export async function profileView(root, username) {
           anonOpen && item('mail', 'Mensaje anónimo', () => openAnonSend(root, user)),
           item('share', 'Enviar su perfil', () => sendProfile(root, user)),
           item('gift', 'Regalar Premium', () => import('./views-premium.js').then((m) => m.openGiftSheet(root, user))),
+          item('bell-off', 'Silenciar', () => import('./quiet.js').then((m) => m.openQuiet(root, user))),
           item(storyHidden ? 'eye' : 'eyeoff', storyHidden ? 'Volver a enseñarle tu historia' : 'Ocultarle tu historia', toggleStoryHide)].filter(Boolean))]),
         optGroup(item('flag', 'Denunciar', () => openReport(root, user), true), item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked))));
     };

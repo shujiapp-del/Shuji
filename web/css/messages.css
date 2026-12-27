@@ -59,7 +59,7 @@
 .msg.deleted .mmeta { color: var(--muted); }
 
 /* ---------- contenido sin burbuja: stickers y tarjetas ---------- */
-.msg.sticker { padding: 6px 4px 0; background: none; box-shadow: none; }
+.msg.sticker { padding: 6px 0 0; background: none; box-shadow: none; }
 .msg.sticker .mmeta { float: none; display: flex; justify-content: flex-end; margin: 4px 2px 0; color: var(--muted); }
 .msg.sticker .mquote { background: var(--bub-them); }
 .msg.sticker .gm-name-btn { margin-bottom: 4px; }
@@ -191,6 +191,12 @@ a.mention { text-decoration: none; }
 .sharecard.person .sc-body b { font-size: 16px; font-weight: 600; }
 .sharecard.person .sc-body small { font-size: 14px; color: var(--muted); }
 .pc-go { display: block; min-height: 44px; border-top: 1px solid var(--line-soft); color: var(--act-text); font-size: 15px; font-weight: 600; line-height: 44px; text-align: center; }
+
+.pl-pin { flex: none; display: grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--act); color: #fff; }
+.sharecard.place:not(.big) .pl-pin { width: 40px; height: 40px; }
+.pl-send { display: grid; gap: 12px; }
+.pl-send .sc-body b { font-size: 16px; }
+.pl-send .sc-body small { display: block; font-size: 14px; color: var(--muted); }
 
 /* ---------- documentos ---------- */
 .mfile { position: relative; display: flex; align-items: center; gap: 12px; width: calc(100% + 12px); min-width: min(264px, 66vw); box-sizing: border-box; margin: 0 -6px; padding: 10px; border-radius: 14px; background: color-mix(in srgb, currentColor 8%, transparent); color: inherit; text-decoration: none; overflow: hidden; -webkit-touch-callout: none; }

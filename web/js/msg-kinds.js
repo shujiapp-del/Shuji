@@ -2,6 +2,7 @@
 // las citas, los menús y las burbujas de los chats y de los grupos digan siempre lo mismo.
 import { h, icon, timerOf, timerText } from './dom.js';
 import { photoOf } from './chat-photo.js';
+import { placeOf, PLACE_RE } from './place-card.js';
 import { onceOf } from './once.js';
 import { voiceNoteOf, fmtVoiceDur } from './voice-note.js';
 
@@ -14,6 +15,7 @@ const CARDS = [
   [/^:post:\d{1,12}:$/, 'image', () => 'Publicación'],
   [/^:story:\d{1,9}:$/, 'story', () => 'Historia'],
   [/^:user:([a-z0-9._]{3,20}):$/, 'user', (m) => `Perfil de @${m[1]}`],
+  [PLACE_RE, 'map-pin', (m) => m[3] || 'Ubicación'],
   [/^:ttt:\d{1,9}:$/, 'grid', () => '3 en raya'],
   [/^:poll:\d{1,9}:$/, 'poll', () => 'Encuesta'],
 ];
@@ -38,7 +40,7 @@ export const isCard = (body) => CARDS.some(([re]) => re.test(body ?? ''));
 /** Texto escrito por alguien: se puede copiar y editar. */
 export const isPlain = (body) => !!body && !summary(body);
 /** Lo que se puede mandar a otra conversación tal cual. */
-export const canForwardBody = (body) => isPlain(body) || !!photoOf(body) || !!voiceNoteOf(body) || !!fileOf(body) || /^:user:/.test(body ?? '');
+export const canForwardBody = (body) => isPlain(body) || !!photoOf(body) || !!voiceNoteOf(body) || !!fileOf(body) || /^:user:/.test(body ?? '') || !!placeOf(body);
 
 /** Resumen en texto (citas, avisos). */
 export const previewText = (body) => summary(body)?.text ?? body ?? '';

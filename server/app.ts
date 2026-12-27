@@ -9,8 +9,9 @@ import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
 import { deviceName, registerSecurity, securitySchema } from "./security";
 import { createHiddenWords } from "./hidden-words";
+import { createQuiet } from "./quiet";
 import { registerLinkPreview, type LinkFetch } from "./link-preview";
-import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
+import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema, PLACE_RE } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -929,6 +930,8 @@ export function createApp(opts: AppOptions) {
       if (!u || blockedEither(u.id, me.id)) throw new HttpError(404, "Esa cuenta ya no está disponible");
       return;
     }
+    const place = PLACE_RE.exec(msg);
+    if (place) { if (Math.abs(Number(place[1])) > 90 || Math.abs(Number(place[2])) > 180) throw new HttpError(400, "Esa ubicación no existe"); return; }
     const custom = CUSTOM_STICKER_RE.exec(msg);
     if (custom) {
       if (!db.query("SELECT 1 FROM user_stickers WHERE token = ? AND hidden = 0").get(custom[1])) throw new HttpError(400, "Ese sticker ya no está disponible");
@@ -1119,7 +1122,7 @@ export function createApp(opts: AppOptions) {
    *  en texto literal y lo rompería en silencio, así que no se puede editar lo que no se puede copiar. */
   function isEditableMessageBody(msg: string): boolean {
     if (!msg) return false;
-    if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg)) return false;
+    if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg) || PLACE_RE.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
     if (VOICE_RE.test(msg) || IMG_RE.test(msg) || ONCE_RE.test(msg) || FILE_RE.test(msg)) return false;
     if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg)) return false;
@@ -1252,6 +1255,27 @@ export function createApp(opts: AppOptions) {
 
   // ---------- palabras ocultas (server/hidden-words.ts) ----------
   const hiddenWords = createHiddenWords(db);
+  // ---------- personas silenciadas (server/quiet.ts) ----------
+  const quiet = createQuiet(db);
+  route("GET", "/api/me/quiet", true, ({ me }) => json({ people: quiet.list(me.id).map((q) => ({ user: publicUser(userById(q.id)!, me), posts: q.posts, stories: q.stories })) }));
+  const quietTarget = (name: string, me: Row) => {
+    const u = userByName(decodeURIComponent(name));
+    if (!u) throw new HttpError(404, "Esa persona no existe");
+    if (u.id === me.id) throw new HttpError(400, "No puedes silenciarte");
+    return u;
+  };
+  route("GET", "/api/users/:username/quiet", true, ({ params, me }) => json(quiet.of(me.id, quietTarget(params[0], me).id as number)));
+  route("PUT", "/api/users/:username/quiet", true, async ({ req, params, me }) => {
+    const u = quietTarget(params[0], me);
+    const b = await body(req);
+    const change: { posts?: boolean; stories?: boolean } = {};
+    for (const k of ["posts", "stories"] as const) {
+      if (b[k] === undefined) continue;
+      if (typeof b[k] !== "boolean") throw new HttpError(400, "Datos no válidos");
+      change[k] = b[k];
+    }
+    return json(quiet.set(me.id, u.id as number, change));
+  });
   route("GET", "/api/me/hidden-words", true, ({ me }) => json(hiddenWords.of(me.id)));
   route("PUT", "/api/me/hidden-words", true, async ({ req, me }) => json(hiddenWords.save(me.id, await body(req))));
 
@@ -3099,7 +3123,7 @@ export function createApp(opts: AppOptions) {
   // ---------- historias de 24 h (server/stories.ts) ----------
   let storyState: ReturnType<typeof registerStories>["storyState"];
   {
-    const storiesApi = registerStories({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir, reportReasons: REPORT_REASONS });
+    const storiesApi = registerStories({ quiet, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir, reportReasons: REPORT_REASONS });
     canSeeStoryToShare = storiesApi.canSeeStory;
     storyForReply = storiesApi.storyForReply;
     storyState = storiesApi.storyState;
@@ -3116,7 +3140,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
   {
-    const postsApi = registerPosts({ hiddenWords, storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
+    const postsApi = registerPosts({ hiddenWords, quiet, storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
   }

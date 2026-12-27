@@ -59,6 +59,7 @@ export interface StoriesContext {
   makeLimiter: (max: number, windowMs: number) => (key: string) => boolean;
   reportReasons: string[];
   fetchImpl?: typeof fetch;
+  quiet: import("./quiet").QuietApi;
   /** Carpeta de vídeos en disco (la misma de las publicaciones); los de historias se guardan como "story-<id>.<ext>". */
   mediaDir: string;
 }
@@ -388,13 +389,14 @@ export function registerStories(c: StoriesContext) {
     const mine = activeOf(me.id).map((s) => view(s, me));
     const mentioners = (db.query("SELECT DISTINCT s.user_id AS id FROM story_mentions m JOIN stories s ON s.id = m.story_id WHERE m.user_id = ? AND s.expires_at > ?").all(me.id, Date.now()) as Row[]).map((r) => r.id as number);
     const followed = (db.query("SELECT DISTINCT f.followed_id AS id FROM follows f JOIN stories s ON s.user_id = f.followed_id WHERE f.follower_id = ? AND s.expires_at > ?").all(me.id, Date.now()) as Row[]).map((r) => r.id as number);
+    const hush = c.quiet.ids(me.id, "stories"); // las silenciadas van al final, sin aro
     const people = [...new Set([...partners, ...followed, ...mentioners])]
       .map((id) => userById(id))
       .filter((u): u is Row => !!u && u.id !== me.id && !c.blockedEither(u.id, me.id))
-      .map((u) => ({ user: publicUser(u, me), stories: activeOf(u.id).filter((s) => canSee(s, me)).map((s) => view(s, me)) }))
+      .map((u) => ({ user: publicUser(u, me), quiet: hush.has(u.id as number) || undefined, stories: activeOf(u.id).filter((s) => canSee(s, me)).map((s) => view(s, me)) }))
       .filter((x) => x.stories.length > 0)
       .map((x) => ({ ...x, unseen: x.stories.some((s) => !s.seen), latest: x.stories[x.stories.length - 1].at }))
-      .sort((a, b) => Number(b.unseen) - Number(a.unseen) || b.latest - a.latest);
+      .sort((a, b) => Number(!!a.quiet) - Number(!!b.quiet) || Number(b.unseen) - Number(a.unseen) || b.latest - a.latest);
     return json({ mine, people });
   });
 

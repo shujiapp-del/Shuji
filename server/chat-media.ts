@@ -17,6 +17,8 @@ export function searchHit<T extends Record<string, unknown>>(m: T, q: string): T
 }
 
 export const IMG_RE = /^:(?:img|vid\d{1,4}):([a-z0-9]{16}):(\d{1,5}):(\d{1,5}):(?: ([\s\S]+))?$/;
+/** Una ubicación en un mensaje: «:loc:lat,lon:» y, si se quiso, el nombre del sitio. */
+export const PLACE_RE = /^:loc:(-?\d{1,2}\.\d{1,5}),(-?\d{1,3}\.\d{1,5}):(?: (.{1,60}))?$/u;
 /** Un documento: «:file:código:bytes: nombre». */
 export const FILE_RE = /^:file:([a-z0-9]{16}):(\d{1,9}): (.+)$/;
 /** Una foto (0) o un vídeo (sus segundos) que se puede abrir una sola vez: «:once:código:segundos:». */
