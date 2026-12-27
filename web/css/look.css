@@ -261,3 +261,6 @@
 /* ---------- buscar: campo con relleno, sin borde ---------- */
 input[type="search"] { border: 0; background: var(--surface-2); box-shadow: none; }
 input#q.input { border: 0; background: var(--surface-2); box-shadow: none; }
+input#q.input:focus { box-shadow: none; border: 0; background: color-mix(in srgb, var(--surface-2) 80%, var(--text) 8%); }
+input#q.input, input#q.input:focus { border-radius: 999px; }
+input#q.input, input#q.input:focus { background: transparent; }
