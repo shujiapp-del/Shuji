@@ -1385,6 +1385,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 
 .messages:empty::before { content: "Aún no hay mensajes. Escribe el primero 👋"; display: block; margin: auto; padding: 40px 24px; color: var(--muted); text-align: center; font-size: 15px; }
 /* foto de perfil por defecto: muñeco gris */
+.avatar .face { isolation: isolate; } /* la foto se apila dentro de su círculo: si no, tapa el «+», el punto de en línea y la cámara */
 .avatar .face img { z-index: 1; }
 .cover-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .cover-video { background: var(--bg); pointer-events: none; }

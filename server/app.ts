@@ -15,6 +15,7 @@ import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, creat
 import { createGroupsSchema, registerGroups } from "./groups";
 import { EVENT_RE } from "./group-events";
 import { registerAwards } from "./awards";
+import { createInvites } from "./invites";
 import { CALL_RE, registerCalls } from "./calls";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -738,7 +739,7 @@ export function createApp(opts: AppOptions) {
 
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
@@ -1211,6 +1212,7 @@ export function createApp(opts: AppOptions) {
   const route = (method: string, path: string, auth: boolean, fn: Handler) =>
     routes.push({ method, re: new RegExp("^" + path.replace(/:[a-z]+/g, "([^/]+)") + "$"), auth, fn });
 
+  const invites = createInvites(db);
   route("POST", "/api/register", false, async ({ req, server }) => {
     if (!authLimit(clientIp(req, server))) throw new HttpError(429, "Demasiados intentos, espera un minuto");
     const b = await body(req);
@@ -1242,7 +1244,27 @@ export function createApp(opts: AppOptions) {
       .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date, cover_color, cover_color2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(username, name, hash, Date.now(), Date.now(), isFirst ? 1 : 0, birthDate, "#9AA3C4", "#17151F");
     const user = userById(Number(info.lastInsertRowid))!;
+    const by = invites.ownerOf(b.invite);
+    if (by && by !== user.id) {
+      invites.join(user.id as number, by);
+      notify(by, "joined", user.id as number);
+      push(by, { t: "follow", from: { username: user.username, name: user.name } }); // enciende la campana al momento
+    }
     return json({ user: selfUser(user) }, 201, { "Set-Cookie": createSession(user.id, isSecure(req), req) });
+  });
+
+  // ---------- invitar a amigos (server/invites.ts) ----------
+  route("GET", "/api/me/invite", true, ({ me }) => json({ code: invites.codeOf(me.id), joined: invites.joinedWith(me.id).map((id) => userById(id)).filter((u): u is Row => !!u && !blockedEither(u.id, me.id)).map((u) => publicUser(u, me)) }));
+  // Sin sesión: lo justo para que quien abre el enlace sepa quién le invita.
+  route("GET", "/api/invites/:code", false, ({ params }) => {
+    const u = userById(invites.ownerOf(params[0]) ?? 0);
+    if (!u || u.suspended === 1) throw new HttpError(404, "Esta invitación ya no sirve");
+    return json({ from: { username: u.username, name: u.name, photo: photoUrl(u.id, u.username) ? `/api/invites/${params[0]}/photo` : null } });
+  });
+  route("GET", "/api/invites/:code/photo", false, ({ params }) => {
+    const r = db.query("SELECT mime, data, small FROM avatars WHERE user_id = ?").get(invites.ownerOf(params[0]) ?? 0) as Row | null;
+    if (!r) throw new HttpError(404, "Sin foto");
+    return new Response(r.small ?? r.data, { headers: { "Content-Type": r.small ? "image/jpeg" : r.mime, "Cache-Control": "private, max-age=600", ...SECURITY_HEADERS } });
   });
 
   // ---------- palabras ocultas (server/hidden-words.ts) ----------
@@ -1332,7 +1354,7 @@ export function createApp(opts: AppOptions) {
           id: n.id as number,
           type,
           actor: publicUser(actor, me),
-          ...(type === "follow" ? { following: isFollowing(me.id, actor.id) } : {}),
+          ...(type === "follow" || type === "joined" ? { following: isFollowing(me.id, actor.id) } : {}),
           post,
           story,
           group,
@@ -1754,7 +1776,11 @@ export function createApp(opts: AppOptions) {
     // Perfiles que pagaron por promocionarse: aparecen primero, marcados "Patrocinado" — hasta 3,
     // sin importar si hay o no conexión en común (eso es justamente lo que compran: alcance fuera
     // de su red). No pisan ni duplican a quien ya saliera por conexión real.
-    const alreadyShown = new Set(rows.map((r) => r.id as number));
+    // Quien te invitó va primero, hasta que le sigas.
+    const by = userById(invites.inviterOf(me.id) ?? 0);
+    const host = by && !isFollowing(me.id, by.id) && !blockedEither(by.id, me.id) ? by : null;
+    if (host) rows.splice(0, rows.length, ...rows.filter((r) => r.id !== host.id));
+    const alreadyShown = new Set([...rows.map((r) => r.id as number), ...(host ? [host.id as number] : [])]);
     const sponsoredRows = (db
       .query(
         `SELECT * FROM users WHERE id != ?1 AND promoted_until IS NOT NULL AND promoted_until > ?2
@@ -1766,6 +1792,7 @@ export function createApp(opts: AppOptions) {
       .all(me.id, Date.now()) as Row[]).filter((r) => !alreadyShown.has(r.id as number));
     return json({
       suggestions: [
+        ...(host ? [{ user: publicUser(host, me), mutualFollows: 0, sharedGroups: 0, sampleMutual: null, sampleGroup: null, invitedYou: true }] : []),
         ...sponsoredRows.map((r) => ({ user: publicUser(r, me), mutualFollows: 0, sharedGroups: 0, sampleMutual: null, sampleGroup: null })),
         ...rows.map((r) => ({
           user: publicUser(r, me),

@@ -19,6 +19,7 @@ import { startAwardAlerts } from './awards.js';
 const feedMod = () => import('./views-feed.js');
 const profileMod = () => import('./views-profile.js');
 import { paintSideNav } from './desktop.js';
+import { inviteCard, inviteView, keepInvite } from './invite.js';
 import { initTheme } from './theme.js';
 import { startTimeLimit } from './time-limit.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
@@ -149,8 +150,11 @@ function resolve(hash) {
   const [a, b] = parts;
   if (!store.me) {
     rememberTarget(hash);
+    if (a === 'i' && b) { keepInvite(b); return { redirect: '#/registro' }; }
     return { tab: null, nav: false, mount: (root) => authView(root, a), guest: true, ok: ['entrar', 'registro', 'recuperar'].includes(a) };
   }
+  if (a === 'i' && b) return { tab: 'buscar', nav: false, mount: (root) => inviteView(root, b) };
+  if (a === 'bienvenida') return { tab: null, nav: false, guest: true, mount: (root) => import('./views-welcome.js').then((m) => m.welcomeView(root)) };
   if (!a) return { tab: 'chats', nav: true, mount: wideQuery.matches ? placeholderView : chatsView };
   if (a === 'grupos' && b === 'unirse' && parts[2]) return { tab: 'grupos', nav: false, mount: (root) => groupsMod().then((m) => m.joinView(root, parts[2])) };
   if (a === 'comunidades') return { tab: 'grupos', nav: true, mount: (root) => groupsMod().then((m) => m.communitiesView(root)) };
@@ -194,13 +198,20 @@ function resolve(hash) {
   return { redirect: '#/' };
 }
 
+/** Sin chats o sin grupos, la lista de al lado ya dice qué hacer: aquí va tu invitación, no lo mismo otra vez. */
+function invitePane(root) {
+  root.append(h('div', { class: 'inv-pane' }, h('h2', null, 'Trae a tus amigos'), h('p', null, 'Quien entre con tu enlace te verá a ti primero.'), inviteCard()));
+}
+
 function placeholderView(root) {
   root.classList.add('fixed');
+  if (!store.chats.length) return void invitePane(root);
   root.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('chat', 28)), h('h2', null, 'Elige una conversación'), h('p', null, 'Tus chats están a la izquierda. También puedes buscar a alguien nuevo.'), h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien')));
 }
 
 function groupPlaceholder(root) {
   root.classList.add('fixed');
+  if (!store.groups.length) return void invitePane(root);
   root.append(h('div', { class: 'empty' }, h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('group', 28)), h('h2', null, 'Tus grupos'), h('p', null, 'Elige uno de la lista, crea el tuyo o descubre comunidades.'),
     h('div', { class: 'empty-actions' }, h('button', { class: 'btn primary', type: 'button', onClick: () => groupsMod().then((m) => m.openCreateSheet(shell)) }, 'Crear un grupo'), h('a', { class: 'btn', href: '#/comunidades' }, 'Ver comunidades'))));
 }
@@ -365,8 +376,13 @@ function start() {
     await Promise.all([refreshChats().catch(() => {}), refreshGroups().catch(() => {})]);
     let next = '#/';
     try {
-      next = sessionStorage.getItem('pendingHash') || '#/';
-      sessionStorage.removeItem('pendingHash');
+      if (sessionStorage.getItem('welcome')) {
+        sessionStorage.removeItem('welcome');
+        next = '#/bienvenida'; // adonde iba (pendingHash) se abre al terminarla
+      } else {
+        next = sessionStorage.getItem('pendingHash') || '#/';
+        sessionStorage.removeItem('pendingHash');
+      }
     } catch {}
     location.hash = next;
   });
@@ -446,7 +462,7 @@ if ('serviceWorker' in navigator && window.isSecureContext) {
     }
     store.me = null;
   }
-  if (!store.me && !/^#\/(entrar|registro|recuperar)/.test(location.hash)) { rememberTarget(location.hash); location.hash = '#/entrar'; }
+  if (!store.me && !/^#\/(entrar|registro|recuperar|i\/)/.test(location.hash)) { rememberTarget(location.hash); location.hash = '#/entrar'; }
   start();
   if (store.me?.suspended) app.replaceChildren(suspendedScreen(store.me.suspendedReason));
   hideSplash();

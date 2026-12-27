@@ -1,8 +1,8 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { skelRows } from './skeleton.js';
 import { paintCalls } from './call-log.js';
-import { api, bus, refreshChats, refreshGroups, store, typingIn } from './core.js';
-import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { api, bus, refreshChats, store, typingIn } from './core.js';
+import { emptyArt, avatar, foldText, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast } from './dom.js';
 import { statusMark } from './bubble.js';
 import { previewEl } from './msg-kinds.js';
 import { noteBubble } from './decor.js';
@@ -13,6 +13,8 @@ import { optGroup } from './options.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
 import { swipeRow } from './row-actions.js';
+import { communityPeek, communityRow } from './community-row.js';
+import { inviteRow, openInvite } from './invite.js';
 import { suggestionReason } from './suggestions.js';
 
 // ---------- lista de chats ----------
@@ -203,7 +205,7 @@ export async function chatsView(root) {
           h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('chat', 28)),
           h('h2', null, 'Aún no hay conversaciones'),
           h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
-          h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'),
+          h('div', { class: 'empty-actions' }, h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'), h('button', { class: 'btn line', type: 'button', onClick: () => openInvite(root) }, 'Invitar a amigos')),
         ),
       );
       return;
@@ -324,6 +326,7 @@ export function searchView(root) {
   let timer;
   let token = 0;
   let suggestions = null;
+  let peek = null; // comunidades abiertas, debajo de la gente
   let trendingList = []; // etiquetas en tendencia: se filtran al escribir en la pestaña «Etiquetas»
   let scope = 'people'; // qué busca el campo: 'people' (personas), 'groups' (comunidades) o 'tags' (etiquetas)
   const removed = new Set(); // seguidas o quitadas en esta visita a la pantalla
@@ -401,9 +404,7 @@ export function searchView(root) {
     if (list.length) {
       blocks.push(h('h2', { class: 'list-title' }, 'Gente que quizás conozcas'), ...list.map(suggestionRow));
     }
-    if (!blocks.length) {
-      blocks.push(h('div', { class: 'list-note' }, h('b', null, 'Encuentra a tu gente'), h('span', null, 'Escribe al menos 2 letras de su nombre o @usuario.')));
-    }
+    blocks.push(inviteRow(root), peek ??= communityPeek(3));
     results.replaceChildren(...blocks);
   }
 
@@ -451,31 +452,6 @@ export function searchView(root) {
     );
   }
 
-  // Una comunidad verificada que todavía no tienes: se une desde aquí, igual que en «Comunidades».
-  function groupRow(g) {
-    const joinBtn = h('button', { class: 'btn small follow', type: 'button', disabled: g.full ? true : null }, g.full ? 'Lleno' : 'Unirme');
-    joinBtn.addEventListener('click', async (e) => {
-      e.preventDefault();
-      joinBtn.disabled = true;
-      try {
-        const res = await api('POST', `/api/groups/discover/${g.id}/join`);
-        await refreshGroups().catch(() => {});
-        location.hash = `#/grupo/${res.group.id}`;
-        toast(`Te uniste a ${g.name}`);
-      } catch (err) {
-        toast(err.message, true);
-        joinBtn.disabled = Boolean(g.full);
-      }
-    });
-    return h(
-      'div',
-      { class: 'row gres' },
-      groupIcon(g, 52),
-      h('div', { class: 'body' }, h('div', { class: 'name' }, h('span', { class: 'gname' }, g.name), verifiedMark(g)), h('div', { class: 'sub' }, sponsoredPill(g), ` ${g.members} personas${g.description ? ` · ${g.description}` : ''}`)),
-      joinBtn,
-    );
-  }
-
   // «Etiquetas»: la etiqueta escrita siempre aparece (lleva a su página), y debajo las tendencias
   // que la contienen, para encontrar una etiqueta sin conocer el nombre exacto.
   function runTags(raw) {
@@ -498,16 +474,12 @@ export function searchView(root) {
   // «Comunidades»: solo las verificadas que aceptan miembros nuevos (la misma consulta de «Comunidades»).
   async function runGroups(raw) {
     const mine = ++token;
-    if (raw.length < 2) {
-      results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Busca una comunidad'), h('span', null, 'Escribe al menos 2 letras de su nombre.'), h('a', { class: 'btn small follow', href: '#/comunidades' }, 'Ver comunidades destacadas')));
-      return;
-    }
     try {
       const { groups } = await api('GET', `/api/groups/discover?q=${encodeURIComponent(raw)}`);
       if (mine !== token) return;
       results.replaceChildren();
-      if (!groups.length) results.append(h('div', { class: 'list-note' }, h('b', null, 'Sin resultados'), h('span', null, `No hay comunidades con «${raw}» que se puedan unir.`)));
-      for (const g of groups) results.append(groupRow(g));
+      if (!groups.length) results.append(h('div', { class: 'list-note' }, h('b', null, raw ? 'Sin resultados' : 'Todavía no hay comunidades'), h('span', null, raw ? `No hay comunidades con «${raw}» que se puedan unir.` : 'Cuando un grupo grande se abra a todo el mundo, saldrá aquí.')));
+      for (const g of groups) results.append(communityRow(g));
     } catch (err) {
       if (mine === token) results.replaceChildren(h('p', { class: 'error pad' }, err.message));
     }

@@ -5,7 +5,7 @@ export const NOTICE_KINDS = ["messages", "groups", "follows", "reacts", "comment
 export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export const KIND_OF: Record<string, NoticeKind> = {
-  follow: "follows", reachlevel: "follows",
+  follow: "follows", joined: "follows", reachlevel: "follows",
   react: "reacts", storyreact: "reacts", storyvote: "reacts",
   comment: "comments",
   mention: "mentions", storymention: "mentions", groupmention: "mentions", tag: "mentions",
@@ -18,6 +18,7 @@ export const KIND_OF: Record<string, NoticeKind> = {
  *  mención en un grupo ya envía el suyo. Nunca lleva lo que se escribió, solo quién y dónde. */
 export const PUSH_TEXT: Record<string, (name: string) => string> = {
   follow: (n) => `${n} empezó a seguirte`,
+  joined: (n) => `${n} se ha unido con tu invitación`,
   react: (n) => `${n} reaccionó a tu publicación`,
   storyreact: (n) => `${n} reaccionó a tu historia`,
   storyvote: (n) => `${n} respondió en tu historia`,

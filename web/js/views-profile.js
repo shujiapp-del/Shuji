@@ -204,6 +204,13 @@ async function sendSmallAvatar(blob) {
   } catch {}
 }
 
+/** Guarda una foto de perfil ya recortada, con su versión pequeña. */
+export async function saveAvatar(blob) {
+  const { user } = await upload('PUT', '/api/me/avatar', blob);
+  store.me = user;
+  await sendSmallAvatar(blob);
+}
+
 // Fotos subidas antes de existir la versión pequeña: se genera una vez por sesión al abrir tu perfil.
 const avatarBackfilled = new Set();
 async function backfillAvatar() {
@@ -575,10 +582,8 @@ export function editView(root) {
   };
   const uploadAvatarBlob = async (blob) => {
     try {
-      const { user } = await upload('PUT', '/api/me/avatar', blob);
-      store.me = user;
+      await saveAvatar(blob);
       toast('Foto actualizada');
-      await sendSmallAvatar(blob);
     } catch (err) {
       toast(err.message, true);
     } finally {

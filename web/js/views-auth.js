@@ -2,6 +2,7 @@
 import { switchTo } from './accounts.js';
 import { api, bus, store } from './core.js';
 import { APP_NAME, avatar, h, icon, toast } from './dom.js';
+import { dropInvite, invitedBy, keptInvite } from './invite.js';
 
 const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
 
@@ -114,6 +115,7 @@ export function authView(root, mode) {
   const doc = (href, text) => h('a', { href, target: '_blank', rel: 'noopener' }, text);
   page(root, 'reg',
     brand(false),
+    invitedBy(),
     h('h1', { class: 'au-title' }, 'Crea tu cuenta'),
     authForm({ action: 'Crear cuenta',
       parts: [field('Tu nombre', name), field('Usuario', user), pass.node, birth.node,
@@ -121,8 +123,10 @@ export function authView(root, mode) {
       needs: [[() => name.value.trim(), name, 'tu nombre'], [() => user.value.trim(), user, 'un usuario'], [() => pass.el.value, pass.el, 'una contraseña'], [birth.value, birth.first, 'tu fecha de nacimiento'], [() => terms.checked, terms, 'aceptar los términos de uso']],
       send: async () => {
         const password = pass.el.value;
-        const { user: me } = await api('POST', '/api/register', { name: name.value, username: cleanUser(user), password, birthDate: birth.value(), acceptedTerms: true });
+        const { user: me } = await api('POST', '/api/register', { name: name.value, username: cleanUser(user), password, birthDate: birth.value(), acceptedTerms: true, invite: keptInvite() ?? undefined });
         store.me = me;
+        dropInvite();
+        try { sessionStorage.setItem('welcome', '1'); } catch { /* se entra sin la bienvenida */ }
         const made = await api('POST', '/api/me/recovery', { password }).catch(() => null); // si falla, se crea luego en Ajustes
         if (made) await saveCode(root, made.code);
         else enter(me);

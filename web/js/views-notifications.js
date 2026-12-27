@@ -3,6 +3,7 @@ import { awardBadge, awardText } from './awards.js';
 import { skelRows } from './skeleton.js';
 import { api, bus } from './core.js';
 import { emptyArt, avatar, h, icon, nameWithMarks, toast } from './dom.js';
+import { openInvite } from './invite.js';
 import { videoThumb } from './views-stories.js';
 
 const enc = encodeURIComponent;
@@ -41,6 +42,7 @@ function merge(items) {
 function lineFor(n) {
   const more = (n.groupCount || 1) - 1;
   if (n.type === 'follow') return 'empezó a seguirte';
+  if (n.type === 'joined') return 'se ha unido con tu invitación';
   if (n.type === 'visit') return 'visitó tu perfil';
   if (n.type === 'comment' && n.times > 1) return `comentó ${n.times} veces tu publicación${n.commentBody ? `: «${n.commentBody}»` : ''}`;
   if (n.type === 'comment') return n.commentBody ? `comentó: «${n.commentBody}»` : 'comentó tu publicación';
@@ -96,7 +98,7 @@ function followBtn(n) {
 
 function row(n) {
   const media = n.post || n.story;
-  const side = n.type === 'follow' ? followBtn(n) : media?.media ? thumbOf(n) : null;
+  const side = n.type === 'follow' || n.type === 'joined' ? followBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
     n.type === 'award' && n.group ? h('span', { class: 'cs-ic bare' }, awardBadge(n.group.award, n.group.tier, 44)) : n.type === 'eventsoon' ? h('span', { class: 'cs-ic' }, icon('calendar', 24)) : avatar(n.actor, { size: 48 }),
     h('div', { class: 'body notif-text' }, n.type === 'eventsoon' || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ` ${lineFor(n)}`], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
@@ -115,7 +117,7 @@ export async function notificationsView(root) {
 
   function paint() {
     if (!items.length) {
-      list.replaceChildren(h('div', { class: 'empty' }, emptyArt('bell'), h('h2', null, 'Nada por aquí todavía'), h('p', null, 'Cuando alguien te siga, reaccione, comente o te mencione, lo verás en esta lista.')));
+      list.replaceChildren(h('div', { class: 'empty' }, emptyArt('bell'), h('h2', null, 'Nada por aquí todavía'), h('p', null, 'Cuando alguien te siga, reaccione, comente o te mencione, lo verás en esta lista.'), h('button', { class: 'btn primary', type: 'button', onClick: () => openInvite(root) }, 'Invitar a amigos')));
       return;
     }
     const nodes = [];
