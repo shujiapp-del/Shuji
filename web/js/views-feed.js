@@ -160,7 +160,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
   function paint() {
     sorter.hidden = items.length < 2;
     sorter.replaceChildren(...[['top', 'Destacados'], ['new', 'Recientes']].map(([id, label]) => h('button', { class: 'chip small', type: 'button', 'aria-pressed': String(sort === id), onClick: () => { sort = id; load(); } }, label)));
-    if (!items.length) { list.replaceChildren(h('div', { class: 'cmt-empty' }, h('b', null, 'Aún no hay comentarios'), h('span', null, 'Escribe el primero.'))); return; }
+    if (!items.length) { list.replaceChildren(h('div', { class: 'cmt-empty' }, h('b', null, 'Aún no hay comentarios'), h('span', null, 'Escribe el primero.')), ...(hiddenCount ? [hiddenRow()] : [])); return; }
     const tops = items.filter((x) => !x.parentId);
     if (sort === 'new') tops.sort((a, b) => b.id - a.id);
     const out = [];
@@ -174,13 +174,38 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
       }
     }
     if (older > 0) out.push(h('button', { class: 'cmt-toggle', type: 'button', onClick: loadOlderComments }, 'Ver comentarios anteriores'));
+    if (hiddenCount) out.push(hiddenRow());
     list.replaceChildren(...out);
+  }
+
+  // Palabras ocultas (Ajustes → Privacidad): quien publica puede ver aparte lo que se ocultó y mostrarlo o borrarlo.
+  let hiddenCount = 0;
+  const hiddenRow = () => h('button', { class: 'cmt-hidden', type: 'button', onClick: openHidden }, icon('eyeoff', 20), h('span', null, hiddenCount === 1 ? '1 comentario oculto' : `${hiddenCount} comentarios ocultos`), 'Ver');
+  async function openHidden() {
+    let rows = [];
+    try { rows = (await api('GET', `/api/posts/${post.id}/comments?hidden=1`)).comments; } catch (e) { return void toast(e.message, true); }
+    const box = h('div', { class: 'cmt-hids' });
+    const done = async (c, run, text) => {
+      try { await run(); } catch (e) { return void toast(e.message, true); }
+      toast(text);
+      rows = rows.filter((x) => x !== c);
+      fill();
+      load();
+      if (!rows.length) shut();
+    };
+    const fill = () => box.replaceChildren(...rows.map((c) => h('div', { class: 'cmt-hid' }, avatar(c.user, { size: 40 }),
+      h('div', { class: 'body' }, h('b', null, c.user.name), h('p', null, c.body),
+        h('div', { class: 'acts' }, h('button', { class: 'btn small soft', type: 'button', onClick: () => done(c, () => api('POST', `/api/comments/${c.id}/show`), 'Comentario a la vista') }, 'Mostrar'),
+          h('button', { class: 'btn small soft danger-text', type: 'button', onClick: () => done(c, () => api('DELETE', `/api/comments/${c.id}`), 'Comentario eliminado') }, 'Eliminar'))))));
+    fill();
+    const shut = openSheet(root, 'Comentarios ocultos', h('div', null, h('p', { class: 'opts-note' }, 'Llevan alguna de tus palabras ocultas. Solo los ves tú.'), box));
   }
 
   async function load() {
     try {
       const d = await api('GET', `/api/posts/${post.id}/comments?sort=${sort}`);
       items = d.comments;
+      hiddenCount = d.hidden ?? 0;
       older = d.more ? d.total - items.length : 0;
       onCount(d.total ?? items.length);
     } catch (e) { items = []; toast(e.message, true); }

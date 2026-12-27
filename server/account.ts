@@ -98,7 +98,7 @@ export function registerAccount(c: AccountContext) {
     const user = c.userByName(text(b.username, 20).replace(/^@/, ""));
     const ok = await Bun.password.verify(plainCode(b.code) || "-", user?.recovery || dummyHash);
     if (!user || !user.recovery || !ok) throw new HttpError(401, "El usuario o el código no son correctos");
-    db.query("UPDATE users SET recovery = '' WHERE id = ?").run(user.id); // sirve una sola vez
+    db.query("UPDATE users SET recovery = '', totp_on = 0, totp_secret = NULL, totp_last = 0 WHERE id = ?").run(user.id); // sirve una sola vez, y quita los dos pasos: es la salida si se pierde el móvil
     await setPassword(user.id, next, null);
     return json({ ok: true });
   });

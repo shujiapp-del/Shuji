@@ -1,7 +1,8 @@
 // Ajustes: una página de filas cortas; cada fila abre la suya. Privacidad, avisos, contraseña, tiempo y datos.
 import { api, bus, disconnect, store, wantsNotice } from './core.js';
 import { leaveAccount, openAccounts } from './accounts.js';
-import { avatar, h, icon, toast } from './dom.js';
+import { avatar, dayLabel, h, hour, icon, toast } from './dom.js';
+import { qrEl } from './qr.js';
 import { clearDrafts } from './drafts.js';
 import { optGroup, optRow, optSwitch, pageHead, pickOne } from './options.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
@@ -83,8 +84,44 @@ export function privacyView(root) {
         sw('readReceipts', 'Confirmación de lectura', 'Si la quitas, tampoco sabrás si leen lo tuyo.'),
         sw('achievements', 'Tus logros en los grupos'),
         sw('ghost', 'Visitar perfiles sin dejar rastro', 'A cambio, tampoco verás quién visita el tuyo.')),
+      title('Comentarios y mensajes'),
+      optGroup(optRow({ label: 'Palabras ocultas', href: '#/perfil/palabras' })),
       title('Personas'),
       optGroup(optRow({ label: 'Personas bloqueadas', href: '#/perfil/bloqueados' }), optRow({ label: 'Sin acceso a tus historias', href: '#/perfil/historia-oculta' }))));
+}
+
+/** Palabras ocultas: los comentarios que las llevan dejan de verse en tus publicaciones, sin avisar a quien los escribió. */
+export async function wordsView(root) {
+  let data = { words: [], common: false };
+  const page = h('div', { class: 'opts-page' });
+  root.append(pageHead('Palabras ocultas', '#/perfil/privacidad'), page);
+  try { data = await api('GET', '/api/me/hidden-words'); } catch (err) { page.append(note(err.message)); return; }
+  const save = async (change) => {
+    const before = data;
+    data = { ...data, ...change };
+    paint();
+    try { data = await api('PUT', '/api/me/hidden-words', data); } catch (err) { data = before; toast(err.message, true); }
+    paint();
+  };
+  const input = h('input', { maxlength: '200', placeholder: 'Añadir palabra o frase', 'aria-label': 'Añadir palabra o frase', autocomplete: 'off', enterkeyhint: 'done', onInput: () => { add.disabled = !input.value.trim(); } });
+  const add = h('button', { class: 'txt-btn go', type: 'button', disabled: true, onClick: () => {
+    const more = input.value.split(',').map((w) => w.trim()).filter(Boolean);
+    if (!more.length) return;
+    input.value = '';
+    add.disabled = true;
+    save({ words: [...more, ...data.words] });
+    input.focus();
+  } }, 'Añadir');
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); add.click(); } });
+  const common = optSwitch({ label: 'Insultos comunes', sub: 'Una lista ya hecha, en español.', get: () => data.common, set: (on) => save({ common: on }) });
+  const list = h('div', { class: 'word-list' });
+  const paint = () => {
+    list.replaceChildren(...data.words.map((w) => h('span', { class: 'word' }, w, h('button', { type: 'button', 'aria-label': `Quitar «${w}»`, onClick: () => save({ words: data.words.filter((x) => x !== w) }) }, icon('close', 16)))));
+    list.hidden = !data.words.length;
+  };
+  paint();
+  page.append(h('div', { class: 'opts-gap' }), optGroup(common), note('Los comentarios con estas palabras se ocultan en tus publicaciones y no te avisan. A quien los escribe no se le dice. Tú puedes verlos y mostrarlos desde los comentarios.'),
+    title('Tus palabras'), optGroup(h('div', { class: 'opt field' }, input, add)), list, note('Separa varias con comas. Da igual poner tildes o mayúsculas.'));
 }
 
 export function noticesView(root) {
@@ -144,7 +181,7 @@ const passField = (id, label, auto) => {
 };
 
 /** Hoja con un formulario corto: enseña el error dentro y no se cierra hasta que sale bien. */
-function formSheet(root, name, { intro, fields, action, danger, run }) {
+function formSheet(root, name, { intro, before, fields, action, danger, focus = true, run }) {
   const error = h('p', { class: 'error', role: 'alert' });
   const btn = h('button', { class: `btn ${danger ? 'danger-solid' : 'primary'} block`, type: 'submit' }, action);
   const close = openSheet(root, name, h('form', { class: 'sheet-form', novalidate: true, onSubmit: async (e) => {
@@ -154,8 +191,8 @@ function formSheet(root, name, { intro, fields, action, danger, run }) {
     error.textContent = '';
     btn.disabled = true;
     try { await run(close); } catch (err) { error.textContent = err.message; btn.disabled = false; }
-  } }, intro && h('p', { class: 'opts-note' }, intro), optGroup(...fields.map((f) => f.el)), error, btn));
-  fields[0].input.focus();
+  } }, intro && h('p', { class: 'opts-note' }, intro), before, optGroup(...fields.map((f) => f.el)), error, btn));
+  if (focus) fields[0].input.focus();
 }
 
 /** El código recién creado: se enseña una vez, para copiarlo o guardarlo como archivo. */
@@ -166,22 +203,87 @@ export function recoveryCard(code) {
     h('div', { class: 'prof-actions' }, h('button', { class: 'btn soft', type: 'button', onClick: copy }, 'Copiar'), h('a', { class: 'btn soft', href: file, download: 'codigo-shuji.txt' }, 'Descargar')));
 }
 
+/** Código de seis cifras de la app de códigos. */
+const digitsField = () => {
+  const input = h('input', { id: 'tf-code', inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '7', placeholder: 'Código de 6 cifras', required: true });
+  return { input, el: h('label', { class: 'opt field', for: 'tf-code' }, input) };
+};
+
 export function securityView(root) {
-  let active = null;
-  const code = optRow({ label: 'Código de recuperación', value: () => (active === null ? '' : active ? 'Creado' : 'Sin crear'), onClick: () => {
+  let st = { on: false, recovery: false };
+  let open = [];
+  const code = optRow({ label: 'Código de recuperación', value: () => (st.recovery ? 'Creado' : 'Sin crear'), onClick: () => makeCode() });
+  const steps = optRow({ label: 'Verificación en dos pasos', value: () => (st.on ? 'Sí' : 'No'), onClick: () => (st.on ? stepsOff() : st.recovery ? stepsOn() : makeCode(stepsOn)) });
+  const devices = optRow({ label: 'Sesiones abiertas', value: () => (open.length ? String(open.length) : ''), onClick: () => openDevices() });
+  const refresh = () => Promise.all([
+    api('GET', '/api/me/2fa').then((r) => { st = r; code.paint(); steps.paint(); }),
+    api('GET', '/api/me/sessions').then((r) => { open = r.sessions; devices.paint(); }),
+  ]).catch(() => {});
+  refresh();
+
+  /** `next`: con el código creado y guardado, seguir con lo que se estaba haciendo. */
+  function makeCode(next = null) {
     const pass = passField('rec-pass', 'Tu contraseña', 'current-password');
     formSheet(root, 'Código de recuperación', {
-      intro: active ? 'Al crear uno nuevo, el anterior deja de servir.' : 'Si olvidas la contraseña, este código es la única manera de volver a entrar.',
+      intro: next ? 'Antes de activar los dos pasos hace falta este código: es la única forma de entrar si pierdes el móvil.' : st.recovery ? 'Al crear uno nuevo, el anterior deja de servir.' : 'Si olvidas la contraseña, este código es la única manera de volver a entrar.',
       fields: [pass], action: 'Crear código', run: async (close) => {
         const { code: made } = await api('POST', '/api/me/recovery', { password: pass.input.value });
-        active = true;
+        st.recovery = true;
         code.paint();
         close();
-        openSheet(root, 'Tu código', h('div', { class: 'sheet-form' }, h('p', { class: 'opts-note' }, 'Guárdalo fuera de la app. No se vuelve a mostrar.'), recoveryCard(made)));
+        const shut = openSheet(root, 'Tu código', h('div', { class: 'sheet-form' }, h('p', { class: 'opts-note' }, 'Guárdalo fuera de la app. No se vuelve a mostrar.'), recoveryCard(made),
+          next && h('button', { class: 'btn primary block', type: 'button', onClick: () => { shut(); next(); } }, 'Ya lo he guardado')));
       },
     });
-  } });
-  api('GET', '/api/me/recovery').then((r) => { active = r.active; code.paint(); }).catch(() => {});
+  }
+  function stepsOn() {
+    const pass = passField('tf-pass', 'Tu contraseña', 'current-password');
+    formSheet(root, 'Verificación en dos pasos', {
+      intro: 'Al entrar en un aparato nuevo, además de la contraseña se pedirá un código que cambia cada 30 segundos en tu móvil. Necesitas una app de códigos: la de Contraseñas del iPhone, Google Authenticator u otra.',
+      fields: [pass], action: 'Continuar', run: async (close) => {
+        const { secret, url } = await api('POST', '/api/me/2fa/start', { password: pass.input.value });
+        close();
+        const digits = digitsField();
+        const copy = async () => { try { await navigator.clipboard.writeText(secret); toast('Clave copiada'); } catch { toast('No se pudo copiar', true); } };
+        formSheet(root, 'Añade Shuji a tu app', {
+          before: h('div', { class: 'tf-setup' },
+            h('p', { class: 'opts-note' }, 'Escanea este código con tu app de códigos.'), h('div', { class: 'tf-qr' }, qrEl(url, 'Código QR para tu app de códigos')),
+            h('p', { class: 'opts-note' }, 'Si estás en el mismo móvil, ábrela desde aquí o copia la clave.'),
+            h('div', { class: 'prof-actions' }, h('a', { class: 'btn soft', href: url }, 'Abrir la app'), h('button', { class: 'btn soft', type: 'button', onClick: copy }, 'Copiar la clave'))),
+          fields: [digits], action: 'Activar', focus: false, run: async (shut) => {
+            await api('POST', '/api/me/2fa/confirm', { code: digits.input.value });
+            shut();
+            toast('Verificación en dos pasos activada');
+            refresh();
+          },
+        });
+      },
+    });
+  }
+  function stepsOff() {
+    const pass = passField('tf-pass', 'Tu contraseña', 'current-password');
+    formSheet(root, 'Desactivar los dos pasos', { intro: 'Para entrar bastará con la contraseña.', fields: [pass], action: 'Desactivar', danger: true, run: async (close) => {
+      await api('POST', '/api/me/2fa/off', { password: pass.input.value });
+      close();
+      toast('Verificación en dos pasos desactivada');
+      refresh();
+    } });
+  }
+  function openDevices() {
+    const box = h('div');
+    const when = (at) => (at ? `Última vez: ${dayLabel(at).toLowerCase()}, ${hour(at)}` : 'Abierta hace tiempo');
+    const end = async (path, text) => { try { await api('DELETE', path); toast(text); } catch (err) { toast(err.message, true); } await refresh(); paint(); };
+    const paint = () => {
+      const [mine, others] = [open.filter((x) => x.current), open.filter((x) => !x.current)];
+      const row = (x) => h('div', { class: 'opt dev' }, h('span', { class: 'tx' }, x.device, h('small', null, x.current ? 'Este aparato' : when(x.at))),
+        !x.current && h('button', { class: 'btn small soft', type: 'button', onClick: () => end(`/api/me/sessions/${x.id}`, 'Sesión cerrada') }, 'Cerrar'));
+      box.replaceChildren(...[optGroup(...mine.map(row)), others.length > 0 && h('div', { class: 'opts-gap' }), others.length > 0 && optGroup(...others.map(row)),
+        others.length > 1 && h('div', { class: 'opts-gap' }), others.length > 1 && optGroup(h('button', { class: 'opt danger', type: 'button', onClick: () => end('/api/me/sessions', 'Se han cerrado las demás sesiones') }, h('span', { class: 'lb' }, 'Cerrar todas las demás'))),
+        note(others.length ? 'Si no reconoces alguna, ciérrala y cambia la contraseña.' : 'Solo tienes la sesión abierta aquí.')].filter(Boolean));
+    };
+    paint();
+    openSheet(root, 'Sesiones abiertas', box);
+  }
   const change = () => {
     const now = passField('pw-now', 'Contraseña actual', 'current-password');
     const next = passField('pw-next', 'Contraseña nueva', 'new-password');
@@ -189,11 +291,12 @@ export function securityView(root) {
       await api('POST', '/api/me/password', { current: now.input.value, next: next.input.value });
       close();
       toast('Contraseña cambiada');
+      refresh();
     } });
   };
   root.append(pageHead('Contraseña y seguridad', HOME), h('div', { class: 'opts-page' },
     h('div', { class: 'opts-gap' }),
-    optGroup(optRow({ label: 'Cambiar contraseña', onClick: change }), code),
+    optGroup(optRow({ label: 'Cambiar contraseña', onClick: change }), steps, devices), h('div', { class: 'opts-gap' }), optGroup(code),
     note('Shuji no te pide correo ni teléfono, así que nadie puede devolverte la cuenta sin ese código.')));
 }
 

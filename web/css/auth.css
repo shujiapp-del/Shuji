@@ -49,3 +49,4 @@
 
 /* Volver a la otra cuenta guardada en el aparato */
 .au-return { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
+.au-digits { font-size: 24px; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }

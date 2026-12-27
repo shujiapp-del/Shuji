@@ -117,3 +117,14 @@
 .sh-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .sh-row .body, .sh-row .name, .sh-row .sub { display: block; }
 .sh-row[hidden] { display: none; }
+
+/* ---------- comentarios ocultos por tus palabras ---------- */
+.cmt-hidden { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--act-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.cmt-hidden span { flex: 1; text-align: left; color: var(--text); font-weight: 400; }
+.cmt-hidden .icon { color: var(--muted); }
+.cmt-hids { display: grid; gap: 20px; padding: 16px 0 8px; }
+.cmt-hid { display: flex; gap: 12px; }
+.cmt-hid .body { flex: 1; min-width: 0; }
+.cmt-hid p { margin: 2px 0 10px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.cmt-hid .acts { display: flex; gap: 8px; }
+.btn.danger-text { color: var(--danger-text); }

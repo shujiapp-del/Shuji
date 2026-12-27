@@ -169,7 +169,7 @@ function resolve(hash) {
   if (a === 'perfil' && b === 'bloqueados') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.blockedView(root)) };
   if (a === 'perfil' && b === 'historia-oculta') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.hiddenStoriesView(root)) };
   if (a === 'perfil' && b === 'visitas') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.visitsView(root)) };
-  const setting = { ajustes: 'settingsView', privacidad: 'privacyView', seguridad: 'securityView', avisos: 'noticesView', tiempo: 'timeView', datos: 'dataView' }[b];
+  const setting = { ajustes: 'settingsView', privacidad: 'privacyView', seguridad: 'securityView', avisos: 'noticesView', tiempo: 'timeView', datos: 'dataView', palabras: 'wordsView' }[b];
   if (a === 'perfil' && setting) return { tab: 'perfil', nav: false, mount: (root) => import('./views-settings.js').then((m) => m[setting](root)) };
   if (a === 'perfil' && b === 'tema') return { tab: 'perfil', nav: false, mount: (root) => profileMod().then((m) => m.themeView(root)) };
   if (a === 'perfil' && b === 'admin') return { tab: 'perfil', nav: false, mount: (root) => (store.me.isAdmin ? import('./views-admin.js').then((m) => m.adminReportsView(root)) : profileMod().then((m) => m.profileView(root))) };

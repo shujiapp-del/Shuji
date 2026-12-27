@@ -6,6 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { parseMentions } from "./stories";
+import type { HiddenWordsApi } from "./hidden-words";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
@@ -71,6 +72,7 @@ export interface PostsContext {
   imageInfo: (b: Uint8Array) => { mime: string; w: number; h: number } | null;
   makeLimiter: (max: number, windowMs: number) => (key: string) => boolean;
   checkSticker: (msg: string, me: Row) => void;
+  hiddenWords: HiddenWordsApi;
   checkReactionSticker: (code: string, me: Row) => void;
   mediaDir: string;
   reportReasons: string[];
@@ -211,6 +213,7 @@ export function createPostsSchema(db: Database) {
       PRIMARY KEY (post_id, user_id)
     );
   `);
+  if (!(db.query("PRAGMA table_info(comments)").all() as Row[]).some((r) => r.name === "filtered")) db.exec("ALTER TABLE comments ADD COLUMN filtered INTEGER NOT NULL DEFAULT 0"); // 1: oculto por las palabras de quien publica; 2: decidió mostrarlo
   // Edición desde el perfil nivel Instagram (dic-2026): ubicación, fijar hasta 3 en el perfil,
   // archivar (ocultar del perfil sin borrar) y una marca de "Editado" cuando cambia el contenido.
   const cols = (db.query("PRAGMA table_info(posts)").all() as Row[]).map((c) => c.name);
@@ -442,7 +445,7 @@ export function registerPosts(c: PostsContext) {
       commentsOn: p.comments_on === 1,
       hideReacts: p.hide_likes === 1,
       reactions: reactionSummary(p.id, me, p.user_id, p.hide_likes === 1),
-      comments: p.comments_on === 1 ? num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) : 0,
+      comments: p.comments_on === 1 ? num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id) : 0,
       saved: !!db.query("SELECT 1 FROM post_saves WHERE post_id = ? AND user_id = ?").get(p.id, me.id),
       savedCollectionId: (db.query("SELECT collection_id FROM post_saves WHERE post_id = ? AND user_id = ?").get(p.id, me.id) as Row | null)?.collection_id ?? null,
       following: owner.id === me.id ? null : iFollow(me.id, owner.id),
@@ -667,7 +670,7 @@ export function registerPosts(c: PostsContext) {
       stats: {
         views: num("SELECT COUNT(*) AS n FROM post_views WHERE post_id = ?", p.id),
         reactions: num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id),
-        comments: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id),
+        comments: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id),
         reposts: num("SELECT COUNT(*) AS n FROM post_reposts WHERE post_id = ?", p.id),
         saves: num("SELECT COUNT(*) AS n FROM post_saves WHERE post_id = ?", p.id),
       },
@@ -931,7 +934,7 @@ export function registerPosts(c: PostsContext) {
         const hit = tags.reduce((s, t) => s + (interests.get(t) ?? 0), 0);
         return hit ? 1 + Math.min(hit / 10, 1.2) : 1; // tope +120%: un tema que te interesa pesa mucho, pero nunca tapa todo lo demás
       };
-      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) * (seed ? seededJitter(seed, p.id) : 1) }));
+      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) * (seed ? seededJitter(seed, p.id) : 1) }));
       scored.sort((a, b) => b.s - a.s || b.p.id - a.p.id);
       list = scored.map((x) => x.p);
       if (snapKey) rememberForYou(snapKey, list.map((p) => p.id), now);
@@ -1233,7 +1236,10 @@ export function registerPosts(c: PostsContext) {
     // los 400 más recientes, en orden de llegada; con `before` se piden los anteriores
     const before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
     const page = db.query("SELECT * FROM (SELECT * FROM comments WHERE post_id = ? AND id < ? ORDER BY id DESC LIMIT 400) ORDER BY id").all(p.id, before) as Row[];
-    const rows = page.filter((r) => r.user_id === me.id || !c.blockedEither(r.user_id, me.id));
+    // Palabras ocultas (server/hidden-words.ts): un comentario oculto lo sigue viendo quien lo escribió; quien publica, aparte.
+    const owner = p.user_id === me.id;
+    const wantHidden = owner && url.searchParams.get("hidden") === "1";
+    const rows = page.filter((r) => (r.user_id === me.id || !c.blockedEither(r.user_id, me.id)) && (wantHidden ? r.filtered === 1 : r.filtered !== 1 || r.user_id === me.id));
     let list = rows.map((r) => commentView(r, me, p));
     if (url.searchParams.get("sort") === "top") {
       const top = list.filter((x) => !x.parentId).sort((a, b) => b.likes - a.likes || a.id - b.id);
@@ -1244,7 +1250,14 @@ export function registerPosts(c: PostsContext) {
       const i = list.findIndex((x) => x.id === p.pinned_comment_id);
       if (i > 0) list = [list[i], ...list.slice(0, i), ...list.slice(i + 1)];
     }
-    return json({ commentsOn: true, comments: list, more: page.length === 400, total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) });
+    return json({ commentsOn: true, comments: list, more: page.length === 400, total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id), ...(owner ? { hidden: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered = 1", p.id) || undefined } : {}) });
+  });
+  /** Mostrar un comentario que ocultaron las palabras: solo quien publicó, y ya no se vuelve a ocultar. */
+  route("POST", "/api/comments/:id/show", true, ({ params, me }) => {
+    const { r, p } = commentOf(params[0], me);
+    if (p.user_id !== me.id) throw new HttpError(403, "Solo puede hacerlo quien publicó");
+    db.query("UPDATE comments SET filtered = 2 WHERE id = ?").run(r.id);
+    return json({ ok: true });
   });
   route("POST", "/api/posts/:id/comments", true, async ({ req, params, me }) => {
     if (!commentLimit(String(me.id))) throw new HttpError(429, "Estás comentando muy rápido, espera un momento");
@@ -1265,12 +1278,17 @@ export function registerPosts(c: PostsContext) {
     }
     const r = db.query("INSERT INTO comments (post_id, user_id, parent_id, body, created_at) VALUES (?, ?, ?, ?, ?)").run(p.id, me.id, parent ? parent.id : null, t, Date.now());
     const row = db.query("SELECT * FROM comments WHERE id = ?").get(Number(r.lastInsertRowid)) as Row;
+    if (p.user_id !== me.id && c.hiddenWords.hits(p.user_id as number, t)) {
+      // no avisa a nadie ni cuenta; a quien lo escribe no se le dice
+      db.query("UPDATE comments SET filtered = 1 WHERE id = ?").run(row.id);
+      return json({ comment: commentView(row, me, p), total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id) }, 201);
+    }
     const from = { username: me.username, name: me.name };
     if (p.user_id !== me.id) { c.push(p.user_id, { t: "postcomment", post: p.id, from }); c.notify(p.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
     if (parent && parent.user_id !== me.id && parent.user_id !== p.user_id) { c.push(parent.user_id, { t: "postcomment", post: p.id, from, reply: true }); c.notify(parent.user_id, "comment", me.id, { postId: p.id, commentId: row.id }); }
     saveCommentMentions(row.id, p.id, me, t, new Set([p.user_id, ...(parent ? [parent.user_id] : [])]));
     saveCommentHashtags(row.id, p.id, t);
-    return json({ comment: commentView(row, me, p), total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) }, 201);
+    return json({ comment: commentView(row, me, p), total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id) }, 201);
   });
   const commentOf = (id: string, me: Row) => {
     const r = db.query("SELECT * FROM comments WHERE id = ?").get(Number(id)) as Row | null;
@@ -1282,7 +1300,7 @@ export function registerPosts(c: PostsContext) {
     const { r, p } = commentOf(params[0], me);
     if (r.user_id !== me.id && p.user_id !== me.id && me.is_admin !== 1) throw new HttpError(403, "No puedes borrar este comentario");
     db.query("DELETE FROM comments WHERE id = ?").run(r.id);
-    return json({ ok: true, total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ?", p.id) });
+    return json({ ok: true, total: num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id) });
   });
   route("POST", "/api/comments/:id/like", true, async ({ req, params, me }) => {
     if (!likeLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");

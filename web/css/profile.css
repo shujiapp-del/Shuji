@@ -316,3 +316,15 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 /* Comentarios: media pantalla larga siempre, haya uno o cien */
 .cmts.tall { height: min(68dvh, 640px); }
 .cmts.tall .cmt-list { flex: 1; min-height: 0; max-height: none; }
+
+/* ---------- palabras ocultas ---------- */
+.word-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.word-list[hidden] { display: none; }
+.word { display: inline-flex; align-items: center; max-width: 100%; min-height: 40px; padding-left: 16px; border-radius: 20px; background: var(--surface); font-size: 15px; overflow-wrap: anywhere; }
+.word button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
+
+/* ---------- dos pasos y sesiones ---------- */
+.tf-setup { display: grid; gap: 12px; }
+.tf-qr { justify-self: center; width: 200px; padding: 8px; border-radius: 20px; background: #fff; }
+.tf-qr .qr { display: block; width: 100%; height: auto; }
+.opt.dev { cursor: default; }

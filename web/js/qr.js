@@ -74,10 +74,10 @@ export function qrMatrix(text) {
 const svgEl = (tag, attrs, ...kids) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); el.append(...kids); return el; };
 
 /** El QR como dibujo: puntos negros sobre blanco siempre, para que cualquier cámara lo lea. */
-export function qrEl(text) {
+export function qrEl(text, label = 'Código QR de este perfil') {
   const m = qrMatrix(text);
   if (!m) return null;
   const d = m.flatMap((row, r) => row.map((on, c) => (on ? `M${c + 4} ${r + 4}h1v1h-1z` : ''))).join('');
   const n = m.length + 8;
-  return svgEl('svg', { class: 'qr', viewBox: `0 0 ${n} ${n}`, role: 'img', 'aria-label': 'Código QR de este perfil', 'shape-rendering': 'crispEdges' }, svgEl('rect', { width: n, height: n, fill: '#fff' }), svgEl('path', { d, fill: '#000' }));
+  return svgEl('svg', { class: 'qr', viewBox: `0 0 ${n} ${n}`, role: 'img', 'aria-label': label, 'shape-rendering': 'crispEdges' }, svgEl('rect', { width: n, height: n, fill: '#fff' }), svgEl('path', { d, fill: '#000' }));
 }

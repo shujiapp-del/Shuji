@@ -7,6 +7,8 @@ import { tmpdir } from "node:os";
 import { dirname, extname, join, resolve, sep } from "node:path";
 import { createExtrasSchema, profileDecor, registerExtras } from "./extras";
 import { createAccountSchema, heldByOther, linksOf, parseLinks, registerAccount } from "./account";
+import { deviceName, registerSecurity, securitySchema } from "./security";
+import { createHiddenWords } from "./hidden-words";
 import { registerLinkPreview, type LinkFetch } from "./link-preview";
 import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
@@ -475,6 +477,7 @@ export function openDb(path: string): Database {
   if (!petCols.includes("back")) db.exec("ALTER TABLE pair_pets ADD COLUMN back TEXT NOT NULL DEFAULT 'none'");
   if (!petCols.includes("held")) db.exec("ALTER TABLE pair_pets ADD COLUMN held TEXT NOT NULL DEFAULT 'none'");
   if (!cols.includes("notices_off")) db.exec("ALTER TABLE users ADD COLUMN notices_off TEXT NOT NULL DEFAULT ''");
+  securitySchema(db);
   if (!cols.includes("ghost")) db.exec("ALTER TABLE users ADD COLUMN ghost INTEGER NOT NULL DEFAULT 0");
   if (!cols.includes("profile_visibility")) db.exec("ALTER TABLE users ADD COLUMN profile_visibility TEXT NOT NULL DEFAULT 'everyone'");
   if (!cols.includes("terms_accepted_at")) db.exec("ALTER TABLE users ADD COLUMN terms_accepted_at INTEGER NOT NULL DEFAULT 0");
@@ -1026,10 +1029,10 @@ export function createApp(opts: AppOptions) {
     return { name: row.name, hat: row.hat, face: row.face, neck: row.neck, back: row.back, held: row.held, stage, mood, items, actions, link };
   }
 
-  function createSession(userId: number, secure: boolean) {
+  function createSession(userId: number, secure: boolean, req: Request) {
     const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString("hex");
     const expires = Date.now() + SESSION_DAYS * 86_400_000;
-    db.query("INSERT INTO sessions (token_hash, user_id, expires_at) VALUES (?, ?, ?)").run(sha256(token), userId, expires);
+    db.query("INSERT INTO sessions (token_hash, user_id, expires_at, device, created_at, last_seen) VALUES (?, ?, ?, ?, ?, ?)").run(sha256(token), userId, expires, deviceName(req.headers.get("user-agent") ?? ""), Date.now(), Date.now());
     const cookie = `session=${token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${SESSION_DAYS * 86400}${secure ? "; Secure" : ""}`;
     return cookie;
   }
@@ -1037,9 +1040,13 @@ export function createApp(opts: AppOptions) {
   function authUser(req: Request): Row | null {
     const token = getCookie(req, "session");
     if (!token) return null;
-    return db
-      .query("SELECT u.* FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?")
-      .get(sha256(token), Date.now()) as Row | null;
+    const hash = sha256(token);
+    const found = db
+      .query("SELECT u.*, s.last_seen AS session_seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.token_hash = ? AND s.expires_at > ?")
+      .get(hash, Date.now()) as Row | null;
+    // Para «Sesiones abiertas»: cuándo se usó por última vez, apuntado como mucho cada 10 minutos.
+    if (found && (found.session_seen ?? 0) < Date.now() - 600_000) db.query("UPDATE sessions SET last_seen = ?, device = CASE device WHEN '' THEN ? ELSE device END WHERE token_hash = ?").run(Date.now(), deviceName(req.headers.get("user-agent") ?? ""), hash);
+    return found;
   }
 
   const isSecure = (req: Request) => new URL(req.url).protocol === "https:" || req.headers.get("x-forwarded-proto") === "https";
@@ -1240,8 +1247,13 @@ export function createApp(opts: AppOptions) {
       .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date, cover_color, cover_color2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
       .run(username, name, hash, Date.now(), Date.now(), isFirst ? 1 : 0, birthDate, "#9AA3C4", "#17151F");
     const user = userById(Number(info.lastInsertRowid))!;
-    return json({ user: selfUser(user) }, 201, { "Set-Cookie": createSession(user.id, isSecure(req)) });
+    return json({ user: selfUser(user) }, 201, { "Set-Cookie": createSession(user.id, isSecure(req), req) });
   });
+
+  // ---------- palabras ocultas (server/hidden-words.ts) ----------
+  const hiddenWords = createHiddenWords(db);
+  route("GET", "/api/me/hidden-words", true, ({ me }) => json(hiddenWords.of(me.id)));
+  route("PUT", "/api/me/hidden-words", true, async ({ req, me }) => json(hiddenWords.save(me.id, await body(req))));
 
   route("GET", "/api/health", false, () => json({ ok: true, time: Date.now() }));
 
@@ -1330,7 +1342,8 @@ export function createApp(opts: AppOptions) {
     const password = typeof b.password === "string" ? b.password : "";
     const ok = await Bun.password.verify(password, user ? user.pass : dummyHash);
     if (!user || !ok) throw new HttpError(401, "Usuario o contraseña incorrectos");
-    return json({ user: selfUser(user) }, 200, { "Set-Cookie": createSession(user.id, isSecure(req)) });
+    if (!security.secondStep(user, b.code)) return json({ needsCode: true });
+    return json({ user: selfUser(user) }, 200, { "Set-Cookie": createSession(user.id, isSecure(req), req) });
   });
 
   const accounts = createAccounts({ db, route, json, body, HttpError, getCookie, isSecure, publicUser, days: SESSION_DAYS });
@@ -2390,7 +2403,8 @@ export function createApp(opts: AppOptions) {
       .all(me.id) as Row[];
     const requests = rows.map((r) => {
       const other = userById(r.requester_id as number)!;
-      return { user: publicUser(other, me), at: r.created_at, preview: (r.mbody as string) ?? "" };
+      const filtered = hiddenWords.hits(me.id, (r.mbody as string) ?? "");
+      return { user: publicUser(other, me), at: r.created_at, preview: filtered ? "" : (r.mbody as string) ?? "", ...(filtered ? { filtered } : {}) };
     });
     return json({ requests });
   });
@@ -3048,6 +3062,12 @@ export function createApp(opts: AppOptions) {
   isGroupMember = groupsApi.isMember;
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
+  const security = registerSecurity({
+    db, route, json: (d, st) => json(d, st), body, HttpError, makeLimiter,
+    limitAttempts: (req, server) => { if (!authLimit(clientIp(req, server))) throw new HttpError(429, "Demasiados intentos, espera un minuto"); },
+    sessionHash: (req) => sha256(getCookie(req, "session") ?? ""),
+    closeSockets: (id) => { for (const ws of sockets.get(id) ?? []) try { ws.close(); } catch {} },
+  });
   registerAccount({
     db, route, json: (d, st) => json(d, st), body, text, HttpError, userByName, userById, selfUser, sha256, usernameRe: USERNAME_RE,
     sessionToken: (req) => getCookie(req, "session"),
@@ -3096,7 +3116,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
   {
-    const postsApi = registerPosts({ storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
+    const postsApi = registerPosts({ hiddenWords, storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
   }

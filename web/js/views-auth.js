@@ -72,6 +72,24 @@ async function offerBack(root) {
   root.querySelector('.au-col')?.prepend(h('button', { class: 'au-return', type: 'button', onClick: () => switchTo(accounts[0].username).catch((err) => toast(err.message, true)) }, icon('back', 24), avatar(accounts[0], { size: 28 }), h('span', null, accounts[0].username)));
 }
 
+/** Entrar; si la cuenta tiene los dos pasos, se cambia a la pantalla que pide el código. */
+async function login(root, who) {
+  const r = await api('POST', '/api/login', who);
+  if (!r.needsCode) return enter(r.user);
+  const code = input('f-code2', { inputmode: 'numeric', autocomplete: 'one-time-code', maxlength: '7', placeholder: '000000', class: 'input au-digits' });
+  root.replaceChildren();
+  page(root, 'reg',
+    h('button', { class: 'icon-btn au-back', type: 'button', 'aria-label': 'Volver', onClick: () => { root.replaceChildren(); authView(root, 'entrar'); } }, icon('back')),
+    h('h1', { class: 'au-title' }, 'Escribe tu código'),
+    h('p', { class: 'au-p' }, 'Míralo en tu app de códigos. Cambia cada 30 segundos.'),
+    authForm({ action: 'Entrar', parts: [field('Código de 6 cifras', code)], needs: [[() => code.value.trim(), code, 'el código']],
+      send: async () => { try { enter((await api('POST', '/api/login', { ...who, code: code.value })).user); } catch (err) { code.select(); throw err; } } }),
+    h('a', { class: 'au-link', href: '#/recuperar' }, 'No tengo mi móvil'));
+  code.focus();
+  // Con las seis cifras ya no hace falta tocar nada más.
+  code.addEventListener('input', () => { if (/^\d{3}\s?\d{3}$/.test(code.value.trim())) code.form.requestSubmit(); });
+}
+
 export function authView(root, mode) {
   if (mode === 'recuperar') return recoverView(root);
   offerBack(root);
@@ -84,7 +102,7 @@ export function authView(root, mode) {
         h('h1', { class: 'au-lead' }, 'Habla con tus amigos, comparte fotos y vídeos y únete a grupos.'),
         authForm({ action: 'Entrar', parts: [field('Usuario', user), pass.node],
           needs: [[() => user.value.trim(), user, 'tu usuario'], [() => pass.el.value, pass.el, 'tu contraseña']],
-          send: async () => enter((await api('POST', '/api/login', { username: cleanUser(user), password: pass.el.value })).user) }),
+          send: () => login(root, { username: cleanUser(user), password: pass.el.value }) }),
         h('a', { class: 'au-link', href: '#/recuperar' }, '¿Has olvidado la contraseña?')),
       h('a', { class: 'btn line block', href: '#/registro' }, 'Crear cuenta nueva'));
     return void user.focus();
