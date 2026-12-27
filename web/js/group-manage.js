@@ -100,7 +100,7 @@ function openKick(ctx, user) {
 /** Quién no puede volver a entrar. */
 export async function openBans(ctx) {
   const box = h('div', { class: 'opts-menu' });
-  openSheet(ctx.root, 'No pueden entrar', box);
+  openSheet(ctx.root, 'Personas expulsadas', box);
   const load = async () => {
     try {
       const { bans } = await api('GET', `${ctx.base}/bans`);
@@ -125,7 +125,7 @@ const daysAgoText = (ts) => (new Date(ts).toDateString() === new Date().toDateSt
 export async function openLog(ctx) {
   const list = h('div', { class: 'gm-log' });
   const more = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load() }, 'Ver más');
-  openSheet(ctx.root, 'Registro', h('div', { class: 'opts-menu' }, list, more));
+  openSheet(ctx.root, 'Cambios recientes', h('div', { class: 'opts-menu' }, list, more));
   let next = null;
   async function load() {
     try {
@@ -255,7 +255,7 @@ export function openFxForm(ctx) {
   const rows = Object.fromEntries(Object.keys(FX).map((kind) => [kind, optRow({ label: FX[kind].label, value: () => nameOf(kind), onClick: () => openFxPick(ctx, kind, draft, () => rows[kind].paint()) })]));
   const welcome = h('textarea', { rows: '3', maxlength: String(fxWelcomeMax), placeholder: '¡Hola! Pásate por las normas antes de escribir.', 'aria-label': 'Mensaje de bienvenida' });
   welcome.value = group.fx.welcome;
-  form(root, 'Bienvenida', 'Listo', () => true, async () => {
+  form(root, 'Mensaje de bienvenida', 'Listo', () => true, async () => {
     ctx.apply(await api('PATCH', `${base}/fx`, { ...draft, welcome: welcome.value }));
     refreshGroups().catch(() => {});
     toast('Bienvenida guardada');

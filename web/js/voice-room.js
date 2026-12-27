@@ -261,7 +261,7 @@ function tiles() {
   return out;
 }
 const tile = (t) => h('button', { class: `vr-tile${t.screen ? ' screen' : ''}${t.video ? ' seen' : ''}`, type: 'button', 'data-voice-peer': t.id ?? null, 'aria-label': `${t.name}. Ver en grande`, onClick: () => { room.big = room.big === t.key ? 'none' : t.key; paint(); } },
-  t.video ?? h('span', { class: 'vr-face' }, avatar(t.user, { size: 96 })),
+  ...(t.video ? [t.video] : [h('span', { class: 'vr-bg', 'aria-hidden': 'true' }, avatar(t.user, { size: 96 })), h('span', { class: 'vr-face' }, avatar(t.user, { size: 96 }))]),
   t.link && h('span', { class: 'vr-link' }, t.link),
   h('span', { class: 'vr-name' }, t.muted && icon('micoff', 16), h('span', null, t.name)));
 const round = (ic, label, run, cls = '', pressed = null) => h('button', { class: `call-btn ${cls}`, type: 'button', 'aria-pressed': pressed, onClick: run }, h('i', null, icon(ic, 24)), h('span', null, label));

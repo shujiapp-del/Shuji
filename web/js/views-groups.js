@@ -475,7 +475,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (typing) { headSub.textContent = typing; headSub.classList.add('typing-now'); return; }
     headSub.classList.remove('typing-now');
     const ch = channels.find((c) => c.id === currentChannel);
-    const where = !ch ? '' : ch.kind === 'voice' ? `Voz · ${ch.name}` : ch.kind === 'forum' ? `Foro · ${ch.name}` : `#${ch.name}`;
+    const where = !ch ? '' : ch.kind === 'voice' || ch.kind === 'forum' ? ch.name : `#${ch.name}`;
     headSub.textContent = `${where ? `${where} · ` : ''}${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`;
     const count = document.querySelector('.chat-intro .ci-count');
     if (count) count.textContent = `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`;
@@ -1933,11 +1933,11 @@ export async function groupInfoView(root, id) {
     const rows = [
       hasPerm('roles') && row('user', 'Roles', () => openRoles(manage), String(roles.length || '')),
       hasPerm('badges') && row('award', 'Insignias', () => openBadges(manage), String(customBadges.length || '')),
-      hasPerm('kick') && row('block', 'No pueden entrar', () => openBans(manage)),
-      ['kick', 'messages', 'channels', 'roles'].some(hasPerm) && row('list', 'Registro', () => openLog(manage)),
+      hasPerm('kick') && row('block', 'Personas expulsadas', () => openBans(manage)),
+      ['kick', 'messages', 'channels', 'roles'].some(hasPerm) && row('list', 'Cambios recientes', () => openLog(manage)),
       hasPerm('messages') && row('clock', 'Mensajes temporales', openTimer, timerText(group.timer ?? 0)),
       hasPerm('fx') && row('image', 'Fondo del chat', () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} })),
-      hasPerm('fx') && row('star', 'Bienvenida', () => openFxForm(manage)),
+      hasPerm('fx') && row('star', 'Mensaje de bienvenida', () => openFxForm(manage)),
       isOwner() && row('boost', 'Promoción', openPromotionSheet, group.sponsored ? 'Activa' : ''),
       group.verified && isOwner() && optSwitch({ label: 'Aparecer en Comunidades', sub: 'Cualquiera podrá entrar sin código.', get: () => group.discoverable, set: () => toggleListed() }),
     ].filter(Boolean);
