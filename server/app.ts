@@ -1318,8 +1318,14 @@ export function createApp(opts: AppOptions) {
         }
         let story: { id: number; kind: string; media: string | null } | null = null;
         if (n.post_id != null && (type === "storymention" || type === "storyreact" || type === "storyvote" || type === "storyrepost")) {
-          const s = db.query("SELECT id, kind, expires_at FROM stories WHERE id = ?").get(n.post_id) as Row | null;
-          if (s && (s.expires_at as number) > Date.now()) story = { id: s.id as number, kind: s.kind as string, media: s.kind === "text" ? null : `/api/stories/${s.id}/${s.kind === "video" ? "video" : "image"}` };
+          const s = db.query("SELECT id, kind, expires_at, shared_post_id FROM stories WHERE id = ?").get(n.post_id) as Row | null;
+          const live = !!s && (s.expires_at as number) > Date.now();
+          if (s && live && s.kind === "post") {
+            // comparte una publicación: no tiene foto propia, enseña la de la publicación (si aún la puede ver)
+            const p = db.query("SELECT id, kind FROM posts WHERE id = ? AND hidden = 0 AND archived = 0").get(s.shared_post_id as number | null) as Row | null;
+            const pic = p && p.kind !== "text" && canSeePost(p.id as number, me) ? `/api/posts/${p.id}/media` : null;
+            story = { id: s.id as number, kind: pic ? (p!.kind as string) : "text", media: pic };
+          } else if (s && live) story = { id: s.id as number, kind: s.kind as string, media: s.kind === "text" ? null : `/api/stories/${s.id}/${s.kind === "video" ? "video" : "image"}` };
         }
         let commentBody: string | null = null;
         // 22-dic: una mención ahora también puede venir de dentro de un comentario (no solo del pie
