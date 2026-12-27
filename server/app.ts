@@ -40,6 +40,7 @@ export const PROFILE_VISIBILITY = ["everyone", "contacts"];
 /** "everyone": cualquiera te escribe directo (el de siempre). "requests": quien no sigues te manda
  *  una solicitud de mensaje en vez de un chat normal, hasta que la aceptas. "follows_only": quien no
  *  sigues no puede escribirte en absoluto, ni como solicitud. */
+export const TAG_POLICIES = ["everyone", "following", "nobody"];
 export const MESSAGE_POLICIES = ["everyone", "requests", "follows_only"];
 const DAY = 86_400_000;
 /** Cuántos días lleváis hablando decide el color del vínculo y de la mascota. */
@@ -534,6 +535,7 @@ export function openDb(path: string): Database {
   // de mensaje, o depende de como lo tengan activado o quieran ponerlo las personas"): quien recibe
   // decide, en Privacidad, quién puede escribirle directo. Mismo valor por defecto ("everyone") que
   // el comportamiento de siempre, para no romper ninguna conversación existente sin que nadie lo pida.
+  if (!cols.includes("tag_policy")) db.exec("ALTER TABLE users ADD COLUMN tag_policy TEXT NOT NULL DEFAULT 'everyone'"); // quién puede etiquetarle y mencionarle
   if (!cols.includes("message_policy")) db.exec("ALTER TABLE users ADD COLUMN message_policy TEXT NOT NULL DEFAULT 'everyone'");
   db.exec(`
     CREATE TABLE IF NOT EXISTS chat_requests (
@@ -963,7 +965,7 @@ export function createApp(opts: AppOptions) {
     id: u.id,
     level: personLevel(u.id),
     premiumUntil: isPremium(u) ? u.premium_until : null,
-    privacy: { showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0, messagePolicy: u.message_policy ?? "everyone" },
+    privacy: { tagPolicy: u.tag_policy || "everyone", showOnline: u.show_online === 1, readReceipts: u.read_receipts === 1, profile: u.profile_visibility, ghost: u.ghost === 1, achievements: u.show_achievements !== 0, messagePolicy: u.message_policy ?? "everyone" },
     noticesOff: offList(u.notices_off),
     isAdmin: u.is_admin === 1,
     suspended: u.suspended === 1,
@@ -1255,6 +1257,18 @@ export function createApp(opts: AppOptions) {
 
   // ---------- palabras ocultas (server/hidden-words.ts) ----------
   const hiddenWords = createHiddenWords(db);
+  /** ¿Puede `me` etiquetar o mencionar a `u`? Lo decide `u` en Privacidad. Si no, su nombre queda como texto y no se le avisa. */
+  const canTag = (u: Row, me: Row) => {
+    if (u.id === me.id) return true;
+    if (blockedEither(u.id, me.id) || u.tag_policy === "nobody") return false;
+    return u.tag_policy !== "following" || !!db.query("SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?").get(u.id, me.id);
+  };
+  route("GET", "/api/users/:username/taggable", true, ({ params, me }) => {
+    const u = userByName(decodeURIComponent(params[0]));
+    if (!u) throw new HttpError(404, "Esa persona no existe");
+    return json({ ok: canTag(u, me) });
+  });
+
   // ---------- personas silenciadas (server/quiet.ts) ----------
   const quiet = createQuiet(db);
   route("GET", "/api/me/quiet", true, ({ me }) => json({ people: quiet.list(me.id).map((q) => ({ user: publicUser(userById(q.id)!, me), posts: q.posts, stories: q.stories })) }));
@@ -1417,6 +1431,7 @@ export function createApp(opts: AppOptions) {
     let ghost = me.ghost;
     let achievements = me.show_achievements;
     let messagePolicy = (me.message_policy as string) || "everyone";
+    let tagPolicy = (me.tag_policy as string) || "everyone";
     if (b.privacy !== undefined) {
       const p = (b.privacy ?? {}) as Row;
       if (p.showOnline !== undefined) {
@@ -1442,6 +1457,10 @@ export function createApp(opts: AppOptions) {
       if (p.messagePolicy !== undefined) {
         if (!MESSAGE_POLICIES.includes(p.messagePolicy)) throw new HttpError(400, "Ajuste no válido");
         messagePolicy = p.messagePolicy;
+      }
+      if (p.tagPolicy !== undefined) {
+        if (!TAG_POLICIES.includes(p.tagPolicy)) throw new HttpError(400, "Ajuste no válido");
+        tagPolicy = p.tagPolicy;
       }
     }
     let theme = me.theme_tag;
@@ -1491,7 +1510,7 @@ export function createApp(opts: AppOptions) {
     const links = b.links === undefined ? linksOf(me) : parseLinks(b.links, text);
     if (!links) throw new HttpError(400, "Revisa los enlaces: hasta 5, y con una dirección web válida (por ejemplo, miweb.es)");
     db.query("UPDATE users SET pronouns = ?, links = ? WHERE id = ?").run(pronouns, JSON.stringify(links), me.id);
-    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ?, message_policy = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, messagePolicy, me.id);
+    db.query("UPDATE users SET name = ?, bio = ?, frame = ?, cover_style = ?, cover_color = ?, cover_color2 = ?, show_online = ?, read_receipts = ?, profile_visibility = ?, ghost = ?, show_achievements = ?, theme_tag = ?, purpose = ?, purpose_data = ?, account_type = ?, message_policy = ?, tag_policy = ? WHERE id = ?").run(name, bio, frame, style, color, color2, showOnline, receipts, visibility, ghost, achievements, theme, purpose, purposeData, accountType, messagePolicy, tagPolicy, me.id);
     if (b.notices !== undefined) {
       const off = changeOff(me.notices_off, b.notices);
       if (off === null) throw new HttpError(400, "Ajuste no válido");
@@ -3098,7 +3117,7 @@ export function createApp(opts: AppOptions) {
     limitAttempts: (req, server) => { if (!authLimit(clientIp(req, server as any))) throw new HttpError(429, "Demasiados intentos, espera un minuto"); },
     closeSockets: (id) => { for (const ws of sockets.get(id) ?? []) try { ws.close(); } catch {} },
   });
-  registerExtras({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
+  registerExtras({ canTag, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, selfUser, blockedEither, makeLimiter });
 
   // ---------- Premium (server/premium.ts) ----------
   registerPremium({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, userById, userByName, selfUser, blockedEither, makeLimiter, testMode: opts.premiumTestMode ?? true });
@@ -3123,7 +3142,7 @@ export function createApp(opts: AppOptions) {
   // ---------- historias de 24 h (server/stories.ts) ----------
   let storyState: ReturnType<typeof registerStories>["storyState"];
   {
-    const storiesApi = registerStories({ quiet, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir, reportReasons: REPORT_REASONS });
+    const storiesApi = registerStories({ quiet, canTag, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, fetchImpl: opts.fetchImpl, canSeePost: (postId, me) => canSeePost(postId, me), mediaDir, reportReasons: REPORT_REASONS });
     canSeeStoryToShare = storiesApi.canSeeStory;
     storyForReply = storiesApi.storyForReply;
     storyState = storiesApi.storyState;
@@ -3140,7 +3159,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- publicaciones, feed, seguir y comentarios (server/posts.ts) ----------
   {
-    const postsApi = registerPosts({ hiddenWords, quiet, storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
+    const postsApi = registerPosts({ hiddenWords, quiet, canTag, storyState, db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, blockedEither, hasChat, imageInfo, makeLimiter, checkSticker, checkReactionSticker, mediaDir, reportReasons: REPORT_REASONS });
     checkShare = postsApi.checkShare;
     canSeePost = postsApi.canSeePost;
   }

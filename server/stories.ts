@@ -60,6 +60,8 @@ export interface StoriesContext {
   reportReasons: string[];
   fetchImpl?: typeof fetch;
   quiet: import("./quiet").QuietApi;
+  /** ¿Puede `me` etiquetar o mencionar a `u`? */
+  canTag: (u: Row, me: Row) => boolean;
   /** Carpeta de vídeos en disco (la misma de las publicaciones); los de historias se guardan como "story-<id>.<ext>". */
   mediaDir: string;
 }
@@ -288,7 +290,7 @@ export function registerStories(c: StoriesContext) {
     for (const name of parseMentions(...texts)) {
       if (n >= MAX_MENTIONS) break;
       const u = userByName(name);
-      if (!u || u.id === me.id || c.blockedEither(me.id, u.id)) continue;
+      if (!u || u.id === me.id || !c.canTag(u, me)) continue;
       db.query("INSERT OR IGNORE INTO story_mentions (story_id, user_id) VALUES (?, ?)").run(s.id, u.id);
       push(u.id, { t: "storymention", story: s.id, from: { username: me.username, name: me.name } });
       notify(u.id, "storymention", me.id, { postId: s.id });

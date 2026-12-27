@@ -11,7 +11,7 @@ import { pushLayer } from './layers.js';
 import { makeJpeg } from './resize.js';
 import { EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawControls, drawStrokes } from './overlay-editor.js';
 import { optGroup, optRow, optSwitch } from './options.js';
-import { openTagPeople } from './people-pick.js';
+import { canTag, openTagPeople } from './people-pick.js';
 import { confirmSheet, openSheet } from './sheet.js';
 import { AUD_LABELS, AUDIENCES, lastAudience, rememberAudience } from './story-audience.js';
 import { openTextTool } from './text-tool.js';
@@ -624,7 +624,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
 
   // mención
   function openMention() {
-    openTagPeople(layer, [], (u) => addItem({ type: 'mention', username: u.username, name: u.name }), 'Mencionar a alguien');
+    openTagPeople(layer, [], async (u) => { if (await canTag(u)) addItem({ type: 'mention', username: u.username, name: u.name }); }, 'Mencionar a alguien');
     layer.lastElementChild.classList.add('sv-sheet');
   }
 

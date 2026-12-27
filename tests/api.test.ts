@@ -1186,7 +1186,7 @@ describe("privacidad", () => {
   test("por defecto todo se ve y los ajustes se guardan", async () => {
     const c = await register("ajustes.a");
     const me = await c.call("GET", "/api/me");
-    expect(me.body.user.privacy).toEqual({ showOnline: true, readReceipts: true, profile: "everyone", ghost: false, achievements: true, messagePolicy: "everyone" });
+    expect(me.body.user.privacy).toEqual({ showOnline: true, readReceipts: true, profile: "everyone", ghost: false, achievements: true, messagePolicy: "everyone", tagPolicy: "everyone" });
     const r = await c.call("PATCH", "/api/me", { privacy: { showOnline: false, readReceipts: false, profile: "contacts" } });
     expect(r.body.user.privacy).toEqual({ showOnline: false, readReceipts: false, profile: "contacts", ghost: false, achievements: true, messagePolicy: "everyone" });
   });

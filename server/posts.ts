@@ -75,6 +75,8 @@ export interface PostsContext {
   checkSticker: (msg: string, me: Row) => void;
   hiddenWords: HiddenWordsApi;
   quiet: QuietApi;
+  /** ¿Puede `me` etiquetar o mencionar a `u`? */
+  canTag: (u: Row, me: Row) => boolean;
   checkReactionSticker: (code: string, me: Row) => void;
   mediaDir: string;
   reportReasons: string[];
@@ -384,7 +386,7 @@ export function registerPosts(c: PostsContext) {
     for (const name of parseMentions(caption)) {
       if (n >= MAX_MENTIONS) break;
       const u = c.userByName(name);
-      if (!u || u.id === me.id || c.blockedEither(me.id, u.id)) continue;
+      if (!u || u.id === me.id || !c.canTag(u, me)) continue;
       db.query("INSERT OR IGNORE INTO post_mentions (post_id, user_id) VALUES (?, ?)").run(p.id, u.id);
       c.push(u.id, { t: "postmention", post: p.id, from: { username: me.username, name: me.name } });
       c.notify(u.id, "mention", me.id, { postId: p.id });
@@ -401,7 +403,7 @@ export function registerPosts(c: PostsContext) {
     for (const name of usernames) {
       if (ids.length >= MAX_TAGS) break;
       const u = c.userByName(name);
-      if (!u || u.id === me.id || c.blockedEither(me.id, u.id) || ids.includes(u.id)) continue;
+      if (!u || u.id === me.id || ids.includes(u.id) || !(c.canTag(u, me) || (before.has(u.id) && !c.blockedEither(me.id, u.id)))) continue;
       ids.push(u.id);
     }
     const after = new Set(ids);
@@ -1183,7 +1185,7 @@ export function registerPosts(c: PostsContext) {
     for (const name of parseMentions(body)) {
       if (n >= MAX_MENTIONS) break;
       const u = c.userByName(name);
-      if (!u || u.id === me.id || c.blockedEither(me.id, u.id)) continue;
+      if (!u || u.id === me.id || !c.canTag(u, me)) continue;
       db.query("INSERT OR IGNORE INTO comment_mentions (comment_id, user_id) VALUES (?, ?)").run(commentId, u.id);
       n++;
       if (exclude.has(u.id)) continue; // ya avisada por otro motivo (autora de la publicación o del comentario padre)

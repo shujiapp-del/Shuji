@@ -7,7 +7,7 @@ import { clearDrafts } from './drafts.js';
 import { optGroup, optRow, optSwitch, pageHead, pickOne } from './options.js';
 import { disablePush, enablePush, pushStatus } from './push.js';
 import { openSheet } from './sheet.js';
-import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday } from './time-limit.js';
+import { LIMIT_OPTIONS, getTimeLimit, setTimeLimit, usageToday, usageWeek } from './time-limit.js';
 import { ACCENTS, THEMES, getAccent, getTheme } from './theme.js';
 
 const HOME = '#/perfil/ajustes';
@@ -70,6 +70,7 @@ export function privacyView(root) {
   const sw = (key, label, sub) => optSwitch({ label, sub, get: () => p()[key], set: (on) => save({ [key]: on }) });
   const PROFILE = [{ id: 'everyone', label: 'Todo el mundo' }, { id: 'contacts', label: 'Solo con quien hablo', sub: 'Los demás ven solo tu nombre y tu usuario' }];
   const WRITE = [{ id: 'everyone', label: 'Todos' }, { id: 'requests', label: 'Todos, con solicitud', sub: 'Lo de quien no sigues espera en Solicitudes hasta que lo aceptes' }, { id: 'follows_only', label: 'Solo quien sigues' }];
+  const TAG = [{ id: 'everyone', label: 'Todos' }, { id: 'following', label: 'Solo quien sigues' }, { id: 'nobody', label: 'Nadie', sub: 'Tu nombre queda como texto y no te llega ningún aviso' }];
   const choice = (label, key, options) => {
     const row = optRow({ label, value: () => options.find((o) => o.id === p()[key])?.label ?? '', onClick: () => pickOne(root, label, options, p()[key], async (id) => { await save({ [key]: id }); row.paint(); }) });
     return row;
@@ -77,7 +78,7 @@ export function privacyView(root) {
   root.append(pageHead('Privacidad', HOME),
     h('div', { class: 'opts-page' },
       title('Quién puede'),
-      optGroup(choice('Ver tu perfil', 'profile', PROFILE), choice('Escribirte', 'messagePolicy', WRITE)),
+      optGroup(choice('Ver tu perfil', 'profile', PROFILE), choice('Escribirte', 'messagePolicy', WRITE), choice('Etiquetarte y mencionarte', 'tagPolicy', TAG)),
       title('Qué ven de ti'),
       optGroup(
         sw('showOnline', 'Cuándo estás en línea', 'Si lo ocultas, tampoco verás el de los demás.'),
@@ -150,9 +151,17 @@ export function noticesView(root) {
 }
 
 export function timeView(root) {
+  const long = (m) => (m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`);
+  const week = usageWeek();
+  const used = week.filter((d) => d.min);
+  const top = Math.max(30, ...week.map((d) => d.min));
   const row = optRow({ label: 'Avisarme al llegar a', value: () => minutes(getTimeLimit()), onClick: () => pickOne(root, 'Avisarme al llegar a', LIMIT_OPTIONS.map((m) => ({ id: m, label: minutes(m) })), getTimeLimit(), (m) => { setTimeLimit(m); row.paint(); }) });
   root.append(pageHead('Tiempo de uso', HOME), h('div', { class: 'opts-page' },
-    h('div', { class: 'opts-big' }, h('b', null, `${usageToday()} min`), h('span', null, 'Hoy, en este aparato')),
+    h('div', { class: 'opts-big' }, h('b', null, long(usageToday())), h('span', null, 'Hoy, en este aparato')),
+    h('div', { class: 'week', role: 'img', 'aria-label': `Últimos siete días: ${week.map((d) => `${d.day.toLocaleDateString('es-ES', { weekday: 'long' })}, ${long(d.min)}`).join('; ')}` },
+      ...week.map((d, i) => h('div', { class: `wk${i === 6 ? ' now' : ''}` }, h('small', null, d.min ? (d.min < 60 ? `${d.min} m` : `${Math.floor(d.min / 60)} h`) : ''), h('i', { style: { height: `${d.min ? Math.max(4, Math.round((d.min / top) * 100)) : 0}%` } }), h('span', null, d.day.toLocaleDateString('es-ES', { weekday: 'narrow' })))) ),
+    used.length > 1 && note(`De media, ${long(Math.round(used.reduce((n, d) => n + d.min, 0) / used.length))} cada día que has entrado.`),
+    h('div', { class: 'opts-gap' }),
     optGroup(row), note('Es solo un recordatorio: te avisa una vez y no bloquea nada.')));
 }
 

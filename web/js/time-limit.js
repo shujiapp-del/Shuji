@@ -5,6 +5,7 @@ import { toast } from './dom.js';
 
 const LIMIT_KEY = 'shuji.timeLimit';
 const USAGE_KEY = 'shuji.usage';
+const DAYS_KEY = 'shuji.usageDays';
 const TICK_MS = 30_000;
 export const LIMIT_OPTIONS = [0, 30, 60, 120];
 
@@ -30,6 +31,24 @@ function readUsage() {
 
 function writeUsage(u) {
   localStorage.setItem(USAGE_KEY, JSON.stringify(u));
+  // el historial guarda solo los minutos de cada día, y solo los últimos siete
+  const days = { ...readDays(), [u.day]: Math.floor(u.ms / 60_000) };
+  localStorage.setItem(DAYS_KEY, JSON.stringify(Object.fromEntries(Object.entries(days).sort().slice(-7))));
+}
+
+function readDays() {
+  try { return JSON.parse(localStorage.getItem(DAYS_KEY) ?? '{}') ?? {}; } catch { return {}; }
+}
+
+/** Los últimos siete días, del más antiguo a hoy: [{ day: Date, min }]. */
+export function usageWeek() {
+  const saved = readDays();
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = new Date();
+    day.setHours(12, 0, 0, 0);
+    day.setDate(day.getDate() - 6 + i);
+    return { day, min: i === 6 ? usageToday() : Number(saved[day.toLocaleDateString('en-CA')]) || 0 };
+  });
 }
 
 /** Minutos de uso de hoy en este dispositivo (solo cuenta con la pestaña visible). */

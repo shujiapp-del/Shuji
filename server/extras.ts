@@ -87,6 +87,8 @@ export interface ExtrasContext {
   text: (v: unknown, max: number) => string;
   HttpError: new (status: number, message: string) => Error;
   push: (userId: number, payload: unknown) => void;
+  /** ¿Puede `me` etiquetar o mencionar a `u`? */
+  canTag: (u: Row, me: Row) => boolean;
   notify: (userId: number, type: "follow" | "comment" | "mention", actorId: number, extra?: { postId?: number; commentId?: number; noteText?: string }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
@@ -229,7 +231,7 @@ export function registerExtras(c: ExtrasContext) {
     for (const n of names) {
       const u = userByName(n);
       if (!u) throw new HttpError(400, `No encontramos a @${n}`);
-      if (u.id !== me.id && !c.blockedEither(u.id, me.id)) targets.push(u);
+      if (u.id !== me.id && c.canTag(u, me)) targets.push(u);
     }
     const before = active(me) ? mentionsIn(me.note_text as string) : [];
     db.query("UPDATE users SET note_text = ?, note_music = ?, note_color = ?, note_at = ? WHERE id = ?").run(t, music ? JSON.stringify(music) : null, color, Date.now(), me.id);

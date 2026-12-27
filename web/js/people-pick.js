@@ -1,8 +1,15 @@
 // Elegir a una persona: primero la gente con quien hablas y, al escribir, cualquiera.
 import { api, store } from './core.js';
-import { avatar, emptyArt, h, icon, nameWithMarks } from './dom.js';
+import { avatar, emptyArt, h, icon, nameWithMarks, toast } from './dom.js';
 import { optGroup, optRow } from './options.js';
 import { openSheet } from './sheet.js';
+
+/** Avisa si esa persona no deja que la etiqueten; si no se puede saber, se sigue adelante y decide el servidor. */
+export const canTag = async (u) => {
+  const r = await api('GET', `/api/users/${encodeURIComponent(u.username)}/taggable`).catch(() => ({ ok: true }));
+  if (!r.ok) toast(`${u.name} no deja que le etiqueten`, true);
+  return r.ok;
+};
 
 /** `skip`: usuarios que no deben salir. `onPick(user)` se llama al tocar a alguien. */
 export function openTagPeople(root, skip, onPick, title = 'Etiquetar a alguien', withMe = false) {
@@ -39,7 +46,7 @@ export function tagRows(root, initial = []) {
   const el = optGroup();
   const paint = () => el.replaceChildren(
     ...people.map((u) => h('div', { class: 'opt' }, avatar(u, { size: 32 }), h('span', { class: 'tx' }, u.name), h('button', { class: 'icon-btn', type: 'button', 'aria-label': `Quitar a ${u.name}`, onClick: () => { people = people.filter((x) => x !== u); paint(); } }, icon('close', 20)))),
-    optRow({ ic: 'user-plus', label: 'Etiquetar a alguien', onClick: () => openTagPeople(root, people.map((u) => u.username), (u) => { people = [...people, u]; paint(); }) }));
+    optRow({ ic: 'user-plus', label: 'Etiquetar a alguien', onClick: () => openTagPeople(root, people.map((u) => u.username), async (u) => { if (await canTag(u)) { people = [...people, u]; paint(); } }) }));
   paint();
   return { el, list: () => people, names: () => people.map((u) => u.username), set: (list) => { people = [...list]; paint(); } };
 }
