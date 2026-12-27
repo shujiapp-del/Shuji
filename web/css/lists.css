@@ -160,3 +160,8 @@
 .sk-head > div { display: grid; justify-items: center; gap: 8px; }
 .sk-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 16px 24px; }
 .sk-btns .sk { border-radius: 12px; }
+
+/* «Publicaciones nuevas», flotando sobre Inicio */
+.feed-new-at { position: sticky; top: 60px; z-index: 5; flex: none; display: flex; justify-content: center; height: 0; }
+.feed-new { display: inline-flex; align-items: center; gap: 6px; height: 40px; margin-top: 12px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: var(--act); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); cursor: pointer; animation: toast-in .2s ease-out; }
+@keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }

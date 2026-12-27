@@ -767,6 +767,8 @@ export function feedView(root) {
   let seenTimer = null;
 
   const tabsEl = h('div', { class: 'feed-tabs', role: 'tablist', 'aria-label': 'Qué ver' });
+  // Al volver a Inicio después de un rato, un aviso si alguien ha publicado; lo que se estaba viendo no se toca.
+  const newer = h('button', { class: 'feed-new', type: 'button', hidden: true, onClick: () => { root.scrollTo({ top: 0, behavior: 'instant' }); reload(true); } }, icon('up', 18), 'Publicaciones nuevas');
   const pull = h('div', { class: 'pull', 'aria-hidden': 'true' }, h('i', { class: 'spin-ring' }));
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
@@ -780,7 +782,7 @@ export function feedView(root) {
     stories.el,
     h('div', { class: 'feed-tabbar' }, tabsEl),
     memSlot,
-    pull, feed, sentinel);
+    pull, h('div', { class: 'feed-new-at' }, newer), feed, sentinel);
 
   // "Recuerdos" (23-dic, objetivo 2: algo que haga volver a abrir la app sin depender de nadie más
   // activo) — publicaciones propias de un día como hoy en un año anterior. Discreto: una sola tira
@@ -873,26 +875,40 @@ export function feedView(root) {
     feed.replaceChildren(h('div', { class: 'empty feed-empty' }, emptyArt(), h('h2', null, title), h('p', null, text), h('a', { class: 'btn primary', href }, action)));
   }
 
-  async function reload() {
+  let looked = 0;
+  async function lookForNewer() {
+    if (document.hidden || !root.isConnected || !st.at || !newer.hidden || Date.now() - Math.max(looked, st.at) < 60_000) return;
+    looked = Date.now();
+    const { at, token } = st;
+    const d = await api('GET', `/api/feed?tab=${tab}&seed=${Math.random().toString(36).slice(2)}`).catch(() => null);
+    if (d && token === st.token) newer.hidden = !d.posts.some((p) => !p.mine && p.at > at && !st.items.some((x) => x.id === p.id));
+  }
+
+  /** `keep`: al refrescar, lo que se ve se queda hasta que llega lo nuevo. */
+  async function reload(keep = false) {
     const token = ++st.token;
-    clear();
+    const soft = keep === true && st.items.length > 0;
+    if (!soft) clear();
     // una semilla nueva por cada recarga real (al entrar, cambiar de pestaña o deslizar para
     // refrescar): "Para ti" no repite siempre el mismo orden exacto entre publicaciones parecidas,
     // pero sí se mantiene estable mientras se sigue bajando con la misma semilla (ver seededJitter
     // en el servidor) — nada se repite ni se salta al paginar.
     const seed = Math.random().toString(36).slice(2);
-    st = { items: [], next: null, loading: true, token, seed };
-    feed.append(skelPosts());
+    const before = st;
+    if (soft) st.loading = true; else { st = { items: [], next: null, loading: true, token, seed }; feed.append(skelPosts()); }
     try {
       const d = await api('GET', `/api/feed?tab=${tab}&seed=${seed}`);
       if (token !== st.token) return;
+      if (soft) { clear(); st = { items: [], next: null, token, seed }; }
       feed.replaceChildren();
-      st.items = d.posts; st.next = d.next; st.loading = false;
+      newer.hidden = true;
+      st.items = d.posts; st.next = d.next; st.loading = false; st.at = Date.now();
       if (!d.posts.length) return showEmpty();
       addCards(d.posts);
     } catch (e) {
       if (token !== st.token) return;
       st.loading = false;
+      if (soft) return void (st === before && toast(e.message, true));
       feed.replaceChildren(h('div', { class: 'empty feed-empty' }, h('h2', null, 'No se pudo cargar'), h('p', null, e.message), h('button', { class: 'btn primary', type: 'button', onClick: reload }, 'Reintentar')));
     }
   }
@@ -936,7 +952,7 @@ export function feedView(root) {
       pull.classList.add('spin');
       pull.style.height = '48px'; pull.style.opacity = '1';
       bus.emit('storiesreload');
-      Promise.all([reload(), new Promise((ok) => { setTimeout(ok, 500); })]).finally(() => { pull.classList.remove('spin', 'ready'); resetPull(); });
+      Promise.all([reload(true), new Promise((ok) => { setTimeout(ok, 500); })]).finally(() => { pull.classList.remove('spin', 'ready'); resetPull(); });
     } else resetPull();
     pulling = 0;
   };
@@ -944,7 +960,8 @@ export function feedView(root) {
   root.addEventListener('touchmove', onPullMove, { passive: false });
   root.addEventListener('touchend', onPullEnd);
 
-  const vis = () => { if (document.hidden) current?.pause(); else if (root.isConnected) current?.play(); };
+  const vis = () => { if (document.hidden) current?.pause(); else if (root.isConnected) { current?.play(); lookForNewer(); } };
+  const offShown = bus.on('shown', ({ view }) => { if (view.contains(feed)) lookForNewer(); });
   document.addEventListener('visibilitychange', vis);
   paintTabs();
   reload();
@@ -960,6 +977,7 @@ export function feedView(root) {
     stories.destroy();
     offVideos();
     offQuiet();
+    offShown();
     for (const c of ctls.values()) c.destroy();
     ctls.clear();
   };

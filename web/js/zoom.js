@@ -128,7 +128,7 @@ export function pinchPeek(el, pick) {
     if (e.touches.length !== 2 || up) return;
     const img = pick(e);
     if (!img?.complete || !img.naturalWidth) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     const r = img.getBoundingClientRect();
     const [cx, cy] = center(e.touches);
     const copy = h('img', { class: 'peek-img', src: img.currentSrc || img.src, alt: '', style: { left: `${r.left}px`, top: `${r.top}px`, width: `${r.width}px`, height: `${r.height}px`, 'object-fit': getComputedStyle(img).objectFit, 'transform-origin': `${cx - r.left}px ${cy - r.top}px` } });
@@ -139,7 +139,7 @@ export function pinchPeek(el, pick) {
   }, { passive: false });
   el.addEventListener('touchmove', (e) => {
     if (!up || e.touches.length < 2) return;
-    e.preventDefault();
+    if (e.cancelable) e.preventDefault();
     const k = clamp(gap(e.touches) / up.d, 1, MAX);
     const [cx, cy] = center(e.touches);
     up.copy.style.transform = `translate(${cx - up.cx}px, ${cy - up.cy}px) scale(${k})`;
