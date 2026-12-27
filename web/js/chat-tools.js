@@ -36,7 +36,7 @@ export function openFind(root, { path, who, go }) {
   let timer = 0;
   const run = async () => {
     const q = input.value.trim();
-    if (q.length < 2) return void results.replaceChildren();
+    if (q.length < 2) return void results.replaceChildren(empty('search', 'Busca en esta conversación', 'Escribe una palabra y toca el resultado para ir a ese mensaje.'));
     try {
       const { messages } = await api('GET', `${path}?q=${encodeURIComponent(q)}`);
       if (input.value.trim() !== q) return; // llegó tarde: ya hay otra búsqueda en marcha
@@ -44,6 +44,7 @@ export function openFind(root, { path, who, go }) {
     } catch (err) { toast(err.message, true); }
   };
   input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(run, 200); });
+  run();
   setTimeout(() => input.focus(), 60);
 }
 

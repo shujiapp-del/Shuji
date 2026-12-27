@@ -433,13 +433,13 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const paintRepost = () => {
     repostBtn.classList.toggle('on', reposted);
     repostBtn.setAttribute('aria-pressed', String(reposted));
-    repostBtn.setAttribute('aria-label', reposted ? 'Quitar de tu feed' : 'Compartir en tu feed');
+    repostBtn.setAttribute('aria-label', reposted ? 'Dejar de compartirla' : 'Compartir con tus seguidores');
     repostBtn.replaceChildren(icon('repost', 22), nrep > 0 ? h('span', null, num(nrep)) : null);
   };
   repostBtn.addEventListener('click', async () => {
     const on = !reposted;
     reposted = on; nrep += on ? 1 : -1; paintRepost();
-    try { const r = await api('POST', `/api/posts/${post.id}/repost`, { on }); reposted = r.post.reposted; nrep = r.post.reposts; tell({ reposted, reposts: nrep }); toast(on ? 'Compartido en tu feed' : 'Ya no está en tu feed'); }
+    try { const r = await api('POST', `/api/posts/${post.id}/repost`, { on }); reposted = r.post.reposted; nrep = r.post.reposts; tell({ reposted, reposts: nrep }); toast(on ? 'Compartida con tus seguidores' : 'Ya no la compartes'); }
     catch (e) { reposted = !on; nrep += on ? -1 : 1; toast(e.message, true); }
     paintRepost();
   });
