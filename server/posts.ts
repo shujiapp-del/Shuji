@@ -1,6 +1,7 @@
 // Publicaciones estilo TikTok/Instagram: foto o vídeo corto, "Para ti" y "Siguiendo", seguir, likes,
 // comentarios con respuestas, guardar, denunciar y compartir. Respeta bloqueos y la privacidad del perfil.
 import { COLLABS_MAX, createCollabs } from "./collabs";
+import { createPostPolls } from "./post-polls";
 import { nextId } from "./ids";
 import type { Database } from "bun:sqlite";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
@@ -249,6 +250,7 @@ export function createPostsSchema(db: Database) {
   const piCols = (db.query("PRAGMA table_info(post_images)").all() as Row[]).map((c) => c.name);
   // Vídeos: portada elegida y, mientras el servidor no lo haya cortado (o si no tiene ffmpeg), el trozo que hay que enseñar.
   const pcols = (db.query("PRAGMA table_info(posts)").all() as Row[]).map((c) => c.name);
+  if (!pcols.includes("quote_id")) db.exec("ALTER TABLE posts ADD COLUMN quote_id INTEGER"); // la que cita; si se borra, el número se queda y se ve «ya no está»
   if (!pcols.includes("cover_v")) db.exec("ALTER TABLE posts ADD COLUMN cover_v INTEGER NOT NULL DEFAULT 0; ALTER TABLE posts ADD COLUMN clip TEXT");
   // aparte, para que leer una lista de publicaciones no traiga también las fotos de portada
   db.exec("CREATE TABLE IF NOT EXISTS post_covers (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, data BLOB NOT NULL)");
@@ -393,6 +395,7 @@ export function registerPosts(c: PostsContext) {
 
   /** Quién puede ver una publicación: la persona, o quien no tiene bloqueos y cumple la audiencia. Lo denunciado y oculto solo lo ve su autor. */
   const collabs = createCollabs(db);
+  const polls = createPostPolls(db, c.HttpError, c.text);
   function canSee(p: Row, me: Row): boolean {
     if (p.user_id === me.id) return true;
     if (p.hidden || p.archived || p.audience === "only_me") return false;
@@ -462,6 +465,13 @@ export function registerPosts(c: PostsContext) {
     return true;
   }
 
+  /** La publicación que va dentro de otra: lo justo para una tarjeta pequeña. */
+  function quoted(id: number, me: Row) {
+    const q = postById(id);
+    if (!q || !canSee(q, me)) return { gone: true };
+    const v = view({ ...q, quote_id: null }, me);
+    return { id: v.id, user: v.user, kind: v.kind, media: v.media, thumbV: v.thumbV, cover: v.cover, caption: v.caption, at: v.at };
+  }
   function view(p: Row, me: Row, repostedBy: Row | null = null) {
     const owner = c.userById(p.user_id)!;
     const mentions = (db.query("SELECT user_id FROM post_mentions WHERE post_id = ?").all(p.id) as Row[])
@@ -493,6 +503,8 @@ export function registerPosts(c: PostsContext) {
       coauthors: collabs.ids(p.id).map((id) => c.userById(id)).filter((u): u is Row => !!u && !c.blockedEither(u.id, me.id)).map((u) => c.publicUser(u, me)),
       invited: owner.id === me.id ? collabs.ids(p.id, false).map((id) => c.userById(id)?.username as string) : undefined, // a quién se espera: solo lo ve quien publica
       invitedMe: collabs.invited(p.id, me.id),
+      poll: polls.view(p.id, me.id, owner.id === me.id),
+      quote: p.quote_id ? quoted(p.quote_id, me) : null,
       audience: p.audience,
       commentsOn: p.comments_on === 1,
       hideReacts: p.hide_likes === 1,
@@ -598,6 +610,10 @@ export function registerPosts(c: PostsContext) {
     if (kind !== "image" && kind !== "video" && kind !== "text") throw new HttpError(400, "Elige qué publicar: texto, foto o vídeo");
     const caption0 = c.text(url.searchParams.get("caption") ?? "", CAPTION_MAX);
     const location0 = c.text(url.searchParams.get("location") ?? "", LOCATION_MAX);
+    const poll0 = polls.read(url);
+    const quoteId = Number(url.searchParams.get("quote")) || null;
+    if (quoteId) { const q = postById(quoteId); if (!q || !canSee(q, me)) throw new HttpError(404, "La publicación que citas ya no está"); }
+    const finish = (id: number) => { if (poll0) polls.add(id, poll0); if (quoteId) db.query("UPDATE posts SET quote_id = ? WHERE id = ?").run(quoteId, id); };
     const taggedUsernames0 = (url.searchParams.get("tags") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
     // publicación de solo texto (estilo X): sin archivo
     if (kind === "text") {
@@ -606,6 +622,7 @@ export function registerPosts(c: PostsContext) {
       const audience0 = url.searchParams.get("audience") ?? "everyone";
       if (!POST_AUDIENCES.includes(audience0)) throw new HttpError(400, "Audiencia no válida");
       const r0 = db.query("INSERT INTO posts (id, user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (" + nextId("posts") + ", ?, 'text', ?, ?, ?, ?, '', 0, 0, ?, ?)").run(me.id, caption0, audience0, url.searchParams.get("comments") === "off" ? 0 : 1, url.searchParams.get("hidereacts") === "1" ? 1 : 0, location0, Date.now());
+      finish(Number(r0.lastInsertRowid));
       const made0 = postById(Number(r0.lastInsertRowid))!;
       saveMentionsAndTags(made0, me, caption0);
       setTaggedUsers(made0, me, taggedUsernames0);
@@ -653,6 +670,7 @@ export function registerPosts(c: PostsContext) {
         unlinkSync(old);
       }, 0, clip);
     }
+    finish(id);
     const made = postById(id);
     if (!made) throw new HttpError(404, "Esa publicación ya no está");
     saveMentionsAndTags(made, me, caption);
@@ -671,6 +689,12 @@ export function registerPosts(c: PostsContext) {
       c.push(u.id, { t: "posttag", post: p.id, from: { username: me.username, name: me.name }, collab: true });
     }
   }
+  route("POST", "/api/posts/:id/vote", true, async ({ req, params, me }) => {
+    const p = postById(Number(params[0]));
+    if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
+    polls.vote(p.id, me.id, (await c.body(req)).choice);
+    return json({ poll: polls.view(p.id, me.id, p.user_id === me.id) });
+  });
   /** Aceptar que la publicación sea también suya, decir que no, o salirse después. */
   route("POST", "/api/posts/:id/collab", true, async ({ req, params, me }) => {
     const p = postById(Number(params[0]));
@@ -773,7 +797,7 @@ export function registerPosts(c: PostsContext) {
     if (!p || (p.user_id !== me.id && me.is_admin !== 1)) throw new HttpError(404, "No encontramos esa publicación");
     db.query("DELETE FROM posts WHERE id = ?").run(p.id);
     // sus avisos ya no llevan a ninguna parte
-    db.query("DELETE FROM notifications WHERE post_id = ? AND type IN ('comment', 'mention', 'react', 'repost', 'tag')").run(p.id);
+    db.query("DELETE FROM notifications WHERE post_id = ? AND type IN ('comment', 'mention', 'react', 'repost', 'tag', 'collab', 'collabok')").run(p.id);
     if (p.file) try { unlinkSync(join(c.mediaDir, p.file)); } catch {}
     return json({ ok: true });
   });

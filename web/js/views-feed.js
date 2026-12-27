@@ -17,9 +17,10 @@ import { openSendTo, personRow } from './send-to.js';
 import { optGroup, optRow, optSwitch, pageHead, pageSheet, pickOne } from './options.js';
 import { openExternal } from './external-link.js';
 import { tagRows } from './people-pick.js';
+import { pollEditor, postPollEl, quotedEl } from './post-extras.js';
 import { clearLeaveGuard, leaveGuard } from './leave-guard.js';
 import { dropPostDraft, openPostDrafts, postDrafts, savePostDraft } from './post-drafts.js';
-import { homeRail } from './desktop.js';
+import { homeRail, openPop } from './desktop.js';
 import { coverOf, onlyClip, openTrim } from './video-trim.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
@@ -439,12 +440,17 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     repostBtn.setAttribute('aria-label', reposted ? 'Dejar de compartirla' : 'Compartir con tus seguidores');
     repostBtn.replaceChildren(icon('repost', 22), nrep > 0 ? h('span', null, num(nrep)) : null);
   };
-  repostBtn.addEventListener('click', async () => {
+  const toggleRepost = async () => {
     const on = !reposted;
     reposted = on; nrep += on ? 1 : -1; paintRepost();
     try { const r = await api('POST', `/api/posts/${post.id}/repost`, { on }); reposted = r.post.reposted; nrep = r.post.reposts; tell({ reposted, reposts: nrep }); toast(on ? 'Compartida con tus seguidores' : 'Ya no la compartes'); }
     catch (e) { reposted = !on; nrep += on ? -1 : 1; toast(e.message, true); }
     paintRepost();
+  };
+  // Dos maneras de compartirla: tal cual, o con algo tuyo encima.
+  repostBtn.addEventListener('click', () => {
+    const ways = [{ ic: 'repost', label: reposted ? 'Dejar de compartirla' : 'Compartir con tus seguidores', run: toggleRepost }, { ic: 'edit', label: 'Citar', run: () => { location.hash = `#/crear/cita/${post.id}`; } }];
+    if (matchMedia('(hover: hover) and (min-width: 768px)').matches) openPop(repostBtn, ways, { place: 'up' }); else actionSheet(root, 'Compartir', ways);
   });
 
   // ---- menú «más opciones» ----
@@ -699,10 +705,10 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       post.story && storyRing(avatar(post.user, { size: 40 }), post.user, post.story),
       h('a', { class: 'fuser', href: `#/u/${enc(post.user.username)}` }, !post.story && avatar(post.user, { size: 40 }), h('span', null, h('b', { class: 'with-marks' }, ...nameWithMarks(post.user.name, post.user)), h('span', { class: 'fline' }, h('small', null, `@${post.user.username}`), h('time', { class: 'ftime', datetime: new Date(post.at).toISOString() }, ago(post.at))), post.location ? h('span', { class: 'floc' }, icon('map-pin', 14), h('span', null, post.location)) : null))]),
       followChip, moreBtn),
-    isText ? [cap, taggedBtn, editedTag] : null,
+    isText ? [cap, post.poll && postPollEl(post), post.quote && quotedEl(post.quote), taggedBtn, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, !carousel && tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
     factsRow,
-    isText ? null : [cap, editedTag],
+    isText ? null : [cap, post.poll && postPollEl(post), post.quote && quotedEl(post.quote), editedTag],
     allComments,
     info);
   // el panel de stickers se abre hacia arriba desde la fila de acciones: mientras esté abierto, la
@@ -1077,7 +1083,7 @@ function videoDims(blob) {
 
 const POST_IMAGES_MAX = 10; // como el servidor: la portada + hasta 9 fotos más en el mismo carrusel
 
-export function createPostView(root) {
+export function createPostView(root, quoteId = null) {
   let media = null; // { kind: 'image'|'video', blob, url, w, h } — foto o vídeo, opcional (portada del carrusel si hay varias fotos)
   let extra = []; // { blob, url } — fotos extra del carrusel (solo tiene sentido si media.kind === 'image')
   let audience = 'everyone';
@@ -1099,9 +1105,12 @@ export function createPostView(root) {
   const people = tagRows(root);
   const together = tagRows(root, [], { ic: 'group', label: 'Publicar con alguien', max: 3 }); // al aceptar, también será suya
   const place = h('input', { maxlength: '80', placeholder: 'Añadir', autocomplete: 'off', 'aria-label': 'Ubicación' });
+  const poll = pollEditor(() => { pollBtn.hidden = poll.on(); paintState(); });
+  const pollBtn = h('button', { type: 'button', onClick: () => poll.open() }, icon('poll', 28), 'Encuesta');
+  const quoteBox = h('div', { class: 'cr-quote', hidden: true });
   const pick = h('div', { class: 'cr-pick' },
     h('button', { type: 'button', onClick: () => file.click() }, icon('image', 28), 'Foto o vídeo'),
-    h('button', { type: 'button', onClick: () => camInput.click() }, icon('video', 28), 'Grabar'));
+    h('button', { type: 'button', onClick: () => camInput.click() }, icon('video', 28), 'Grabar'), pollBtn);
   const preview = h('div', { class: 'cr-preview', hidden: true });
   const extraStrip = h('div', { class: 'cr-extra', hidden: true });
 
@@ -1111,7 +1120,7 @@ export function createPostView(root) {
     // El contador solo aparece cuando queda poco: antes es ruido.
     count.textContent = text.value.length > maxLen() - 60 ? `${text.value.length}/${maxLen()}` : '';
     count.classList.toggle('over', text.value.length > maxLen());
-    publish.disabled = busy || (!media && !len) || text.value.length > maxLen();
+    publish.disabled = busy || (!media && !len) || !poll.ok() || text.value.length > maxLen();
   };
   text.addEventListener('input', () => { error.textContent = ''; paintState(); autoGrow(); });
   function autoGrow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 320) + 'px'; }
@@ -1250,6 +1259,9 @@ export function createPostView(root) {
     busy = true; publish.disabled = true; error.textContent = '';
     if (media?.kind === 'image' && !media.w) { const b = await createImageBitmap(media.blob); media.w = b.width; media.h = b.height; b.close(); } // las de un borrador vienen sin medida
     const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience, location: place.value.trim(), tags: people.names().join(','), with: together.names().join(',') });
+    const asked = poll.value();
+    if (asked) { q.set('poll', JSON.stringify(asked.options)); q.set('polldays', String(asked.days)); }
+    if (quoteId) q.set('quote', String(quoteId));
     if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
     if (media?.clip) { q.set('from', String(media.clip.from)); q.set('to', String(media.clip.to)); }
     if (!commentsOn) q.set('comments', 'off');
@@ -1277,14 +1289,15 @@ export function createPostView(root) {
   });
 
   // ---------- borradores: al salir con algo a medias se ofrece guardarlo ----------
-  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), together: together.list(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h, clip: media.clip, coverAt: media.coverAt }, extra: extra.map((x) => x.blob) });
-  const same = (a, z) => a.text === z.text && a.place === z.place && a.media?.blob === z.media?.blob && a.audience === z.audience && a.extra.length === z.extra.length && a.extra.every((x, k) => x === z.extra[k]) && [a, z].map((x) => [...x.people, '', ...(x.together ?? [])].map((u) => u.username ?? '').join()).every((x, _, all) => x === all[0]);
+  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), together: together.list(), poll: poll.value(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h, clip: media.clip, coverAt: media.coverAt }, extra: extra.map((x) => x.blob) });
+  const same = (a, z) => a.text === z.text && a.place === z.place && a.media?.blob === z.media?.blob && a.audience === z.audience && JSON.stringify(a.poll ?? null) === JSON.stringify(z.poll ?? null) && a.extra.length === z.extra.length && a.extra.every((x, k) => x === z.extra[k]) && [a, z].map((x) => [...x.people, '', ...(x.together ?? [])].map((u) => u.username ?? '').join()).every((x, _, all) => x === all[0]);
   const restore = (d) => {
     draftId = d.id;
     text.value = d.text;
     place.value = d.place;
     people.set(d.people);
     together.set(d.together ?? []);
+    poll.set(d.poll);
     ({ audience, commentsOn, hideReacts } = d);
     media = d.media && { ...d.media, url: URL.createObjectURL(d.media.blob) };
     extra = d.extra.map((blob) => ({ blob, url: URL.createObjectURL(blob) }));
@@ -1299,7 +1312,7 @@ export function createPostView(root) {
   const paintDrafts = (n) => { drafts.hidden = !n; drafts.textContent = `Borradores (${n})`; };
   postDrafts().then((list) => paintDrafts(list.length));
   leaveGuard.hash = location.hash;
-  leaveGuard.dirty = () => !busy && (text.value.trim() || media) && !(before && same(before, snapshot()));
+  leaveGuard.dirty = () => !busy && (text.value.trim() || media || poll.value()?.options.length) && !(before && same(before, snapshot()));
   leaveGuard.ask = (leave) => {
     const line = (ic, label, run, danger) => h('button', { class: `opt${danger ? ' danger' : ''}`, type: 'button', onClick: run }, icon(ic, 24), h('span', { class: 'lb' }, label));
     const close = openSheet(root, '¿Guardar para luego?', h('div', { class: 'opts-menu' },
@@ -1315,11 +1328,15 @@ export function createPostView(root) {
       file, camInput, extraInput,
       drafts,
       h('div', { class: 'cr-row' }, avatar(store.me, { size: 44 }), h('div', { class: 'cr-main' }, h('b', null, store.me.name), text, count)),
-      preview, extraStrip, pick, error,
+      quoteBox, preview, extraStrip, poll.el, pick, error,
       optGroup(people.el, together.el),
       optGroup(h('label', { class: 'opt field cr-place' }, icon('map-pin', 24), h('span', { class: 'lb' }, 'Ubicación'), place), audRow, moreRow)));
   paintPreview();
   paintState();
+  if (quoteId) {
+    text.placeholder = 'Añade algo';
+    api('GET', `/api/posts/${quoteId}`).then(({ post }) => { quoteBox.replaceChildren(quotedEl(post, { link: false })); quoteBox.hidden = false; }).catch(() => { quoteId = null; toast('Esa publicación ya no está', true); });
+  }
   const shared = takeSharedForPost();
   if (shared) {
     text.value = shared.text.slice(0, CAP_MAX);
