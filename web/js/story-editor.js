@@ -56,7 +56,8 @@ function sizeOf(ctx, it) {
     case 'time': return [118, 46];
     case 'song': return [260, 68];
     case 'poll': return [250, 120];
-    case 'question': return [240, 92];
+    case 'question': return [250, 104];
+    case 'yours': return [250, 116];
     case 'countdown': return [230, 92];
     default: return sizeOfBase(ctx, it);
   }
@@ -73,7 +74,7 @@ function drawItem(ctx, it, S) {
     ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
     ctx.fillStyle = '#fff'; rrect(ctx, -w / 2, -hh / 2, w, hh, hh / 2); ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.fillStyle = '#5B5BFF'; ctx.font = `800 24px ${SANS}`; ctx.fillText(`@${it.username}`, 0, 1);
+    ctx.fillStyle = '#0A6FE0'; ctx.font = `800 24px ${SANS}`; ctx.fillText(`@${it.username}`, 0, 1);
   } else if (it.type === 'time') {
     ctx.shadowColor = 'rgba(0,0,0,.25)'; ctx.shadowBlur = 10; ctx.shadowOffsetY = 3;
     ctx.fillStyle = '#fff'; rrect(ctx, -59, -23, 118, 46, 23); ctx.fill();
@@ -86,28 +87,29 @@ function drawItem(ctx, it, S) {
     ctx.save();
     rrect(ctx, -120, -24, 48, 48, 12); ctx.clip();
     if (it.bmp) ctx.drawImage(it.bmp, -120, -24, 48, 48);
-    else { const g = ctx.createLinearGradient(-120, -24, -72, 24); g.addColorStop(0, '#7B5CFF'); g.addColorStop(1, '#FF6FA5'); ctx.fillStyle = g; ctx.fillRect(-120, -24, 48, 48); ctx.fillStyle = '#fff'; ctx.font = `700 26px ${SANS}`; ctx.fillText('♪', -96, 2); }
+    else { const g = ctx.createLinearGradient(-120, -24, -72, 24); g.addColorStop(0, '#4A4A4F'); g.addColorStop(1, '#1C1C1E'); ctx.fillStyle = g; ctx.fillRect(-120, -24, 48, 48); ctx.fillStyle = '#fff'; ctx.font = `700 26px ${SANS}`; ctx.fillText('♪', -96, 2); }
     ctx.restore();
     ctx.textAlign = 'left';
     ctx.fillStyle = '#111'; ctx.font = `800 16px ${SANS}`; ctx.fillText(clip(ctx, it.title, 160), -62, -10);
     ctx.fillStyle = '#6B6B76'; ctx.font = `600 13px ${SANS}`; ctx.fillText(clip(ctx, it.artist || 'Artista', 160), -62, 12);
-    ctx.fillStyle = '#5B5BFF';
+    ctx.fillStyle = '#111';
     [0, 1, 2, 3].forEach((k) => { const bh = [10, 18, 13, 8][k]; rrect(ctx, 100 + k * 6, 8 - bh / 2 - 4 + 8, 3.5, bh, 2); ctx.fill(); });
   } else if (it.type === 'poll') {
     ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
     ctx.fillStyle = '#fff'; rrect(ctx, -125, -60, 250, 120, 24); ctx.fill();
     ctx.shadowColor = 'transparent';
     ctx.fillStyle = '#111'; ctx.font = `800 16px ${SANS}`; ctx.fillText(clip(ctx, it.q, 216), 0, -34);
-    ctx.fillStyle = '#ECEEFF'; rrect(ctx, -113, -8, 108, 46, 18); ctx.fill(); rrect(ctx, 5, -8, 108, 46, 18); ctx.fill();
-    ctx.fillStyle = '#2D2D8A'; ctx.font = `700 15px ${SANS}`; ctx.fillText(clip(ctx, it.a, 94), -59, 15); ctx.fillText(clip(ctx, it.b, 94), 59, 15);
-  } else if (it.type === 'question') {
+    ctx.fillStyle = '#EFEFF1'; rrect(ctx, -113, -8, 108, 46, 18); ctx.fill(); rrect(ctx, 5, -8, 108, 46, 18); ctx.fill();
+    ctx.fillStyle = '#111'; ctx.font = `700 15px ${SANS}`; ctx.fillText(clip(ctx, it.a, 94), -59, 15); ctx.fillText(clip(ctx, it.b, 94), 59, 15);
+  } else if (it.type === 'question' || it.type === 'yours') {
+    const [w, hh] = sizeOf(ctx, it);
     ctx.shadowColor = 'rgba(0,0,0,.3)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
-    const g = ctx.createLinearGradient(-120, -46, 120, 46); g.addColorStop(0, '#7B5CFF'); g.addColorStop(1, '#FF6FA5');
-    ctx.fillStyle = g; rrect(ctx, -120, -46, 240, 92, 24); ctx.fill();
+    ctx.fillStyle = '#fff'; rrect(ctx, -w / 2, -hh / 2, w, hh, 24); ctx.fill();
     ctx.shadowColor = 'transparent';
-    ctx.fillStyle = '#fff'; ctx.font = `800 15px ${SANS}`; ctx.fillText(clip(ctx, it.q, 210), 0, -22);
-    ctx.fillStyle = 'rgba(255,255,255,.95)'; rrect(ctx, -106, -4, 212, 38, 16); ctx.fill();
-    ctx.fillStyle = '#8A8A99'; ctx.font = `600 14px ${SANS}`; ctx.fillText('Escribe algo…', 0, 15);
+    ctx.fillStyle = '#111'; ctx.font = `800 17px ${SANS}`; ctx.fillText(clip(ctx, it.q, w - 32), 0, -hh / 2 + 30);
+    const yours = it.type === 'yours';
+    ctx.fillStyle = yours ? '#111' : '#EFEFF1'; rrect(ctx, -w / 2 + 14, hh / 2 - 58, w - 28, 44, 22); ctx.fill();
+    ctx.fillStyle = yours ? '#fff' : '#77777F'; ctx.font = `${yours ? 700 : 500} 15px ${SANS}`; ctx.fillText(yours ? 'Añade la tuya' : 'Escribe algo…', 0, hh / 2 - 35);
   } else if (it.type === 'countdown') {
     ctx.shadowColor = 'rgba(0,0,0,.35)'; ctx.shadowBlur = 14; ctx.shadowOffsetY = 4;
     ctx.fillStyle = 'rgba(20,20,32,.94)'; rrect(ctx, -115, -46, 230, 92, 24); ctx.fill();
@@ -124,7 +126,7 @@ function drawItem(ctx, it, S) {
   }
   ctx.restore();
 }
-const WIDGETS = ['poll', 'question', 'countdown'];
+const WIDGETS = ['poll', 'question', 'countdown', 'yours'];
 const isWidget = (it) => WIDGETS.includes(it.type);
 /** Pinta el paisaje cubriendo el marco (como object-fit: cover). Sin imagen, un fondo oscuro neutro. */
 function paintBg(ctx, im, w, hh) {
@@ -195,7 +197,7 @@ function placed(photo, w, hh) {
   return c;
 }
 
-export async function openStoryEditor(onDone, { openCloseFriends, file: first = null } = {}) {
+export async function openStoryEditor(onDone, { openCloseFriends, file: first = null, join = null } = {}) {
   let opts = { imageMaxKb: 700, videoMaxMb: 100, videoMaxSecs: 60, maxActive: 20 };
   try { opts = await api('GET', '/api/stories/options'); } catch { /* valores por defecto */ }
   const previous = document.activeElement;
@@ -244,7 +246,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
       rrect(ctx, -w / 2 - 6, -hh / 2 - 6, w + 12, hh + 12, 14); ctx.stroke();
       ctx.restore();
     }
-    startChoice.hidden = !!(items.length || photo || video || strokes.length);
+    startChoice.hidden = !!(items.some((i) => !i.from) || photo || video || strokes.length);
   }
   function dropPhoto() { photo?.img.close(); photo = null; }
   /** Mover o ampliar la foto: se repinta como mucho una vez por fotograma. */
@@ -564,6 +566,11 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
       const q = field('', { maxlength: '80', value: 'Pregúntame lo que quieras', 'aria-label': 'Pregunta' });
       fields = [q];
       make = () => (q.value ? { type: 'question', q: q.value } : null);
+    } else if (kind === 'yours') {
+      if (items.some((i) => i.type === 'yours')) { toast('Solo cabe uno por historia', true); return; }
+      const q = field('', { maxlength: '60', placeholder: 'Tu desayuno de hoy', 'aria-label': 'Qué hay que añadir' });
+      fields = [q];
+      make = () => (q.value ? { type: 'yours', q: q.value } : null);
     } else {
       const d = new Date(Date.now() + 86_400_000 * 3);
       const today = new Date();
@@ -574,7 +581,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
       fields = [label, day, time];
       make = () => { const end = new Date(`${day.value}T${time.value}`).getTime(); return label.value && end > Date.now() ? { type: 'countdown', label: label.value, end } : null; };
     }
-    const titles = { poll: 'Encuesta', question: 'Pregunta', countdown: 'Cuenta atrás' };
+    const titles = { poll: 'Encuesta', question: 'Pregunta', yours: 'Añade la tuya', countdown: 'Cuenta atrás' };
     const { close } = sheetOf(titles[kind], h('div', { class: 'opts-menu' }, optGroup(...fields.map((x) => x.el)), add));
     check();
     fields[0].input.focus();
@@ -630,8 +637,8 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const tile = (ic, label, onClick) => h('button', { class: 'pet-tile', type: 'button', onClick: () => { close(); onClick(); } }, icon(ic, 28), h('span', null, label));
     const { close } = sheetOf('Stickers', h('div', { class: 'opts-menu' },
       h('div', { class: 'pet-grid stk-kinds' },
-        tile('poll', 'Encuesta', () => openWidget('poll')), tile('chat', 'Pregunta', () => openWidget('question')), tile('hourglass', 'Cuenta atrás', () => openWidget('countdown')),
-        tile('at', 'Mención', openMention), tile('music', 'Canción', openSong), tile('clock', `Hora ${hm}`, () => addItem({ type: 'time', text: hm }))),
+        tile('poll', 'Encuesta', () => openWidget('poll')), tile('chat', 'Pregunta', () => openWidget('question')), tile('layers', 'Añade la tuya', () => openWidget('yours')), tile('hourglass', 'Cuenta atrás', () => openWidget('countdown')),
+        tile('at', 'Mención', openMention), tile('clock', `Hora ${hm}`, () => addItem({ type: 'time', text: hm }))),
       h('h2', { class: 'opts-title' }, 'Tus stickers'), mine,
       h('h2', { class: 'opts-title' }, 'Emojis'), grid));
   }
@@ -769,7 +776,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
   /** Datos de la historia que van en la URL (igual para foto y vídeo). */
   function storyQuery() {
     const alt = [...items.filter((i) => i.type === 'text').map((i) => i.text), ...items.filter((i) => i.type === 'song').map((i) => `♪ ${i.title}${i.artist ? ` — ${i.artist}` : ''}`), ...items.filter((i) => i.type === 'mention').map((i) => `@${i.username}`), ...items.filter((i) => i.type === 'poll').map((i) => `Encuesta: ${i.q}`), ...items.filter((i) => i.type === 'question').map((i) => `Pregunta: ${i.q}`), ...items.filter((i) => i.type === 'countdown').map((i) => `Cuenta atrás: ${i.label}`)].join(' · ').slice(0, 240);
-    const widgets = items.filter(isWidget).map((i) => ({ t: i.type, q: i.q, a: i.a, b: i.b, label: i.label, end: i.end, x: Number((i.x / LW).toFixed(3)), y: Number((i.y / LH).toFixed(3)), s: Number(i.scale.toFixed(2)) }));
+    const widgets = items.filter(isWidget).map((i) => ({ t: i.type, q: i.q, a: i.a, b: i.b, label: i.label, end: i.end, from: i.from, x: Number((i.x / LW).toFixed(3)), y: Number((i.y / LH).toFixed(3)), s: Number(i.scale.toFixed(2)) }));
     const mentions = [...new Set(items.filter((i) => i.type === 'mention').map((i) => i.username))].join(',');
     const ctx = document.createElement('canvas').getContext('2d');
     const at = (n, of) => Number((n / of).toFixed(3));
@@ -807,7 +814,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
 
   const close = () => { free(); dropVideo(); layer.remove(); dropPhoto(); previous?.focus?.(); };
   // Con algo ya hecho, la X (o el botón de volver) pregunta antes de tirarlo.
-  const started = () => !!(photo || video || items.length || strokes.length);
+  const started = () => !!(photo || video || items.some((i) => !i.from) || strokes.length);
   function askClose() {
     if (!started()) return close();
     confirmSheet(layer, { title: '¿Descartar la historia?', text: 'Se perderá lo que has preparado.', action: 'Descartar', onYes: close });
@@ -817,6 +824,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     h('div', { class: 'ctop' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: askClose }, icon('close')), h('h2', null, 'Nueva historia'), audiencePill),
     stage, ctl, fileInput, camInput, vidCamInput);
   mount().append(layer);
+  if (join) { addItem({ type: 'yours', q: join.q, from: join.from, y: LH * 0.72 }); sel = null; }
   if (first) onMediaFile(first); // llegada desde otra app con «Compartir»
   // Si la pantalla de debajo cambia (deslizar para volver en el iPhone), la historia a medias se queda abierta.
   const free = pushLayer(layer, () => { if (mode === 'main') askClose(); else { mode = 'main'; paintContext(); redraw(); } }, () => { if (!started()) close(); });

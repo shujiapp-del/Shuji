@@ -60,6 +60,7 @@ function lineFor(n) {
   if (n.type === 'storyreact') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más reaccionaron a tu historia` : 'reaccionó a tu historia';
   if (n.type === 'storyvote') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más votaron en tu encuesta` : 'votó en tu encuesta';
   if (n.type === 'storyrepost') return more > 0 ? `y ${more} persona${more === 1 ? '' : 's'} más republicaron tu historia` : 'republicó tu historia';
+  if (n.type === 'storychain') return 'ha añadido la suya a tu historia';
   if (n.type === 'storymention') return 'te mencionó en su historia';
   if (n.type === 'award') return awardText(n.group ?? {});
   if (n.type === 'reminder') return ['Me pediste que te recordara ', n.remind.mine ? 'tu mensaje' : 'este mensaje', ` de ${n.remind.name}: `, ...said(n.remind.body)];
@@ -196,7 +197,7 @@ export function bellBadge() {
   const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => { dot.hidden = true; }),
     bus.on('follow', refresh), bus.on('visit', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
     bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
-    bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storyrepost', refresh),
+    bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storychain', refresh), bus.on('storyrepost', refresh),
     bus.on('grouprole', refresh), bus.on('groupmention', refresh), bus.on('eventsoon', refresh), bus.on('reminder', refresh), bus.on('pollend', refresh), bus.on('award', refresh)];
   return { el: dot, stop: () => offs.forEach((off) => off()) };
 }

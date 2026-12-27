@@ -1597,7 +1597,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .rec-hint { font-size: 15px; color: var(--muted); }
 .sheet audio { width: 100%; }
 .smentions { position: absolute; left: 12px; right: 12px; top: 78px; display: flex; flex-wrap: wrap; gap: 6px; z-index: 3; }
-.smention { background: rgba(255,255,255,.92); color: #5B5BFF; font-weight: 800; padding: 6px 12px; border-radius: 99px; font-size: 13px; text-decoration: none; }
+.smention { background: rgba(255,255,255,.92); color: #0A6FE0; font-weight: 800; padding: 6px 12px; border-radius: 99px; font-size: 13px; text-decoration: none; }
 .repostbadge { margin-left: 8px; opacity: .85; }
 .sfoot .repost { align-self: flex-start; margin-bottom: 8px; background: rgba(255,255,255,.16); color: #fff; border: 0; }
 /* música en historias */
@@ -1633,16 +1633,16 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .swidget.poll { width: 250px; background: #fff; color: #111; border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 /* gap/margin-top de aquí quedan pisados por el bloque "más aire, como en Instagram" de más abajo (19-dic) */
 .popts { display: grid; grid-template-columns: 1fr 1fr; }
-.popt { position: relative; overflow: hidden; min-height: 46px; border: none; border-radius: 18px; background: #ECEEFF; color: #2D2D8A; font-weight: 700; font-size: 15px; padding: 0 6px; display: grid; place-items: center; }
-.popt i { position: absolute; left: 0; top: 0; bottom: 0; background: #C9CDFB; z-index: 0; transition: width .4s ease; }
+.popt { position: relative; overflow: hidden; min-height: 46px; border: none; border-radius: 18px; background: #EFEFF1; color: #111; font-weight: 700; font-size: 15px; padding: 0 6px; display: grid; place-items: center; }
+.popt i { position: absolute; left: 0; top: 0; bottom: 0; background: #B9D8FB; z-index: 0; transition: width .4s ease; }
 .popt span, .popt b { position: relative; z-index: 1; }
 .popt b { font-size: 12px; }
-.popt.mine { outline: 3px solid var(--accent); }
+.popt.mine { outline: 2px solid #0A6FE0; }
 .swidget.poll small { color: #555; }
-.swidget.question { width: 240px; background: linear-gradient(135deg, #7B5CFF, #FF6FA5); border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
+:is(.swidget.question, .swidget.yours) { width: 250px; background: #fff; color: #111; border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 .qrow { display: flex; gap: 6px; margin-top: 10px; }
-.qrow input { flex: 1; min-width: 0; min-height: 40px; border: none; border-radius: 16px; padding: 0 12px; font-size: 16px; background: rgba(255,255,255,.96); color: #111; }
-.qsend { width: 40px; min-height: 40px; border: none; border-radius: 20px; background: #fff; color: #7B5CFF; display: grid; place-items: center; }
+.qrow input { flex: 1; min-width: 0; min-height: 44px; border: none; border-radius: 22px; padding: 0 14px; font-size: 16px; background: #EFEFF1; color: #111; }
+.qsend { width: 44px; min-height: 44px; border: none; border-radius: 22px; background: #0A6FE0; color: #fff; display: grid; place-items: center; }
 .swidget.countdown { width: 230px; background: rgba(20,20,32,.94); border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .cnums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }
 .cnums div { background: rgba(255,255,255,.14); border-radius: 12px; padding: 6px 0; }
@@ -1656,7 +1656,13 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .esel { gap: 12px; }
 .sfoot { gap: 12px; padding-top: 20px; }
 .sreacts { gap: 10px; }
-.swidget.poll, .swidget.question, .swidget.countdown { padding: 16px; }
+.swidget.poll, .swidget.question, .swidget.countdown, .swidget.yours { padding: 16px; }
+:is(.swidget.question, .swidget.yours) small { color: #555; opacity: 1; }
+.yadd { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; margin-top: 12px; border: 0; border-radius: 22px; background: #111; color: #fff; font: 700 15px/1 var(--font); cursor: pointer; }
+.ychain { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; margin-top: 4px; padding: 0; border: 0; background: none; color: #555; font: 600 14px/1 var(--font); cursor: pointer; }
+.yfaces { display: flex; }
+.yfaces .avatar { box-sizing: content-box; border: 2px solid #fff; border-radius: 50%; }
+.yfaces .avatar + .avatar { margin-left: -10px; }
 .popts { gap: 10px; margin-top: 12px; }
 
 /* ---- mensajes anónimos (limpio, como Instagram) ---- */

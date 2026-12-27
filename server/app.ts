@@ -741,7 +741,7 @@ export function createApp(opts: AppOptions) {
 
   function notify(
     userId: number,
-    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined" | "collab" | "collabok" | "reminder" | "pollend",
+    type: "follow" | "comment" | "mention" | "react" | "storymention" | "storyreact" | "grouprole" | "groupmention" | "repost" | "tag" | "storyvote" | "storyrepost" | "storychain" | "visit" | "reachlevel" | "eventsoon" | "award" | "joined" | "collab" | "collabok" | "reminder" | "pollend",
     actorId: number,
     extra: { postId?: number; commentId?: number; noteText?: string } = {},
   ) {
@@ -1332,7 +1332,7 @@ export function createApp(opts: AppOptions) {
           }
         }
         let story: { id: number; kind: string; media: string | null } | null = null;
-        if (n.post_id != null && (type === "storymention" || type === "storyreact" || type === "storyvote" || type === "storyrepost")) {
+        if (n.post_id != null && (type === "storymention" || type === "storyreact" || type === "storyvote" || type === "storyrepost" || type === "storychain")) {
           const s = db.query("SELECT id, kind, expires_at, shared_post_id FROM stories WHERE id = ?").get(n.post_id) as Row | null;
           const live = !!s && (s.expires_at as number) > Date.now();
           if (s && live && s.kind === "post") {

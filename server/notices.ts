@@ -6,7 +6,7 @@ export type NoticeKind = (typeof NOTICE_KINDS)[number];
 
 export const KIND_OF: Record<string, NoticeKind> = {
   follow: "follows", joined: "follows", reachlevel: "follows",
-  react: "reacts", storyreact: "reacts", storyvote: "reacts",
+  react: "reacts", storyreact: "reacts", storyvote: "reacts", storychain: "reacts",
   comment: "comments",
   mention: "mentions", collab: "mentions", collabok: "mentions", storymention: "mentions", groupmention: "mentions", tag: "mentions",
   repost: "shares", storyrepost: "shares",
@@ -22,6 +22,7 @@ export const PUSH_TEXT: Record<string, (name: string) => string> = {
   react: (n) => `${n} reaccionó a tu publicación`,
   storyreact: (n) => `${n} reaccionó a tu historia`,
   storyvote: (n) => `${n} respondió en tu historia`,
+  storychain: (n) => `${n} ha añadido la suya a tu historia`,
   comment: (n) => `${n} comentó tu publicación`,
   mention: (n) => `${n} te mencionó`,
   storymention: (n) => `${n} te mencionó en su historia`,

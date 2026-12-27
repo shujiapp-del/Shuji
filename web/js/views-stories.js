@@ -366,6 +366,19 @@ export function openViewer(groups, startGroup, onClose) {
         input.addEventListener('blur', () => { paused = false; });
         wrap.append(h('p', null, w.q), h('div', { class: 'qrow' }, input, send));
       }
+    } else if (w.t === 'yours') {
+      const others = w.total - (w.joined ? 1 : 0);
+      const see = async () => {
+        paused = true;
+        try {
+          const { people } = await api('GET', `/api/stories/${s.id}/chain`);
+          openViewer(people, 0, () => { paused = false; });
+        } catch (err) { paused = false; toast(err.message, true); }
+      };
+      wrap.append(h('p', null, w.q),
+        w.total > 1 && h('button', { class: 'ychain', type: 'button', onClick: see }, h('span', { class: 'yfaces' }, ...w.people.map((u) => avatar(u, { size: 26 }))), h('span', null, `${w.total} personas`)),
+        w.joined ? h('small', null, others ? 'Ya añadiste la tuya' : 'Cuando alguien añada la suya, la verás aquí')
+          : h('button', { class: 'yadd', type: 'button', onClick: () => { close(); openCreator(() => bus.emit('storiesreload'), null, { q: w.q, from: s.id }); } }, icon('camera', 20), 'Añade la tuya'));
     } else if (w.t === 'countdown') {
       const nums = h('div', { class: 'cnums' });
       const paint = () => {
@@ -520,10 +533,10 @@ async function openViewers(story, done) {
 
 // ---------------- creador ----------------
 // El editor de historias (y sus filtros y pegatinas) se descarga al abrirlo, no al arrancar la app (26-dic).
-/** `file`: empezar ya con esa foto o vídeo (llegado desde otra app). */
-export async function openCreator(onDone, file = null) {
+/** `join`: { q, from } para sumarse a un «Añade la tuya». `file`: empezar ya con esa foto o vídeo (llegado desde otra app). */
+export async function openCreator(onDone, file = null, join = null) {
   const { openStoryEditor } = await import('./story-editor.js');
-  return openStoryEditor(onDone, { openCloseFriends, file });
+  return openStoryEditor(onDone, { openCloseFriends, file, join });
 }
 
 /** Lista privada de mejores amigos: se elige entre la gente con quien ya hablas. */

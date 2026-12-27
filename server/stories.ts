@@ -47,7 +47,7 @@ export interface StoriesContext {
   push: (userId: number, payload: unknown) => void;
   /** Guarda en "Actividad" (menciones, reacciones, votos y republicaciones de historias —
    *  agrupadas salvo la mención, igual que en server/app.ts). */
-  notify: (userId: number, type: "storymention" | "storyreact" | "storyvote" | "storyrepost", actorId: number, extra?: { postId?: number }) => void;
+  notify: (userId: number, type: "storymention" | "storyreact" | "storyvote" | "storyrepost" | "storychain", actorId: number, extra?: { postId?: number }) => void;
   userById: (id: number) => Row | null;
   userByName: (name: string) => Row | null;
   publicUser: (u: Row, viewer: Row | null) => Row;
@@ -173,6 +173,7 @@ export function createStoriesSchema(db: Database) {
   const cols = (db.query("PRAGMA table_info(stories)").all() as Row[]).map((r) => r.name);
   if (!cols.includes("clip")) db.exec("ALTER TABLE stories ADD COLUMN clip TEXT"); // el trozo elegido del vídeo, mientras no esté cortado
   if (!cols.includes("alt")) db.exec("ALTER TABLE stories ADD COLUMN alt TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("chain")) db.exec("ALTER TABLE stories ADD COLUMN chain INTEGER; CREATE INDEX IF NOT EXISTS idx_stories_chain ON stories (chain)"); // «Añade la tuya»: la historia que empezó la cadena
   if (!cols.includes("spots")) db.exec("ALTER TABLE stories ADD COLUMN spots TEXT"); // dónde está cada mención en la imagen, para poder tocarla
   if (!cols.includes("widgets")) db.exec("ALTER TABLE stories ADD COLUMN widgets TEXT");
   if (!cols.includes("link_url")) db.exec("ALTER TABLE stories ADD COLUMN link_url TEXT");
@@ -288,6 +289,25 @@ export function registerStories(c: StoriesContext) {
     };
   };
 
+  /** Las historias de una cadena «Añade la tuya» que esa persona puede ver, la más nueva primero. */
+  const chainOf = (s: Row, me: Row) => (s.chain
+    ? (db.query("SELECT * FROM stories WHERE chain = ? AND expires_at > ? AND from_user_id IS NULL ORDER BY id DESC LIMIT 200").all(s.chain, Date.now()) as Row[]).filter((x) => x.user_id === me.id || canSee(x, me))
+    : []);
+  /** Une la historia a la cadena de la que viene (con el mismo texto y avisando a quien la tenía), o empieza una nueva. */
+  function joinChain(id: number, me: Row) {
+    const list = parseWidgetsSafe(storyById(id)?.widgets);
+    const w = list.find((x) => x.t === "yours");
+    if (!w) return;
+    const src = w.from ? storyById(w.from) : null;
+    delete w.from;
+    let chain = id;
+    if (src?.chain && (src.user_id === me.id || canSee(src, me))) {
+      chain = src.chain;
+      w.q = parseWidgetsSafe(src.widgets).find((x) => x.t === "yours")?.q ?? w.q;
+      if (src.user_id !== me.id) { notify(src.user_id, "storychain", me.id, { postId: src.id }); push(src.user_id, { t: "storychain", story: src.id }); }
+    }
+    db.query("UPDATE stories SET chain = ?, widgets = ? WHERE id = ?").run(chain, JSON.stringify(list), id);
+  }
   /** Dónde se puso cada mención (en tanto por uno del lienzo). Lo que no cuadre se ignora: solo sirve para poder tocarla. */
   function saveSpots(id: number, url: URL) {
     let list: any;
@@ -328,6 +348,11 @@ export function registerStories(c: StoriesContext) {
         const q = text(w.q, 80);
         if (!q) throw new HttpError(400, "Escribe tu pregunta");
         out.push({ t: "question", q, ...base });
+      } else if (w?.t === "yours") {
+        const q = text(w.q, 60);
+        if (!q) throw new HttpError(400, "Escribe qué hay que añadir");
+        if (out.some((x) => x.t === "yours")) throw new HttpError(400, "Solo cabe un «Añade la tuya» por historia");
+        out.push({ t: "yours", q, ...(Number(w.from) > 0 ? { from: Number(w.from) } : {}), ...base });
       } else if (w?.t === "countdown") {
         const label = text(w.label, 40); const end = Math.floor(Number(w.end));
         if (!label || !Number.isFinite(end) || end < Date.now() || end > Date.now() + 90 * DAY) throw new HttpError(400, "La cuenta atrás necesita nombre y una fecha futura (máximo 90 días)");
@@ -339,6 +364,10 @@ export function registerStories(c: StoriesContext) {
   const widgetsView = (s: Row, me: Row) => {
     const list = parseWidgetsSafe(s.widgets);
     return list.map((w, i) => {
+      if (w.t === "yours") {
+        const people = [...new Map(chainOf(s, me).map((x) => [x.user_id as number, x])).keys()].map((id) => userById(id)!);
+        return { ...w, joined: people.some((u) => u.id === me.id), total: people.length, people: people.slice(0, 3).map((u) => publicUser(u, me)) };
+      }
       if (w.t !== "poll") return w;
       const mineVote = (db.query("SELECT choice FROM story_votes WHERE story_id = ? AND user_id = ? AND widget = ?").get(s.id, me.id, i) as Row | null)?.choice ?? null;
       const showCounts = s.user_id === me.id || mineVote;
@@ -499,6 +528,7 @@ export function registerStories(c: StoriesContext) {
       return id;
     })();
     saveSpots(created, url);
+    joinChain(created, me);
     const made = storyById(created)!;
     saveMentions(made, me, x.caption, ...x.tagged.map((t) => `@${t}`));
     return json({ story: view(made, me) }, 201);
@@ -555,6 +585,7 @@ export function registerStories(c: StoriesContext) {
       unlinkSync(old);
     }, STORY_VIDEO_MAX_SECS, clip);
     saveSpots(id, url);
+    joinChain(id, me);
     const made = storyById(id);
     if (!made) throw new HttpError(404, "Esa historia ya no está");
     saveMentions(made, me, x.caption, ...x.tagged.map((t) => `@${t}`));
@@ -619,6 +650,14 @@ export function registerStories(c: StoriesContext) {
     // también queda en la Actividad durable, igual que ya pasa con reaccionar a una historia.
     notify(s.user_id, "storyvote", me.id, { postId: s.id });
     return json({ widgets: widgetsView(s, me) });
+  });
+
+  route("GET", "/api/stories/:id/chain", true, ({ params, me }) => {
+    const s = storyById(Number(params[0]));
+    if (!s || (s.user_id !== me.id && !canSee(s, me))) throw new HttpError(404, "No encontramos esa historia");
+    const by = new Map<number, Row[]>();
+    for (const x of chainOf(s, me)) by.set(x.user_id, [x, ...(by.get(x.user_id) ?? [])]);
+    return json({ people: [...by].map(([id, list]) => ({ user: publicUser(userById(id)!, me), stories: list.map((x) => view(x, me)) })) });
   });
 
   route("GET", "/api/stories/:id/viewers", true, ({ params, me }) => {
