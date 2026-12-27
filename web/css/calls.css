@@ -17,7 +17,7 @@
 .call-btn i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .18); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transition: transform .12s, background .15s; }
 .call-btn:active i { transform: scale(.92); }
 .call-btn[aria-pressed="true"] i { background: #fff; color: #111; }
-.call-btn.end i { background: #E5383B; }
+.call-btn.end i { background: #D42A30; }
 :is(.call-btn, .call-mini).end svg { transform: rotate(135deg); }
 .call-btn.go i { background: #2FAE57; animation: callGo 1.6s ease-in-out infinite; }
 @keyframes callGo { 50% { transform: scale(1.07); } }
@@ -50,7 +50,7 @@
 .call-back .call-status { margin: 0; font-size: 13px; color: #5BD37F; }
 .call-mini { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; }
 .call-mini[aria-pressed="true"] { background: #fff; color: #111; }
-.call-mini.end { background: #E5383B; }
+.call-mini.end { background: #D42A30; }
 .call.small.seen { inset: auto 16px calc(env(safe-area-inset-bottom, 0px) + 88px) auto; flex-wrap: wrap; width: 168px; padding: 0 8px 8px; border-radius: 20px; overflow: hidden; transform: none; justify-content: space-between; }
 .call.small.seen .call-remote { position: static; flex: none; width: calc(100% + 16px); height: 190px; margin: 0 -8px; object-fit: cover; }
 @media (min-width: 768px) {
@@ -64,7 +64,7 @@
 .call-line { display: flex; align-items: center; gap: 12px; min-width: 200px; padding: 10px 16px 10px 10px; border: 0; border-radius: 20px; background: var(--bub-them); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .msg.mine .call-line { background: var(--bub-mine); }
 .cl-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); }
-.call-line.lost .cl-ic { background: #E5383B; color: #fff; }
+.call-line.lost .cl-ic { background: #D42A30; color: #fff; }
 .cl-t { display: grid; gap: 1px; }
 .cl-t b { font-size: 16px; font-weight: 600; }
 .cl-t small { font-size: 14px; color: var(--bub-meta); }

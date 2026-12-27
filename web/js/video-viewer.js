@@ -7,7 +7,9 @@ import { postCard } from './views-feed.js';
 export function openVideos(posts, start, tab) {
   const feed = h('div', { class: 'vfeed' });
   const layer = h('div', { class: 'vfull', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Vídeos' },
-    feed, h('button', { class: 'icon-btn vclose', type: 'button', 'aria-label': 'Cerrar los vídeos', onClick: () => history.back() }, icon('back', 28)));
+    feed, h('button', { class: 'icon-btn vclose', type: 'button', 'aria-label': 'Cerrar los vídeos', onClick: () => history.back() }, icon('back', 28)),
+    // con ratón no se desliza: flechas a la derecha
+    h('div', { class: 'vnav' }, h('button', { type: 'button', 'aria-label': 'Vídeo anterior', onClick: () => go(-1) }, icon('up', 24)), h('button', { type: 'button', 'aria-label': 'Vídeo siguiente', onClick: () => go(1) }, icon('down', 24))));
   const cards = new Map(); // pantalla -> tarjeta
   const seed = Math.random().toString(36).slice(2);
   let current = null;
@@ -31,6 +33,8 @@ export function openVideos(posts, start, tab) {
       if (p.kind !== 'video' || have.has(p.id)) continue;
       const slide = h('div', { class: `vslide${p.w && p.h && p.w / p.h <= 0.62 ? ' tall' : ''}` }); // los verticales llenan la pantalla
       const c = postCard(p, { root: layer, onGone: () => { io.unobserve(slide); c.destroy(); cards.delete(slide); slide.remove(); if (!cards.size) history.back(); } });
+      // detrás, la portada del propio vídeo desenfocada: da color a la pantalla y rellena los apaisados
+      if (p.cover) slide.append(h('img', { class: 'vback', src: p.cover, alt: '', 'aria-hidden': 'true', loading: 'lazy' }));
       slide.append(c.el);
       cards.set(slide, c);
       feed.append(slide);

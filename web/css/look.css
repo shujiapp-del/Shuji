@@ -89,7 +89,8 @@
 /* solo texto: su propia tarjeta, para que no se confunda con la de arriba */
 .feed:not(.single) .fpost:not(:has(> .fmediabox)) { margin-inline: 8px; border-radius: var(--r-card); background: var(--surface); padding-bottom: 2px; }
 .feed:not(.single) .fpost:not(:has(> .fmediabox)) .fhead { padding-inline: 14px 4px; }
-.vslide .fmediabox { margin: 0; border-radius: 0; }
+@media (max-width: 767px) { .vslide .fmediabox { margin: 0; border-radius: 0; } }
+@media (min-width: 768px) { .sview:not(.editor) { border-radius: 28px; } }
 @media (min-width: 1024px) { .feed.single .fpost > .fmediabox { margin: 0; border-radius: 0; } }
 
 /* encuestas: el mismo relleno en publicaciones y en chats */
@@ -115,6 +116,11 @@
 .cmt-field > .icon-btn { flex: none; color: var(--muted); }
 .cmt-send { flex: none; width: 46px; height: 46px; margin: 0; border-radius: 50%; background: var(--act); color: var(--on-act); transition: width .2s, opacity .2s, transform .2s cubic-bezier(.2, 1.3, .4, 1), margin .2s; }
 .cmt-send[disabled] { width: 0; min-width: 0; margin-left: -8px; padding: 0; opacity: 0; transform: scale(.4); overflow: hidden; }
+
+/* herramientas del editor: redondas, como las de enviar en un chat */
+.etools-grid .etool .ti { width: 56px; height: 56px; border-radius: 50%; background: rgba(255, 255, 255, .12); }
+.etools-grid .etool small { font-size: 13px; font-weight: 500; opacity: 1; }
+.efab { border-radius: 999px; }
 
 /* ---------- menú de un mensaje: arriba lo de siempre en botones, debajo el resto ---------- */
 .mmenu-bar, .mmenu-list { border-color: var(--glass-line); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
@@ -193,7 +199,7 @@
 :root { --text-0: var(--text); --muted-0: var(--muted); --act-text-0: var(--act-text); --bub-meta-0: var(--bub-meta); --line-0: var(--line); }
 :root:not([data-accent="mono"]) { --bub-mine: var(--act); }
 :root:not([data-theme="light"]):not([data-accent="mono"]) { --bub-mine: color-mix(in srgb, var(--act) 80%, #000000); }
-:root:not([data-accent="mono"]) .msg.mine:not(.deleted, .sticker, .to-story, .failed, .jumbo) { --text: #FFFFFF; --muted: rgba(255, 255, 255, .8); --act-text: #FFFFFF; --bub-meta: rgba(255, 255, 255, .82); --bub-read: #FFFFFF; --line: rgba(255, 255, 255, .24); color: #FFFFFF; }
+:root:not([data-accent="mono"]) .msg.mine:not(.deleted, .sticker, .to-story, .failed, .jumbo) { --text: #FFFFFF; --muted: rgba(255, 255, 255, .8); --act-text: #FFFFFF; --bub-meta: rgba(255, 255, 255, .95); --bub-read: #FFFFFF; --line: rgba(255, 255, 255, .24); color: #FFFFFF; }
 :root:not([data-accent="mono"]) .msg.mine .mquote { background: rgba(0, 0, 0, .16); }
 :root:not([data-accent="mono"]) .msg.mine:not(.sticker, .to-story) .mquote b { color: #FFFFFF; }
 :root:not([data-accent="mono"]) .msg.mine .vn-play { background: #FFFFFF; color: var(--act); }
@@ -209,6 +215,15 @@
   .gitem { border-radius: 18px; }
 }
 .fback { display: none; }
+@media (min-width: 768px) {
+  .opts-page { max-width: 608px; }
+  .gi { max-width: 608px; }
+  .view:has(> .ginfo-top) .cover:has(+ .gi-head) { width: calc(100% - 32px); margin: 16px 16px 0; border-radius: 28px; }
+  /* los logros nuevos salen abajo a la derecha, sin tapar el título */
+  .aw-won { top: auto; bottom: 24px; left: auto; right: 24px; transform: none; animation-name: awRise; }
+  .aw-won.out { transform: translateY(24px); }
+}
+@keyframes awRise { from { opacity: 0; transform: translateY(40px) scale(.95); } }
 @media (min-width: 1024px) {
   .feed.single .fmediabox > .fback { display: block; position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(48px) brightness(.5) saturate(1.3); }
   .feed.single .fmediabox > .fback + .fmain { position: relative; }
@@ -225,3 +240,9 @@
   .ph-top .soc-stats { justify-content: space-between; }
   .soc span { font-size: 11.5px; letter-spacing: -.01em; }
 }
+
+/* ---------- aire en la fila de historias y los filtros ---------- */
+.stories-row { gap: 16px; padding-top: 44px; margin-top: -34px; }
+.stories-row :is(.sitem, .nitem) { width: 80px; }
+:is(.nitem, .nlink) .note { bottom: calc(100% + 6px); }
+.chips.row { gap: 10px; }
