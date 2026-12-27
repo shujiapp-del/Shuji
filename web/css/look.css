@@ -1,0 +1,107 @@
+/* Imagen de Shuji (27-dic). Capa final, encima de todas: lo que le da carácter propio a la app.
+ *   - Cristal: la barra de abajo, las hojas y los avisos flotan sobre el contenido, separados de los bordes.
+ *   - Las fotos mandan: esquinas suaves y aire alrededor.
+ *   - Cápsulas para todo lo que se toca; superficies con esquinas de 22px.
+ *   - Sin rayas entre bloques: separa el espacio. */
+:root {
+  --r-card: 22px;
+  --r-photo: 22px;
+  --r-sheet: 32px;
+  --glass: color-mix(in srgb, #1C1C1E 68%, transparent);
+  --glass-line: rgba(255, 255, 255, .1);
+  --glass-blur: blur(28px) saturate(190%);
+  --glass-shadow: 0 12px 36px rgba(0, 0, 0, .42), inset 0 1px 0 rgba(255, 255, 255, .07);
+  --press: color-mix(in srgb, var(--text) 13%, transparent);
+}
+:root[data-theme="light"] {
+  --glass: color-mix(in srgb, #FFFFFF 74%, transparent);
+  --glass-line: rgba(0, 0, 0, .07);
+  --glass-shadow: 0 10px 32px rgba(0, 0, 0, .14), inset 0 1px 0 rgba(255, 255, 255, .8);
+  --press: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+/* ---------- barra de abajo: una cápsula de cristal que flota ---------- */
+@media (max-width: 767px) {
+  .nav { inset: auto 16px calc(max(env(safe-area-inset-bottom, 0px) - 10px, 0px) + 12px); height: 62px; padding: 0 6px; box-sizing: border-box; align-items: center; border: 1px solid var(--glass-line); border-radius: 31px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+  .nav a { min-height: 50px; height: 50px; border-radius: 25px; }
+  .nav a::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press); opacity: 0; transform: scale(.7); transition: opacity .2s, transform .32s cubic-bezier(.2, 1.3, .4, 1); }
+  .nav a[aria-current="page"]::before { opacity: 1; transform: none; }
+  .nav a > * { position: relative; }
+  .nav .count { position: absolute; top: 5px; left: calc(50% + 5px); box-shadow: none; }
+  .nav a[aria-current="page"] .nicon .avatar { box-shadow: 0 0 0 2px var(--text); }
+  .shell:not(.no-nav) > .view::after { height: calc(92px + max(env(safe-area-inset-bottom, 0px) - 10px, 0px)); }
+  /* lo que pasa por debajo se apaga poco a poco: la barra no pelea con el texto */
+  .shell:not(.no-nav)::after { content: ""; position: absolute; z-index: 9; inset: auto 0 0; height: 96px; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 86%, transparent) 78%); pointer-events: none; }
+}
+
+/* ---------- cápsulas ---------- */
+:is(.btn, .btn.small, .btn.block, .ffollow, .mini-btn), .prof-actions .btn { border-radius: 999px; }
+.gi-acts button, .ci .acts button { border-radius: var(--r-card); }
+.btn.small, .ffollow { font-size: 14px; }
+
+/* ---------- superficies ---------- */
+.opts { border-radius: var(--r-card); }
+:is(.poll-card, .ev-card, .sharecard) { border-radius: var(--r-card); }
+
+/* ---------- hojas: flotan, no salen pegadas al borde ---------- */
+@media (max-width: 767px) {
+  .sheet-wrap:not(.full) .sheet { width: calc(100% - 16px); box-sizing: border-box; margin: 0 8px calc(max(env(safe-area-inset-bottom, 0px) - 14px, 0px) + 8px); padding-bottom: 20px; border: 1px solid var(--line-soft); border-radius: var(--r-sheet); background: var(--sheet); --bg: var(--sheet); }
+}
+:root:not([data-theme="light"]) .sheet { --surface: #1F1F21; --surface-2: #2C2C2E; --line-soft: #2A2A2C; }
+:root { --sheet: #121213; }
+:root[data-theme="light"] { --sheet: #FFFFFF; }
+
+/* ---------- cabeceras y cuadro de escribir: sin rayas, el contenido se desvanece al llegar ---------- */
+.view:not(:has(.feed-tabbar)) > .top, .chat-head { border-bottom: 0; }
+.view:not(:has(.feed-tabbar)) > .top { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.view:not(:has(.feed-tabbar)) > .top:not(.float)::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -14px; background: linear-gradient(var(--bg) 62%, transparent); pointer-events: none; }
+.chat-head::after, .composer::before { content: ""; position: absolute; z-index: 1; left: 0; right: 0; height: 18px; pointer-events: none; }
+.chat-head::after { top: 100%; background: linear-gradient(var(--bg), transparent); }
+.composer, .pcbar { border-top: 0; }
+.pcbar { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.pcbar::before { content: ""; position: absolute; left: 0; right: 0; bottom: 100%; height: 22px; background: linear-gradient(transparent, var(--bg)); pointer-events: none; }
+.feed-tabbar { background: none; }
+.feed-tabbar::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -16px; background: linear-gradient(var(--bg) 60%, transparent); pointer-events: none; }
+.composer::before { bottom: 100%; background: linear-gradient(transparent, var(--bg)); }
+.composer.recording::before { display: none; }
+
+/* ---------- pestañas: una cápsula con la elegida marcada ---------- */
+.ptabs, .txt-tabs { gap: 2px; margin: 12px 16px 8px; padding: 4px; border: 0; border-radius: 999px; background: var(--surface); }
+:is(.ptabs, .txt-tabs) button { min-height: 40px; margin: 0; border: 0; border-radius: 999px; transition: background .2s, color .2s; }
+:is(.ptabs, .txt-tabs) button[aria-selected="true"] { color: var(--text); background: var(--tab-on); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+:root { --tab-on: #2C2C2E; }
+:root[data-theme="light"] { --tab-on: #FFFFFF; }
+:root[data-theme="light"] :is(.ptabs, .txt-tabs) { background: var(--surface-2); }
+.ct-shared > .txt-tabs { margin: 0 0 12px; padding: 4px; }
+.chat-bond { border: 0; border-radius: var(--r-card); background: var(--surface); }
+
+/* ---------- publicaciones ---------- */
+.fpost + .fpost { border-top: 0; margin-top: 14px; }
+.feed:not(.single) .fmediabox, .fmediabox { width: auto; margin: 0 8px; border-radius: var(--r-photo); }
+.facts { padding: 8px 10px 6px; }
+.fhead { padding: 12px 10px 10px 16px; }
+/* solo texto: su propia tarjeta, para que no se confunda con la de arriba */
+.feed:not(.single) .fpost:not(:has(> .fmediabox)) { margin-inline: 8px; border-radius: var(--r-card); background: var(--surface); padding-bottom: 2px; }
+.feed:not(.single) .fpost:not(:has(> .fmediabox)) .fhead { padding-inline: 14px 4px; }
+.vslide .fmediabox { margin: 0; border-radius: 0; }
+@media (min-width: 1024px) { .feed.single .fpost > .fmediabox { margin: 0; border-radius: 0; } }
+
+/* ---------- cuadrícula del perfil: cada foto, su propia pieza ---------- */
+.pgrid { gap: 4px; padding: 0 8px; }
+.gitem { border-radius: 14px; }
+
+/* ---------- avisos ---------- */
+.toast { border: 1px solid var(--glass-line); border-radius: 26px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+
+/* ---------- mensajes propios: el color de verdad, no apagado ---------- */
+:root:not([data-theme="light"]):not([data-accent="mono"]) { --bub-mine: color-mix(in srgb, var(--act) 80%, #000000); --bub-meta: rgba(255, 255, 255, .76); --bub-read: #FFFFFF; }
+
+/* ---------- en un ordenador ---------- */
+@media (min-width: 768px) {
+  .feed-tabbar::before { inset: -32px 0 -16px; }
+  .view:has(> .profile-card) .ptabs { width: fit-content; margin: 24px auto 16px; }
+  .view:has(> .profile-card) .ptabs button { flex: none; width: 96px; }
+  .pgrid { gap: 8px; padding: 0 16px; }
+  .gitem { border-radius: 18px; }
+}
+@media (min-width: 1024px) { .feed.single .fpost > .fmediabox:not(:has(video)) { background: var(--surface-2); } }
