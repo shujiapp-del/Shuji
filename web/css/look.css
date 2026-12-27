@@ -271,3 +271,11 @@ input#q.input, input#q.input:focus { background: transparent; }
   .sview.editor .ectl { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); }
 }
 @media (min-width: 700px) { .sview.editor .ctop { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); } }
+
+/* ---------- cabecera de grupo en móvil: el nombre tiene sitio ---------- */
+@media (max-width: 767px) {
+  .chat-head:not(.dm) { gap: 2px; }
+  .chat-head:not(.dm) > .who { flex: 1 1 0; min-width: 0; }
+  .chat-head:not(.dm) > .who .t { min-width: 0; }
+  .chat-head:not(.dm) > .icon-btn { width: 40px; height: 40px; flex: none; }
+}
