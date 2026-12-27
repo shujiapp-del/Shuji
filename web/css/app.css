@@ -2715,3 +2715,5 @@ button.grole.big { cursor: pointer; }
 /* El nombre y su etiqueta, con aire entre los dos */
 :is(.fuser, .ct-t, .sc-body) b.with-marks { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .notif-text .biz-badge { margin-left: 6px; }
+.ph-info { grid-template-columns: minmax(0, 1fr); } /* un nombre o una palabra larga no ensanchan la columna */
+.ph-name .name { min-width: 0; max-width: 100%; }
