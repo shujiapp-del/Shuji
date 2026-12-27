@@ -290,3 +290,10 @@ input#q.input, input#q.input:focus { background: transparent; }
 /* ---------- nombres de participantes en grupos: colores más calmados ---------- */
 .rc { color: color-mix(in srgb, var(--rc) 72%, currentColor); }
 :root[data-theme="light"] .rc { color: color-mix(in srgb, var(--rc) 62%, #1c1c1e); }
+
+/* ---------- cabecera de grupo en móvil: iconos más compactos para que el nombre quepa ---------- */
+@media (max-width: 767px) {
+  .chat-head:not(.dm) > .icon-btn { width: 36px; height: 36px; }
+  .chat-head:not(.dm) .av, .chat-head:not(.dm) > .who > .av, .chat-head:not(.dm) .avatar { width: 36px; height: 36px; }
+  .chat-head:not(.dm) .who .t, .chat-head:not(.dm) .who h1, .chat-head:not(.dm) .who b { font-size: 16px; }
+}
