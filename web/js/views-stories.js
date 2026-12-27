@@ -1,4 +1,5 @@
 // Historias de 24 horas: fila arriba de los chats, visor a pantalla completa y creador (texto con fondos, foto o vídeo).
+import { onlyClip } from './video-trim.js';
 import { api, bus, store, wantsNotice } from './core.js';
 import { openReport } from './safety.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';
@@ -287,6 +288,7 @@ export function openViewer(groups, startGroup, onClose) {
   function framedVideo(s) {
     const v = h('video', { class: 'svideo', src: s.video, playsinline: true, preload: 'auto', 'aria-label': s.alt || s.caption || 'Vídeo de la historia' });
     v.muted = muted;
+    onlyClip(v, s.clip, false);
     vid = v;
     const overlay = s.overlay ? h('img', { class: 'soverlay', src: s.overlay, alt: '', decoding: 'async', draggable: 'false' }) : null;
     const frame = framedWithWidgets(s, v, overlay);

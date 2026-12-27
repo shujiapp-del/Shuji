@@ -20,6 +20,7 @@ import { tagRows } from './people-pick.js';
 import { clearLeaveGuard, leaveGuard } from './leave-guard.js';
 import { dropPostDraft, openPostDrafts, postDrafts, savePostDraft } from './post-drafts.js';
 import { homeRail } from './desktop.js';
+import { coverOf, onlyClip, openTrim } from './video-trim.js';
 import { openCreator as openStoryCreator, storiesRow, storyRing } from './views-stories.js';
 import { bellBadge } from './views-notifications.js';
 
@@ -305,8 +306,9 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   const ratio = post.w && post.h ? Math.min(Math.max(post.w / post.h, 0.8), 1.78) : 0.8;
   let media = null;
   if (isVideo) {
-    media = h('video', { class: 'fmain', src: post.media, loop: true, playsinline: true, preload: 'metadata', 'aria-label': post.caption || 'Vídeo' });
+    media = h('video', { class: 'fmain', src: post.media, poster: post.cover, loop: true, playsinline: true, preload: post.cover ? 'none' : 'metadata', 'aria-label': post.caption || 'Vídeo' });
     media.muted = true;
+    onlyClip(media, post.clip);
     // Recién publicado puede venir en un formato que este aparato no entiende: el servidor lo está convirtiendo. Se
     // vuelve a mirar unas cuantas veces hasta que esté listo.
     let tries = 0;
@@ -350,7 +352,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     soundBtn.replaceChildren(icon(soundOn ? 'volume' : 'mute', 18));
     soundBtn.setAttribute('aria-label', soundOn ? 'Silenciar' : 'Activar el sonido');
   };
-  if (isVideo) media.addEventListener('timeupdate', () => { if (media.duration) bar.style.width = `${(media.currentTime / media.duration) * 100}%`; });
+  if (isVideo) media.addEventListener('timeupdate', () => { if (media.duration) bar.style.width = post.clip ? `${((media.currentTime * 1000 - post.clip.from) / (post.clip.to - post.clip.from)) * 100}%` : `${(media.currentTime / media.duration) * 100}%`; });
 
   // Un toque es «me gusta» (corazón rojo); mantener pulsado enseña más reacciones y los stickers.
   const reactSummary = h('button', { class: 'freact', type: 'button', hidden: true });
@@ -1124,8 +1126,11 @@ export function createPostView(root) {
     };
     const first = () => { const x = all[sel]; const rest = all.filter((y) => y !== x); sel = 0; setShots([x, ...rest]); };
     if (media) preview.replaceChildren(...[
-      media.kind === 'video' ? h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }) : h('img', { src: shown.url, alt: `Vista previa de la foto ${sel + 1}` }),
+      media.kind === 'video' ? onlyClip(h('video', { src: media.url, muted: true, loop: true, playsinline: true, autoplay: true, 'aria-label': 'Vista previa de tu vídeo' }), media.clip) : h('img', { src: shown.url, alt: `Vista previa de la foto ${sel + 1}` }),
       h('div', { class: 'cr-over' }, h('button', { type: 'button', 'aria-label': media.kind === 'video' ? 'Quitar el vídeo' : 'Quitar la foto', onClick: remove }, icon('close', 18))),
+      media.kind === 'video' && h('div', { class: 'cr-under' },
+        h('button', { type: 'button', onClick: () => trimVideo('trim') }, icon('frame', 18), 'Recortar'),
+        h('button', { type: 'button', onClick: () => trimVideo('cover') }, icon('image', 18), 'Portada')),
       media.kind === 'image' && h('div', { class: 'cr-under' },
         h('button', { type: 'button', onClick: cropPhoto }, icon('frame', 18), 'Recortar'),
         h('button', { type: 'button', onClick: editPhoto }, icon('edit', 18), 'Editar'),
@@ -1144,6 +1149,14 @@ export function createPostView(root) {
     if (f.size > VIDEO_MAX_BYTES) throw new Error(`El vídeo pesa demasiado (máximo ${Math.round(VIDEO_MAX_BYTES / 1048576)} MB).`);
     const { w, h } = await videoDims(f);
     media = { kind: 'video', blob: f, url: URL.createObjectURL(f), w, h };
+    paintPreview();
+  }
+
+  async function trimVideo(tab) {
+    const mine = media;
+    const r = await openTrim(mine.url, { clip: mine.clip, coverAt: mine.coverAt, tab });
+    if (!r || media !== mine) return;
+    Object.assign(mine, r);
     paintPreview();
   }
 
@@ -1219,6 +1232,7 @@ export function createPostView(root) {
     if (media?.kind === 'image' && !media.w) { const b = await createImageBitmap(media.blob); media.w = b.width; media.h = b.height; b.close(); } // las de un borrador vienen sin medida
     const q = new URLSearchParams({ kind: media ? media.kind : 'text', caption: text.value.trim(), audience, location: place.value.trim(), tags: people.names().join(',') });
     if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
+    if (media?.clip) { q.set('from', String(media.clip.from)); q.set('to', String(media.clip.to)); }
     if (!commentsOn) q.set('comments', 'off');
     if (hideReacts) q.set('hidereacts', '1');
     // Con varias fotos, una sola cuenta para todas. Si falla a medias, al reintentar sigue por la que faltaba.
@@ -1231,6 +1245,7 @@ export function createPostView(root) {
       for (; extraDone < extra.length; extraDone++) await putWithProgress(`/api/posts/${result.post.id}/images`, extra[extraDone].blob, showUp(extraDone + 1), 'POST');
       // miniatura de la cuadrícula: si falla, la publicación ya está hecha y la cuadrícula usa la foto
       if (media && media.kind === 'image') await uploadThumb(result.post.id, await makeThumb(media.blob)).catch(() => {});
+      else if (media) await uploadThumb(result.post.id, await coverOf(media.url, media.coverAt ?? (media.clip?.from ?? 0) + 100)).catch(() => {});
       if (draftId) await dropPostDraft(draftId).catch(() => {});
       clearLeaveGuard();
       toast('Publicado');
@@ -1243,7 +1258,7 @@ export function createPostView(root) {
   });
 
   // ---------- borradores: al salir con algo a medias se ofrece guardarlo ----------
-  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h }, extra: extra.map((x) => x.blob) });
+  const snapshot = () => ({ text: text.value, place: place.value, people: people.list(), audience, commentsOn, hideReacts, media: media && { kind: media.kind, blob: media.blob, w: media.w, h: media.h, clip: media.clip, coverAt: media.coverAt }, extra: extra.map((x) => x.blob) });
   const same = (a, z) => a.text === z.text && a.place === z.place && a.media?.blob === z.media?.blob && a.audience === z.audience && a.extra.length === z.extra.length && a.extra.every((x, k) => x === z.extra[k]) && a.people.map((u) => u.username).join() === z.people.map((u) => u.username).join();
   const restore = (d) => {
     draftId = d.id;
@@ -1319,7 +1334,7 @@ export function profileSocial(user, self, onLoad = () => {}) {
     newFollowersHint.hidden = !s.newFollowers7d;
     if (s.newFollowers7d) newFollowersHint.textContent = `+${s.newFollowers7d} ${plural(s.newFollowers7d, 'seguidor nuevo', 'seguidores nuevos')} esta semana`;
     reachHint.hidden = !s.reachNext;
-    if (s.reachNext) reachHint.textContent = `${plural(s.reachNext.missing, 'Te falta 1 seguidor', `Te faltan ${s.reachNext.missing} seguidores`)} para tu ${s.reachNext.tier ? 'próxima' : 'primera'} insignia`;
+    if (s.reachNext) reachHint.textContent = `${plural(s.reachNext.missing, 'Te falta 1 seguidor', `Te faltan ${s.reachNext.missing} seguidores`)} para ${s.reachNext.tier ? 'tu próxima' : 'la'} insignia de alcance`;
     if (!self) {
       btn.className = `btn ${s.iFollow ? 'soft' : 'primary'}`;
       btn.textContent = s.iFollow ? 'Siguiendo' : s.followsMe ? 'Seguir también' : 'Seguir';
@@ -1379,6 +1394,11 @@ async function uploadThumb(postId, blob) {
 // en segundo plano, como mucho 6 a la vez y solo una vez por publicación en esta sesión.
 const thumbBackfill = new Set();
 function backfillThumbs(list) {
+  // Los vídeos, de dos en dos: hay que abrirlos para sacar el fotograma.
+  for (const p of list.filter((x) => x.mine && x.kind === 'video' && !x.cover && !thumbBackfill.has(x.id)).slice(0, 2)) {
+    thumbBackfill.add(p.id);
+    coverOf(p.media, (p.clip?.from ?? 0) + 100).then((b) => uploadThumb(p.id, b)).catch(() => {});
+  }
   const todo = list.filter((p) => p.mine && p.kind === 'image' && !p.thumbV && !thumbBackfill.has(p.id)).slice(0, 6);
   for (const p of todo) {
     thumbBackfill.add(p.id);
@@ -1402,7 +1422,7 @@ function thumb(p) {
     p.imageCount > 1 ? outline('copy') : null,
   ].filter(Boolean);
   const badge = icons.length ? h('span', { class: 'gbadge2' }, ...icons) : null;
-  const media = isVideo
+  const media = isVideo && p.cover ? h('img', { src: p.cover, alt: p.caption || 'Vídeo', loading: 'lazy', decoding: 'async' }) : isVideo
     ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1', 'aria-hidden': 'true' })
     : h('img', { src: p.kind === 'image' ? `${p.media}?thumb=1&v=${p.thumbV ?? 0}` : p.media, alt: p.caption || 'Publicación', loading: 'lazy', decoding: 'async' });
   if (isVideo) media.muted = true;
@@ -1595,7 +1615,7 @@ export function sharedPostEl(body, { big = false } = {}) {
   shareCache.get(id).then((p) => {
     if (!p) { el.classList.add('gone'); el.classList.remove('big'); el.removeAttribute('href'); el.replaceChildren(line('Publicación', 'Ya no está disponible')); return; }
     const text = p.kind === 'text';
-    const pic = text ? null : p.kind === 'video' ? h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' }) : h('img', { src: `${p.media}?thumb=1&v=${p.thumbV ?? 0}`, alt: '', loading: 'lazy', decoding: 'async' });
+    const pic = text ? null : p.kind === 'video' ? (p.cover ? h('img', { src: p.cover, alt: '', loading: 'lazy' }) : h('video', { src: `${p.media}#t=0.1`, preload: 'metadata', muted: true, playsinline: true, tabindex: '-1' })) : h('img', { src: `${p.media}?thumb=1&v=${p.thumbV ?? 0}`, alt: '', loading: 'lazy', decoding: 'async' });
     if (p.kind === 'video') pic.muted = true;
     const badge = p.kind === 'video' ? h('span', { class: 'gbadge2' }, icon('play', 14)) : p.imageCount > 1 ? h('span', { class: 'gbadge2' }, icon('copy', 14)) : null;
     if (!big) { el.replaceChildren(h('span', { class: `sc-thumb${text ? ' txt' : ''}` }, pic ?? icon('chat', 20), badge), line(p.user.name, p.caption || (p.kind === 'video' ? 'Vídeo' : 'Foto'))); return; }

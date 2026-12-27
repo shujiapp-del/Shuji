@@ -2,6 +2,7 @@
 // propios), @menciones, tarjeta de canción y audio original. Con foto o color todo se compone en un solo lienzo (lo que
 // ves es lo que se publica). Con vídeo, el vídeo se sube tal cual y lo que pongas encima (texto, stickers, dibujo,
 // menciones, hora, canción) se publica como una capa transparente aparte que el visor pone encima del vídeo.
+import { openTrim } from './video-trim.js';
 import { videoBackdrop } from './video-backdrop.js';
 import { api, putWithProgress, upload } from './core.js';
 import { FILTERS, filtered } from './story-filters.js';
@@ -408,7 +409,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const meta = await videoMeta(url);
     if (!meta || !meta.w) { URL.revokeObjectURL(url); throw new Error('No pudimos abrir ese vídeo. Prueba con un MP4, MOV o WebM.'); }
     // si el navegador no sabe la duración (algunos WebM grabados), lo deja pasar: el visor igualmente corta al máximo
-    if (Number.isFinite(meta.secs) && meta.secs > opts.videoMaxSecs + 0.5) toast('Una historia dura un minuto: se verá el primero de tu vídeo'); // lo corta el servidor
+    if (Number.isFinite(meta.secs) && meta.secs > opts.videoMaxSecs + 0.5) toast('Una historia dura un minuto: elige cuál con «Recortar»');
     dropVideo();
     dropPhoto(); filterId = 'none'; thumbs = null;
     // el vídeo ya trae su sonido: el audio grabado aparte no se mezcla con él
@@ -417,7 +418,19 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     bgVideo.src = url; bgVideo.hidden = false;
     bgVideo.play().catch(() => {});
     rebuildBg(); paintContext();
+    if (video.secs > opts.videoMaxSecs + 0.5) trimVideo();
   }
+  /** Qué trozo del vídeo se publica: como mucho, un minuto. */
+  async function trimVideo() {
+    const mine = video;
+    bgVideo.pause();
+    const r = await openTrim(mine.url, { clip: mine.clip, maxMs: opts.videoMaxSecs * 1000, cover: false });
+    if (video !== mine) return;
+    if (r) mine.clip = r.clip;
+    if (mine.clip) bgVideo.currentTime = mine.clip.from / 1000;
+    bgVideo.play().catch(() => {});
+  }
+  bgVideo.addEventListener('timeupdate', () => { const c = video?.clip; if (c && (bgVideo.currentTime * 1000 >= c.to || bgVideo.currentTime * 1000 < c.from - 200)) bgVideo.currentTime = c.from / 1000; });
   function dropVideo() {
     if (!video) return;
     bgVideo.pause(); bgVideo.removeAttribute('src'); bgVideo.load(); bgVideo.hidden = true;
@@ -482,6 +495,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const repaint = () => {
       const toolsGrid = h('div', { class: 'etools-grid', role: 'toolbar', 'aria-label': 'Herramientas' },
         tool(video ? 'Vídeo' : 'Foto', icon(video ? 'video' : 'plus', 20), () => { close(); openPhotoChoice(); }, !!video),
+        video && tool('Recortar', icon('frame', 20), () => { close(); trimVideo(); }, !!video.clip),
         photo && tool(photo.k >= fillOf(photo.img) * 0.99 ? 'Ver entera' : 'Llenar', icon('frame', 20), () => { const full = photo.k >= fillOf(photo.img) * 0.99; movePhoto(LW / 2, LH / 2, full ? fitOf(photo.img) : fillOf(photo.img)); close(); }),
         tool('Texto', h('b', null, 'Aa'), () => { close(); openText(null); }),
         tool('Stickers', icon('smile', 20), () => { close(); openStickers(); }),
@@ -757,7 +771,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const alt = [...items.filter((i) => i.type === 'text').map((i) => i.text), ...items.filter((i) => i.type === 'song').map((i) => `♪ ${i.title}${i.artist ? ` — ${i.artist}` : ''}`), ...items.filter((i) => i.type === 'mention').map((i) => `@${i.username}`), ...items.filter((i) => i.type === 'poll').map((i) => `Encuesta: ${i.q}`), ...items.filter((i) => i.type === 'question').map((i) => `Pregunta: ${i.q}`), ...items.filter((i) => i.type === 'countdown').map((i) => `Cuenta atrás: ${i.label}`)].join(' · ').slice(0, 240);
     const widgets = items.filter(isWidget).map((i) => ({ t: i.type, q: i.q, a: i.a, b: i.b, label: i.label, end: i.end, x: Number((i.x / LW).toFixed(3)), y: Number((i.y / LH).toFixed(3)), s: Number(i.scale.toFixed(2)) }));
     const mentions = [...new Set(items.filter((i) => i.type === 'mention').map((i) => i.username))].join(',');
-    return `audience=${audience}&alt=${encodeURIComponent(alt)}&mentions=${encodeURIComponent(mentions)}${allowReplies ? '' : '&allowReplies=0'}${widgets.length ? `&widgets=${encodeURIComponent(JSON.stringify(widgets))}` : ''}${link ? `&link=${encodeURIComponent(link.url)}&linklabel=${encodeURIComponent(link.label)}` : ''}`;
+    return `audience=${audience}&alt=${encodeURIComponent(alt)}&mentions=${encodeURIComponent(mentions)}${allowReplies ? '' : '&allowReplies=0'}${video?.clip ? `&from=${video.clip.from}&to=${video.clip.to}` : ''}${widgets.length ? `&widgets=${encodeURIComponent(JSON.stringify(widgets))}` : ''}${link ? `&link=${encodeURIComponent(link.url)}&linklabel=${encodeURIComponent(link.label)}` : ''}`;
   }
 
   /** Historia en vídeo: el archivo original más una capa PNG transparente con lo de encima (si hay algo). Las

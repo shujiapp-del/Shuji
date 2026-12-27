@@ -4,7 +4,7 @@ import { nextId } from "./ids";
 import type { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_MAX_BYTES, convertLater, videoFileResponse, videoKind } from "./posts";
+import { VIDEO_MAX_BYTES, clipOf, convertLater, videoFileResponse, videoKind } from "./posts";
 import { lookupSong, parseSongUrl } from "./songlinks";
 
 type Row = Record<string, any>;
@@ -171,6 +171,7 @@ export function createStoriesSchema(db: Database) {
   `);
   // columnas nuevas en bases ya creadas
   const cols = (db.query("PRAGMA table_info(stories)").all() as Row[]).map((r) => r.name);
+  if (!cols.includes("clip")) db.exec("ALTER TABLE stories ADD COLUMN clip TEXT"); // el trozo elegido del vídeo, mientras no esté cortado
   if (!cols.includes("alt")) db.exec("ALTER TABLE stories ADD COLUMN alt TEXT NOT NULL DEFAULT ''");
   if (!cols.includes("widgets")) db.exec("ALTER TABLE stories ADD COLUMN widgets TEXT");
   if (!cols.includes("link_url")) db.exec("ALTER TABLE stories ADD COLUMN link_url TEXT");
@@ -274,6 +275,7 @@ export function registerStories(c: StoriesContext) {
       // el dibujo y las menciones tal como se colocaron en el editor (el vídeo en sí no se modifica)
       video: s.kind === "video" ? `/api/stories/${s.id}/video${(s.video_file as string | null)?.includes("-m.") ? "?v=m" : ""}` : null,
       overlay: s.kind === "video" && db.query("SELECT 1 FROM story_images WHERE story_id = ?").get(s.id) ? `/api/stories/${s.id}/image` : null,
+      clip: s.clip ? JSON.parse(s.clip) : null,
       sharedPostId: s.kind === "post" ? s.shared_post_id : null,
       at: s.created_at,
       expiresAt: s.expires_at,
@@ -521,6 +523,7 @@ export function registerStories(c: StoriesContext) {
       overlay = { mime: oi.mime, bytes: ob };
     }
     const x = mediaParams(url);
+    const clip = clipOf(url, STORY_VIDEO_MAX_SECS * 1000);
     const now = Date.now();
     const id = db.transaction(() => {
       const r = db.query("INSERT INTO stories (id, user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (" + nextId("stories") + ", ?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, vk.mime);
@@ -531,15 +534,15 @@ export function registerStories(c: StoriesContext) {
     try {
       const file = `story-${id}.${vk.ext}`;
       writeFileSync(join(c.mediaDir, file), bytes);
-      db.query("UPDATE stories SET video_file = ? WHERE id = ?").run(file, id);
+      db.query("UPDATE stories SET video_file = ?, clip = ? WHERE id = ?").run(file, clip && JSON.stringify(clip), id);
     } catch (e) { db.query("DELETE FROM stories WHERE id = ?").run(id); throw e; }
     const old = join(c.mediaDir, `story-${id}.${vk.ext}`);
     await convertLater(old, vk.ext, (out) => {
       const file = `story-${id}-m.${out.ext}`;
       writeFileSync(join(c.mediaDir, file), out.bytes);
-      if (!db.query("UPDATE stories SET video_file = ?, video_mime = ? WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
+      if (!db.query("UPDATE stories SET video_file = ?, video_mime = ?, clip = NULL WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
       unlinkSync(old);
-    }, STORY_VIDEO_MAX_SECS);
+    }, STORY_VIDEO_MAX_SECS, clip);
     const made = storyById(id);
     if (!made) throw new HttpError(404, "Esa historia ya no está");
     saveMentions(made, me, x.caption, ...x.tagged.map((t) => `@${t}`));

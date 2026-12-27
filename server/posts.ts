@@ -246,6 +246,11 @@ export function createPostsSchema(db: Database) {
     `);
   }
   const piCols = (db.query("PRAGMA table_info(post_images)").all() as Row[]).map((c) => c.name);
+  // Vídeos: portada elegida y, mientras el servidor no lo haya cortado (o si no tiene ffmpeg), el trozo que hay que enseñar.
+  const pcols = (db.query("PRAGMA table_info(posts)").all() as Row[]).map((c) => c.name);
+  if (!pcols.includes("cover_v")) db.exec("ALTER TABLE posts ADD COLUMN cover_v INTEGER NOT NULL DEFAULT 0; ALTER TABLE posts ADD COLUMN clip TEXT");
+  // aparte, para que leer una lista de publicaciones no traiga también las fotos de portada
+  db.exec("CREATE TABLE IF NOT EXISTS post_covers (post_id INTEGER PRIMARY KEY REFERENCES posts(id) ON DELETE CASCADE, data BLOB NOT NULL)");
   if (!piCols.includes("thumb")) db.exec("ALTER TABLE post_images ADD COLUMN thumb BLOB");
   // thumb_v: marca de tiempo de la última miniatura o foto de la portada; cambia la URL de la cuadrícula
   // cada vez, para que el navegador no siga mostrando la miniatura vieja tras reeditar.
@@ -281,7 +286,16 @@ export function videoKind(b: Uint8Array): { mime: string; ext: string } | null {
  *  que solo llevan la cabecera y no un vídeo real), se devuelve null y quien llama se queda con el archivo
  *  original tal cual — nunca se bloquea ni se rompe una publicación por un fallo de compresión. */
 export type Video = { bytes: Uint8Array; mime: string; ext: string };
-type Squeeze = { limitMs?: number; maxSecs?: number };
+type Squeeze = { limitMs?: number; maxSecs?: number; clip?: Clip | null };
+/** El trozo elegido de un vídeo, en milisegundos. */
+export type Clip = { from: number; to: number };
+export function clipOf(url: URL, maxMs = 0): Clip | null {
+  if (!url.searchParams.has("to")) return null;
+  const from = Math.round(Number(url.searchParams.get("from") ?? 0));
+  const to = Math.round(Number(url.searchParams.get("to")));
+  if (!(from >= 0) || !(to - from >= 1000) || to > 6 * 3_600_000) return null;
+  return { from, to: maxMs ? Math.min(to, from + maxMs) : to };
+}
 export async function compressVideo(bytes: Uint8Array, ext: string, opts: Squeeze = {}): Promise<Video | null> {
   let dir: string;
   try { dir = mkdtempSync(join(tmpdir(), "shuji-vid-")); } catch { return null; }
@@ -292,15 +306,16 @@ export async function compressVideo(bytes: Uint8Array, ext: string, opts: Squeez
   } catch { return null; } finally { try { rmSync(dir, { recursive: true, force: true }); } catch {} }
 }
 /** Lo mismo con un vídeo que ya está en disco (así uno grande no se carga entero en memoria). */
-async function compressFile(inPath: string, ext: string, { limitMs = 25_000, maxSecs = 0 }: Squeeze = {}): Promise<Video | null> {
+async function compressFile(inPath: string, ext: string, { limitMs = 25_000, maxSecs = 0, clip = null }: Squeeze = {}): Promise<Video | null> {
   let dir: string;
   try { dir = mkdtempSync(join(tmpdir(), "shuji-out-")); } catch { return null; }
-  const cut = maxSecs ? ["-t", String(maxSecs)] : [];
+  const cut = clip ? ["-t", String((clip.to - clip.from) / 1000)] : maxSecs ? ["-t", String(maxSecs)] : [];
+  const seek = clip ? ["-ss", String(clip.from / 1000)] : [];
   /** Ejecuta ffmpeg y devuelve lo que sacó, o null si falló, tardó demasiado o no está instalado. */
   const run = async (name: string, args: string[], ms: number): Promise<Uint8Array | null> => {
     const outPath = join(dir, name);
     let proc: ReturnType<typeof Bun.spawn>;
-    try { proc = Bun.spawn(["ffmpeg", "-y", "-i", inPath, "-map_metadata", "-1", ...cut, ...args, "-movflags", "+faststart", outPath], { stdout: "ignore", stderr: "ignore" }); } catch { return null; }
+    try { proc = Bun.spawn(["ffmpeg", "-y", ...seek, "-i", inPath, "-map_metadata", "-1", ...cut, ...args, "-movflags", "+faststart", outPath], { stdout: "ignore", stderr: "ignore" }); } catch { return null; }
     const timer = setTimeout(() => proc.kill(), ms);
     await proc.exited;
     clearTimeout(timer);
@@ -308,7 +323,7 @@ async function compressFile(inPath: string, ext: string, { limitMs = 25_000, max
   };
   try {
     const small = await run("out.mp4", ["-vf", "scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))':flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "27", "-c:a", "aac", "-b:a", "96k", "-ac", "2"], limitMs);
-    if (small?.length && small.length < statSync(inPath).size) return { bytes: small, mime: "video/mp4", ext: "mp4" };
+    if (small?.length && (clip || small.length < statSync(inPath).size)) return { bytes: small, mime: "video/mp4", ext: "mp4" };
     // Ya pesaba poco, o era tan largo que no dio tiempo: se deja igual, pero sin el lugar ni el aparato con que se grabó.
     const clean = ext === "webm" ? null : await run("clean.mp4", ["-c", "copy"], 20_000);
     return clean?.length ? { bytes: clean, mime: "video/mp4", ext: "mp4" } : null;
@@ -322,10 +337,10 @@ async function compressFile(inPath: string, ext: string, { limitMs = 25_000, max
 /** Convierte un vídeo ya guardado y entrega el resultado con `done`. De uno en uno, porque gasta mucho procesador. Quien
  *  llama espera como mucho unos segundos: los cortos quedan listos al momento y los largos siguen solos después. */
 let line: Promise<unknown> = Promise.resolve();
-export function convertLater(path: string, ext: string, done: (out: Video) => void, maxSecs = 0) {
+export function convertLater(path: string, ext: string, done: (out: Video) => void, maxSecs = 0, clip: Clip | null = null) {
   const job = line.then(async () => {
     if (!existsSync(path)) return; // se borró mientras esperaba
-    const out = await compressFile(path, ext, { limitMs: 300_000, maxSecs });
+    const out = await compressFile(path, ext, { limitMs: 300_000, maxSecs, clip });
     if (out && existsSync(path)) done(out);
   }).catch(() => {});
   line = job;
@@ -462,6 +477,8 @@ export function registerPosts(c: PostsContext) {
       media: p.kind === "text" ? null : `/api/posts/${p.id}/media${p.file?.includes("-m.") ? "?v=m" : ""}`, // convertido: otra dirección, para no ver la copia vieja
       imageCount: p.kind === "image" ? num("SELECT COUNT(*) AS n FROM post_images WHERE post_id = ?", p.id) : 0,
       thumbV: p.kind === "image" ? num("SELECT COALESCE(MAX(thumb_v), 0) AS n FROM post_images WHERE post_id = ? AND position = 0", p.id) : 0,
+      cover: p.kind === "video" && p.cover_v ? `/api/posts/${p.id}/media?cover=${p.cover_v}` : null,
+      clip: p.clip ? JSON.parse(p.clip) as Clip : null,
       w: p.w,
       h: p.h,
       caption: p.caption,
@@ -599,6 +616,8 @@ export function registerPosts(c: PostsContext) {
     const commentsOn = url.searchParams.get("comments") === "off" ? 0 : 1;
     const hideLikes = url.searchParams.get("hidereacts") === "1" ? 1 : 0;
     let mime: string; let w = 0; let h = 0; let ext = "";
+    const clip = kind === "video" ? clipOf(url) : null;
+    if (kind === "video" && url.searchParams.has("to") && !clip) throw new HttpError(400, "El trozo del vídeo tiene que durar al menos un segundo");
     if (kind === "image") {
       const info = c.imageInfo(bytes);
       if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
@@ -615,16 +634,16 @@ export function registerPosts(c: PostsContext) {
     const id = Number(r.lastInsertRowid);
     try {
       if (kind === "image") db.query("INSERT INTO post_images (post_id, position, data) VALUES (?, 0, ?)").run(id, bytes);
-      else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), bytes); db.query("UPDATE posts SET file = ? WHERE id = ?").run(file, id); }
+      else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), bytes); db.query("UPDATE posts SET file = ?, clip = ? WHERE id = ?").run(file, clip && JSON.stringify(clip), id); }
     } catch (e) { db.query("DELETE FROM posts WHERE id = ?").run(id); throw e; }
     if (kind === "video") {
       const old = join(c.mediaDir, `${id}.${ext}`);
       await convertLater(old, ext, (out) => {
         const file = `${id}-m.${out.ext}`;
         writeFileSync(join(c.mediaDir, file), out.bytes);
-        if (!db.query("UPDATE posts SET file = ?, mime = ? WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
+        if (!db.query("UPDATE posts SET file = ?, mime = ?, clip = NULL WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
         unlinkSync(old);
-      });
+      }, 0, clip);
     }
     const made = postById(id);
     if (!made) throw new HttpError(404, "Esa publicación ya no está");
@@ -648,6 +667,11 @@ export function registerPosts(c: PostsContext) {
       const row = db.query("SELECT data FROM post_images WHERE post_id = ? ORDER BY position LIMIT 1 OFFSET ?").get(p.id, idx) as Row | null;
       if (!row) throw new HttpError(404, "No encontramos esa foto");
       return new Response(row.data as Uint8Array, { headers: base });
+    }
+    if (url.searchParams.has("cover")) {
+      const pic = db.query("SELECT data FROM post_covers WHERE post_id = ?").get(p.id) as Row | null;
+      if (!pic) throw new HttpError(404, "Este vídeo no tiene portada");
+      return new Response(pic.data as Uint8Array, { headers: { ...base, "Content-Type": "image/jpeg" } });
     }
     const path = join(c.mediaDir, p.file ?? "");
     if (!p.file || !existsSync(path)) throw new HttpError(404, "No encontramos el vídeo");
@@ -754,14 +778,17 @@ export function registerPosts(c: PostsContext) {
   route("PUT", "/api/posts/:id/thumb", true, async ({ req, params, me }) => {
     const p = postById(Number(params[0]));
     if (!p || p.user_id !== me.id) throw new HttpError(404, "No encontramos esa publicación");
-    if (p.kind !== "image") throw new HttpError(400, "Solo las fotos llevan miniatura");
+    if (p.kind === "text") throw new HttpError(400, "Un texto no lleva miniatura");
     const len = Number(req.headers.get("content-length") ?? 0);
     if (!len) throw new HttpError(411, "Falta la miniatura");
     if (len > THUMB_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
     const bytes = new Uint8Array(await req.arrayBuffer());
     if (bytes.length > THUMB_MAX_BYTES) throw new HttpError(413, "La miniatura pesa demasiado");
     if (!(bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff)) throw new HttpError(400, "La miniatura debe ser JPEG");
-    db.query("UPDATE post_images SET thumb = ?, thumb_v = MAX(thumb_v + 1, ?) WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
+    if (p.kind === "video") {
+      db.query("INSERT OR REPLACE INTO post_covers (post_id, data) VALUES (?, ?)").run(p.id, bytes);
+      db.query("UPDATE posts SET cover_v = MAX(cover_v + 1, ?) WHERE id = ?").run(Date.now(), p.id);
+    } else db.query("UPDATE post_images SET thumb = ?, thumb_v = MAX(thumb_v + 1, ?) WHERE post_id = ? AND position = 0").run(bytes, Date.now(), p.id);
     return json({ ok: true });
   });
 
