@@ -307,7 +307,7 @@ export function lastSeenText(user) {
 export function toast(message, bad = false) {
   document.querySelector('.toast')?.remove();
   const el = h('div', { class: `toast${bad ? ' bad' : ''}`, role: 'status' }, message);
-  (document.querySelector('.shell') ?? document.body).append(el);
+  document.body.append(el); // fuera de la pantalla actual: se ve también encima de una historia o del editor
   setTimeout(() => el.remove(), 2800);
 }
 

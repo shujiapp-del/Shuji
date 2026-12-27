@@ -6,7 +6,8 @@
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
-import { openSheet } from './sheet.js';
+import { pushLayer } from './layers.js';
+import { confirmSheet, openSheet } from './sheet.js';
 import { COLORS } from './text-styles.js';
 import { openTextTool } from './text-tool.js';
 
@@ -532,14 +533,13 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     } catch (e) { toast(e.message, true); doneBtn.disabled = false; }
   });
 
-  const close = () => { document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', onRoute); layer.remove(); previous?.focus?.(); };
+  const close = () => { free(); document.removeEventListener('keydown', onKey); layer.remove(); previous?.focus?.(); };
   // Deshacer/rehacer: solo tienen sentido con el panel principal a la vista (no mientras se edita
   // texto, donde Ctrl+Z debe deshacer el propio texto escrito, el comportamiento nativo del
   // navegador) y nunca mientras hay una hoja (stickers) abierta encima.
   const undoBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Deshacer', disabled: true, onClick: doUndo }, icon('undo', 20));
   const redoBtn = h('button', { class: 'icon-btn flip', type: 'button', 'aria-label': 'Rehacer', disabled: true, onClick: doRedo }, icon('undo', 20));
   const onKey = (e) => {
-    if (e.key === 'Escape' && mode === 'main' && !layer.querySelector('.sv-sheet')) { close(); onCancel?.(); return; }
     if (!(e.ctrlKey || e.metaKey) || mode !== 'main' || layer.querySelector('.sv-sheet')) return;
     if (e.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
     const k = e.key.toLowerCase();
@@ -547,16 +547,22 @@ export function openOverlayEditor(photo, { title = 'Editar foto', doneLabel = 'L
     else if (k === 'y' || (k === 'z' && e.shiftKey)) { e.preventDefault(); doRedo(); }
   };
   // Arriba: cerrar, deshacer y rehacer, y terminar. Mientras se escribe o se dibuja se esconde: ese modo tiene sus botones.
-  const top = h('div', { class: 'pe-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: () => { close(); onCancel?.(); } }, icon('close')), h('div', null, undoBtn, redoBtn), doneBtn);
+  const top = h('div', { class: 'pe-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: () => askCancel() }, icon('close')), h('div', null, undoBtn, redoBtn), doneBtn);
   function setMode() { top.hidden = mode !== 'main'; }
   const layer = h('div', { class: 'sview editor photo-ed', role: 'dialog', 'aria-modal': 'true', 'aria-label': title },
     top, h('div', { class: 'pe-stage' }, stage), ctl);
   // Al cambiar de pantalla (flecha del móvil, enlace...) el editor no puede quedarse encima de la
   // nueva: se cierra como con la X, y así se conserva la foto tal como estaba (onCancel), sin perderla.
-  const onRoute = () => { if (!layer.isConnected) return; close(); onCancel?.(); };
-  window.addEventListener('hashchange', onRoute);
+  const cancel = () => { close(); onCancel?.(); };
+  // Con algo ya puesto encima, la X pregunta: un toque sin querer no puede llevarse el trabajo.
+  function askCancel() {
+    if (!items.length && !strokes.length) return cancel();
+    confirmSheet(layer, { title: '¿Descartar los cambios?', text: 'La foto se queda como estaba, sin lo que le has puesto.', action: 'Descartar', onYes: cancel });
+    layer.lastElementChild.classList.add('sv-sheet');
+  }
   document.addEventListener('keydown', onKey);
   (document.getElementById('app') ?? document.body).append(layer);
+  const free = pushLayer(layer, () => { if (mode === 'main') askCancel(); else { mode = 'main'; paintContext(); redraw(); } }, cancel);
   paintContext(); redraw();
   fontsReady.then(redraw);
   return { close };

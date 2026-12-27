@@ -117,7 +117,7 @@ export function authView(root, mode) {
 async function saveCode(root, code) {
   const { recoveryCard } = await import('./views-settings.js');
   root.replaceChildren();
-  page(root, 'reg code',
+  page(root, 'reg saved',
     h('div', { class: 'au-mid' },
       h('span', { class: 'au-badge' }, icon('key', 30)),
       h('h1', { class: 'au-title' }, 'Guarda este código'),

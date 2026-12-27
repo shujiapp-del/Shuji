@@ -2,6 +2,8 @@
 import { api, bus, store, wantsNotice } from './core.js';
 import { openReport } from './safety.js';
 import { avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';
+import { pushLayer } from './layers.js';
+import { lastAudience } from './story-audience.js';
 // La publicación compartida vive en views-feed.js, que pesa mucho: se carga solo cuando hace falta (26-dic).
 function lazySharedPost(body) {
   const slot = h('div', { class: 'spost-slot' });
@@ -48,6 +50,13 @@ export function sharedStoryEl(body, { big = false } = {}) {
     el.replaceChildren(h('span', { class: `sc-thumb${pic ? '' : ' txt'}` }, pic ?? icon(s.kind === 'post' ? 'repost' : 'font', 20)), line(s.user.name, s.caption || s.text || { image: 'Foto', video: 'Vídeo', post: 'Publicación compartida' }[s.kind] || 'Historia'));
   });
   return el;
+}
+
+/** Encima de un mensaje que responde a una historia: de quién era y la historia, si aún se puede ver. */
+export function storyReplyEl(ref, mine) {
+  const label = h('span', { class: 'sr-label' }, mine ? 'Respondiste a su historia' : 'Respondió a tu historia');
+  const card = ref.id ? sharedStoryEl(`:story:${ref.id}:`, { big: true }) : null;
+  return h('div', { class: 'story-reply' }, label, card);
 }
 
 const openShareStory = (root, storyId) => openSendTo(root, 'Enviar', `:story:${storyId}:`, { empty: 'Aún no tienes chats ni grupos con quién compartirla.' });
@@ -128,6 +137,7 @@ export function openViewer(groups, startGroup, onClose) {
     vid = null;
   };
   const close = () => {
+    free();
     stopAudio();
     stopVideo();
     clearInterval(timer);
@@ -367,7 +377,7 @@ export function openViewer(groups, startGroup, onClose) {
     // repintados de este visor) para que, una vez añadida, el botón no vuelva a mostrarse.
     const repost = s.mentionedMe && !s.reposted ? h('button', { class: 'chip repost', type: 'button', onClick: async (ev) => {
       const btn = ev.currentTarget; btn.disabled = true;
-      try { await api('POST', `/api/stories/${s.id}/repost`, { audience: 'contacts' }); s.reposted = true; toast('Añadida a tu historia'); btn.remove(); } catch (err) { toast(err.message, true); btn.disabled = false; }
+      try { await api('POST', `/api/stories/${s.id}/repost`, { audience: lastAudience() }); s.reposted = true; toast('Añadida a tu historia'); btn.remove(); } catch (err) { toast(err.message, true); btn.disabled = false; }
     } }, '↻ Añadir a tu historia') : null;
     if (s.expired) { foot.replaceChildren(row); return; }
     foot.replaceChildren(repost, row, h('div', { class: 'sreacts' }, ...emojis.map((e) => h('button', { class: 'react', type: 'button', 'aria-label': `Reaccionar ${e}`, 'aria-pressed': String(s.reaction === e), onClick: async (ev) => {
@@ -396,12 +406,13 @@ export function openViewer(groups, startGroup, onClose) {
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) stage.addEventListener(ev, () => { paused = false; });
 
   const onKey = (e) => {
-    if (e.key === 'Escape') close();
-    else if (e.key === 'ArrowRight') next();
+    if (layer.querySelector('.sheet-wrap') || e.target.closest?.('input, textarea')) return;
+    if (e.key === 'ArrowRight') next();
     else if (e.key === 'ArrowLeft') prev();
   };
   document.addEventListener('keydown', onKey);
   mountPoint().append(layer);
+  const free = pushLayer(layer, close);
   i = isMine() ? 0 : firstUnseen(g);
   show();
   layer.querySelector('.x')?.focus();

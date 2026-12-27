@@ -9,7 +9,7 @@ import { openSendTo } from './send-to.js';
 import { messageSelect } from './msg-select.js';
 import { openFind, openGallery, openMessages, openSchedule, openScheduled } from './chat-tools.js';
 import { pickPersonToSend, sharedUserEl } from './person-card.js';
-import { sharedStoryEl } from './views-stories.js';
+import { sharedStoryEl, storyReplyEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
 import { confirmSheet, openSheet } from './sheet.js';
@@ -140,16 +140,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   }
 
   const list = h('div', { class: 'messages', role: 'log', 'aria-label': `Conversación con ${other.name}` });
-  // Mensajes nuevos mientras estás más arriba (26-dic): un aviso para no perderlos, que lleva abajo.
-  let awayCount = 0;
-  const isNearBottom = () => list.scrollHeight - list.scrollTop - list.clientHeight < 120;
-  const jumpNew = h('button', { class: 'jump-new', type: 'button', hidden: true, onClick: () => { list.scrollTop = list.scrollHeight; setAway(0); } });
-  function setAway(n) {
-    awayCount = n;
-    jumpNew.hidden = n === 0;
-    jumpNew.replaceChildren(icon('down', 16), n === 1 ? '1 mensaje nuevo' : `${n} mensajes nuevos`);
-  }
-  list.addEventListener('scroll', () => { if (awayCount && isNearBottom()) setAway(0); }, { passive: true });
+  const bottom = stickToBottom(list); // sigue el final y da el botón de bajar, con los mensajes nuevos
   const input = h('textarea', { id: 'msg', rows: '1', maxlength: '2000', placeholder: 'Mensaje', 'aria-label': 'Escribe un mensaje', enterkeyhint: 'send' });
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
 
@@ -247,7 +238,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Videollamada', onClick: () => callOther(true) }, icon('video', 24)), !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 22)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: openMenu }, icon('more'))),
     pinBanner,
     list,
-    jumpNew,
+    bottom.el,
     requestBar,
     replyBar,
     editBar,
@@ -634,12 +625,16 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const reacts = m.reactions ?? [];
     const total = reacts.reduce((n, r) => n + r.count, 0);
     const myReact = reacts.find((r) => r.mine);
-    const el = h(
-      'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+    const inside = [
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
       photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? linkText(m.body),
       metaLine(m, { status: true }),
+    ];
+    const el = h(
+      'div',
+      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${m.story ? ' to-story' : ''}${voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo && !m.story ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      m.story && storyReplyEl(m.story, m.mine),
+      ...(m.story ? [h('div', { class: 'sr-bub' }, ...inside)] : inside),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openMsgMenu(m, el)) }),
       canAct(m) && messageHover({ menu: () => openMsgMenu(m, el), reply: !blocked && (() => startReply(m)) }),
     );
@@ -649,7 +644,6 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
 
   let typingEl = null;
   const slide = messageSlide(list);
-  const atBottom = stickToBottom(list);
   let firstPaint = true;
   let seenLen = null; // solo se anima la entrada de los mensajes nuevos, no se repite al repintar
   // modo: 'older' mantiene la posición al cargar anteriores, 'bottom' baja siempre
@@ -657,7 +651,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const lastTimer = messages.findLast((m) => timerOf(m.body) != null);
     if (lastTimer && timerOf(lastTimer.body) !== timer) { timer = timerOf(lastTimer.body); paintHead(); }
-    const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 120;
+    const nearBottom = firstPaint || bottom.near();
     const prevHeight = list.scrollHeight;
     const prevTop = list.scrollTop;
     list.replaceChildren();
@@ -696,7 +690,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     else if (firstPaint && sepEl) list.scrollTop += sepEl.getBoundingClientRect().top - list.getBoundingClientRect().top - 12; // al abrir, se ve el primer no leído (como WhatsApp)
     else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; slide(messages.length - animFrom, prevTop); }
     firstPaint = false;
-    atBottom();
+    bottom.sync();
   }
 
   async function loadOlder() {
@@ -807,7 +801,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       if (store.me && level) store.me.level = level;
       if (levelUp?.link) levelUpFx({ title: 'Vuestro vínculo sube de nivel', subtitle: `con ${other.name}`, level: levelUp.link, color: TIERS[l.tier]?.color ?? '#4F5DF0', label: 'Vínculo' });
       else if (levelUp?.self) levelUpFx({ title: `¡Subiste al nivel ${levelUp.self}!`, subtitle: 'Sigue hablando para desbloquear más estilos', level: levelUp.self, color: '#4F5DF0' });
-      if (localUrl) URL.revokeObjectURL(localUrl);
+      if (localUrl) setTimeout(() => URL.revokeObjectURL(localUrl), 15_000); // la burbuja aún la está enseñando
       const i = messages.indexOf(temp);
       if (messages.some((m) => m.id === message.id)) {
         if (i >= 0) messages.splice(i, 1);
@@ -885,7 +879,6 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       if (ev.from !== other.username) return;
       const m = ev.message;
       if (messages.some((x) => x.id === m.id)) return;
-      const wasNear = isNearBottom();
       if (m.mine) {
         // mensaje mío escrito desde otra pestaña o dispositivo
         const pending = messages.find((x) => x.pending && x.body === m.body);
@@ -893,12 +886,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
         else messages.push(m);
       } else {
         messages.push(m);
+        bottom.arrived();
         clearTimeout(typingTimer);
         typingTimer = null;
         markRead();
       }
       paint();
-      if (!m.mine) setAway(wasNear ? 0 : awayCount + 1);
       paintHead();
     }),
     // 24-dic: editar un mensaje ya enviado, en vivo (p.ej. editado desde otra pestaña/aparato, o
@@ -974,7 +967,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       }, 3500);
       paintHead();
       if (typingEl) typingEl.hidden = false;
-      if (list.scrollHeight - list.scrollTop - list.clientHeight < 120) list.scrollTop = list.scrollHeight;
+      if (bottom.near()) list.scrollTop = list.scrollHeight;
     }),
     bus.on('presence', (ev) => {
       if (ev.user !== other.username) return;

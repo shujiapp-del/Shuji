@@ -1,5 +1,6 @@
 // Escribir texto sobre una foto o una historia: se teclea encima, grande y con su estilo puesto. Lo usan los dos editores.
 import { h } from './dom.js';
+import { pushLayer } from './layers.js';
 import { COLORS, TEXT_STYLES } from './text-styles.js';
 
 const MAX = 120;
@@ -25,12 +26,11 @@ export function openTextTool(layer, start, onDone) {
   };
   const close = (result) => {
     window.visualViewport?.removeEventListener('resize', fit);
-    document.removeEventListener('keydown', onKey, true);
+    free();
     box.remove();
     onDone(result);
   };
   const done = () => close({ ...now, text: read() });
-  const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); done(); } };
   input.addEventListener('beforeinput', (e) => {
     const sel = String(getSelection()).length;
     if (e.inputType.startsWith('insert') && read().length - sel + (e.data?.length ?? e.dataTransfer?.getData('text/plain').length ?? 1) > MAX) e.preventDefault();
@@ -42,7 +42,7 @@ export function openTextTool(layer, start, onDone) {
   // Con el teclado abierto, los estilos y los colores se quedan justo encima de él.
   const fit = () => { const v = window.visualViewport; if (v) { box.style.height = `${v.height}px`; box.style.top = `${v.offsetTop}px`; } };
   layer.append(box);
-  document.addEventListener('keydown', onKey, true);
+  const free = pushLayer(box, done, () => close(null));
   window.visualViewport?.addEventListener('resize', fit);
   fit();
   paint();

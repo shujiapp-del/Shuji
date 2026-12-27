@@ -969,7 +969,12 @@ export function registerGroups(c: GroupsContext) {
   route("GET", "/api/groups/preview/:code", true, ({ params, me }) => {
     const g = db.query("SELECT * FROM groups WHERE code = ?").get(params[0].toUpperCase()) as Row | null;
     if (!g) throw new HttpError(404, "Ese código no corresponde a ningún grupo");
-    return json({ group: { id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, members: countMembers(g.id), joined: isMember(g.id, me.id) } });
+    // Para saber si te fías: quién lo lleva y a quién conoces dentro (a quien sigues o con quien hablas), nadie más.
+    const known = (db.query(`SELECT u.* FROM group_members m JOIN users u ON u.id = m.user_id WHERE m.group_id = ?1 AND u.id != ?2 AND (
+      EXISTS (SELECT 1 FROM follows f WHERE f.follower_id = ?2 AND f.followed_id = u.id) OR EXISTS (SELECT 1 FROM messages x WHERE x.a = min(u.id, ?2) AND x.b = max(u.id, ?2)))
+      ORDER BY u.id LIMIT 30`).all(g.id, me.id) as Row[]).filter((u) => !hasBlocked(me.id, u.id) && !hasBlocked(u.id, me.id));
+    const owner = userById(g.owner_id as number);
+    return json({ group: { owner: owner && { name: owner.name, username: owner.username }, known: known.map((u) => publicUser(u, me)), id: g.id, name: g.name, description: g.description, icon: g.icon, iconImage: groupIconImageUrl(g.id), color: g.color, cover: { style: g.cover_style, color: g.color, image: groupCoverImageUrl(g.id) }, members: countMembers(g.id), joined: isMember(g.id, me.id) } });
   });
 
   /** Al irse o ser expulsada, una persona deja sus insignias dadas y su impulso en el grupo. */

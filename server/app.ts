@@ -510,6 +510,8 @@ export function openDb(path: string): Database {
   // Responder a un mensaje concreto (la cita que sale encima de la burbuja). Sin FK: si el original
   // desaparece, la respuesta sigue viva y la cita se muestra como "mensaje no disponible".
   if (!msgCols.includes("reply_to")) db.exec("ALTER TABLE messages ADD COLUMN reply_to INTEGER");
+  // Respuesta a una historia: a cuál (0 = no se sabe). Antes iba escrito dentro del texto, «↩ Tu historia: …».
+  if (!msgCols.includes("story_id")) db.exec("ALTER TABLE messages ADD COLUMN story_id INTEGER; UPDATE messages SET body = substr(body, 16), story_id = 0 WHERE body LIKE '↩ Tu historia: %';");
   // 24-dic: editar un mensaje ya enviado — el último hueco de la familia "conectar lo que existe"
   // (reenviar, fijar, responder, denunciar... ya estaban). Mismo patrón que editar el pie de una
   // publicación (posts.edited_at, ver server/posts.ts): sin límite de tiempo, sin historial, solo
@@ -1096,7 +1098,7 @@ export function createApp(opts: AppOptions) {
     }
     // "Entregado" (tercer estado, entre enviado y visto): llegó de verdad al otro lado (su app lo
     // recibió, esté viendo el chat o no), a diferencia de "visto" que exige que lo haya abierto.
-    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number), edited: m.edited_at != null };
+    return { id: m.id, mine, body: m.body, at: m.created_at, delivered: mine && m.delivered_at != null, seen: mine && m.read_at != null && receiptsVisible(other, viewer), replyTo, story: m.story_id == null ? null : { id: m.story_id as number, mine: !mine }, reactions: reactionsOf(m.id as number, viewer.id as number), pinned: pinnedIds.has(m.id as number), edited: m.edited_at != null };
   }
 
   /** Un mensaje de texto de verdad, no el token crudo de un sticker, nota de voz, encuesta, reto de
@@ -2283,7 +2285,7 @@ export function createApp(opts: AppOptions) {
     (db.query("SELECT s.message_id AS id FROM message_stars s JOIN messages m ON m.id = s.message_id WHERE s.user_id = ? AND m.a = ? AND m.b = ?").all(uid, a, b) as Row[]).map((r) => r.id as number);
   /** ¿Silenció `owner` esta conversación con `other`? (26-dic) */
   const isMuted = (owner: number, other: number) => !!db.query("SELECT 1 FROM chat_mutes WHERE owner_id = ? AND other_id = ? AND (until IS NULL OR until > ?)").get(owner, other, Date.now());
-  function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null) {
+  function sendDirectMessage(me: Row, other: Row, msg: string, replyTo: number | null = null, storyId: number | null = null) {
     const [a, bb] = pair(me.id, other.id);
     // solo se puede citar un mensaje de esta misma conversación (nunca de otra, aunque se adivine el id)
     if (replyTo != null && !db.query("SELECT 1 FROM messages WHERE id = ? AND a = ? AND b = ?").get(replyTo, a, bb)) throw new HttpError(400, "Ese mensaje ya no está en la conversación");
@@ -2298,7 +2300,7 @@ export function createApp(opts: AppOptions) {
     // (que solo le llega si está conectada) se manda un aviso push de verdad — el único sitio
     // donde no haría falta es si ya se iba a enterar al momento de todas formas.
     if (!deliveredAt && !isMuted(other.id, me.id) && noticeOn(other.id as number, "messages")) sendPush(other.id, { title: `Nuevo mensaje de ${me.name}`, body: "Toca para abrir el chat", url: `#/chat/${me.username}`, tag: `msg-${other.id}` });
-    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo, timerOf(a, bb) ? Date.now() + timerOf(a, bb) * 1000 : null);
+    const info = db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, reply_to, story_id, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)").run(a, bb, me.id, msg, Date.now(), deliveredAt, replyTo, storyId, timerOf(a, bb) ? Date.now() + timerOf(a, bb) * 1000 : null);
     const row = db.query("SELECT * FROM messages WHERE id = ?").get(Number(info.lastInsertRowid)) as Row;
     // Si la otra persona tenía este chat archivado, vuelve a su lista en cuanto le llega algo nuevo (26-dic).
     db.query("UPDATE chat_prefs SET archived = 0 WHERE owner_id = ? AND other_id = ? AND archived = 1").run(other.id, me.id);
@@ -2664,8 +2666,8 @@ export function createApp(opts: AppOptions) {
   });
 
   /** Responder a una historia (desde el visor): a diferencia de un mensaje de chat normal, hace falta
-   *  comprobar "quién puede responder" de esa historia en concreto, no solo bloqueos. El texto llega
-   *  en bruto (sin el prefijo "↩ Tu historia:"), que añade el propio servidor al guardar el mensaje. */
+   *  comprobar "quién puede responder" de esa historia en concreto, no solo bloqueos. El
+   *  mensaje guarda a qué historia responde, para enseñarla encima del texto. */
   route("POST", "/api/stories/:id/reply", true, async ({ req, me, params }) => {
     if (!sendLimit(String(me.id))) throw new HttpError(429, "Vas muy rápido, espera un momento");
     const storyId = Number(params[0]);
@@ -2676,7 +2678,7 @@ export function createApp(opts: AppOptions) {
     const b = await body(req);
     const t = text(b.text, 300);
     if (!t) throw new HttpError(400, "Escribe algo para responder");
-    return json(sendDirectMessage(me, other, `↩ Tu historia: ${t}`), 201);
+    return json(sendDirectMessage(me, other, t, null, storyId), 201);
   });
 
   /** Nota de voz: un audio corto grabado con el micrófono, como mensaje propio del chat (no un sticker). */

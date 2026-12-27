@@ -1,6 +1,7 @@
 // Premium: opcional, regalable y solo de estilo. Ahora funciona en modo prueba (sin cobro real).
 import { api, bus, getDecor, store } from './core.js';
 import { avatar, cover, h, icon, toast } from './dom.js';
+import { pushLayer } from './layers.js';
 import { effectLayer, stickerEl } from './decor.js';
 import { joinFx } from './fx.js';
 
@@ -79,14 +80,13 @@ export const premiumFx = (text) => joinFx({ name: 'Premium', icon: '✦', color:
 function openSheet(root, title, content) {
   const previous = document.activeElement;
   const close = () => {
+    free();
     sheet.remove();
-    document.removeEventListener('keydown', onKey);
     previous?.focus?.();
   };
-  const onKey = (e) => e.key === 'Escape' && close();
   const sheet = h('div', { class: 'sheet-wrap' }, h('div', { class: 'sheet-back', onClick: close }), h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, title)), content));
   root.append(sheet);
-  document.addEventListener('keydown', onKey);
+  const free = pushLayer(sheet, close);
   return close;
 }
 

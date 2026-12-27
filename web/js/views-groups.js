@@ -13,6 +13,7 @@ import { draftOf, saveDraft } from './drafts.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, stickToBottom } from './msg-motion.js';
 import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { pushLayer } from './layers.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
 import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
@@ -170,6 +171,12 @@ function openJoinSheet(root) {
 }
 
 // ---------- invitación ----------
+/** «Conoces a Ana», «Conoces a Ana y Bea», «Conoces a Ana, Bea y 3 más». */
+function knownText(people) {
+  const names = people.slice(0, 2).map((u) => u.name);
+  const rest = people.length - names.length;
+  return `Conoces a ${rest ? `${names.join(', ')} y ${rest} más` : names.join(' y ')}`;
+}
 export async function joinView(root, code) {
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/grupos', 'aria-label': 'Volver a los grupos' }, icon('back')), h('h1', null, 'Invitación')));
   let group;
@@ -198,7 +205,9 @@ export async function joinView(root, code) {
       'div',
       { class: 'invite', style: { '--g': group.color } },
       cover(group.cover),
-      h('div', { class: 'invite-body' }, h('div', { class: 'invite-icon' }, groupIcon(group, 84)), h('h2', null, group.name), group.description && h('p', { class: 'desc' }, group.description), h('div', { class: 'invite-meta' }, h('span', { class: 'pill' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`)), error, btn),
+      h('div', { class: 'invite-body' }, h('div', { class: 'invite-icon' }, groupIcon(group, 84)), h('h2', null, group.name), group.description && h('p', { class: 'desc' }, group.description), h('p', { class: 'invite-meta' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}${group.owner ? ` · Creado por ${group.owner.username === store.me.username ? 'ti' : group.owner.name}` : ''}`),
+        group.known?.length > 0 && h('div', { class: 'invite-known' }, h('span', { class: 'faces', 'aria-hidden': 'true' }, ...group.known.slice(0, 3).map((u) => avatar(u, { size: 28 }))), h('span', null, knownText(group.known))),
+        error, btn),
     ),
   );
 }
@@ -518,6 +527,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const ch = channels.find((c) => c.id === currentChannel);
     const where = !ch ? '' : ch.kind === 'voice' ? `Voz · ${ch.name}` : ch.kind === 'forum' ? `Foro · ${ch.name}` : `#${ch.name}`;
     headSub.textContent = `${where ? `${where} · ` : ''}${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`;
+    const count = document.querySelector('.chat-intro .ci-count');
+    if (count) count.textContent = `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`;
   };
   const paintHead = () => {
     root.style.setProperty('--g', group.color);
@@ -539,6 +550,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
 
   const list = h('div', { class: 'messages gm-list', role: 'log', 'aria-label': `Mensajes de ${group.name}` });
+  const bottom = stickToBottom(list); // sigue el final y da el botón de bajar, con los mensajes nuevos
   // "Responder a un mensaje" (23-dic): mismo patrón ya probado del chat 1 a 1 — nunca había llegado
   // a los grupos (solo existía el hilo, mecanismo más pesado para una sub-conversación sostenida).
   let replyingTo = null;
@@ -649,13 +661,18 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const chancats = h('div', { class: 'chancats', role: 'tablist', 'aria-label': 'Canales del grupo' });
   const chanside = h('aside', { class: 'chanside' });
   const backdrop = h('div', { class: 'gm-backdrop', onClick: () => closeSide() });
+  let freeSide = null;
   function closeSide() {
+    freeSide?.();
+    freeSide = null;
     chanside.classList.remove('open');
     backdrop.classList.remove('show');
   }
   function toggleSide() {
     const open = chanside.classList.toggle('open');
     backdrop.classList.toggle('show', open);
+    freeSide?.();
+    freeSide = open ? pushLayer(chanside, closeSide) : null;
   }
   function toggleCollapse(catId) {
     const key = String(catId);
@@ -1125,7 +1142,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
-      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, replyBar, editBar, lockNote, composer),
+      h('div', { class: 'gm-main' }, voicePanel, pinBanner, list, bottom.el, replyBar, editBar, lockNote, composer),
     ),
   );
 
@@ -1341,17 +1358,16 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     { ic: 'trash', label: 'Eliminar', danger: true, run: eraseMany },
   ] });
   let slide = null;
-  const atBottom = stickToBottom(list);
   function paint(mode) {
     sortConversation(messages); // el orden de la lista es el del servidor (id), también con avisos tardíos
     const curCh = channels.find((c) => c.id === currentChannel);
     if (curCh?.kind === 'forum') return paintForum();
-    const nearBottom = firstPaint || list.scrollHeight - list.scrollTop - list.clientHeight < 140;
+    const nearBottom = firstPaint || bottom.near();
     const prev = list.scrollHeight;
     const prevTop = list.scrollTop;
     list.replaceChildren();
     list.append(more ? h('button', { class: 'older', type: 'button', onClick: loadOlder }, 'Cargar mensajes anteriores')
-      : h('div', { class: 'chat-intro' }, groupIcon(group, 96), h('h2', null, group.name), h('p', null, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`),
+      : h('div', { class: 'chat-intro' }, groupIcon(group, 96), h('h2', null, group.name), h('p', { class: 'ci-count' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}`),
         h('a', { class: 'btn', href: `#/grupo/${id}/info` }, group.members < 3 ? 'Invitar a gente' : 'Ver el grupo')));
     let lastDay = '';
     let before = null;
@@ -1441,7 +1457,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (mode === 'older') list.scrollTop = list.scrollHeight - prev;
     else if (mode === 'bottom' || nearBottom) { list.scrollTop = list.scrollHeight; (slide ??= messageSlide(list))(messages.length - animFrom, prevTop); }
     firstPaint = false;
-    atBottom();
+    bottom.sync();
   }
 
   // ---------- canales de foro (como en Discord): cada publicación es un hilo propio, con tarjetas en vez de chat ----------
@@ -1585,6 +1601,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const provisional = m.mine && m.kind === 'text' ? messages.find((x) => x.pending && x.kind === 'text' && !x.voicePreview && !x.photoPreview && x.body === m.body) : null;
     if (provisional) messages[messages.indexOf(provisional)] = m;
     else messages.push(m);
+    if (!m.mine) bottom.arrived();
     paint();
     // Momento visual de bienvenida/despedida (12-dic): hasta ahora "unirse"/"salir" de un grupo solo
     // dejaba una línea de texto en el chat — el catálogo de animaciones (confeti, globos, corazones,
@@ -1682,7 +1699,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   async function deliverFile(temp, path, blob, headers, localUrl) {
     try {
       const res = await upload('PUT', path, blob, headers, (k) => showProgress(list.querySelector(`[data-temp="${temp.id}"]`), k));
-      if (localUrl) URL.revokeObjectURL(localUrl);
+      if (localUrl) setTimeout(() => URL.revokeObjectURL(localUrl), 15_000); // la burbuja aún la está enseñando
       settleTemp(temp, res.message);
       group = res.group;
       paintHead();

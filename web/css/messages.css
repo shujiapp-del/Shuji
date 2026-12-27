@@ -218,3 +218,15 @@ a.mention { text-decoration: none; }
 .row .sub .mtick.read { color: var(--act); }
 .mstate { display: inline-flex; }
 .mquote .pv-ic, .reply-bar .pv-ic { display: inline-flex; overflow: visible; opacity: 1; font-size: inherit; }
+
+/* ---------- respuesta a una historia: la historia encima y el texto en su burbuja ---------- */
+.msg.to-story { display: grid; gap: 6px; padding: 0; background: none; }
+.msg.mine.to-story { justify-items: end; }
+.story-reply { display: grid; gap: 6px; justify-items: inherit; }
+.sr-label { font-size: 13px; color: var(--muted); }
+.story-reply .sharecard.story { width: 112px; }
+.story-reply .sc-who { display: none; }
+.msg.to-story + .msg.to-story { margin-top: 16px; }
+.story-reply .sharecard.gone { width: auto; padding: 0; background: none; }
+.sr-bub { justify-self: inherit; padding: 8px 12px; border-radius: 20px; background: var(--bub-them); }
+.msg.mine .sr-bub { background: var(--bub-mine); }

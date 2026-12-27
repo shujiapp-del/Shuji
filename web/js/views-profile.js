@@ -421,7 +421,6 @@ export function editView(root) {
     title: '¿Salir sin guardar?',
     text: 'Los cambios que no has guardado se perderán.',
     action: 'Salir sin guardar',
-    danger: false,
     onYes,
   });
   let catalog = { effects: [], stickers: [], frames: [], covers: [], nameStyles: [], nameColorTier: 2, tierNames: [], maxStickers: 5, themes: [], themeCovers: {}, themeEffects: {}, purposes: [] };

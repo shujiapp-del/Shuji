@@ -388,7 +388,8 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .switch:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
 
 /* ---------- aviso ---------- */
-.toast { position: absolute; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--line); padding: 12px 18px; border-radius: 22px; font-size: 14px; width: max-content; max-width: min(calc(100% - 32px), 440px); box-sizing: border-box; text-align: center; z-index: 10; animation: toast .25s ease-out; }
+.toast { position: fixed; left: 50%; bottom: 84px; transform: translateX(-50%); background: var(--surface-2); border: 1px solid var(--line); padding: 12px 18px; border-radius: 22px; font-size: 14px; width: max-content; max-width: min(calc(100% - 32px), 440px); box-sizing: border-box; text-align: center; z-index: 95; animation: toast .25s ease-out; }
+body:has(> .sview, .sview) .toast { bottom: 156px; }
 .toast.bad { border-color: #5A2A2D; color: #FFB4B7; }
 @keyframes toast { from { opacity: 0; transform: translate(-50%, 10px); } to { opacity: 1; transform: translate(-50%, 0); } }
 
@@ -492,7 +493,12 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 .invite-icon { display: inline-block; border-radius: 50%; border: 5px solid var(--bg); }
 .invite-body h2 { margin-top: 12px; font-size: 24px; font-weight: 800; letter-spacing: -.01em; overflow-wrap: anywhere; }
 .invite-body .desc { margin-top: 8px; color: var(--muted); font-size: 15px; line-height: 1.45; }
-.invite-meta { margin: 16px 0 20px; display: flex; gap: 8px; justify-content: center; align-items: center; }
+.invite-meta { margin: 8px 0 0; color: var(--muted); font-size: 14px; }
+.invite-known { display: flex; align-items: center; justify-content: center; gap: 10px; margin-top: 16px; font-size: 14px; }
+.invite-known .faces { display: flex; }
+.invite-known .faces .avatar { box-sizing: content-box; border: 2px solid var(--bg); }
+.invite-known .faces .avatar + .avatar { margin-left: -8px; }
+.invite-body .btn.block { margin-top: 24px; }
 
 .gm-tag { display: inline-flex; align-items: center; gap: 3px; height: 19px; padding: 0 7px 0 5px; border-radius: 9px; font-size: 11px; font-weight: 700; letter-spacing: .01em; vertical-align: 1px; white-space: nowrap; }
 .gm-tag svg { width: 11px; height: 11px; }
@@ -2625,9 +2631,11 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
   .swipe-back, .swipe-ic, .mmenu-bar button { transition: none; }
 }
 
-/* Aviso de mensajes nuevos cuando estás más arriba en el chat (26-dic): píldora centrada sobre el cuadro de escribir. */
-.jump-new { display: flex; align-items: center; justify-content: center; gap: 6px; margin: 0 auto 8px; min-height: 36px; padding: 0 16px; border: 1px solid var(--act-text); border-radius: 999px; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--act-text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; box-shadow: 0 4px 16px rgba(0, 0, 0, .12); }
-.jump-new[hidden] { display: none; }
+/* Bajar al final: aparece al subir en la conversación, con los mensajes nuevos encima (como WhatsApp). */
+.jump-wrap { position: relative; z-index: 4; flex: none; height: 0; }
+.jump-down { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--text); cursor: pointer; animation: pop .16s ease-out; }
+.jump-down[hidden], .jump-n[hidden] { display: none; }
+.jump-n { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 10px; background: var(--act); color: #fff; font-size: 12px; font-weight: 600; line-height: 20px; text-align: center; }
 
 @media (min-width: 768px) {
 

@@ -1,5 +1,6 @@
 // Fotos y vídeos en los mensajes: elegirlas, la pantalla previa con pie de foto, cómo se ven en la burbuja y el visor.
 import { dayLabel, h, hour, icon, toast } from './dom.js';
+import { pushLayer } from './layers.js';
 import { sendable } from './file-msg.js';
 import { openOverlayEditor } from './overlay-editor.js';
 import { openSheet } from './sheet.js';
@@ -103,9 +104,8 @@ export async function openPhotoSend(files, onSend) {
   const strip = h('div', { class: 'ps-strip', role: 'group', 'aria-label': 'Fotos elegidas' });
   const caption = h('textarea', { rows: '1', maxlength: '1000', placeholder: 'Añade un texto', 'aria-label': 'Texto de la foto', enterkeyhint: 'send' });
   const close = () => {
+    free();
     layer.remove();
-    document.removeEventListener('keydown', onKey);
-    window.removeEventListener('hashchange', close);
     if (!sent) for (const s of shots) forget(s);
   };
   const forget = (s) => { URL.revokeObjectURL(s.url); if (s.videoUrl) URL.revokeObjectURL(s.videoUrl); };
@@ -130,16 +130,14 @@ export async function openPhotoSend(files, onSend) {
   };
   const editBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Decorar la foto', onClick: edit }, icon('edit', 24));
   const sendBtn = h('button', { class: 'ps-send', type: 'button', onClick: send }, icon('send', 24));
-  const onKey = (e) => { if (e.key === 'Escape' && !document.querySelector('.photo-ed')) close(); };
   caption.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); } });
   caption.addEventListener('input', () => { caption.style.height = 'auto'; caption.style.height = `${Math.min(caption.scrollHeight, 120)}px`; });
   const layer = h('div', { class: 'ps', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enviar fotos o vídeos' },
     h('div', { class: 'ps-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar', onClick: close }, icon('close', 26)),
       h('div', null, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Quitar', onClick: drop }, icon('trash', 24)), editBtn)),
     stage, strip, h('div', { class: 'ps-bar' }, caption, sendBtn));
-  document.addEventListener('keydown', onKey);
-  window.addEventListener('hashchange', close);
   (document.getElementById('app') ?? document.body).append(layer);
+  const free = pushLayer(layer, close);
   paint();
   if (matchMedia('(pointer: fine)').matches) caption.focus();
 }
@@ -177,8 +175,8 @@ export function openPhotoViewer(list, start) {
     next.hidden = at === list.length - 1;
   };
   const go = (d) => { const n = at + d; if (n < 0 || n >= list.length) return; at = n; paint(); };
-  const close = () => { layer.remove(); document.removeEventListener('keydown', onKey); window.removeEventListener('hashchange', close); };
-  const onKey = (e) => { if (e.key === 'Escape') close(); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(e.key === 'ArrowLeft' ? -1 : 1); } };
+  const close = () => { free(); layer.remove(); document.removeEventListener('keydown', onKey); };
+  const onKey = (e) => { if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { e.preventDefault(); go(e.key === 'ArrowLeft' ? -1 : 1); } };
   // Deslizar de lado cambia de foto; hacia abajo, cierra.
   let from = null;
   stage.addEventListener('pointerdown', (e) => { from = e.isPrimary && !(e.target.tagName === 'VIDEO' && e.offsetY > e.target.clientHeight - 70) /* la barra del vídeo */ ? [e.clientX, e.clientY] : null; });
@@ -194,8 +192,8 @@ export function openPhotoViewer(list, start) {
     h('div', { class: 'pv-top' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back', 26)), h('div', { class: 'pv-who' }, who, when), save),
     stage, prev, next, cap);
   document.addEventListener('keydown', onKey);
-  window.addEventListener('hashchange', close);
   (document.getElementById('app') ?? document.body).append(layer);
+  const free = pushLayer(layer, close);
   paint();
   layer.querySelector('button').focus();
 }

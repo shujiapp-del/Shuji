@@ -312,3 +312,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .ct-list.people { margin: 0; padding: 8px 12px; }
 .opts-menu > .error:empty { display: none; }
 .bio-add::after { content: ""; position: absolute; inset: -10px 0; }
+
+/* Comentarios: media pantalla larga siempre, haya uno o cien */
+.cmts.tall { height: min(68dvh, 640px); }
+.cmts.tall .cmt-list { flex: 1; min-height: 0; max-height: none; }

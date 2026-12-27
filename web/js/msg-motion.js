@@ -1,5 +1,7 @@
 // Movimiento de los mensajes, compartido por el chat individual y los grupos.
 
+import { h, icon } from './dom.js';
+
 const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 const EASE = 'cubic-bezier(.25, .9, .3, 1)';
 const SLIDE_MS = 240;
@@ -63,10 +65,37 @@ export function swipeToReply(el, replyIcon, allowed, onReply) {
  *  conversación estaba abajo del todo, sigue abajo. `check()` se llama al terminar de pintar. */
 export function stickToBottom(list) {
   let stuck = true;
-  const check = () => { stuck = list.scrollHeight - list.scrollTop - list.clientHeight < 120; };
-  list.addEventListener('scroll', check, { passive: true });
+  let last = 0;
+  let away = 0; // mensajes que han llegado mientras leías más arriba
+  const gap = () => list.scrollHeight - list.scrollTop - list.clientHeight;
+  const badge = h('span', { class: 'jump-n', hidden: true });
+  const btn = h('button', { class: 'jump-down', type: 'button', hidden: true, onClick: () => {
+    list.scrollTo({ top: list.scrollHeight, behavior: calm() || gap() > list.clientHeight * 4 ? 'instant' : 'smooth' });
+  } }, icon('down', 22), badge);
+  const paint = () => {
+    if (stuck) away = 0;
+    btn.hidden = !away && (stuck || gap() < 320 || !list.querySelector('.msg, .gm'));
+    badge.hidden = !away;
+    badge.textContent = away > 99 ? '99+' : String(away);
+    btn.setAttribute('aria-label', away ? `Bajar al final: ${away === 1 ? '1 mensaje nuevo' : `${away} mensajes nuevos`}` : 'Bajar al final');
+  };
+  // Mientras un mensaje entra con su animación la lista mide de más: solo cuenta como «subir» que la persona suba.
+  list.addEventListener('scroll', () => {
+    if (gap() < 120) stuck = true;
+    else if (list.scrollTop < last - 2) stuck = false;
+    last = list.scrollTop;
+    paint();
+  }, { passive: true });
   list.addEventListener('grew', () => { if (stuck) list.scrollTop = list.scrollHeight; });
-  return check;
+  return {
+    el: h('div', { class: 'jump-wrap' }, btn),
+    near: () => stuck,
+    /** Al terminar de pintar: la posición real manda. */
+    sync: () => { stuck = gap() < 120; last = list.scrollTop; paint(); },
+    /** Ha llegado un mensaje de otra persona (se llama antes de pintar). */
+    arrived: () => { if (!stuck) away++; },
+    reset: () => { stuck = true; away = 0; },
+  };
 }
 /** Lo que avisa la tarjeta cuando ya tiene su contenido. */
 export const grew = (el) => el.dispatchEvent(new CustomEvent('grew', { bubbles: true }));

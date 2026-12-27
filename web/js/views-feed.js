@@ -9,6 +9,7 @@ import { richText, stickerButton, stickerEl, stickerOf } from './decor.js';
 import { customStickerEl, customToken, openStickerMaker, stickerBody, stickerImg } from './mystickers.js';
 import { openReport } from './safety.js';
 import { grew } from './msg-motion.js';
+import { lastAudience } from './story-audience.js';
 import { openSendTo, personRow } from './send-to.js';
 import { optGroup, optRow, optSwitch, pageHead, pageSheet, pickOne } from './options.js';
 import { openExternal } from './external-link.js';
@@ -74,7 +75,7 @@ function openShare(root, post) {
     const btn = e.currentTarget;
     btn.disabled = true;
     try {
-      await api('POST', '/api/stories/share-post', { postId: post.id, audience: 'contacts' });
+      await api('POST', '/api/stories/share-post', { postId: post.id, audience: lastAudience() });
       toast('Compartido en tu historia');
       bus.emit('storiesreload');
       close();
@@ -242,7 +243,7 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
   if (page) {
     page.append(sorter, list);
     page.after(h('div', { class: 'pcbar' }, composer));
-  } else close = openSheet(root, 'Comentarios', h('div', { class: 'cmts' }, sorter, list, composer));
+  } else close = openSheet(root, 'Comentarios', h('div', { class: 'cmts tall' }, sorter, list, composer));
   await load();
   // 24-dic: ir directo al comentario denunciado (desde el panel de administración) — mismo patrón
   // ya probado de "ir al mensaje citado" en el chat (jumpTo/.flash), aplicado aquí a comentarios.
@@ -1098,6 +1099,8 @@ export function createPostView(root) {
     } catch (e) { error.textContent = e.message; }
   });
 
+  let made = null; // la publicación ya creada, si se quedó a medias subiendo las fotos
+  let extraDone = 0;
   publish.addEventListener('click', async () => {
     if (busy) return;
     busy = true; publish.disabled = true; error.textContent = '';
@@ -1105,15 +1108,14 @@ export function createPostView(root) {
     if (media) { q.set('w', String(media.w)); q.set('h', String(media.h)); }
     if (!commentsOn) q.set('comments', 'off');
     if (hideReacts) q.set('hidereacts', '1');
+    // Con varias fotos, una sola cuenta para todas. Si falla a medias, al reintentar sigue por la que faltaba.
+    const total = extra.length + 1;
+    const showUp = (i) => (p) => { publish.textContent = `${Math.round(((i + p) / total) * 100)} %`; };
     try {
-      let result;
-      if (media) result = await putWithProgress(`/api/posts?${q}`, media.blob, (p) => { publish.textContent = `Subiendo ${Math.round(p * 100)} %`; });
-      else result = await api('PUT', `/api/posts?${q}`);
+      if (!made) made = media ? await putWithProgress(`/api/posts?${q}`, media.blob, showUp(0)) : await api('PUT', `/api/posts?${q}`);
+      const result = made;
       // fotos extra del carrusel: se suben una a una después, a la publicación ya creada
-      for (let i = 0; i < extra.length; i++) {
-        publish.textContent = `Subiendo foto ${i + 2} de ${extra.length + 1}`;
-        result = await putWithProgress(`/api/posts/${result.post.id}/images`, extra[i].blob, () => {}, 'POST');
-      }
+      for (; extraDone < extra.length; extraDone++) await putWithProgress(`/api/posts/${result.post.id}/images`, extra[extraDone].blob, showUp(extraDone + 1), 'POST');
       // miniatura de la cuadrícula: si falla, la publicación ya está hecha y la cuadrícula usa la foto
       if (media && media.kind === 'image') await uploadThumb(result.post.id, await makeThumb(media.blob)).catch(() => {});
       if (draftId) await dropPostDraft(draftId).catch(() => {});
@@ -1122,7 +1124,8 @@ export function createPostView(root) {
       // Al perfil, donde queda la primera. Se reemplaza la pantalla: «atrás» no vuelve a un formulario ya enviado.
       location.replace('#/perfil');
     } catch (e) {
-      error.textContent = e.message; busy = false; publish.textContent = 'Publicar'; paintState();
+      error.textContent = made ? `${e.message} La publicación ya está hecha, pero ${total - 1 - extraDone === 1 ? 'falta una foto' : `faltan ${total - 1 - extraDone} fotos`}.` : e.message;
+      busy = false; publish.textContent = made ? 'Reintentar' : 'Publicar'; paintState();
     }
   });
 

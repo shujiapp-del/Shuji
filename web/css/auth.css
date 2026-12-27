@@ -41,7 +41,7 @@
 .au-switch a { text-decoration: none; padding: 12px 4px; }
 .au-back { margin: -8px 0 0 -12px; }
 .au-badge { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 1.75px solid var(--text); }
-.au.code .rec-card { margin-top: 20px; }
+.au.saved .rec-card { margin-top: 20px; }
 
 /* Código de recuperación (registro y Ajustes) */
 .rec-card { display: grid; gap: 12px; }

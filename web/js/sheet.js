@@ -2,18 +2,17 @@
 // views-groups.js, que pesa mucho y no tiene por qué cargarse al arrancar).
 import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
+import { pushLayer } from './layers.js';
 
 /** Panel inferior con título y contenido. Devuelve la función que lo cierra. */
 export function openSheet(root, title, content, { onClose } = {}) {
   const previous = document.activeElement;
   const close = () => {
+    free();
     sheet.remove();
-    document.removeEventListener('keydown', onKey);
     previous?.focus?.();
     onClose?.();
   };
-  // Con dos hojas abiertas, Escape cierra solo la de encima.
-  const onKey = (e) => e.key === 'Escape' && sheet === [...document.querySelectorAll('.sheet-wrap')].at(-1) && close();
   const sheet = h(
     'div',
     { class: 'sheet-wrap' },
@@ -21,7 +20,8 @@ export function openSheet(root, title, content, { onClose } = {}) {
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, title)), content),
   );
   root.append(sheet);
-  document.addEventListener('keydown', onKey);
+  // El propio fondo cierra la hoja a su manera (hay quien lo cambia para avisar antes); si se cambia de pantalla, sin más.
+  const free = pushLayer(sheet, () => sheet.querySelector('.sheet-back').click(), close);
   return close;
 }
 

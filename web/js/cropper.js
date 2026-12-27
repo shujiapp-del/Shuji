@@ -5,6 +5,7 @@
 //   tirador en cada lado — se ve la foto entera y se ajusta el recuadro, más simple y preciso
 //   que mover la imagen por debajo de un marco invisible.
 import { h, icon } from './dom.js';
+import { pushLayer } from './layers.js';
 
 /**
  * @param {File} file imagen elegida en la galería
@@ -17,12 +18,11 @@ import { h, icon } from './dom.js';
  * @returns {Promise<Blob|null>} la imagen ya recortada, o null si se cancela
  */
 export async function openCropper(file, { aspect, outW, outH, round = false, title = 'Ajusta la imagen', maxBytes = 650 * 1024 }) {
-  if (!/^image\/(png|jpeg|webp)$/.test(file.type)) throw new Error('Usa una imagen PNG, JPG o WebP');
   let bmp;
   try {
     bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new Error('No se pudo leer esa imagen');
+    throw new Error('Este aparato no puede abrir esa imagen. Prueba con una JPG o PNG.');
   }
   if (aspect === 'auto') {
     aspect = Math.min(1.78, Math.max(0.8, bmp.width / bmp.height));
@@ -37,11 +37,10 @@ export async function openCropper(file, { aspect, outW, outH, round = false, tit
 // Cierra el diálogo y limpia listeners/foco, compartido por los dos modelos.
 function mountLayer(layer, onEscape) {
   const previous = document.activeElement;
-  const onKey = (e) => e.key === 'Escape' && onEscape();
-  document.addEventListener('keydown', onKey);
   (document.getElementById('app') ?? document.body).append(layer);
+  const free = pushLayer(layer, onEscape);
   return () => {
-    document.removeEventListener('keydown', onKey);
+    free();
     layer.remove();
     previous?.focus?.();
   };

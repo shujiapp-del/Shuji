@@ -7,11 +7,13 @@ import { openCropper } from './cropper.js';
 import { FILTERS, filtered } from './story-filters.js';
 import { getMyStickers, openStickerMaker } from './mystickers.js';
 import { h, icon, toast } from './dom.js';
+import { pushLayer } from './layers.js';
 import { makeJpeg } from './resize.js';
 import { EMOJIS, uid, rrect, sizeOf as sizeOfBase, drawItem as drawItemBase, clip, drawControls, drawStrokes } from './overlay-editor.js';
 import { optGroup, optRow, optSwitch } from './options.js';
 import { openTagPeople } from './people-pick.js';
-import { openSheet } from './sheet.js';
+import { confirmSheet, openSheet } from './sheet.js';
+import { AUD_LABELS, AUDIENCES, lastAudience, rememberAudience } from './story-audience.js';
 import { openTextTool } from './text-tool.js';
 
 const LW = 360;
@@ -155,7 +157,7 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   let photo = null; // ImageBitmap 1080×1920
   let video = null; // { file, url, secs } — vídeo de fondo (sin filtros: se publica tal cual)
   let filterId = 'none';
-  let audience = 'contacts';
+  let audience = lastAudience();
   let allowReplies = true; // "quién puede responder": por defecto sí, se puede apagar para esta historia
   let audio = null; // { blob, url, secs }
   let link = null; // { url, label } de Spotify, YouTube…
@@ -433,14 +435,12 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
   // píldora de audiencia: siempre visible junto al botón de cerrar, para que quién puede ver la
   // historia no quede escondido detrás de "Editar" — al tocarla se abre una hoja pequeña y
   // rápida, solo con eso, sin mezclarla con las herramientas creativas.
-  const AUD_LABELS = { contacts: 'Contactos', close: 'Mejores amigos', everyone: 'Todos' };
   const audiencePill = h('button', { class: 'epill', type: 'button' }, icon('eye', 14), h('small', null, AUD_LABELS[audience]), icon('down', 12));
   function paintAudiencePill() { audiencePill.querySelector('small').textContent = AUD_LABELS[audience] ?? 'Contactos'; }
   function openAudienceMenu() {
     const body = h('div', { class: 'opts-menu' });
-    const AUD = [['contacts', 'Contactos', 'La gente con quien hablas'], ['close', 'Mejores amigos', 'Solo tu lista'], ['everyone', 'Todos', 'Cualquiera que entre en tu perfil']];
     const repaint = () => body.replaceChildren(
-      optGroup(...AUD.map(([id, label, sub]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(audience === id), onClick: () => { audience = id; paintAudiencePill(); repaint(); } },
+      optGroup(...AUDIENCES.map(([id, label, sub]) => h('button', { class: 'opt', type: 'button', role: 'radio', 'aria-checked': String(audience === id), onClick: () => { audience = id; rememberAudience(id); paintAudiencePill(); repaint(); } },
         h('span', { class: 'tx' }, label, h('small', null, sub)), audience === id && h('span', { class: 'ck' }, icon('check', 24))))),
       ...(audience === 'close' && openCloseFriends ? [optGroup(optRow({ ic: 'star', label: 'Editar mi lista', onClick: () => openCloseFriends(layer) }))] : []),
       optGroup(optSwitch({ label: 'Permitir respuestas', get: () => allowReplies, set: (on) => { allowReplies = on; } })));
@@ -707,20 +707,27 @@ export async function openStoryEditor(onDone, { openCloseFriends } = {}) {
     fd.append('video', video.file, video.file.name || 'historia.mp4');
     if (overlay) fd.append('overlay', overlay, 'encima.png');
     try {
-      await putWithProgress(`/api/stories/video?${storyQuery()}`, fd, (p) => { publish.textContent = `Subiendo ${Math.round(p * 100)} %`; });
+      await putWithProgress(`/api/stories/video?${storyQuery()}`, fd, (p) => { publish.textContent = `${Math.round(p * 100)} %`; });
     } finally { publish.textContent = 'Publicar'; }
     toast('Historia publicada · dura 24 horas');
     close();
     onDone?.();
   }
 
-  const close = () => { document.removeEventListener('keydown', onKey); dropVideo(); layer.remove(); photo?.close?.(); previous?.focus?.(); };
-  const onKey = (e) => { if (e.key === 'Escape' && mode === 'main' && !layer.querySelector('.sv-sheet') && !document.querySelector('.crop-layer')) close(); };
+  const close = () => { free(); dropVideo(); layer.remove(); photo?.close?.(); previous?.focus?.(); };
+  // Con algo ya hecho, la X (o el botón de volver) pregunta antes de tirarlo.
+  const started = () => !!(photo || video || items.length || strokes.length);
+  function askClose() {
+    if (!started()) return close();
+    confirmSheet(layer, { title: '¿Descartar la historia?', text: 'Se perderá lo que has preparado.', action: 'Descartar', onYes: close });
+    layer.lastElementChild.classList.add('sv-sheet');
+  }
   const layer = h('div', { class: 'sview editor story', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Nueva historia' },
-    h('div', { class: 'ctop' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('close')), h('h2', null, 'Nueva historia'), audiencePill),
+    h('div', { class: 'ctop' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: askClose }, icon('close')), h('h2', null, 'Nueva historia'), audiencePill),
     stage, ctl, fileInput, camInput, vidCamInput);
-  document.addEventListener('keydown', onKey);
   mount().append(layer);
+  // Si la pantalla de debajo cambia (deslizar para volver en el iPhone), la historia a medias se queda abierta.
+  const free = pushLayer(layer, () => { if (mode === 'main') askClose(); else { mode = 'main'; paintContext(); redraw(); } }, () => { if (!started()) close(); });
   paintContext(); redraw();
   return { close };
 }

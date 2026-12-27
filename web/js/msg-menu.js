@@ -1,6 +1,7 @@
 // El menú de un mensaje y sus gestos, iguales en los chats y en los grupos: reacciones encima de la burbuja y
 // acciones debajo, con el mensaje a la vista entre las dos, como en WhatsApp.
 import { h, icon, onHold } from './dom.js';
+import { pushLayer } from './layers.js';
 import { swipeToReply } from './msg-motion.js';
 import { optGroup } from './options.js';
 import { openSheet } from './sheet.js';
@@ -13,8 +14,7 @@ const GAP = 8;
 /** `el`: la burbuja. `react`: { current, pick(emoji), more() } o null. `actions`: [{ ic, label, run, danger }], lo vacío se salta. */
 export function openMessageMenu(root, el, { mine, react, actions }) {
   const previous = document.activeElement;
-  const close = () => { wrap.remove(); document.removeEventListener('keydown', onKey); previous?.focus?.({ preventScroll: true }); };
-  const onKey = (e) => e.key === 'Escape' && close();
+  const close = () => { free(); wrap.remove(); previous?.focus?.({ preventScroll: true }); };
   const run = (fn) => () => { close(); fn(); };
   const bar = react && h('div', { class: 'mmenu-bar', role: 'group', 'aria-label': 'Reaccionar' },
     ...MSG_REACTIONS.map((e) => h('button', { type: 'button', class: e === react.current ? 'on' : null, 'aria-label': e === react.current ? `Quitar ${e}` : `Reaccionar ${e}`, 'aria-pressed': String(e === react.current), onClick: run(() => react.pick(e)) }, e)),
@@ -29,6 +29,7 @@ export function openMessageMenu(root, el, { mine, react, actions }) {
   const focus = h('div', { class: `mmenu-focus${el.closest('.gm') ? ' gm' : ''}${el.closest('.album') ? ' cell' : ''}`, 'aria-hidden': 'true', inert: true }, copy);
   const wrap = h('div', { class: `mmenu-wrap ${mine ? 'mine' : 'them'}`, role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Opciones del mensaje' }, h('div', { class: 'mmenu-back', onClick: close }), focus, bar, list);
   root.append(wrap);
+  const free = pushLayer(wrap, close);
 
   const box = root.getBoundingClientRect();
   const r = el.getBoundingClientRect();
@@ -46,7 +47,6 @@ export function openMessageMenu(root, el, { mine, react, actions }) {
   list.style.top = `${top + msgH + GAP}px`;
   list.style.maxHeight = `${listH}px`;
   side(list);
-  document.addEventListener('keydown', onKey);
   wrap.querySelector('button')?.focus({ preventScroll: true });
 }
 

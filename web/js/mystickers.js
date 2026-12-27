@@ -3,6 +3,7 @@
 import { api, upload } from './core.js';
 import { openCropper } from './cropper.js';
 import { h, icon, toast } from './dom.js';
+import { pushLayer } from './layers.js';
 import { optGroup } from './options.js';
 import { openSheet } from './sheet.js';
 
@@ -97,8 +98,7 @@ export async function openStickerMaker() {
       drawSticker(vctx, bmp, shape, 480);
       chips.replaceChildren(...SHAPES.map(([id, label]) => h('button', { class: 'chip', type: 'button', 'aria-pressed': String(shape === id), onClick: () => { shape = id; paint(); } }, label)));
     };
-    const done = (v) => { document.removeEventListener('keydown', onKey); layer.remove(); bmp.close?.(); prev?.focus?.(); resolve(v); };
-    const onKey = (e) => e.key === 'Escape' && done(null);
+    const done = (v) => { free(); layer.remove(); bmp.close?.(); prev?.focus?.(); resolve(v); };
     const ok = h('button', { class: 'btn primary', type: 'button', onClick: async () => {
       ok.disabled = true;
       try {
@@ -124,8 +124,8 @@ export async function openStickerMaker() {
         chips,
         h('p', { class: 'hint' }, 'Solo imágenes sin nada ofensivo. Otras personas podrán guardarlo y denunciarlo.'),
         h('div', { class: 'crop-actions' }, h('button', { class: 'btn line', type: 'button', onClick: () => done(null) }, 'Cancelar'), ok)));
-    document.addEventListener('keydown', onKey);
     mount().append(layer);
+    const free = pushLayer(layer, () => done(null));
     paint();
   });
 }
@@ -158,8 +158,7 @@ export async function recordVoiceClip(maxMs = MAX_SOUND_MS) {
     const stopBtn = h('button', { class: 'btn primary', type: 'button' }, 'Detener');
     const preview = hasVideo ? h('video', { class: 'rec-video', autoplay: true, muted: true, playsinline: true, 'aria-hidden': 'true' }) : null;
     if (preview) preview.srcObject = stream;
-    const cleanup = () => { clearInterval(timer); for (const t of stream.getTracks()) t.stop(); document.removeEventListener('keydown', onKey); layer.remove(); prev?.focus?.(); };
-    const onKey = (e) => e.key === 'Escape' && finish(null);
+    const cleanup = () => { clearInterval(timer); for (const t of stream.getTracks()) t.stop(); free(); layer.remove(); prev?.focus?.(); };
     const finish = (v) => { cleanup(); resolve(v); };
     rec.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
     rec.onstop = () => {
@@ -173,8 +172,8 @@ export async function recordVoiceClip(maxMs = MAX_SOUND_MS) {
         h('div', { class: 'rec-stage' }, preview ?? icon('mic', 40), dot, label),
         h('p', { class: 'hint' }, `Hasta ${Math.round(maxMs / 1000)} segundos. Solo se guarda el sonido: el sticker sigue siendo una imagen fija. Quien lo reciba lo escucha tocándolo.`),
         h('div', { class: 'crop-actions' }, stopBtn)));
-    document.addEventListener('keydown', onKey);
     mount().append(layer);
+    const free = pushLayer(layer, () => finish(null));
     rec.start();
     startedAt = Date.now();
     timer = setInterval(() => {

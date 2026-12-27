@@ -14,7 +14,7 @@ export const STORY_LIFE = DAY;
 // colores planos se quedan válidos para las historias que ya existen.
 export const STORY_BACKGROUNDS = ["amanecer", "noche", "bosque", "costa", "dunas", "nieve", "indigo", "sunset", "ocean", "forest", "rose", "night"];
 export const STORY_REACTIONS = ["❤️", "🔥", "😂", "😮", "👏", "😢"];
-export const STORY_AUDIENCES = ["everyone", "contacts", "close"];
+export const STORY_AUDIENCES = ["everyone", "followers", "contacts", "close"];
 const MAX_CLOSE = 200;
 const IMAGE_MAX_BYTES = 700 * 1024;
 const IMAGE_MAX_PX = 1920;
@@ -238,6 +238,7 @@ export function registerStories(c: StoriesContext) {
     if (db.query("SELECT 1 FROM story_mentions WHERE story_id = ? AND user_id = ?").get(s.id, viewer.id)) return true;
     if (s.audience === "close") return !!db.query("SELECT 1 FROM close_friends WHERE owner_id = ? AND friend_id = ?").get(owner.id, viewer.id);
     if (s.audience === "contacts") return c.hasChat(owner.id, viewer.id);
+    if (s.audience === "followers") return c.hasChat(owner.id, viewer.id) || !!db.query("SELECT 1 FROM follows WHERE follower_id = ? AND followed_id = ?").get(viewer.id, owner.id);
     return c.hasChat(owner.id, viewer.id) || !publicUser(owner, viewer).limited;
   }
 

@@ -6941,3 +6941,44 @@ describe("documentos en los mensajes", () => {
     expect((await a.call("GET", `/api/groups/${g.id}/files`)).body.files).toHaveLength(1);
   });
 });
+
+describe("historias para seguidores", () => {
+  test("las ve quien me sigue o habla conmigo, y nadie más", async () => {
+    const [a, b, d, e] = [await register("hseg.a"), await register("hseg.b"), await register("hseg.d"), await register("hseg.e")];
+    await b.call("POST", "/api/follow/hseg.a", { on: true });
+    await a.call("POST", "/api/chats/hseg.d/messages", { body: "hola" });
+    const { story } = (await a.call("POST", "/api/stories", { text: "para quien me sigue", bg: "ocean", audience: "followers" })).body;
+    const sees = async (c: ReturnType<typeof client>) => (await c.call("GET", "/api/users/hseg.a/stories")).body.stories.map((s: any) => s.id);
+    expect([await sees(b), await sees(d), await sees(e)]).toEqual([[story.id], [story.id], []]);
+    expect((await b.call("GET", "/api/stories")).body.people.map((p: any) => p.user.username)).toEqual(["hseg.a"]);
+    await b.call("POST", "/api/follow/hseg.a", { on: false });
+    expect(await sees(b)).toEqual([]);
+  });
+});
+
+describe("responder a una historia", () => {
+  test("el mensaje lleva la historia, y cada lado sabe de quién es", async () => {
+    const [a, b] = [await register("hresp.a"), await register("hresp.b")];
+    await b.call("POST", "/api/follow/hresp.a", { on: true });
+    const { story } = (await a.call("POST", "/api/stories", { text: "mirad", bg: "ocean", audience: "followers" })).body;
+    const sent = (await b.call("POST", `/api/stories/${story.id}/reply`, { text: "¡qué bonito!" })).body.message;
+    expect([sent.body, sent.story]).toEqual(["¡qué bonito!", { id: story.id, mine: false }]);
+    const got = (await a.call("GET", "/api/chats/hresp.b/messages")).body.messages.at(-1);
+    expect([got.body, got.story]).toEqual(["¡qué bonito!", { id: story.id, mine: true }]);
+    const plain = (await a.call("POST", "/api/chats/hresp.b/messages", { body: "gracias" })).body.message;
+    expect(plain.story).toBeNull();
+  });
+});
+
+describe("invitación a un grupo", () => {
+  test("dice de quién es y a quién conoces dentro, sin enseñar a los desconocidos", async () => {
+    const [a, b, c, d] = [await register("inv.a", "Ana"), await register("inv.b", "Bea"), await register("inv.c", "Cid"), await register("inv.d", "Dani")];
+    const g = (await a.call("POST", "/api/groups", { name: "Montaña" })).body.group;
+    for (const x of [b, c]) await x.call("POST", "/api/groups/join", { code: g.code });
+    await d.call("POST", "/api/follow/inv.b", { on: true });
+    const p = (await d.call("GET", `/api/groups/preview/${g.code}`)).body.group;
+    expect(p.owner).toEqual({ name: "Ana", username: "inv.a" });
+    expect(p.known.map((x: any) => x.username)).toEqual(["inv.b"]);
+    expect(p.members).toBe(3);
+  });
+});
