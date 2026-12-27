@@ -1011,7 +1011,7 @@ export async function hashtagView(root, tag) {
 
 // ---------- crear ----------
 
-const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+const VIDEO_MAX_BYTES = 100 * 1024 * 1024;
 
 /** Lee ancho/alto reales de un vídeo a partir de su blob, sin tocar el DOM visible. */
 function videoDims(blob) {
@@ -1192,7 +1192,7 @@ export function createPostView(root) {
     if (hideReacts) q.set('hidereacts', '1');
     // Con varias fotos, una sola cuenta para todas. Si falla a medias, al reintentar sigue por la que faltaba.
     const total = extra.length + 1;
-    const showUp = (i) => (p) => { publish.textContent = `${Math.round(((i + p) / total) * 100)} %`; };
+    const showUp = (i) => (p) => { publish.textContent = p === 1 && media?.kind === 'video' ? 'Preparando…' : `${Math.round(((i + p) / total) * 100)} %`; };
     try {
       if (!made) made = media ? await putWithProgress(`/api/posts?${q}`, media.blob, showUp(0)) : await api('PUT', `/api/posts?${q}`);
       const result = made;

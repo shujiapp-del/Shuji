@@ -1,8 +1,8 @@
 import type { Database } from "bun:sqlite";
 import { foldText } from "./fold";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_MAX_BYTES, compressVideo, videoFileResponse, videoKind } from "./posts";
+import { VIDEO_MAX_BYTES, convertLater, videoFileResponse, videoKind } from "./posts";
 
 type Row = Record<string, any>;
 /** Una foto o un vídeo dentro del cuerpo de un mensaje: «:img:código:ancho:alto: pie opcional» y, si es un vídeo,
@@ -110,8 +110,8 @@ export function createChatMedia(c: ChatMediaContext) {
     if (Number(req.headers.get("content-length") ?? 0) > max) throw tooBig();
     const all = new Uint8Array(await req.arrayBuffer());
     if (all.length > max || poster > MAX_BYTES || all.length - poster > VIDEO_MAX_BYTES) throw tooBig();
-    const bytes = poster > 0 ? all.slice(0, poster) : all;
-    const clip = poster > 0 ? all.slice(poster) : null;
+    const bytes = poster > 0 ? all.subarray(0, poster) : all;
+    const clip = poster > 0 ? all.subarray(poster) : null; // sin copiarlo: puede pesar 100 MB
     const kind = clip && videoKind(clip);
     if (clip && !kind) throw new HttpError(415, "Eso no es un vídeo válido (MP4, MOV o WebM)");
     const info = c.imageInfo(bytes); // por sus bytes, no por lo que diga la cabecera
@@ -174,17 +174,14 @@ export function createChatMedia(c: ChatMediaContext) {
     db.query("UPDATE chat_images SET video_file = ?, video_mime = ? WHERE token = ?").run(file, kind.mime, token);
   }
   /** El mensaje sale al momento; el vídeo se convierte después a un MP4 más ligero, que se ve en cualquier aparato. */
-  let queue: Promise<unknown> = Promise.resolve(); // de uno en uno: convertir gasta mucho procesador
   function shrinkLater(token: string, ext: string) {
     const current = () => (db.query("SELECT video_file FROM chat_images WHERE token = ?").get(token) as Row | null)?.video_file as string | undefined;
-    queue = queue.then(async () => {
-      const file = current();
-      if (!file) return; // el mensaje ya se borró
-      const out = await compressVideo(new Uint8Array(readFileSync(join(c.dir(), file))), ext);
-      if (!out || current() !== file) return; // no hizo falta, o se borró mientras tanto
+    const file = current();
+    if (file) void convertLater(join(c.dir(), file), ext, (out) => {
+      if (current() !== file) return; // el mensaje se borró mientras tanto
       saveVideo(token, out.bytes, out, "-m");
       removeFile(file);
-    }).catch(() => {});
+    });
   }
   /** Archivos de mensajes que ya no existen (cuentas o grupos borrados). */
   function sweep() {

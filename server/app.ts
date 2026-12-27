@@ -3295,7 +3295,7 @@ export function createApp(opts: AppOptions) {
   const server = Bun.serve<WSData, undefined>({
     port: opts.port ?? 0,
     hostname: opts.hostname ?? "127.0.0.1",
-    maxRequestBodySize: 32 * 1024 * 1024,
+    maxRequestBodySize: 104 * 1024 * 1024, // un vídeo de 100 MB con su portada; cada ruta pone su propio tope
     async fetch(req, srv) {
       const url = new URL(req.url);
       try {

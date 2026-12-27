@@ -22,7 +22,7 @@ const IMAGE_MAX_BYTES = 1_500_000;
 // Miniatura JPEG de la cuadrícula: la genera el navegador al publicar (canvas), sin librerías aquí.
 const THUMB_MAX_BYTES = 256 * 1024;
 const IMAGE_MAX_PX = 4096;
-export const VIDEO_MAX_BYTES = 30 * 1024 * 1024;
+export const VIDEO_MAX_BYTES = 100 * 1024 * 1024; // un minuto grabado con un móvil; luego se convierte y pesa mucho menos
 const TEXT_MAX = 280;
 const CAPTION_MAX = 300;
 const COMMENT_MAX = 300;
@@ -280,32 +280,56 @@ export function videoKind(b: Uint8Array): { mime: string; ext: string } | null {
  *  pueda decodificar (puede pasar con datos corruptos, o con los datos de prueba de las pruebas automáticas,
  *  que solo llevan la cabecera y no un vídeo real), se devuelve null y quien llama se queda con el archivo
  *  original tal cual — nunca se bloquea ni se rompe una publicación por un fallo de compresión. */
-export async function compressVideo(bytes: Uint8Array, ext: string, limitMs = 25_000): Promise<{ bytes: Uint8Array; mime: string; ext: string } | null> {
+export type Video = { bytes: Uint8Array; mime: string; ext: string };
+type Squeeze = { limitMs?: number; maxSecs?: number };
+export async function compressVideo(bytes: Uint8Array, ext: string, opts: Squeeze = {}): Promise<Video | null> {
   let dir: string;
   try { dir = mkdtempSync(join(tmpdir(), "shuji-vid-")); } catch { return null; }
-  const inPath = join(dir, `in.${ext || "bin"}`);
+  try {
+    const path = join(dir, `in.${ext || "bin"}`);
+    writeFileSync(path, bytes);
+    return await compressFile(path, ext, opts);
+  } catch { return null; } finally { try { rmSync(dir, { recursive: true, force: true }); } catch {} }
+}
+/** Lo mismo con un vídeo que ya está en disco (así uno grande no se carga entero en memoria). */
+async function compressFile(inPath: string, ext: string, { limitMs = 25_000, maxSecs = 0 }: Squeeze = {}): Promise<Video | null> {
+  let dir: string;
+  try { dir = mkdtempSync(join(tmpdir(), "shuji-out-")); } catch { return null; }
+  const cut = maxSecs ? ["-t", String(maxSecs)] : [];
   /** Ejecuta ffmpeg y devuelve lo que sacó, o null si falló, tardó demasiado o no está instalado. */
   const run = async (name: string, args: string[], ms: number): Promise<Uint8Array | null> => {
     const outPath = join(dir, name);
     let proc: ReturnType<typeof Bun.spawn>;
-    try { proc = Bun.spawn(["ffmpeg", "-y", "-i", inPath, "-map_metadata", "-1", ...args, "-movflags", "+faststart", outPath], { stdout: "ignore", stderr: "ignore" }); } catch { return null; }
+    try { proc = Bun.spawn(["ffmpeg", "-y", "-i", inPath, "-map_metadata", "-1", ...cut, ...args, "-movflags", "+faststart", outPath], { stdout: "ignore", stderr: "ignore" }); } catch { return null; }
     const timer = setTimeout(() => proc.kill(), ms);
     await proc.exited;
     clearTimeout(timer);
     return proc.exitCode === 0 && existsSync(outPath) ? new Uint8Array(readFileSync(outPath)) : null;
   };
   try {
-    writeFileSync(inPath, bytes);
-    const small = await run("out.mp4", ["-vf", "scale='min(1280,iw)':-2:flags=lanczos", "-c:v", "libx264", "-preset", "veryfast", "-crf", "28", "-c:a", "aac", "-b:a", "96k", "-ac", "2"], limitMs);
-    if (small?.length && small.length < bytes.length) return { bytes: small, mime: "video/mp4", ext: "mp4" };
+    const small = await run("out.mp4", ["-vf", "scale='if(gt(iw,ih),min(1280,iw),-2)':'if(gt(iw,ih),-2,min(1280,ih))':flags=lanczos", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-preset", "veryfast", "-crf", "27", "-c:a", "aac", "-b:a", "96k", "-ac", "2"], limitMs);
+    if (small?.length && small.length < statSync(inPath).size) return { bytes: small, mime: "video/mp4", ext: "mp4" };
     // Ya pesaba poco, o era tan largo que no dio tiempo: se deja igual, pero sin el lugar ni el aparato con que se grabó.
-    const clean = ext === "webm" ? null : await run("clean.mp4", ["-c", "copy"], 10_000);
+    const clean = ext === "webm" ? null : await run("clean.mp4", ["-c", "copy"], 20_000);
     return clean?.length ? { bytes: clean, mime: "video/mp4", ext: "mp4" } : null;
   } catch {
     return null;
   } finally {
     try { rmSync(dir, { recursive: true, force: true }); } catch {}
   }
+}
+
+/** Convierte un vídeo ya guardado y entrega el resultado con `done`. De uno en uno, porque gasta mucho procesador. Quien
+ *  llama espera como mucho unos segundos: los cortos quedan listos al momento y los largos siguen solos después. */
+let line: Promise<unknown> = Promise.resolve();
+export function convertLater(path: string, ext: string, done: (out: Video) => void, maxSecs = 0) {
+  const job = line.then(async () => {
+    if (!existsSync(path)) return; // se borró mientras esperaba
+    const out = await compressFile(path, ext, { limitMs: 300_000, maxSecs });
+    if (out && existsSync(path)) done(out);
+  }).catch(() => {});
+  line = job;
+  return Promise.race([job, Bun.sleep(8000)]);
 }
 
 export function videoFileResponse(req: Request, path: string, headers: Record<string, string>): Response {
@@ -339,7 +363,7 @@ export function registerPosts(c: PostsContext) {
   const sweepFiles = () => {
     try {
       for (const f of readdirSync(c.mediaDir)) {
-        const m = /^(\d+)\.(mp4|mov|webm)$/.exec(f);
+        const m = /^(\d+)(?:-m)?\.(mp4|mov|webm)$/.exec(f);
         if (m && !db.query("SELECT 1 FROM posts WHERE id = ?").get(Number(m[1]))) { try { unlinkSync(join(c.mediaDir, f)); } catch {} }
       }
     } catch {}
@@ -435,7 +459,7 @@ export function registerPosts(c: PostsContext) {
       user: c.publicUser(owner, me),
       story: c.storyState(owner.id, me),
       kind: p.kind,
-      media: p.kind === "text" ? null : `/api/posts/${p.id}/media`,
+      media: p.kind === "text" ? null : `/api/posts/${p.id}/media${p.file?.includes("-m.") ? "?v=m" : ""}`, // convertido: otra dirección, para no ver la copia vieja
       imageCount: p.kind === "image" ? num("SELECT COUNT(*) AS n FROM post_images WHERE post_id = ?", p.id) : 0,
       thumbV: p.kind === "image" ? num("SELECT COALESCE(MAX(thumb_v), 0) AS n FROM post_images WHERE post_id = ? AND position = 0", p.id) : 0,
       w: p.w,
@@ -575,7 +599,6 @@ export function registerPosts(c: PostsContext) {
     const commentsOn = url.searchParams.get("comments") === "off" ? 0 : 1;
     const hideLikes = url.searchParams.get("hidereacts") === "1" ? 1 : 0;
     let mime: string; let w = 0; let h = 0; let ext = "";
-    let fileBytes = bytes;
     if (kind === "image") {
       const info = c.imageInfo(bytes);
       if (!info) throw new HttpError(400, "Eso no es una foto válida (PNG, JPG o WebP)");
@@ -587,16 +610,24 @@ export function registerPosts(c: PostsContext) {
       mime = vk.mime; ext = vk.ext;
       w = Math.max(0, Math.min(4096, Math.floor(Number(url.searchParams.get("w") ?? 0)) || 0));
       h = Math.max(0, Math.min(4096, Math.floor(Number(url.searchParams.get("h") ?? 0)) || 0));
-      const compressed = await compressVideo(bytes, ext);
-      if (compressed) { fileBytes = compressed.bytes; mime = compressed.mime; ext = compressed.ext; }
     }
     const r = db.query("INSERT INTO posts (id, user_id, kind, caption, audience, comments_on, hide_likes, mime, w, h, location, created_at) VALUES (" + nextId("posts") + ", ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, kind, caption, audience, commentsOn, hideLikes, mime, w, h, location0, Date.now());
     const id = Number(r.lastInsertRowid);
     try {
       if (kind === "image") db.query("INSERT INTO post_images (post_id, position, data) VALUES (?, 0, ?)").run(id, bytes);
-      else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), fileBytes); db.query("UPDATE posts SET file = ? WHERE id = ?").run(file, id); }
+      else { const file = `${id}.${ext}`; writeFileSync(join(c.mediaDir, file), bytes); db.query("UPDATE posts SET file = ? WHERE id = ?").run(file, id); }
     } catch (e) { db.query("DELETE FROM posts WHERE id = ?").run(id); throw e; }
-    const made = postById(id)!;
+    if (kind === "video") {
+      const old = join(c.mediaDir, `${id}.${ext}`);
+      await convertLater(old, ext, (out) => {
+        const file = `${id}-m.${out.ext}`;
+        writeFileSync(join(c.mediaDir, file), out.bytes);
+        if (!db.query("UPDATE posts SET file = ?, mime = ? WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
+        unlinkSync(old);
+      });
+    }
+    const made = postById(id);
+    if (!made) throw new HttpError(404, "Esa publicación ya no está");
     saveMentionsAndTags(made, me, caption);
     setTaggedUsers(made, me, taggedUsernames0);
     return json({ post: view(made, me) }, 201);

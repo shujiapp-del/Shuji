@@ -16,7 +16,7 @@ const clipOf = (body, token) => { const v = /^:vid(\d+):/.exec(body); return v ?
 const clock = (s) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
 const MAX_AT_ONCE = 10;
 const MAX_SIDE = 1600;
-const MAX_VIDEO = 30 * 1024 * 1024;
+const MAX_VIDEO = 100 * 1024 * 1024;
 
 /** La foto lista para enviar: como mucho 1600 px, en JPEG y sin los datos ocultos de la cámara (lugar, aparato). */
 async function shrink(source) {
@@ -38,7 +38,7 @@ async function shrink(source) {
 
 /** El vídeo listo para enviar: su primera imagen como portada, sus medidas y su duración. */
 async function readVideo(file) {
-  if (file.size > MAX_VIDEO) throw new Error('El vídeo pesa más de 30 MB. Prueba con uno más corto.');
+  if (file.size > MAX_VIDEO) throw new Error('El vídeo pesa más de 100 MB. Prueba con uno más corto.');
   const url = URL.createObjectURL(file);
   const v = h('video', { src: url, playsinline: true, preload: 'auto' });
   v.muted = true;

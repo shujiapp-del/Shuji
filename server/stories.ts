@@ -4,7 +4,7 @@ import { nextId } from "./ids";
 import type { Database } from "bun:sqlite";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { VIDEO_MAX_BYTES, compressVideo, videoFileResponse, videoKind } from "./posts";
+import { VIDEO_MAX_BYTES, convertLater, videoFileResponse, videoKind } from "./posts";
 import { lookupSong, parseSongUrl } from "./songlinks";
 
 type Row = Record<string, any>;
@@ -197,7 +197,7 @@ export function registerStories(c: StoriesContext) {
   const sweepVideoFiles = () => {
     try {
       for (const f of readdirSync(c.mediaDir)) {
-        const m = /^story-(\d+)\.(mp4|mov|webm)$/.exec(f);
+        const m = /^story-(\d+)(?:-m)?\.(mp4|mov|webm)$/.exec(f);
         if (m && !db.query("SELECT 1 FROM stories WHERE id = ?").get(Number(m[1]))) { try { unlinkSync(join(c.mediaDir, f)); } catch {} }
       }
     } catch {}
@@ -272,7 +272,7 @@ export function registerStories(c: StoriesContext) {
       image: s.kind === "image" ? `/api/stories/${s.id}/image` : null,
       // historia en vídeo: el vídeo original y, encima, una capa transparente (PNG) con el texto, los stickers,
       // el dibujo y las menciones tal como se colocaron en el editor (el vídeo en sí no se modifica)
-      video: s.kind === "video" ? `/api/stories/${s.id}/video` : null,
+      video: s.kind === "video" ? `/api/stories/${s.id}/video${(s.video_file as string | null)?.includes("-m.") ? "?v=m" : ""}` : null,
       overlay: s.kind === "video" && db.query("SELECT 1 FROM story_images WHERE story_id = ?").get(s.id) ? `/api/stories/${s.id}/image` : null,
       sharedPostId: s.kind === "post" ? s.shared_post_id : null,
       at: s.created_at,
@@ -510,9 +510,6 @@ export function registerStories(c: StoriesContext) {
     const bytes = new Uint8Array(await vf.arrayBuffer());
     const vk = videoKind(bytes);
     if (!vk) throw new HttpError(415, "Eso no es un vídeo válido (MP4, MOV o WebM)");
-    let videoBytes = bytes; let videoMime = vk.mime; let videoExt = vk.ext;
-    const compressed = await compressVideo(bytes, vk.ext);
-    if (compressed) { videoBytes = compressed.bytes; videoMime = compressed.mime; videoExt = compressed.ext; }
     let overlay: { mime: string; bytes: Uint8Array } | null = null;
     const of = form.get("overlay");
     if (of instanceof Blob && of.size > 0) {
@@ -526,17 +523,25 @@ export function registerStories(c: StoriesContext) {
     const x = mediaParams(url);
     const now = Date.now();
     const id = db.transaction(() => {
-      const r = db.query("INSERT INTO stories (id, user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (" + nextId("stories") + ", ?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, videoMime);
+      const r = db.query("INSERT INTO stories (id, user_id, kind, caption, alt, audience, allow_replies, created_at, expires_at, link_url, link_label, widgets, video_mime) VALUES (" + nextId("stories") + ", ?, 'video', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)").run(me.id, x.caption, x.alt, x.audience, x.allowReplies, now, now + STORY_LIFE, x.linkUrl, x.linkLabel, x.widgets, vk.mime);
       const nid = Number(r.lastInsertRowid);
       if (overlay) db.query("INSERT INTO story_images (story_id, mime, data) VALUES (?, ?, ?)").run(nid, overlay.mime, overlay.bytes);
       return nid;
     })();
     try {
-      const file = `story-${id}.${videoExt}`;
-      writeFileSync(join(c.mediaDir, file), videoBytes);
+      const file = `story-${id}.${vk.ext}`;
+      writeFileSync(join(c.mediaDir, file), bytes);
       db.query("UPDATE stories SET video_file = ? WHERE id = ?").run(file, id);
     } catch (e) { db.query("DELETE FROM stories WHERE id = ?").run(id); throw e; }
-    const made = storyById(id)!;
+    const old = join(c.mediaDir, `story-${id}.${vk.ext}`);
+    await convertLater(old, vk.ext, (out) => {
+      const file = `story-${id}-m.${out.ext}`;
+      writeFileSync(join(c.mediaDir, file), out.bytes);
+      if (!db.query("UPDATE stories SET video_file = ?, video_mime = ? WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
+      unlinkSync(old);
+    }, STORY_VIDEO_MAX_SECS);
+    const made = storyById(id);
+    if (!made) throw new HttpError(404, "Esa historia ya no está");
     saveMentions(made, me, x.caption, ...x.tagged.map((t) => `@${t}`));
     return json({ story: view(made, me) }, 201);
   });

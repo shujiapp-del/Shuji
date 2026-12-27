@@ -3232,7 +3232,7 @@ describe("historias en vídeo", () => {
   test("historia en vídeo: se rechaza lo que no es un vídeo real, una capa sin transparencia o datos no válidos", async () => {
     const a = await register("hvid.a");
     const opts = (await a.call("GET", "/api/stories/options")).body;
-    expect(opts).toMatchObject({ videoMaxMb: 30, videoMaxSecs: 60 });
+    expect(opts).toMatchObject({ videoMaxMb: 100, videoMaxSecs: 60 });
     expect((await putVideo(a, null)).status).toBe(400); // sin vídeo
     expect((await putVideo(a, new Uint8Array(0))).status).toBe(400);
     expect((await fetch(base + "/api/stories/video", { method: "PUT", headers: { "Content-Type": "video/mp4", cookie: a.cookie() }, body: MP4 })).status).toBe(400); // no es multipart
@@ -3303,9 +3303,9 @@ describe("historias en vídeo", () => {
     expect(await status(a, `/api/stories/${plain.id}/image`)).toBe(404);
   });
 
-  test("el vídeo no puede pasar de 30 MB", async () => {
+  test("el vídeo no puede pasar de 100 MB", async () => {
     const a = await register("hvid.big");
-    expect((await putVideo(a, vid("mp42", 31 * 1024 * 1024))).status).toBe(413);
+    expect((await putVideo(a, vid("mp42", 101 * 1024 * 1024))).status).toBe(413);
     expect((await a.call("GET", "/api/stories")).body.mine).toHaveLength(0);
   });
 
@@ -4119,7 +4119,7 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
 
   test("el vídeo no puede superar el límite y el resto de rutas siguen limitadas a 1 MB", async () => {
     const a = await register("pst.a8");
-    const big = new Uint8Array(31 * 1024 * 1024); big.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
+    const big = new Uint8Array(101 * 1024 * 1024); big.set([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0x6d, 0x70, 0x34, 0x32]);
     expect((await put(a, big, "kind=video")).status).toBe(413);
     const huge = await fetch(base + "/api/me", { method: "PATCH", headers: { "Content-Type": "application/json", cookie: a.cookie() }, body: JSON.stringify({ bio: "x".repeat(2 * 1024 * 1024) }) });
     expect(huge.status).toBe(413);

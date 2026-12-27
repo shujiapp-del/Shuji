@@ -195,7 +195,7 @@ function placed(photo, w, hh) {
 }
 
 export async function openStoryEditor(onDone, { openCloseFriends, file: first = null } = {}) {
-  let opts = { imageMaxKb: 700, videoMaxMb: 30, videoMaxSecs: 60, maxActive: 20 };
+  let opts = { imageMaxKb: 700, videoMaxMb: 100, videoMaxSecs: 60, maxActive: 20 };
   try { opts = await api('GET', '/api/stories/options'); } catch { /* valores por defecto */ }
   const previous = document.activeElement;
   let bgName = 'amanecer';
@@ -408,7 +408,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const meta = await videoMeta(url);
     if (!meta || !meta.w) { URL.revokeObjectURL(url); throw new Error('No pudimos abrir ese vídeo. Prueba con un MP4, MOV o WebM.'); }
     // si el navegador no sabe la duración (algunos WebM grabados), lo deja pasar: el visor igualmente corta al máximo
-    if (Number.isFinite(meta.secs) && meta.secs > opts.videoMaxSecs + 0.5) { URL.revokeObjectURL(url); throw new Error(`Tu vídeo dura ${Math.round(meta.secs)} s y una historia puede durar hasta ${opts.videoMaxSecs} s. Recórtalo antes en tu galería.`); }
+    if (Number.isFinite(meta.secs) && meta.secs > opts.videoMaxSecs + 0.5) toast('Una historia dura un minuto: se verá el primero de tu vídeo'); // lo corta el servidor
     dropVideo();
     dropPhoto(); filterId = 'none'; thumbs = null;
     // el vídeo ya trae su sonido: el audio grabado aparte no se mezcla con él
@@ -430,7 +430,7 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
         h('button', { class: 'btn primary block', type: 'button', onClick: () => { close(); fileInput.click(); } }, 'Elegir de la galería'),
         h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); camInput.click(); } }, 'Hacer una foto'),
         h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); vidCamInput.click(); } }, 'Grabar un vídeo'),
-        h('p', { class: 'hint' }, `Vídeos de hasta ${opts.videoMaxSecs} segundos y ${opts.videoMaxMb} MB (MP4, MOV o WebM).`),
+        h('p', { class: 'hint' }, `Hasta un minuto (si dura más, se corta) y ${opts.videoMaxMb} MB (MP4, MOV o WebM).`),
         (photo || video) && h('button', { class: 'btn line block', type: 'button', onClick: () => { close(); dropVideo(); dropPhoto(); filterId = 'none'; thumbs = null; rebuildBg(); paintContext(); } }, video ? 'Quitar el vídeo' : 'Quitar la foto')));
   }
 
