@@ -8,7 +8,7 @@
 .messages { flex: 1; min-height: 0; overflow: hidden auto; padding: 12px 12px 8px; display: flex; flex-direction: column; }
 
 /* ---------- burbuja ---------- */
-.msg { position: relative; max-width: min(88%, 560px); margin-bottom: 12px; padding: 8px 12px; border-radius: 20px; font-size: 17px; line-height: 1.35; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; -webkit-touch-callout: none; }
+.msg { position: relative; max-width: min(88%, 560px); margin-bottom: 12px; padding: 8px 12px; border-radius: 20px; font-size: calc(17px * var(--read, 1)); line-height: 1.35; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; -webkit-touch-callout: none; }
 .msg.them { align-self: flex-start; background: var(--bub-them); }
 .msg.mine { align-self: flex-end; background: var(--bub-mine); }
 .msg.more { margin-bottom: 3px; }
@@ -47,7 +47,7 @@
 /* ---------- cita ---------- */
 .mquote { box-sizing: border-box; display: flex; flex-direction: column; gap: 1px; width: 100%; min-width: 150px; margin: 1px 0 6px; padding: 6px 10px 7px 12px; border: 0; border-radius: 10px; background: color-mix(in srgb, var(--text) 7%, transparent); box-shadow: inset 3px 0 0 var(--act-text); overflow: hidden; color: inherit; font: inherit; text-align: left; white-space: normal; cursor: pointer; }
 .mquote b { font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--act-text); }
-.mquote span { font-size: 15px; line-height: 1.35; opacity: .8; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+.mquote span { font-size: calc(15px * var(--read, 1)); line-height: 1.35; opacity: .8; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
 .msg.mine .mquote b { color: var(--bub-read); }
 .msg.mine .mquote { box-shadow: inset 3px 0 0 var(--bub-read); }
 :root[data-theme="light"] .mquote b, :root[data-theme="light"] .msg.mine .mquote b { color: color-mix(in srgb, var(--act-text) 78%, #000); }
@@ -129,7 +129,7 @@
 
 @media (min-width: 768px) {
   .messages { padding: 20px 24px 8px; }
-  .msg { font-size: 16px; max-width: min(560px, calc(100% - 100px)); } /* deja sitio a los botones de al lado */
+  .msg { font-size: calc(16px * var(--read, 1)); max-width: min(560px, calc(100% - 100px)); } /* deja sitio a los botones de al lado */
   .shell.has-side .chat-head { padding-left: 16px; }
   .shell.has-side .chat-head > .icon-btn:first-child { display: none; }
 }

@@ -2,6 +2,7 @@
 // que no cambia. Se guarda por dispositivo (localStorage) y se aplica al instante sin recargar.
 const KEY_THEME = 'shuji-theme';
 const KEY_ACCENT = 'shuji-accent';
+const KEY_TEXT = 'shuji-text';
 
 export const THEMES = [
   { id: 'dark', label: 'Oscuro' },
@@ -15,6 +16,14 @@ export const ACCENTS = [
   { id: 'verde', label: 'Verde', color: '#1E7F49' },
   { id: 'naranja', label: 'Naranja', color: '#B4551A' },
   { id: 'mono', label: 'Blanco y negro', color: 'var(--text)' },
+];
+
+/** Tamaño de lo que se lee: mensajes, publicaciones y comentarios. Los botones y los menús no cambian. */
+export const TEXT_SIZES = [
+  { id: 's', label: 'Pequeño' },
+  { id: 'm', label: 'Normal' },
+  { id: 'l', label: 'Grande' },
+  { id: 'xl', label: 'Muy grande' },
 ];
 
 const META_BG = { dark: '#000000', light: '#FFFFFF' };
@@ -45,6 +54,15 @@ export function setAccent(id) {
   try { localStorage.setItem(KEY_ACCENT, id); } catch {}
 }
 
+export function getTextSize() {
+  try { const v = localStorage.getItem(KEY_TEXT); return TEXT_SIZES.some((t) => t.id === v) ? v : 'm'; } catch { return 'm'; }
+}
+
+export function setTextSize(id) {
+  document.documentElement.dataset.text = id;
+  try { localStorage.setItem(KEY_TEXT, id); } catch {}
+}
+
 /** Al arrancar la app: /js/theme-boot.js ya aplicó el tema guardado antes de pintar (sin parpadeo);
  * esto asegura que quede aplicado igual (por si ese script no corrió) y mantiene varias pestañas en sincronía. */
 export function initTheme() {
@@ -52,8 +70,10 @@ export function initTheme() {
   paint();
   system.addEventListener('change', paint);
   document.documentElement.dataset.accent = getAccent();
+  document.documentElement.dataset.text = getTextSize();
   window.addEventListener('storage', (e) => {
     if (e.key === KEY_THEME && e.newValue) paint();
+    if (e.key === KEY_TEXT && e.newValue) document.documentElement.dataset.text = e.newValue;
     if (e.key === KEY_ACCENT && e.newValue) document.documentElement.dataset.accent = e.newValue;
   });
 }

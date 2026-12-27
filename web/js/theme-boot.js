@@ -6,6 +6,8 @@
     var a = localStorage.getItem('shuji-accent');
     if (t === 'auto') t = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
     if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
+    var z = localStorage.getItem('shuji-text');
+    if (z) document.documentElement.dataset.text = z;
     if (a) document.documentElement.dataset.accent = a;
     // La entrada animada se ve una vez por visita; al recargar, la app aparece en cuanto está lista.
     if (sessionStorage.getItem('shuji-seen')) document.documentElement.dataset.seen = '';

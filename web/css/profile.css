@@ -357,3 +357,13 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .wk span { text-transform: uppercase; }
 .wk.now { color: var(--text); font-weight: 600; }
 .wk.now i { background: var(--act); }
+
+/* Tamaño del texto */
+.text-size { display: flex; align-items: center; gap: 16px; padding: 8px 16px; border-radius: 16px; background: var(--surface); }
+.text-size span:first-child { font-size: 14px; font-weight: 600; }
+.text-size span:last-child { font-size: 24px; font-weight: 600; }
+.text-size input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: pointer; touch-action: none; }
+.text-size input::-webkit-slider-runnable-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--act) var(--at), var(--line) var(--at)); }
+.text-size input::-moz-range-track { height: 4px; border-radius: 2px; background: linear-gradient(to right, var(--act) var(--at), var(--line) var(--at)); }
+.text-size input::-webkit-slider-thumb { -webkit-appearance: none; width: 28px; height: 28px; margin-top: -12px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .35); }
+.text-size input::-moz-range-thumb { width: 28px; height: 28px; border: 0; border-radius: 50%; background: #fff; box-shadow: 0 1px 6px rgba(0, 0, 0, .35); }

@@ -1802,7 +1802,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .chead { display: flex; align-items: baseline; gap: 8px; font-size: 15px; flex-wrap: wrap; }
 .ctime { font-size: 13px; color: var(--muted); }
 .cauthor { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 9px; background: var(--accent-soft); color: var(--accent-text); }
-.ctext { margin-top: 2px; font-size: 16px; line-height: 1.4; word-break: break-word; white-space: pre-wrap; }
+.ctext { margin-top: 2px; font-size: calc(16px * var(--read, 1)); line-height: 1.4; word-break: break-word; white-space: pre-wrap; }
 .ctext.stk { margin-top: 6px; }
 .ctext .stk, .ctext .cstk { width: 72px; height: 72px; }
 .cacts { margin-top: 0; }
@@ -2214,10 +2214,13 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .frepost-banner:hover { text-decoration: underline; text-underline-offset: 2px; }
 .frepost-banner + .fhead { padding-top: 6px; }
 
-.fpost > .fcap { padding: 0 16px 8px; font-size: 16px; line-height: 1.4; }
+.fpost > .fcap { padding: 0 16px 8px; font-size: calc(16px * var(--read, 1)); line-height: 1.4; }
 .fcomments { display: block; min-height: 36px; margin: -4px 0 8px; padding: 0 16px; border: 0; background: none; color: var(--muted); font: inherit; font-size: 15px; }
 .fcomments[hidden] { display: none; }
-.fpost > .ftext { padding: 0 16px 8px; font-size: 17px; line-height: 1.45; }
+:root[data-text="s"] { --read: .9; }
+:root[data-text="l"] { --read: 1.14; }
+:root[data-text="xl"] { --read: 1.28; }
+.fpost > .ftext { padding: 0 16px 8px; font-size: calc(17px * var(--read, 1)); line-height: 1.45; }
 .fmediabox { margin: 0 auto; border-radius: 0; background: #000; }
 
 /* fila de acciones: iconos en el color del texto, números al lado; cada estado con su color propio */

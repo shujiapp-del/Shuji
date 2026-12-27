@@ -131,6 +131,7 @@
 .btn.danger-text { color: var(--danger-text); }
 
 /* Deslizar una fila (row-actions.js): la acción viaja pegada a su borde. */
+.chat-row { touch-action: pan-y; }
 .row-swipe { position: relative; }
 .row-act { position: absolute; top: 0; bottom: 0; width: 100vw; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 20px; box-sizing: border-box; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; }
 .row-act.l { left: 100%; align-items: flex-start; }

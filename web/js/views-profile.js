@@ -15,7 +15,7 @@ import { confirmSheet, openSheet } from './sheet.js';
 import { leaveGuard, clearLeaveGuard } from './leave-guard.js';
 import { makeJpeg } from './resize.js';
 import { anonOpenFor, openAnonSend } from './views-anon.js';
-import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme } from './theme.js';
+import { ACCENTS, THEMES, getAccent, getTheme, setAccent, setTheme, TEXT_SIZES, getTextSize, setTextSize } from './theme.js';
 import './drafts.js';
 import { optGroup, optRow, optSwitch, pickOne } from './options.js';
 import { qrEl } from './qr.js';
@@ -952,11 +952,20 @@ export function themeView(root) {
   };
   paintAccent();
 
+  // Como en el iPhone: una A pequeña, el deslizador y una A grande. El trozo de chat de arriba enseña cómo queda.
+  const sizeName = h('span', { class: 'hint' });
+  const slider = h('input', { type: 'range', min: '0', max: String(TEXT_SIZES.length - 1), step: '1', 'aria-label': 'Tamaño del texto', onInput: () => { setTextSize(TEXT_SIZES[slider.value].id); paintSize(); } });
+  const paintSize = () => { const { label } = TEXT_SIZES[slider.value]; sizeName.textContent = label; slider.setAttribute('aria-valuetext', label); slider.style.setProperty('--at', `${(slider.value / (TEXT_SIZES.length - 1)) * 100}%`); };
+  slider.value = String(TEXT_SIZES.findIndex((t) => t.id === getTextSize()));
+  paintSize();
+
   root.append(
     h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Aspecto')),
     h('div', { class: 'pad theme-page' }, preview, modes,
       h('div', { class: 'theme-row' }, h('b', null, 'Color'), accentName), accentRow,
-      h('p', { class: 'hint' }, 'Solo cambia cómo ves la app en este aparato.')),
+      h('div', { class: 'theme-row' }, h('b', null, 'Tamaño del texto'), sizeName),
+      h('div', { class: 'text-size' }, h('span', { 'aria-hidden': 'true' }, 'A'), slider, h('span', { 'aria-hidden': 'true' }, 'A')),
+      h('p', { class: 'hint' }, 'El tamaño vale para mensajes, publicaciones y comentarios. Todo esto solo cambia en este aparato.')),
   );
 }
 
