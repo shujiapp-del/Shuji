@@ -307,11 +307,12 @@ export function lastSeenText(user) {
   return `Últ. vez el ${dayFmt(user.lastSeen)}`;
 }
 
-export function toast(message, bad = false) {
+/** Aviso breve. `action`: { label, run } pone un botón dentro (por ejemplo, «Deshacer»). */
+export function toast(message, bad = false, action = null) {
   document.querySelector('.toast')?.remove();
-  const el = h('div', { class: `toast${bad ? ' bad' : ''}`, role: 'status' }, message);
+  const el = h('div', { class: `toast${bad ? ' bad' : ''}`, role: 'status' }, message, action && h('button', { type: 'button', onClick: () => { el.remove(); action.run(); } }, action.label));
   document.body.append(el); // fuera de la pantalla actual: se ve también encima de una historia o del editor
-  setTimeout(() => el.remove(), 2800);
+  setTimeout(() => el.remove(), action ? 5000 : 2800);
 }
 
 /** Pone un placeholder que puede ser largo (por ejemplo "Escribe en #<nombre de canal>", donde el

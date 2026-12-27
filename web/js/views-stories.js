@@ -426,6 +426,44 @@ export function openViewer(groups, startGroup, onClose) {
   stage.addEventListener('pointerdown', () => { paused = true; });
   for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) stage.addEventListener(ev, () => { paused = false; });
 
+  // Deslizar: de lado pasa a la persona de al lado; hacia abajo cierra; hacia arriba, responder (o ver quién la ha visto).
+  let sw = null;
+  stage.addEventListener('touchstart', (e) => { sw = e.touches.length === 1 && !e.target.closest('.swidget') ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: performance.now(), way: null, d: 0 } : null; }, { passive: true });
+  stage.addEventListener('touchmove', (e) => {
+    if (!sw) return;
+    const mx = e.touches[0].clientX - sw.x;
+    const my = e.touches[0].clientY - sw.y;
+    if (!sw.way) { if (Math.hypot(mx, my) < 10) return; sw.way = Math.abs(mx) > Math.abs(my) ? 'x' : 'y'; }
+    if (e.cancelable) e.preventDefault();
+    sw.d = sw.way === 'x' ? mx : my;
+    if (sw.way === 'x') { const edge = (mx > 0 && g === 0) || (mx < 0 && g === groups.length - 1); layer.style.translate = `${edge ? mx * 0.25 : mx}px`; }
+    else if (my > 0) { layer.style.translate = `0 ${my}px`; layer.style.scale = String(Math.max(0.82, 1 - my / 2400)); layer.style.borderRadius = '24px'; }
+  }, { passive: false });
+  const settle = (from) => { layer.style.translate = ''; layer.style.scale = ''; layer.style.borderRadius = ''; if (from) layer.animate([{ translate: from }, { translate: '0px' }], { duration: 220, easing: 'ease-out' }); };
+  stage.addEventListener('touchend', (e) => {
+    const s = sw;
+    sw = null;
+    paused = false;
+    if (!s?.way) return;
+    if (e.cancelable) e.preventDefault(); // un arrastre no es un toque en «siguiente»
+    const quick = performance.now() - s.at < 260;
+    const from = layer.style.translate;
+    if (s.way === 'x') {
+      const dir = s.d < 0 ? 1 : -1;
+      if ((Math.abs(s.d) > innerWidth / 4 || (quick && Math.abs(s.d) > 40)) && groups[g + dir]) {
+        g += dir;
+        i = Math.max(0, groups[g].stories.findIndex((x) => !x.seen));
+        show();
+        settle(`${dir * innerWidth * 0.6}px`);
+      } else settle(from);
+    } else if (s.d > 120 || (quick && s.d > 60)) close();
+    else {
+      settle(from);
+      if (s.d < -60) (foot.querySelector('.sreply') ?? foot.querySelector('.chip.views'))?.[isMine() ? 'click' : 'focus']();
+    }
+  });
+  stage.addEventListener('touchcancel', () => { if (sw?.way) settle(layer.style.translate); sw = null; });
+
   const onKey = (e) => {
     if (layer.querySelector('.sheet-wrap') || e.target.closest?.('input, textarea')) return;
     if (e.key === 'ArrowRight') next();

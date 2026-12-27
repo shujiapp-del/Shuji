@@ -129,3 +129,11 @@
 .cmt-hid p { margin: 2px 0 10px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 .cmt-hid .acts { display: flex; gap: 8px; }
 .btn.danger-text { color: var(--danger-text); }
+
+/* Deslizar una fila (row-actions.js): la acción viaja pegada a su borde. */
+.row-swipe { position: relative; }
+.row-act { position: absolute; top: 0; bottom: 0; width: 100vw; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 0 20px; box-sizing: border-box; background: var(--surface-2); color: var(--text); font-size: 13px; font-weight: 600; }
+.row-act.l { left: 100%; align-items: flex-start; }
+.row-act.r { right: 100%; align-items: flex-end; }
+.row-swipe.armed .row-act { background: var(--act); color: #fff; }
+.toast button { margin-left: 14px; padding: 6px 4px; border: 0; background: none; color: var(--act-text); font: inherit; font-weight: 700; }

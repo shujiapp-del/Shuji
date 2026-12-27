@@ -1,6 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { api, bus, refreshChats, refreshGroups, store, typingIn } from './core.js';
-import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
+import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { statusMark } from './bubble.js';
 import { previewEl } from './msg-kinds.js';
 import { noteBubble } from './decor.js';
@@ -10,6 +10,7 @@ import { openSheet } from './sheet.js';
 import { optGroup } from './options.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
+import { swipeRow } from './row-actions.js';
 
 // ---------- lista de chats ----------
 export async function chatsView(root) {
@@ -98,21 +99,22 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('shown', ({ view }) => { if (view.contains(rail)) loadNotes(); }), bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
-  // Mantener pulsada una fila (o clic derecho) abre sus acciones, como en WhatsApp (26-dic).
+  // Mantener pulsada una fila (o clic derecho) abre sus acciones; deslizarla archiva o cambia si está leída.
+  const setPrefs = async (c, body, okText, undo) => {
+    try {
+      await api('POST', `/api/chats/${encodeURIComponent(c.user.username)}/prefs`, body);
+      await refreshChats();
+      if (okText) toast(okText, false, undo && { label: 'Deshacer', run: () => setPrefs(c, undo) });
+    } catch (err) { toast(err.message, true); }
+  };
   const attachRowActions = (row, c) => {
-    let timer = 0;
-    let opened = false;
-    const stop = () => clearTimeout(timer);
-    row.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
-      opened = false;
-      stop();
-      timer = setTimeout(() => { opened = true; navigator.vibrate?.(10); openRowActions(c); }, 450);
+    onHold(row, () => openRowActions(c));
+    const archived = isArchived(c);
+    const unread = c.unread > 0 || !!c.prefs?.markedUnread;
+    swipeRow(row, {
+      left: { ic: 'archive', label: archived ? 'Desarchivar' : 'Archivar', run: () => setPrefs(c, { archived: !archived }, archived ? 'Chat desarchivado' : 'Chat archivado', { archived }) },
+      right: { ic: unread ? 'check' : 'chat', label: unread ? 'Leído' : 'No leído', run: () => setPrefs(c, unread ? (c.unread > 0 ? { read: true } : { unread: false }) : { unread: true }) },
     });
-    for (const type of ['pointerup', 'pointerleave', 'pointercancel']) row.addEventListener(type, stop);
-    // Si la pulsación ya abrió las acciones, el clic que viene después no debe abrir el chat.
-    row.addEventListener('click', (e) => { if (opened) { e.preventDefault(); opened = false; } }, true);
-    row.addEventListener('contextmenu', (e) => { e.preventDefault(); stop(); openRowActions(c); });
   };
 
   // Acciones de un chat: fijar arriba, marcar como leído o no leído, y archivar.
@@ -120,15 +122,7 @@ export async function chatsView(root) {
     const pinned = c.prefs?.pinnedAt != null;
     const archived = isArchived(c);
     const marked = !!c.prefs?.markedUnread;
-    const send = async (body, okText) => {
-      try {
-        await api('POST', `/api/chats/${encodeURIComponent(c.user.username)}/prefs`, body);
-        await refreshChats();
-        if (okText) toast(okText);
-      } catch (err) {
-        toast(err.message, true);
-      }
-    };
+    const send = (body, okText) => setPrefs(c, body, okText);
     let close = () => {};
     const act = (label, ic, run) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
     const options = [

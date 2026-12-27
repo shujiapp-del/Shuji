@@ -17,7 +17,7 @@ import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
-import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { pushLayer } from './layers.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
 import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
@@ -37,6 +37,7 @@ import { openFind, openGallery, openMessages, openSchedule, openScheduled } from
 import { openChannelManager } from './channel-manage.js';
 import { chatSearch } from './chat-search.js';
 import { toggleMute } from './mute.js';
+import { swipeRow } from './row-actions.js';
 import { openReactionSheet } from './reaction-list.js';
 
 // Paleta de "color de comunidad" ya aprobada para el resto de la identidad de la app (tonos
@@ -121,6 +122,16 @@ export async function groupsView(root) {
     list,
     search.results,
   );
+  // Mantener pulsado un grupo, o deslizarlo: silenciar y marcar como leído sin entrar.
+  const muteGroup = (g) => toggleMute(root, g.muted, async (on, hours) => { await api('PATCH', `/api/groups/${g.id}/mute`, { muted: on, hours }); await refreshGroups(); });
+  const readGroup = (g) => api('POST', `/api/groups/${g.id}/read`).then(refreshGroups).catch((err) => toast(err.message, true));
+  const rowActions = (g) => {
+    const act = (ic, label, run) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
+    const close = openSheet(root, g.name, h('div', { class: 'opts-menu' }, optGroup(...[
+      g.unread > 0 && act('check', 'Marcar como leído', () => readGroup(g)),
+      act(g.muted ? 'bell' : 'bell-off', g.muted ? 'Activar avisos' : 'Silenciar avisos', () => muteGroup(g))].filter(Boolean))));
+  };
+
   const paint = () => {
     list.replaceChildren();
     if (store.groups.length === 0) {
@@ -131,15 +142,16 @@ export async function groupsView(root) {
       const draft = draftOf(`g:${g.id}`);
       const who = typingIn(`g:${g.id}`);
       const last = who ? h('span', { class: 'typing-sub' }, `${who} está escribiendo…`) : draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : [`${g.last.mine ? 'Tú' : g.last.who}: `, ...previewEl(g.last.body)]) : 'Aún no hay mensajes';
-      list.append(
-        h(
+      const row = h(
           'a',
           { class: `row chat-row${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color } },
           groupIcon(g, 52),
           h('div', { class: 'body' }, h('div', { class: 'name' }, g.name, verifiedMark(g)), h('div', { class: `sub${g.unread ? ' strong' : ''}` }, last)),
           h('div', { class: 'meta' }, h('span', { class: 'time-line' }, g.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), g.last && h('span', null, shortTime(g.last.at))), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
-        ),
-      );
+        );
+      onHold(row, () => rowActions(g));
+      swipeRow(row, { left: { ic: g.muted ? 'bell' : 'bell-off', label: g.muted ? 'Activar' : 'Silenciar', run: () => muteGroup(g) }, right: g.unread > 0 ? { ic: 'check', label: 'Leído', run: () => readGroup(g) } : null });
+      list.append(row);
     }
   };
   paint();

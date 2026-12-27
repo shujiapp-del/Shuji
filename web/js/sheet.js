@@ -13,10 +13,12 @@ export function openSheet(root, title, content, { onClose } = {}) {
     previous?.focus?.();
     onClose?.();
   };
+  // Al abrirla con una pulsación larga, levantar el dedo suena como un toque en el fondo: solo cuenta si empezó en él.
+  let onBack = false;
   const sheet = h(
     'div',
-    { class: 'sheet-wrap' },
-    h('div', { class: 'sheet-back', onClick: close }),
+    { class: 'sheet-wrap', onPointerdown: (e) => { onBack = e.target.classList.contains('sheet-back'); } },
+    h('div', { class: 'sheet-back', onClick: (e) => { if (!e.isTrusted || onBack) close(); } }),
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, title)), content),
   );
   root.append(sheet);
