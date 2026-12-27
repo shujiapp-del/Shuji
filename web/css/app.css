@@ -2050,27 +2050,6 @@ button.grole.big { cursor: pointer; }
 .voice-roster { display: flex; flex-direction: column; gap: 2px; padding: 2px 0 6px 30px; }
 .voice-roster-row { display: flex; align-items: center; gap: 7px; min-height: 26px; color: var(--muted); font-size: 13px; }
 .voice-roster-row .n { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* Temporizador compartido de una sala "estudiar juntos": su propia tarjeta dentro de la barra de voz,
-   igual para todas las conectadas (viene por WebSocket), con controles solo para quien está en la llamada.
-   Usa el color propio del grupo (--g, ya puesto en la raíz de la vista) en vez de un acento fijo, para que
-   encaje con el color que cada grupo eligió, en vez de verse como un elemento genérico pegado encima. */
-.study-card { flex: 1 1 100%; position: relative; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; padding: 14px 16px; border-radius: 18px; background: linear-gradient(165deg, color-mix(in srgb, var(--g, var(--accent)) 13%, var(--surface-2)), var(--surface-2)); border: 1px solid color-mix(in srgb, var(--g, var(--accent)) 22%, transparent); overflow: hidden; }
-.study-card.focus, .study-card.break { border-color: color-mix(in srgb, var(--g, var(--accent)) 38%, transparent); }
-.study-card-head { display: flex; align-items: center; gap: 11px; }
-.study-card-icon { flex: none; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: color-mix(in srgb, var(--g, var(--accent)) 20%, var(--surface)); color: var(--g, var(--accent)); }
-.study-card-titles { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
-.study-card-titles b { font-size: 14px; color: var(--text); }
-.study-card-sub { font-size: 12px; color: var(--muted); font-weight: 600; }
-.study-card.focus .study-card-sub, .study-card.break .study-card-sub { color: var(--g, var(--accent)); }
-.study-countdown { flex: none; font-variant-numeric: tabular-nums; font-size: 21px; font-weight: 800; color: var(--g, var(--accent)); letter-spacing: .2px; }
-.study-progress { height: 5px; border-radius: 999px; background: color-mix(in srgb, var(--g, var(--accent)) 14%, var(--surface)); overflow: hidden; }
-.study-progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--g, var(--accent)) 75%, #fff), var(--g, var(--accent))); transition: width 1s linear; }
-.study-card-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.study-chip { min-height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid transparent; background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, color .15s, transform .1s; }
-@media (hover: hover) { .study-chip:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--g, var(--accent)) 45%, transparent); } }
-.study-chip.active { background: var(--g, var(--accent)); color: var(--bg); border-color: transparent; }
-.study-chip.stop { background: transparent; color: var(--danger); }
-.study-card-hint { margin: 0; line-height: 1.4; }
 
 /* ---------- canales de foro (como en Discord): tarjetas en vez de chat, cada una es su propio hilo ---------- */
 .forum-card { display: block; width: calc(100% - 16px); margin: 0 8px 8px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; transition: background .15s, transform .12s; }

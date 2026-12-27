@@ -50,7 +50,12 @@
 .call-mini.end { background: #E5383B; }
 .call.small.seen { inset: auto 16px calc(env(safe-area-inset-bottom, 0px) + 88px) auto; flex-wrap: wrap; width: 168px; padding: 0 8px 8px; border-radius: 20px; overflow: hidden; transform: none; justify-content: space-between; }
 .call.small.seen .call-remote { position: static; flex: none; width: calc(100% + 16px); height: 190px; margin: 0 -8px; object-fit: cover; }
-@media (min-width: 768px) { .call.small.seen { inset: auto 24px 24px auto; width: 300px; } }
+@media (min-width: 768px) {
+  /* En un ordenador, abajo: arriba taparía la cabecera de la conversación. */
+  .call.small:not(.seen) { inset: auto 24px 24px auto; transform: none; }
+  body:has(.shell.has-side) .call.small:not(.seen) { inset: auto auto 16px 88px; width: 288px; }
+  .call.small.seen { inset: auto 24px 24px auto; width: 300px; }
+}
 
 /* En la conversación */
 .call-line { display: flex; align-items: center; gap: 12px; min-width: 200px; padding: 10px 16px 10px 10px; border: 0; border-radius: 20px; background: var(--bub-them); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
@@ -87,7 +92,13 @@
 .vb-faces .avatar { border-radius: 50%; box-shadow: 0 0 0 2px var(--bg); }
 .vb-faces > * + * { margin-left: -8px; }
 .vb-more { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--surface-2); box-shadow: 0 0 0 2px var(--bg); font-size: 13px; font-weight: 600; }
-.voice-bar .study-card { margin-top: 0; }
+/* Sala de estudiar juntos: la cuenta atrás, igual para todas las personas del canal */
+.study { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; border: 1px solid var(--line); border-radius: 16px; overflow: hidden; }
+.study-now { min-width: 0; display: grid; }
+.study-now b { font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; font-variant-numeric: tabular-nums; }
+.study-now span { font-size: 14px; line-height: 1.35; color: var(--muted); }
+.study-acts { flex: none; display: flex; gap: 8px; }
+.study-bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 3px; background: linear-gradient(90deg, var(--text) var(--p), var(--surface-2) var(--p)); }
 /* Quien habla: un borde fino y liso del color del grupo, sin brillos. */
 .avatar[data-voice-peer].speaking { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--g, var(--act)); }
 .gcall-bar { flex: none; display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 6px 12px 6px 16px; border: 0; border-bottom: 1px solid var(--line-soft); background: var(--bg); color: var(--text); font: inherit; text-align: left; cursor: pointer; }

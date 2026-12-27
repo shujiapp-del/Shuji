@@ -15,6 +15,8 @@ import { toggleMute } from './mute.js';
 import { swipeRow } from './row-actions.js';
 import { communityPeek, communityRow } from './community-row.js';
 import { inviteRow, openInvite } from './invite.js';
+import { groupRow } from './group-row.js';
+import { chatLists, loadLists, openInLists, openListEditor } from './chat-lists.js';
 import { suggestionReason } from './suggestions.js';
 
 // ---------- lista de chats ----------
@@ -30,22 +32,31 @@ export async function chatsView(root) {
   // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la
   // última elección en la pestaña.
   let filter = 'all';
-  try { const saved = sessionStorage.getItem('chatsFilter'); if (['unread', 'requests', 'archived', 'calls'].includes(saved)) filter = saved; } catch {}
+  try { const saved = sessionStorage.getItem('chatsFilter'); if (['unread', 'requests', 'archived', 'calls'].includes(saved) || saved?.startsWith('l:')) filter = saved; } catch {}
+  const listOf = () => (filter.startsWith('l:') ? chatLists().find((l) => `l:${l.id}` === filter) : null);
+  const choose = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch { /* se recuerda solo mientras tanto */ } paint(); };
   const segments = h('div', { class: 'chat-segments', role: 'tablist', 'aria-label': 'Ver chats' });
   // "No leído" es lo que tiene mensajes sin leer o lo que marcaste tú a mano. Los archivados salen de la lista normal (26-dic).
   const isUnread = (c) => !c.prefs?.archived && (c.unread > 0 || !!c.prefs?.markedUnread);
   const isArchived = (c) => !!c.prefs?.archived;
   const count = (n) => (n > 99 ? '99+' : String(n));
+  const editList = (l) => openListEditor(root.closest('.shell') ?? root, l, (made) => choose(made ? `l:${made.id}` : 'all'));
   const paintSegments = () => {
     const unreadCount = store.chats.filter(isUnread).length;
     const requests = store.chatRequests.length;
-    const seg = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); } }, label);
+    const seg = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => (filter === id && id.startsWith('l:') ? editList(listOf()) : choose(id)) }, label);
+    const seen = segments.scrollLeft;
     segments.replaceChildren(
       seg('all', 'Todos'),
       seg('unread', unreadCount ? `No leídos · ${count(unreadCount)}` : 'No leídos'),
       seg('calls', 'Llamadas'),
+      ...chatLists().map((l) => onHold(seg(`l:${l.id}`, l.name), () => editList(l))),
       ...(requests || filter === 'requests' ? [seg('requests', requests ? `Solicitudes · ${count(requests)}` : 'Solicitudes')] : []), // sin ninguna, sobra
+      store.chats.length + store.groups.length > 0 ? h('button', { class: 'seg-add', type: 'button', 'aria-label': 'Nueva lista', onClick: () => editList(null) }, icon('plus', 18)) : '',
     );
+    segments.scrollLeft = seen;
+    const on = segments.querySelector('[aria-selected="true"]');
+    if (on) segments.scrollLeft = Math.max(Math.min(seen, on.offsetLeft - segments.offsetLeft - 24), on.offsetLeft - segments.offsetLeft + on.offsetWidth - segments.clientWidth + 24); // la elegida, entera a la vista
     segments.parentElement.hidden = filter === 'archived';
   };
 
@@ -137,6 +148,7 @@ export async function chatsView(root) {
         ? act('Marcar como leído', 'check', () => send({ read: true }))
         : act(marked ? 'Quitar la marca de no leído' : 'Marcar como no leído', 'chat', () => send({ unread: !marked })),
       act(c.muted ? 'Activar avisos' : 'Silenciar avisos', c.muted ? 'bell' : 'bell-off', () => toggleMute(root, c.muted, async (on, hours) => { await api('PUT', `/api/chats/${encodeURIComponent(c.user.username)}/mute`, { on, hours }); await refreshChats(); })),
+      act('Añadir a una lista', 'list', () => openInLists(root, { user: c.user.username }, c.user.name)),
       act(archived ? 'Desarchivar' : 'Archivar', 'archive', () => send({ archived: !archived }, archived ? 'Chat desarchivado' : 'Chat archivado')),
     ];
     close = openSheet(root, c.user.name, h('div', { class: 'opts-menu' }, optGroup(...options)));
@@ -183,12 +195,20 @@ export async function chatsView(root) {
     list.replaceChildren();
     // Si ya no quedan archivados (los desarchivaste o te escribieron), la pestaña desaparece sola.
     if (filter === 'archived' && !store.chats.some(isArchived)) filter = 'all';
+    const mine = listOf();
+    if (filter.startsWith('l:') && !mine && asked) filter = 'all'; // la lista se borró
     paintSegments();
     if (filter === 'requests') {
       paintRequestsList();
       return;
     }
     if (filter === 'calls') return void paintCalls(list, () => filter === 'calls' && list.isConnected);
+    if (mine) {
+      const both = [...store.chats.filter((c) => mine.people.includes(c.user.username)).map((c) => [c.last.at, () => rowFor(c)]), ...store.groups.filter((g) => mine.groups.includes(g.id)).map((g) => [g.last?.at ?? 0, () => groupRow(g)])];
+      list.append(...both.sort((a, b) => b[0] - a[0]).map(([, row]) => row()));
+      if (!both.length) list.append(h('div', { class: 'list-note' }, h('b', null, 'Esta lista está vacía'), h('span', null, 'Añade chats y grupos para tenerlos juntos.'), h('button', { class: 'btn soft small', type: 'button', onClick: () => editList(mine) }, 'Añadir')));
+      return;
+    }
     // Como WhatsApp: los archivados son una fila arriba de la lista, con su cuenta, no una pestaña más.
     const archivedCount = store.chats.filter(isArchived).length;
     const goTo = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); };
@@ -228,9 +248,11 @@ export async function chatsView(root) {
     if (all.length > shown) { list.append(sentinel); grow.observe(sentinel); }
   };
 
+  let asked = false;
   paint();
+  loadLists().then(() => { asked = true; paint(); }).catch(() => {});
   const calm = () => { if (filter !== 'calls') paint(); else paintSegments(); }; // la lista de llamadas no cambia porque alguien escriba
-  const off = [bus.on('chats', calm), bus.on('chatRequests', calm), bus.on('draft', calm), bus.on('typers', calm), bus.on('callsreload', () => { if (filter === 'calls') paint(); })];
+  const off = [bus.on('chats', calm), bus.on('chatRequests', calm), bus.on('draft', calm), bus.on('typers', calm), bus.on('lists', paint), bus.on('groups', () => { if (listOf()) paint(); }), bus.on('callsreload', () => { if (filter === 'calls') paint(); })];
   window.addEventListener('hashchange', calm);
   refreshChats().catch(() => {});
   return () => {

@@ -80,7 +80,7 @@ export function confirmSheet(root, { title, text, action, danger = true, onYes }
       yes.disabled = false;
     }
   } }, action);
-  const close = openSheet(root, title, h('div', null, h('p', { class: 'hint', style: { margin: '4px 0 16px' } }, text), error, yes, h('button', { class: 'btn line block', type: 'button', style: { 'margin-top': '10px' }, onClick: () => close() }, 'Cancelar')));
+  const close = openSheet(root, title, h('div', null, h('p', { class: 'hint ask' }, text), error, yes, h('button', { class: 'btn line block', type: 'button', style: { 'margin-top': '10px' }, onClick: () => close() }, 'Cancelar')));
 }
 
 /** Envía un mensaje (texto normal o una tarjeta compartida como ":post:id:"/":story:id:") al canal de

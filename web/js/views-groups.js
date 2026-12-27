@@ -2,7 +2,9 @@
 import { callGroup, inRoom, joinRoom } from './voice-room.js';
 import { communityPeek } from './community-row.js';
 import { openInvite } from './invite.js';
-import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, typingIn, upload, gone } from './core.js';
+import { groupRow } from './group-row.js';
+import { openInLists } from './chat-lists.js';
+import { NetError, api, bus, getDecor, refreshGroups, sendEvent, store, upload, gone } from './core.js';
 import { insertAtCursor, linkText, reactionThumb, stickerButton, stickerEl, stickerOf, stickerPanel } from './decor.js';
 import { voiceButton } from './voice-record.js';
 import { customStickerEl, stickerBody } from './mystickers.js';
@@ -23,7 +25,7 @@ import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
 import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { pushLayer } from './layers.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
-import { canForwardBody, fileOf, isCard, isPlain, previewEl } from './msg-kinds.js';
+import { canForwardBody, fileOf, isCard, isPlain } from './msg-kinds.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
 import { backgroundLayer, openBackgroundPicker } from './views-bg.js';
 import { openExternal } from './external-link.js';
@@ -133,7 +135,8 @@ export async function groupsView(root) {
     const act = (ic, label, run) => h('button', { class: 'opt', type: 'button', onClick: () => { close(); run(); } }, icon(ic, 24), h('span', { class: 'lb' }, label));
     const close = openSheet(root, g.name, h('div', { class: 'opts-menu' }, optGroup(...[
       g.unread > 0 && act('check', 'Marcar como leído', () => readGroup(g)),
-      act(g.muted ? 'bell' : 'bell-off', g.muted ? 'Activar avisos' : 'Silenciar avisos', () => muteGroup(g))].filter(Boolean))));
+      act(g.muted ? 'bell' : 'bell-off', g.muted ? 'Activar avisos' : 'Silenciar avisos', () => muteGroup(g)),
+      act('list', 'Añadir a una lista', () => openInLists(root, { group: g.id }, g.name))].filter(Boolean))));
   };
 
   const paint = () => {
@@ -143,16 +146,7 @@ export async function groupsView(root) {
       return;
     }
     for (const g of store.groups) {
-      const draft = draftOf(`g:${g.id}`);
-      const who = typingIn(`g:${g.id}`);
-      const last = who ? h('span', { class: 'typing-sub' }, `${who} está escribiendo…`) : draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : g.last ? (g.last.deleted ? deletedLabel(g.last.deletedBy) : [`${g.last.mine ? 'Tú' : g.last.who}: `, ...previewEl(g.last.body)]) : 'Aún no hay mensajes';
-      const row = h(
-          'a',
-          { class: `row chat-row${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color } },
-          groupIcon(g, 52),
-          h('div', { class: 'body' }, h('div', { class: 'name' }, g.name, verifiedMark(g)), h('div', { class: `sub${g.unread ? ' strong' : ''}` }, last)),
-          h('div', { class: 'meta' }, h('span', { class: 'time-line' }, g.inCall > 0 && h('span', { class: 'in-call', role: 'img', 'aria-label': `Llamada en curso, ${g.inCall} dentro` }, icon('phone', 15), String(g.inCall)), g.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), g.last && h('span', null, shortTime(g.last.at))), g.unread > 0 && h('span', { class: 'badge', 'aria-label': `${g.unread} sin leer` }, g.unread > 99 ? '99+' : g.unread)),
-        );
+      const row = groupRow(g);
       onHold(row, () => rowActions(g));
       swipeRow(row, { left: { ic: g.muted ? 'bell' : 'bell-off', label: g.muted ? 'Activar' : 'Silenciar', run: () => muteGroup(g) }, right: g.unread > 0 ? { ic: 'check', label: 'Leído', run: () => readGroup(g) } : null });
       list.append(row);
@@ -752,21 +746,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const running = ch.timerPhase && remain !== null && remain > 0;
     const total = ch.timerPhase === 'break' ? STUDY_BREAK_MS : STUDY_FOCUS_MS;
     const pct = running ? Math.min(100, Math.max(0, Math.round((1 - remain / total) * 100))) : 0;
-    const phaseLabel = ch.timerPhase === 'focus' ? 'Modo enfoque' : ch.timerPhase === 'break' ? 'Modo descanso' : 'Sin empezar';
-    return h('div', { class: `study-card${running ? ` ${ch.timerPhase}` : ''}` },
-      h('div', { class: 'study-card-head' },
-        h('div', { class: 'study-card-icon' }, icon('clock', 17)),
-        h('div', { class: 'study-card-titles' }, h('b', null, 'Estudiar juntos'), h('span', { class: 'study-card-sub' }, phaseLabel)),
-        running && h('div', { class: 'study-countdown' }, fmtRemain(remain)),
-      ),
-      running && h('div', { class: 'study-progress' }, h('div', { class: 'study-progress-fill', style: { width: `${pct}%` } })),
-      connected
-        ? h('div', { class: 'study-card-controls' },
-            h('button', { class: `study-chip${ch.timerPhase === 'focus' ? ' active' : ''}`, type: 'button', onClick: () => studyAction(ch.id, 'focus') }, 'Enfoque · 25 min'),
-            h('button', { class: `study-chip${ch.timerPhase === 'break' ? ' active' : ''}`, type: 'button', onClick: () => studyAction(ch.id, 'break') }, 'Descanso · 5 min'),
-            running && h('button', { class: 'study-chip stop', type: 'button', onClick: () => studyAction(ch.id, 'stop') }, 'Detener'))
-        : h('p', { class: 'hint study-card-hint' }, running ? 'Únete a la llamada para manejar el temporizador.' : 'Un temporizador compartido de enfoque y descanso (como el método pomodoro), igual para todas las personas del canal. Únete a la llamada para manejarlo.'),
-    );
+    const act = (id, label, cls = 'soft') => h('button', { class: `btn small ${cls}`, type: 'button', onClick: () => studyAction(ch.id, id) }, label);
+    return h('div', { class: 'study' },
+      h('div', { class: 'study-now' }, h('b', { role: running ? 'timer' : null }, running ? fmtRemain(remain) : '25:00'), h('span', null, running ? (ch.timerPhase === 'break' ? 'Descanso' : 'A estudiar') : 'Estudiad a la vez: 25 minutos y 5 de descanso')),
+      connected && h('div', { class: 'study-acts' }, ...(running ? [act(ch.timerPhase === 'break' ? 'focus' : 'break', ch.timerPhase === 'break' ? 'Volver' : 'Descansar'), act('stop', 'Parar')] : [act('break', 'Descanso'), act('focus', 'Empezar', 'primary')])),
+      running && h('i', { class: 'study-bar', style: { '--p': `${pct}%` } }));
   }
   async function studyAction(cid, action) {
     try {

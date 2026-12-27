@@ -16,6 +16,7 @@ import { createGroupsSchema, registerGroups } from "./groups";
 import { EVENT_RE } from "./group-events";
 import { registerAwards } from "./awards";
 import { createInvites } from "./invites";
+import { registerChatLists } from "./chat-lists";
 import { CALL_RE, registerCalls } from "./calls";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
@@ -3107,6 +3108,7 @@ export function createApp(opts: AppOptions) {
 
   // ---------- grupos (server/groups.ts) ----------
   const groupsApi = registerGroups({ db, route, json: (d, st) => json(d, st), body, text, HttpError, push, notify, userById, userByName, publicUser, hasBlocked, blockedEither, makeLimiter, sendLimit, verifyAt: opts.groupVerifyAt, checkSticker, checkReactionSticker, bg, reportReasons: REPORT_REASONS, imageInfo, testMode: opts.premiumTestMode ?? true, sendPush: (uid, notif) => sendPush(uid, notif), online, noticeOn, voice: { limiter: voiceNoteLimit, maxBytes: VOICE_NOTE_BYTES, maxMs: VOICE_NOTE_MS_MAX, newToken: newVoiceToken }, media });
+  registerChatLists({ db, route, json: (d, st) => json(d, st), body, text, HttpError });
   isGroupMember = groupsApi.isMember;
 
   // ---------- estilo del perfil y notas (server/extras.ts) ----------
