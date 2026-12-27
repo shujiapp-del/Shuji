@@ -14,7 +14,7 @@ import { registerLinkPreview, type LinkFetch } from "./link-preview";
 import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema, PLACE_RE } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { EVENT_RE } from "./group-events";
-import { registerAwards } from "./awards";
+import { awardStep, registerAwards } from "./awards";
 import { createInvites } from "./invites";
 import { registerChatLists } from "./chat-lists";
 import { registerReminders, type Ref } from "./reminders";
@@ -2887,8 +2887,9 @@ export function createApp(opts: AppOptions) {
       return { now, best };
     },
     won: (uid, award, tier) => {
-      notify(uid, "award", uid, { noteText: JSON.stringify({ award, tier }) });
-      push(uid, { t: "award", award, tier });
+      const n = awardStep(award, tier);
+      notify(uid, "award", uid, { noteText: JSON.stringify({ award, tier, n }) });
+      push(uid, { t: "award", award, tier, n });
     },
   });
 

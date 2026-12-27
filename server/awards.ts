@@ -1,5 +1,5 @@
 // Logros: insignias que se ganan solas por lo que cada persona hace en Shuji, con cuatro grados
-// (Plata, Oro, Platino, Exótico) y cuánta gente tiene cada uno. Añadir una categoría es añadir una línea a AWARDS.
+// (Plata, Oro, Platino, Diamante) y cuánta gente tiene cada uno. Añadir una categoría es añadir una línea a AWARDS.
 // Un grado conseguido no se pierde aunque luego se borre lo que lo dio.
 import type { Database } from "bun:sqlite";
 
@@ -18,6 +18,9 @@ const AWARDS: { id: string; steps: [number, number, number, number]; sql: string
   { id: "veteran", steps: [7, 90, 365, 1095], sql: `SELECT (CAST(strftime('%s','now') AS INTEGER) * 1000 - created_at) / ${DAY} AS n FROM users WHERE id = ?1` },
 ];
 const PINS = 3;
+
+/** Cuánto hace falta para un grado: es lo que se dice al ganarlo. */
+export const awardStep = (id: string, tier: number) => AWARDS.find((a) => a.id === id)?.steps[tier - 1] ?? 0;
 
 export function registerAwards(c: {
   db: Database;

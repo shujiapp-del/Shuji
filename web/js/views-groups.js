@@ -23,7 +23,7 @@ import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
-import { emptyArt, avatar, awardChip, cover, dayLabel, foldText, groupIcon, h, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, dayLabel, foldText, groupCover, groupIcon, h, hour, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { pushLayer } from './layers.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
 import { canForwardBody, fileOf, isCard, isPlain } from './msg-kinds.js';
@@ -39,7 +39,7 @@ import { attachButton, clipHeaders, openPhotoViewer, groupAlbums, photoBody, pho
 import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { qrEl } from './qr.js';
 import { openGroupForm } from './group-form.js';
-import { openBadges, openFxForm, openMyColor, openPerson, openRoles } from './group-manage.js';
+import { openBadges, openBans, openFxForm, openLog, openMyColor, openPerson, openRoles } from './group-manage.js';
 import { openFind, openGallery, openMessages, openReminder, openSchedule, openScheduled } from './chat-tools.js';
 import { openChannelManager } from './channel-manage.js';
 import { chatSearch } from './chat-search.js';
@@ -221,7 +221,7 @@ export async function joinView(root, code) {
     h(
       'div',
       { class: 'invite', style: { '--g': group.color } },
-      cover(group.cover),
+      groupCover(group),
       h('div', { class: 'invite-body' }, h('div', { class: 'invite-icon' }, groupIcon(group, 84)), h('h2', null, group.name), group.description && h('p', { class: 'desc' }, group.description), h('p', { class: 'invite-meta' }, `${group.members} ${group.members === 1 ? 'miembro' : 'miembros'}${group.owner ? ` · Creado por ${group.owner.username === store.me.username ? 'ti' : group.owner.name}` : ''}`),
         group.known?.length > 0 && h('div', { class: 'invite-known' }, h('span', { class: 'faces', 'aria-hidden': 'true' }, ...group.known.slice(0, 3).map((u) => avatar(u, { size: 28 }))), h('span', null, knownText(group.known))),
         error, btn),
@@ -235,9 +235,9 @@ const SYSTEM_TEXT = {
   timer: (m) => [h('b', null, m.mine ? 'Tú' : m.sender.name), Number(m.body) ? ` ${m.mine ? 'activaste' : 'activó'} los mensajes temporales: ${timerText(Number(m.body))}` : ` ${m.mine ? 'desactivaste' : 'desactivó'} los mensajes temporales`],
   join: (m) => (m.mine ? ['Te has unido al grupo'] : [h('b', null, m.sender.name), ' se ha unido']),
   leave: (m) => (m.mine ? ['Has salido del grupo'] : [h('b', null, m.sender.name), ' salió del grupo']),
-  kick: (m) => [h('b', null, m.sender.name), ' fue expulsado del grupo'],
-  admin: (m) => [h('b', null, m.sender.name), ' ahora es administrador'],
-  unadmin: (m) => [h('b', null, m.sender.name), ' ya no es administrador'],
+  kick: (m) => [h('b', null, m.sender.name), ' ya no está en el grupo'],
+  admin: (m) => [h('b', null, m.sender.name), ' ahora administra el grupo'],
+  unadmin: (m) => [h('b', null, m.sender.name), ' ya no administra el grupo'],
   award: (m) => {
     const b = parseAward(m.body);
     return [h('b', null, b.by), ' dio la insignia ', awardChip({ name: b.n, emoji: b.e, color: b.c }), ' a ', h('b', null, m.mine ? 'ti' : m.sender.name)];
@@ -265,7 +265,7 @@ const ROLE_COLORS = { owner: '#FFD166', admin: '#FF7A5C' };
  * de alguien sin cargo de dueño/admin — solo se usa cuando no hay `tier`.
  */
 function gmRoleTag(tier, customRole) {
-  if (tier === 'owner') return h('span', { class: 'gm-tag owner', title: 'Creó el grupo' }, icon('crown', 12), 'Creador');
+  if (tier === 'owner') return h('span', { class: 'gm-tag owner', title: 'Creó el grupo' }, icon('crown', 14));
   if (tier === 'admin') return h('span', { class: 'gm-tag admin', title: 'Administrador' }, icon('shield', 12), 'Admin');
   if (customRole) return h('span', { class: 'gm-tag custom', style: { '--c': customRole.color }, title: 'Rol del grupo' }, icon('star', 12), customRole.name);
   return null;
@@ -404,7 +404,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const block = (title, some) => some.length > 0 && [h('h3', null, `${title} · ${some.length}`), ...some.map((m) => {
       const tier = m.role === 'owner' ? 'owner' : m.role === 'admin' ? 'admin' : null;
       const color = m.nameColor ?? m.roles?.[0]?.color ?? ROLE_COLORS[tier];
-      const sub = tier === 'owner' ? 'Creador' : tier === 'admin' ? 'Admin' : m.roles?.[0]?.name;
+      const sub = tier === 'owner' ? 'Creó el grupo' : tier === 'admin' ? 'Admin' : m.roles?.[0]?.name;
       return h('button', { class: `gp-row${here(m) ? '' : ' off'}`, type: 'button', onClick: () => openGroupMiniProfile(root, m.user.username, members) },
         avatar({ ...m.user, online: here(m) }, { size: 36, presence: true }), h('span', null, h('b', color ? { class: 'rc', style: { '--rc': color } } : null, m.user.name), sub && h('small', null, sub)));
     })];
@@ -602,7 +602,18 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const composer = h('div', { class: 'composer voice-composer' });
   // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
   const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
-  const cantWrite = (ch) => !!ch?.locked && !myPerms.has('messages');
+  const quietUntil = () => { const t = members.find((m) => m.user.username === store.me.username)?.silencedUntil ?? 0; return t > Date.now() ? t : 0; };
+  const cantWrite = (ch) => !!quietUntil() || (!!ch?.locked && !myPerms.has('messages'));
+  let quietTimer;
+  /** El cuadro de escribir o, en su lugar, por qué no se puede. */
+  function paintWrite(ch) {
+    clearTimeout(quietTimer);
+    const until = quietUntil();
+    composer.hidden = ch?.kind === 'forum' || cantWrite(ch);
+    lockNote.hidden = !cantWrite(ch);
+    lockNote.lastElementChild.textContent = until ? `Estás en silencio hasta ${new Date(until).toDateString() === new Date().toDateString() ? `las ${hour(until)}` : dayLabel(until).toLowerCase()}` : 'Solo quienes gestionan mensajes pueden escribir en este canal';
+    if (until) quietTimer = setTimeout(() => paintWrite(channels.find((c) => c.id === currentChannel)), Math.min(until - Date.now() + 500, 2_000_000_000));
+  }
   composer.append(attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, send)], ['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()], ['calendar', 'Evento', () => openEventForm(root, id, { channel: currentChannel })]], onSend: (shots, caption, once) => sendPhotos(shots, caption, once), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
   wirePasteAndDrop(input, root, (shots, caption, once) => sendPhotos(shots, caption, once), () => !composer.hidden && composer.isConnected, (f) => sendFile(f));
   const voicePanel = h('div', { class: 'voice-bar' });
@@ -682,8 +693,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (ch?.kind === 'voice') paintVoicePanel();
     else stopStudyTick();
     // Un canal de foro no tiene cuadro de escribir normal: se escribe creando una publicación nueva.
-    composer.hidden = ch?.kind === 'forum' || cantWrite(ch);
-    lockNote.hidden = !cantWrite(ch);
+    paintWrite(ch);
     // Un canal de anuncios vacío dice que es de anuncios (la regla CSS .gm-list[data-announce] lo pinta).
     if (ch?.locked) list.dataset.announce = ''; else delete list.dataset.announce;
     messages = [];
@@ -968,10 +978,10 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
         return h('button', { class: `poll-opt${mine ? ' mine' : ''}`, type: 'button', disabled: p.closed, style: { '--pct': `${pct}%` }, 'aria-pressed': String(mine), onClick: () => votePoll(pollId, i) },
           h('span', { class: 'poll-opt-bar' }),
           h('span', { class: 'poll-opt-label' }, mine ? icon('check', 14) : null, opt),
-          h('span', { class: 'poll-opt-pct' }, `${pct}%`));
+          p.total > 0 && h('span', { class: 'poll-opt-pct' }, `${pct}%`));
       })),
       h('div', { class: 'poll-foot' },
-        h('span', null, `${p.total} ${p.total === 1 ? 'voto' : 'votos'}`, p.multi ? ' · elige todas las que quieras' : ''),
+        h('span', null, `${p.total ? `${p.total} ${p.total === 1 ? 'voto' : 'votos'}` : 'Sin votos todavía'}${p.multi && !p.closed ? ', se pueden elegir varias' : ''}`),
         p.closed ? h('span', { class: 'poll-closed-tag' }, 'Cerrada') : canManage && h('button', { class: 'poll-close-btn', type: 'button', onClick: () => closePoll(pollId) }, 'Terminar encuesta')),
     );
   }
@@ -1073,13 +1083,13 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const photo = !m.deleted && (m.photoPreview || photoOf(m.body));
     const reacts = m.deleted ? [] : m.reactions ?? [];
     const myReact = reacts.find((x) => x.mine);
-    const role = m.sender.roleTier === 'owner' ? 'Creador' : m.sender.roleTier === 'admin' ? 'Admin' : m.sender.roleName;
+    const role = m.sender.roleTier === 'owner' ? null : m.sender.roleTier === 'admin' ? 'Admin' : m.sender.roleName;
     const openWho = () => openMiniProfile(m.sender.username);
     return h('div', { class: `gm${mine ? ' mine' : ''}${m.mentionsMe ? ' mentioned' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id },
       !mine && (cont ? h('span', { class: 'gm-gap' }) : h('button', { class: 'gm-av-btn', type: 'button', 'aria-label': `Ver ficha de ${m.sender.name}`, onClick: openWho }, avatar({ username: m.sender.username, name: m.sender.name, photo: m.sender.photo }, { size: 36 }))),
       h('div', { class: 'gm-col' },
         h('div', { class: `msg ${mine ? 'mine' : 'them'}${hasNext ? ' more' : ''}${m.deleted ? ' deleted' : ''}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${reacts.length ? ' has-reacts' : ''}${!m.deleted && (m.oncePreview || onceOf(m.body)) ? ' once-msg' : voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : flat ? ' sticker' : !m.deleted && onlyEmoji(m.body) && !m.replyTo ? ' sticker jumbo' : ''}`, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => m.retry(), onKeydown: (e) => e.key === 'Enter' && m.retry() } : {}) },
-          !mine && !cont && h('button', { class: 'gm-name-btn', type: 'button', style: { '--rc': m.sender.roleColor || toneFor(m.sender.username) }, onClick: openWho }, h('b', null, m.sender.name), role && h('span', { class: 'gm-role' }, role)),
+          !mine && !cont && h('button', { class: 'gm-name-btn', type: 'button', style: { '--rc': m.sender.roleColor || toneFor(m.sender.username) }, onClick: openWho }, h('b', null, m.sender.name), m.sender.roleTier === 'owner' && h('span', { class: 'gm-role', title: 'Creó el grupo', 'aria-label': 'Creó el grupo' }, icon('crown', 14)), role && h('span', { class: 'gm-role' }, role)),
           m.replyTo && quoteEl(m.replyTo, m.replyTo.senderName, m.replyTo.body, jumpTo),
           !m.deleted && !m.pending && linkCardEl(m.body),
           m.deleted ? deletedNote(deletedLabel(m.deletedBy)) : contentOf(m),
@@ -1395,6 +1405,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     const body = typeof forced === 'string' ? forced : input.value.trim();
     if (!body) return;
     const typed = typeof forced !== 'string';
+    // en modo lento se avisa antes, sin perder lo escrito
+    const slow = myPerms.has('messages') ? 0 : channels.find((c) => c.id === currentChannel)?.slow ?? 0;
+    const last = slow && messages.findLast((m) => m.mine && m.kind === 'text' && !m.failed);
+    const left = last ? Math.ceil((last.at + slow * 1000 - Date.now()) / 1000) : 0;
+    if (left > 0) { toast(`Modo lento: podrás escribir en ${left < 90 ? `${left} s` : `${Math.ceil(left / 60)} min`}`); return; }
     if (typed) {
       input.value = '';
       autoGrow();
@@ -1595,6 +1610,11 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (ev.group !== Number(id)) return;
       if (ev.event === 'kicked' || ev.event === 'deleted') return void (location.hash = '#/grupos');
       if (ev.event === 'typing') { setTyping(ev.channel, ev.username, ev.name); return; }
+      if (ev.event === 'silenced') {
+        members = members.map((m) => (m.user.username === store.me.username ? { ...m, silencedUntil: ev.until } : m));
+        paintWrite(channels.find((c) => c.id === currentChannel));
+        return;
+      }
       if (ev.event === 'msgdel') {
         if (ev.gone) { // raíz de un hilo: el hilo entero se fue, así que el mensaje desaparece
           const i = messages.findIndex((x) => x.id === ev.id);
@@ -1913,6 +1933,8 @@ export async function groupInfoView(root, id) {
     const rows = [
       hasPerm('roles') && row('user', 'Roles', () => openRoles(manage), String(roles.length || '')),
       hasPerm('badges') && row('award', 'Insignias', () => openBadges(manage), String(customBadges.length || '')),
+      hasPerm('kick') && row('block', 'No pueden entrar', () => openBans(manage)),
+      ['kick', 'messages', 'channels', 'roles'].some(hasPerm) && row('list', 'Registro', () => openLog(manage)),
       hasPerm('messages') && row('clock', 'Mensajes temporales', openTimer, timerText(group.timer ?? 0)),
       hasPerm('fx') && row('image', 'Fondo del chat', () => openBackgroundPicker(root, { title: 'Fondo del grupo', base: `/api/groups/${id}`, canSet: true, onChanged: () => {} })),
       hasPerm('fx') && row('star', 'Bienvenida', () => openFxForm(manage)),
@@ -1945,7 +1967,7 @@ export async function groupInfoView(root, id) {
     root.style.setProperty('--g', group.color);
     const act = (ic, label, onClick) => h('button', { type: 'button', onClick }, icon(ic, 24), label);
     body.replaceChildren(
-      cover(group.cover),
+      groupCover(group),
       h('div', { class: 'gi-head' }, h('div', { class: 'ginfo-icon' }, groupIcon(group, 96)), h('h1', null, group.name, verifiedMark(group)),
         h('p', null, `Grupo de ${members.length} ${members.length === 1 ? 'persona' : 'personas'}`), group.description && h('p', { class: 'gi-desc' }, group.description)),
       h('div', { class: 'gi' },
@@ -2038,7 +2060,7 @@ export async function groupInfoView(root, id) {
     const nameColor = m.nameColor ?? autoColor;
     const extra = [...(m.roles ?? []).slice(tier ? 0 : 1).map((r) => h('span', { class: 'gi-dot', style: { '--c': r.color } }, r.name)), ...m.awards.map((a) => awardChip(a))];
     if (extra.length > 3) extra.splice(2, Infinity, h('span', { class: 'gi-dot more' }, `+${extra.length - 2}`)); // el resto, en su ficha
-    const tag = tier === 'owner' ? 'Creador' : tier === 'admin' ? 'Admin' : topRole?.name;
+    const tag = tier === 'owner' ? 'Creó el grupo' : tier === 'admin' ? 'Admin' : topRole?.name;
     const identity = [
       avatar(u, { size: 46, presence: true }),
       h('div', { class: 'body' },
@@ -2128,7 +2150,7 @@ export async function communitiesView(root) {
             btn.disabled = false;
           }
         } }, g.full ? 'Lleno' : 'Unirme');
-        list.append(h('div', { class: `dcard${g.boostTier >= 2 ? ' hot' : ''}`, style: { '--g': g.color, 'animation-delay': `${i * 60}ms` } }, cover(g.cover), h('div', { class: 'dcard-body' }, groupIcon(g, 60), h('h3', null, g.name, verifiedMark(g)), g.description && h('p', null, g.description), h('div', { class: 'dcard-foot' }, h('span', { class: 'pill' }, `${g.members} personas`), sponsoredPill(g), btn))));
+        list.append(h('div', { class: `dcard${g.boostTier >= 2 ? ' hot' : ''}`, style: { '--g': g.color, 'animation-delay': `${i * 60}ms` } }, groupCover(g), h('div', { class: 'dcard-body' }, groupIcon(g, 60), h('h3', null, g.name, verifiedMark(g)), g.description && h('p', null, g.description), h('div', { class: 'dcard-foot' }, h('span', { class: 'pill' }, `${g.members} personas`), sponsoredPill(g), btn))));
       });
     } catch (err) {
       list.replaceChildren(h('p', { class: 'error', role: 'alert', style: { padding: '8px 4px' } }, err.message));

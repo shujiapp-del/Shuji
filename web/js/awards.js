@@ -4,17 +4,17 @@ import { h, icon, toast } from './dom.js';
 import { optSwitch, optGroup } from './options.js';
 import { openSheet } from './sheet.js';
 
-const TIERS = ['', 'Plata', 'Oro', 'Platino', 'Exótico'];
+const TIERS = ['', 'Plata', 'Oro', 'Platino', 'Diamante'];
 /** Qué se dibuja y cómo se cuenta cada uno. */
 const INFO = {
-  creator: { ic: 'image', name: 'Creador', what: 'Publicaciones que has compartido', unit: ['publicación', 'publicaciones'] },
-  loved: { ic: 'heart', name: 'Querido', what: 'Reacciones que han recibido tus publicaciones', unit: ['reacción', 'reacciones'] },
-  talker: { ic: 'chat', name: 'Conversador', what: 'Mensajes que has enviado en chats y grupos', unit: ['mensaje', 'mensajes'] },
-  caller: { ic: 'phone', name: 'Al habla', what: 'Minutos en llamadas y videollamadas', unit: ['minuto', 'minutos'] },
-  friends: { ic: 'group', name: 'Buena compañía', what: 'Personas que sigues y que te siguen', unit: ['persona', 'personas'] },
-  opinion: { ic: 'thread', name: 'Con opinión', what: 'Comentarios en publicaciones de otras personas', unit: ['comentario', 'comentarios'] },
-  plans: { ic: 'calendar', name: 'Me apunto', what: 'Eventos de tus grupos a los que has ido', unit: ['evento', 'eventos'] },
-  veteran: { ic: 'hourglass', name: 'Veterano', what: 'Tiempo que llevas en Shuji', unit: ['día', 'días'] },
+  creator: { ic: 'image', name: 'Publicaciones', what: 'Publicaciones que has compartido', unit: ['publicación', 'publicaciones'] },
+  loved: { ic: 'heart', name: 'Me gusta', what: 'Me gusta que han recibido tus publicaciones', unit: ['me gusta', 'me gusta'] },
+  talker: { ic: 'chat', name: 'Mensajes', what: 'Mensajes que has enviado en chats y grupos', unit: ['mensaje', 'mensajes'] },
+  caller: { ic: 'phone', name: 'Llamadas', what: 'Minutos en llamadas y videollamadas', unit: ['minuto', 'minutos'], more: ' hablando' },
+  friends: { ic: 'group', name: 'Amigos', what: 'Personas que sigues y que te siguen', unit: ['amigo', 'amigos'] },
+  opinion: { ic: 'thread', name: 'Comentarios', what: 'Comentarios en publicaciones de otras personas', unit: ['comentario', 'comentarios'] },
+  plans: { ic: 'calendar', name: 'Planes', what: 'Eventos de tus grupos a los que has ido', unit: ['evento', 'eventos'] },
+  veteran: { ic: 'hourglass', name: 'Tiempo en Shuji', what: 'Tiempo que llevas en Shuji', unit: ['día', 'días'], more: ' en Shuji' },
 };
 const num = (n) => n.toLocaleString('es-ES');
 const amount = (id, n) => `${num(n)} ${INFO[id].unit[n === 1 ? 0 : 1]}`;
@@ -91,13 +91,15 @@ export function awardStrip(root, d, user, self, again) {
   return h('span', { class: 'aw-strip' }, ...shown.map((x) => h('button', { type: 'button', 'aria-label': `Logro ${INFO[x.id].name}, ${TIERS[x.tier]}`, title: `${INFO[x.id].name}, ${TIERS[x.tier]}`, onClick: () => openAward(root, d, x, user, self, again) }, awardBadge(x.id, x.tier, 26))));
 }
 
-export const awardText = ({ award, tier }) => `Has conseguido «${INFO[award]?.name ?? 'Logro'}» en ${TIERS[tier]}`;
+/** Lo que se ha conseguido, tal cual: «50 mensajes», «3 amigos». Los avisos antiguos no traen la cantidad. */
+const feat = ({ award, n }) => (n && INFO[award] ? `${amount(award, n)}${INFO[award].more ?? ''}` : INFO[award]?.name ?? '');
+export const awardText = (a) => `Nuevo logro de ${TIERS[a.tier].toLowerCase()}: ${feat(a)}`;
 
 /** Al ganar un grado: la insignia aparece un momento encima de todo, estés donde estés. */
 export function startAwardAlerts() {
-  bus.on('award', ({ award, tier }) => {
+  bus.on('award', ({ award, tier, n }) => {
     if (!INFO[award] || document.querySelector('.call, .sview')) return;
-    const el = h('a', { class: `aw-won t${tier}`, href: '#/perfil/logros', role: 'status', onClick: () => el.remove() }, awardBadge(award, tier, 56), h('span', null, h('small', null, 'Nuevo logro'), h('b', null, `${INFO[award].name}, ${TIERS[tier]}`)));
+    const el = h('a', { class: `aw-won t${tier}`, href: '#/perfil/logros', role: 'status', onClick: () => el.remove() }, awardBadge(award, tier, 56), h('span', null, h('small', null, `Nuevo logro de ${TIERS[tier].toLowerCase()}`), h('b', null, feat({ award, n }))));
     document.getElementById('app').append(el);
     setTimeout(() => el.classList.add('out'), 5200);
     setTimeout(() => el.remove(), 5600);

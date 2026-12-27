@@ -9,6 +9,7 @@ const KINDS = [
   { id: 'voice', label: 'Voz', sub: 'Una sala para hablar, con o sin cámara' },
   { id: 'forum', label: 'Foro', sub: 'Cada publicación es una conversación aparte' },
 ];
+const SLOWS = [[0, 'No'], [10, '10 segundos'], [30, '30 segundos'], [60, '1 minuto'], [300, '5 minutos'], [3600, '1 hora']].map(([id, label]) => ({ id, label }));
 const kindOf = (id) => KINDS.find((k) => k.id === id);
 const picture = (c) => (c.kind === 'voice' ? (c.studyMode ? 'clock' : 'volume') : c.kind === 'forum' ? 'thread' : c.locked ? 'lock' : 'hashtag');
 
@@ -73,16 +74,17 @@ export function openChannelManager(root, groupId, { state, update }) {
 
   function channelForm(c) {
     const { channels, categories } = state();
-    const d = { kind: c?.kind ?? 'text', categoryId: c?.categoryId ?? null, locked: !!c?.locked, studyMode: !!c?.studyMode };
+    const d = { kind: c?.kind ?? 'text', categoryId: c?.categoryId ?? null, locked: !!c?.locked, slow: c?.slow ?? 0, studyMode: !!c?.studyMode };
     const name = nameField(c?.name ?? '', 'nuevo-canal');
     const extra = h('div');
-    const paintExtra = () => extra.replaceChildren(...(d.kind === 'text' ? [h('div', { class: 'opts-gap' }), optGroup(optSwitch({ label: 'Solo anuncios', sub: 'Solo escriben quienes gestionan los mensajes.', get: () => d.locked, set: (on) => { d.locked = on; } }))]
+    const slowRow = () => { const r = optRow({ label: 'Modo lento', value: () => SLOWS.find((x) => x.id === d.slow)?.label ?? 'No', onClick: () => pickOne(root, 'Modo lento', SLOWS, d.slow, (id) => { d.slow = id; r.paint(); }, 'Cada persona espera ese tiempo entre un mensaje y el siguiente. A quien gestiona los mensajes no le afecta.') }); return r; };
+    const paintExtra = () => extra.replaceChildren(...(d.kind === 'text' ? [h('div', { class: 'opts-gap' }), optGroup(optSwitch({ label: 'Solo anuncios', sub: 'Solo escriben quienes gestionan los mensajes.', get: () => d.locked, set: (on) => { d.locked = on; } }), c && slowRow())]
       : d.kind === 'voice' && !c ? [h('div', { class: 'opts-gap' }), optGroup(optSwitch({ label: 'Estudiar juntos', sub: 'Añade un temporizador de estudio y descanso para todos.', get: () => d.studyMode, set: (on) => { d.studyMode = on; } }))] : []));
     const type = c ? h('div', { class: 'opt' }, h('span', { class: 'lb' }, 'Tipo'), h('span', { class: 'vl' }, kindOf(d.kind).label))
       : optRow({ label: 'Tipo', value: () => kindOf(d.kind).label, onClick: () => pickOne(root, 'Tipo de canal', KINDS, d.kind, (id) => { d.kind = id; type.paint(); paintExtra(); }, 'No se puede cambiar después.') });
     const category = categories.length > 0 && optRow({ label: 'Categoría', value: () => categories.find((x) => x.id === d.categoryId)?.name ?? 'Ninguna', onClick: () => pickOne(root, 'Categoría', [{ id: null, label: 'Ninguna' }, ...categories.map((x) => ({ id: x.id, label: x.name }))], d.categoryId, (id) => { d.categoryId = id; category.paint(); }) });
     paintExtra();
-    const body = () => ({ name: name.input.value.trim(), categoryId: d.categoryId, ...(d.kind === 'text' ? { locked: d.locked } : {}), ...(c ? {} : { kind: d.kind, studyMode: d.studyMode }) });
+    const body = () => ({ name: name.input.value.trim(), categoryId: d.categoryId, ...(d.kind === 'text' ? { locked: d.locked, ...(c ? { slow: d.slow } : {}) } : {}), ...(c ? {} : { kind: d.kind, studyMode: d.studyMode }) });
     const close = form(c ? 'Editar canal' : 'Nuevo canal', c ? 'Listo' : 'Crear', name.input, () => (c ? api('PATCH', `${base}/channels/${c.id}`, body()) : api('POST', `${base}/channels`, body())), c ? 'Canal actualizado' : 'Canal creado',
       optGroup(...[name.row, type, category].filter(Boolean)), extra,
       c && orderRows(() => inCategory(c), c.id, `${base}/channels/${c.id}`),

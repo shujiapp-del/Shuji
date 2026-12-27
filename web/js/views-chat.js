@@ -119,9 +119,15 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     h('a', { class: 'btn', href: `#/u/${encodeURIComponent(other.username)}` }, 'Ver perfil'),
     pet && link && h('button', { class: 'chat-bond', type: 'button', onClick: openBond },
       petSvg(pet, link.tier, 64),
-      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.streak > 0 ? `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'} hablando` : 'Crece cuando habláis cada día')),
-      icon('external', 18)));
-  const paintLink = () => { const old = list.querySelector('.chat-intro'); if (old) old.replaceWith(introEl()); };
+      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.streak > 1 ? `${link.streak} días seguidos hablando` : 'Crece si habláis cada día')),
+      h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
+  const paintLink = () => {
+    const old = list.querySelector('.chat-intro');
+    if (!old) return;
+    const before = list.scrollHeight;
+    old.replaceWith(introEl());
+    list.scrollTop += list.scrollHeight - before; // la mascota llega después: que no empuje hacia abajo lo que se está leyendo
+  };
 
   async function loadPet() {
     try {

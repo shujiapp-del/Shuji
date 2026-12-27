@@ -16,12 +16,12 @@ const hour = (ts) => new Date(ts).toLocaleTimeString('es-ES', { hour: '2-digit',
 const cap = (s) => s.replace(/^./, (c) => c.toUpperCase());
 const daysTo = (ts) => Math.round((new Date(ts).setHours(0, 0, 0, 0) - new Date().setHours(0, 0, 0, 0)) / 86_400_000);
 /** «Hoy, 21:00», «Mañana, 10:00» o «Sábado 2 de enero, 10:00». */
-export function eventWhen(ts) {
+export function eventWhen(ts, short = false) {
   const d = daysTo(ts);
   if (d === 0) return `Hoy, ${hour(ts)}`;
   if (d === 1) return `Mañana, ${hour(ts)}`;
   const far = new Date(ts).getFullYear() !== new Date().getFullYear() && d > 60;
-  return `${cap(new Date(ts).toLocaleDateString('es-ES', { weekday: 'long', day: 'numeric', month: 'long', ...(far ? { year: 'numeric' } : {}) }))}, ${hour(ts)}`;
+  return `${cap(new Date(ts).toLocaleDateString('es-ES', { weekday: short ? 'short' : 'long', day: 'numeric', month: short ? 'short' : 'long', ...(far ? { year: 'numeric' } : {}) }).replace(/[,.]/g, ''))}, ${hour(ts)}`;
 }
 function leftText(ts) {
   const ms = ts - Date.now();
@@ -71,7 +71,7 @@ export function eventEl(body, gid, root) {
     el.classList.toggle('off', ev.cancelled || past);
     el.replaceChildren(...[
       h('button', { class: 'ev-top', type: 'button', 'aria-label': `Evento: ${ev.title}`, onClick: () => openEvent(root, gid, id) }, dateTile(ev.startsAt, ev.cancelled || past),
-        h('span', { class: 'ev-t' }, h('b', null, ev.title), h('small', null, ev.cancelled ? 'Cancelado' : eventWhen(ev.startsAt)), ev.place && h('small', { class: 'ev-place' }, icon('map-pin', 14), h('span', null, ev.place)))),
+        h('span', { class: 'ev-t' }, h('b', null, ev.title), h('small', null, ev.cancelled ? 'Cancelado' : eventWhen(ev.startsAt, true)), ev.place && h('small', { class: 'ev-place' }, icon('map-pin', 14), h('span', null, ev.place)))),
       !ev.cancelled && h('button', { class: 'ev-who', type: 'button', onClick: () => openEvent(root, gid, id) }, ev.faces.length > 0 && h('span', { class: 'ev-faces' }, ...ev.faces.slice(0, 3).map((u) => avatar(u, { size: 24 }))), h('span', null, going(ev))),
       !ev.cancelled && !past && answerBar(gid, ev)].filter(Boolean));
     grew(el);

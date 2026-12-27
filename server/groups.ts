@@ -4,6 +4,7 @@ import type { ChatMedia } from "./chat-media";
 import { FILE_RE, IMG_RE, ONCE_RE, PLACE_RE, searchHit, searchable } from "./chat-media";
 import type { Database } from "bun:sqlite";
 import { foldSql, foldText } from "./fold";
+import { registerGroupModeration } from "./group-moderation";
 import { EVENT_RE, createGroupEventsSchema, registerGroupEvents } from "./group-events";
 import { mutedNow, muteUntil } from "./mute";
 import { TIMERS } from "./timers";
@@ -73,7 +74,7 @@ export const GROUP_FX_VIDEO_MAX_SECS = 5;
 /** Permisos que se pueden marcar en cada rol. Son solo flags; el dueño del grupo los tiene todos. */
 export const PERMISSIONS = [
   { key: "messages", label: "Borrar mensajes", text: "Puede borrar y fijar mensajes de cualquier persona." },
-  { key: "kick", label: "Expulsar personas", text: "Puede sacar a miembros del grupo." },
+  { key: "kick", label: "Expulsar personas", text: "Puede sacar, vetar y silenciar a miembros del grupo." },
   { key: "badges", label: "Gestionar insignias", text: "Crea, borra y reparte las insignias del grupo." },
   { key: "roles", label: "Gestionar roles", text: "Crea, borra y asigna los roles (menos los del dueño)." },
   { key: "channels", label: "Gestionar canales", text: "Crea, renombra, ordena y borra los canales y categorías de texto." },
@@ -597,7 +598,7 @@ export function registerGroups(c: GroupsContext) {
   const channelRows = (gid: number) =>
     db
       .query(
-        "SELECT id, name, pos, kind, locked, category_id as categoryId, study_mode as studyMode, timer_phase as timerPhase, timer_ends_at as timerEndsAt, (SELECT COUNT(*) FROM group_pins WHERE channel_id = group_channels.id) as pinCount, (SELECT COUNT(*) FROM group_voice_members WHERE channel_id = group_channels.id) as voiceCount, (SELECT COUNT(*) FROM group_threads WHERE channel_id = group_channels.id) as postCount FROM group_channels WHERE group_id = ? ORDER BY pos, id",
+        "SELECT id, name, pos, kind, locked, slow, category_id as categoryId, study_mode as studyMode, timer_phase as timerPhase, timer_ends_at as timerEndsAt, (SELECT COUNT(*) FROM group_pins WHERE channel_id = group_channels.id) as pinCount, (SELECT COUNT(*) FROM group_voice_members WHERE channel_id = group_channels.id) as voiceCount, (SELECT COUNT(*) FROM group_threads WHERE channel_id = group_channels.id) as postCount FROM group_channels WHERE group_id = ? ORDER BY pos, id",
       )
       .all(gid)
       .map((r: any) => ({ ...r, studyMode: r.studyMode === 1, locked: r.locked === 1 })) as Row[];
@@ -680,6 +681,8 @@ export function registerGroups(c: GroupsContext) {
   /** Canal de solo anuncios (26-dic): solo quien puede gestionar mensajes escribe en él. */
   const assertCanPost = (g: Row, ch: Row, uid: number) => {
     if (ch.locked && !hasPerm(g, uid, "messages")) throw new HttpError(403, "Solo quienes gestionan mensajes pueden escribir en este canal de anuncios");
+    moderation.assertNotSilenced(g.id, uid);
+    moderation.assertSlow(g, ch, uid);
   };
 
   // ---------- roles del grupo (como en Discord: nombre y color; los pone quien administra) ----------
@@ -737,8 +740,9 @@ export function registerGroups(c: GroupsContext) {
     // El orden de entrada solo sirve para calcular la insignia de "pionero"; la lista que se ve
     // va por jerarquía (dueño, administradores, con rol, miembros) y dentro de cada grupo por nombre,
     // como en Discord — no por quién entró primero.
-    const rows = db.query("SELECT user_id, joined_at, role, name_color FROM group_members WHERE group_id = ? ORDER BY joined_at, user_id").all(g.id) as Row[];
+    const rows = db.query("SELECT user_id, joined_at, role, name_color, silenced_until FROM group_members WHERE group_id = ? ORDER BY joined_at, user_id").all(g.id) as Row[];
     const rolesBy = memberRolesMap(g.id);
+    const canModerate = hasPerm(g, me.id, "kick");
     const awards = new Map<number, Row[]>();
     for (const a of db.query("SELECT a.user_id, b.id, b.name, b.emoji, b.color FROM group_awards a JOIN group_badges b ON b.id = a.badge_id WHERE a.group_id = ? ORDER BY a.created_at").all(g.id) as Row[]) {
       awards.set(a.user_id, [...(awards.get(a.user_id) ?? []), { id: a.id, name: a.name, emoji: a.emoji, color: a.color }]);
@@ -760,6 +764,8 @@ export function registerGroups(c: GroupsContext) {
         badges: show ? badgesFor(g, u.id, xp, r.joined_at, rank) : [],
         awards: show ? (awards.get(u.id) ?? []) : [],
         achievementsHidden: !show,
+        // el silencio solo lo sabe la propia persona y quien modera
+        silencedUntil: (u.id === me.id || canModerate) && r.silenced_until > Date.now() ? r.silenced_until as number : 0,
         _tier: tier,
         _name: ((u.name as string) || (u.username as string) || "").toLowerCase(),
       };
@@ -1001,6 +1007,7 @@ export function registerGroups(c: GroupsContext) {
 
   function joinGroup(g: Row, me: Row) {
     if (isMember(g.id, me.id)) return json({ group: groupView(g, me), joined: false });
+    moderation.assertCanEnter(g.id, me.id);
     if (countMembers(g.id) >= MAX_MEMBERS) throw new HttpError(400, "El grupo está lleno");
     if ((db.query("SELECT COUNT(*) AS n FROM group_members WHERE user_id = ?").get(me.id) as Row).n >= MAX_JOINED) throw new HttpError(400, `Puedes estar en hasta ${MAX_JOINED} grupos`);
     const wasVerified = isVerified(g);
@@ -1270,6 +1277,7 @@ export function registerGroups(c: GroupsContext) {
     const g = mustBeMember(params[0], me);
     if (g.owner_id !== me.id) throw new HttpError(403, "Solo quien creó el grupo puede cambiar el código");
     db.query("UPDATE groups SET code = ? WHERE id = ?").run(newCode(), g.id);
+    moderation.log(g.id, me.id, "code");
     return json({ group: groupView(groupById(g.id)!, me) });
   });
 
@@ -1350,13 +1358,16 @@ export function registerGroups(c: GroupsContext) {
   route("POST", "/api/groups/:id/kick", true, async ({ req, params, me }) => {
     const g = mustBeMember(params[0], me);
     if (!hasPerm(g, me.id, "kick")) throw new HttpError(403, "No tienes permiso para expulsar en este grupo");
-    const target = userByName(text((await body(req)).username, 20));
+    const b = await body(req);
+    const target = userByName(text(b.username, 20));
     if (!target || !isMember(g.id, target.id)) throw new HttpError(404, "Esa persona no está en el grupo");
     if (target.id === me.id) throw new HttpError(400, "Para irte usa «Salir del grupo»");
     if (roleOf(g, target.id) !== "member" && g.owner_id !== me.id) throw new HttpError(403, "Solo quien creó el grupo puede expulsar a un administrador");
     const m = addSystem(g.id, target.id, "kick");
     db.query("DELETE FROM group_members WHERE group_id = ? AND user_id = ?").run(g.id, target.id);
     dropTraces(g.id, target.id);
+    if (b.ban === true) moderation.ban(g.id, target.id, me.id);
+    moderation.log(g.id, me.id, b.ban === true ? "ban" : "kick", target.id);
     push(target.id, { t: "group", event: "kicked", group: g.id, name: g.name });
     broadcast(g.id, { t: "group", event: "kick", group: g.id, who: { username: target.username, name: target.name }, message: m });
     return json({ ok: true });
@@ -1706,6 +1717,11 @@ export function registerGroups(c: GroupsContext) {
 
   // ---------- eventos (server/group-events.ts) ----------
   createGroupEventsSchema(db);
+  const moderation = registerGroupModeration({
+    db, route, json, body, text, HttpError, userById, userByName, publicUser, push, member: mustBeMember, isMember, can: hasPerm, roleOf, members: membersView,
+    quietVoice: (gid, uid) => leaveAllVoiceInGroup(gid, uid),
+  });
+
   const events = registerGroupEvents({
     db, route, json, body, text, HttpError, userById, publicUser, blockedEither: c.blockedEither, member: mustBeMember, isMember,
     canManage: (g, uid) => hasPerm(g, uid, "messages"),
@@ -1767,6 +1783,7 @@ export function registerGroups(c: GroupsContext) {
     const t = threadById(g.id, Number(params[1]));
     if (!t) throw new HttpError(404, "Ese hilo no existe");
     if (t.closed === 1) throw new HttpError(403, "Este hilo está cerrado");
+    moderation.assertNotSilenced(g.id, me.id);
     const msg = text((await body(req)).body, 2000);
     if (!msg) throw new HttpError(400, "El mensaje está vacío");
     c.checkSticker(msg, me);
@@ -1806,6 +1823,7 @@ export function registerGroups(c: GroupsContext) {
     const g = mustBeMember(params[0], me);
     const ch = channelOf(g.id, Number(params[1]));
     if (!ch || ch.kind !== "forum") throw new HttpError(404, "Ese canal de foro no existe");
+    moderation.assertNotSilenced(g.id, me.id);
     if (threadCountIn(ch.id) >= MAX_THREADS_PER_CHANNEL) throw new HttpError(400, `Un canal admite hasta ${MAX_THREADS_PER_CHANNEL} publicaciones`);
     const b = await body(req);
     const title = text(b.title, THREAD_NAME_MAX);
@@ -1892,6 +1910,7 @@ export function registerGroups(c: GroupsContext) {
     const g = mustBeMember(params[0], me);
     const ch = voiceChannelOf(g.id, Number(params[1]));
     if (inVoice(ch.id, me.id)) return json({ voice: voiceView(ch.id, me), peers: [] });
+    moderation.assertNotSilenced(g.id, me.id);
     const n = (db.query("SELECT COUNT(*) AS n FROM group_voice_members WHERE channel_id = ?").get(ch.id) as Row).n as number;
     if (n >= MAX_VOICE_MEMBERS) throw new HttpError(400, `Este canal de voz admite hasta ${MAX_VOICE_MEMBERS} personas conectadas a la vez`);
     const peers = (db.query("SELECT user_id FROM group_voice_members WHERE channel_id = ?").all(ch.id) as Row[]).map((r) => r.user_id as number);
@@ -1903,6 +1922,7 @@ export function registerGroups(c: GroupsContext) {
   /** Llamar al grupo: la llamada que ya haya, o si no el primer canal de voz (se crea si el grupo no tiene ninguno). */
   route("POST", "/api/groups/:id/call", true, ({ params, me }) => {
     const g = mustBeMember(params[0], me);
+    moderation.assertNotSilenced(g.id, me.id);
     const rooms = () => ensureChannels(g.id).filter((ch) => ch.kind === "voice");
     const busy = db.query("SELECT channel_id AS id FROM group_voice_members WHERE group_id = ? GROUP BY channel_id ORDER BY COUNT(*) DESC LIMIT 1").get(g.id) as Row | null;
     if (!rooms().length) {
@@ -2009,6 +2029,7 @@ export function registerGroups(c: GroupsContext) {
     const locked = kind === "text" && b.locked === true ? 1 : 0;
     db.query("INSERT INTO group_channels (group_id, name, pos, category_id, kind, study_mode, created_at, locked) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(g.id, name, siblings.length, categoryId, kind, studyMode, Date.now(), locked);
     broadcast(g.id, { t: "group", event: "channels", group: g.id });
+    moderation.log(g.id, me.id, "channel", null, name);
     return json({ channels: channelRows(g.id) }, 201);
   });
 
@@ -2022,6 +2043,11 @@ export function registerGroups(c: GroupsContext) {
       if (ch.kind !== "text") throw new HttpError(400, "Solo un canal de texto puede ser de anuncios");
       db.query("UPDATE group_channels SET locked = ? WHERE id = ?").run(b.locked === true ? 1 : 0, ch.id);
     }
+    if (b.slow !== undefined && b.slow !== ch.slow) {
+      if (ch.kind !== "text") throw new HttpError(400, "El modo lento es para canales de texto");
+      db.query("UPDATE group_channels SET slow = ? WHERE id = ?").run(moderation.slowOf(b.slow), ch.id);
+      moderation.log(g.id, me.id, b.slow ? "slow" : "unslow", null, ch.name as string);
+    }
     if (b.name !== undefined) {
       const name = text(b.name, 24).toLowerCase().replace(/\s+/g, "-");
       if (name.length < 2) throw new HttpError(400, "El nombre del canal debe tener al menos 2 letras");
@@ -2030,8 +2056,11 @@ export function registerGroups(c: GroupsContext) {
     }
     if (b.categoryId !== undefined) {
       const categoryId = parseCategoryId(g.id, b.categoryId);
-      const siblings = channelRows(g.id).filter((x) => (x.categoryId ?? null) === categoryId && x.id !== ch.id);
-      db.query("UPDATE group_channels SET category_id = ?, pos = ? WHERE id = ?").run(categoryId, siblings.length, ch.id);
+      // solo cambia de sitio si cambia de categoría: al guardar cualquier otra cosa se iba al final de la lista
+      if (categoryId !== (ch.category_id ?? null)) {
+        const siblings = channelRows(g.id).filter((x) => (x.categoryId ?? null) === categoryId && x.id !== ch.id);
+        db.query("UPDATE group_channels SET category_id = ?, pos = ? WHERE id = ?").run(categoryId, siblings.length, ch.id);
+      }
     }
     broadcast(g.id, { t: "group", event: "channels", group: g.id });
     return json({ channels: channelRows(g.id) });
@@ -2063,6 +2092,7 @@ export function registerGroups(c: GroupsContext) {
     if (channelRows(g.id).length <= 1) throw new HttpError(400, "Un grupo necesita al menos un canal");
     db.query("DELETE FROM group_messages WHERE group_id = ? AND channel_id = ?").run(g.id, ch.id);
     db.query("DELETE FROM group_channels WHERE id = ?").run(ch.id);
+    moderation.log(g.id, me.id, "chandel", null, ch.name as string);
     broadcast(g.id, { t: "group", event: "channels", group: g.id });
     return json({ channels: channelRows(g.id) });
   });
@@ -2141,6 +2171,7 @@ export function registerGroups(c: GroupsContext) {
     }
     if (m.deleted_at != null) throw new HttpError(404, "Ese mensaje ya no está");
     if (m.sender !== me.id && !hasPerm(g, me.id, "messages")) throw new HttpError(403, "No tienes permiso para borrar mensajes de otras personas");
+    if (m.sender !== me.id) moderation.log(g.id, me.id, "msgdel", m.sender as number);
     const thread = m.thread_id as number | null;
     const ownThread = threadByRoot(m.id); // si el mensaje borrado era la raíz de un hilo, el hilo entero se borra en cascada
     c.media.drop(m.body as string);
@@ -2187,6 +2218,7 @@ export function registerGroups(c: GroupsContext) {
     if (target.id === me.id) throw new HttpError(400, "Ya eres quien creó el grupo");
     if (typeof b.admin !== "boolean") throw new HttpError(400, "Ajuste no válido");
     db.query("UPDATE group_members SET role = ? WHERE group_id = ? AND user_id = ?").run(b.admin ? "admin" : "member", g.id, target.id);
+    moderation.log(g.id, me.id, b.admin ? "admin" : "unadmin", target.id);
     const m = addSystem(g.id, target.id, b.admin ? "admin" : "unadmin");
     broadcast(g.id, { t: "group", event: b.admin ? "admin" : "unadmin", group: g.id, to: { username: target.username, name: target.name }, message: m });
     return json({ members: membersView(g, me) });

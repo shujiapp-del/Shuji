@@ -76,7 +76,7 @@ function bioBlock(text) {
 /** Cabecera del perfil: foto y tres cifras centradas; debajo, nombre, biografía y enlace.
  *  El nombre de usuario va en la barra de arriba (ver `bar` en profileView). */
 function headCard(root, user, self, extras = {}, statsEl) {
-  const status = self || user.presenceHidden || user.limited ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, lastSeenText(user));
+  const status = self || user.limited || !lastSeenText(user) ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, lastSeenText(user));
   return h('div', { class: 'ph-user' },
     extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })),
     h('div', { class: 'ph-top' },

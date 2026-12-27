@@ -154,3 +154,13 @@
 .gm-people .ev-row { padding: 10px; }
 .gm-people .ev-row .ev-date { width: 44px; height: 50px; } .gm-people .ev-row .ev-date b { font-size: 20px; line-height: 28px; }
 .gm-people .ev-t b { font-size: 15px; } .gm-people .ev-t small { font-size: 12.5px; }
+
+/* ---------- moderar ---------- */
+.gm-ban { min-height: 64px; }
+.gm-log-row { display: flex; align-items: flex-start; gap: 12px; padding: 10px 4px; }
+.gm-log-row .cs-ic { width: 40px; height: 40px; }
+.gm-log-row p { flex: 1; min-width: 0; margin: 0; font-size: 16px; line-height: 1.35; overflow-wrap: anywhere; }
+.gm-log-row b { font-weight: 600; }
+.gm-log-row small { display: block; margin-top: 2px; font-size: 14px; color: var(--muted); }
+
+.cover.from-icon img { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(22px) saturate(1.25); }

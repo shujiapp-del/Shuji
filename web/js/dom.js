@@ -306,7 +306,7 @@ export function dayLabel(ts) {
 export function lastSeenText(user) {
   if (user.presenceHidden) return '';
   if (user.online) return 'En línea';
-  if (!user.lastSeen) return 'Desconectado';
+  if (!user.lastSeen) return ''; // sin nada que contar, mejor callar
   const d = daysAgo(user.lastSeen);
   if (d <= 0) return `Últ. vez hoy, ${fmtHour.format(user.lastSeen)}`;
   if (d === 1) return `Últ. vez ayer, ${fmtHour.format(user.lastSeen)}`;
@@ -351,6 +351,10 @@ export function levelBar(info) {
   const pct = Math.max(0, Math.min(100, Math.round(((info.xp - info.from) / (info.to - info.from)) * 100)));
   return h('div', { class: 'bar', 'data-tier': info.tier ?? null, role: 'progressbar', 'aria-valuemin': '0', 'aria-valuemax': '100', 'aria-valuenow': String(pct), 'aria-label': `Progreso al nivel ${info.level + 1}` }, h('i', { style: { width: `${pct}%` } }));
 }
+
+/** La portada de un grupo. Sin una propia, su foto desenfocada: queda del color del grupo de verdad y no de uno cualquiera. */
+export const groupCover = (group) => (group.iconImage && !group.cover?.image && !group.cover?.video && (group.cover?.style ?? 'aurora') === 'aurora'
+  ? h('div', { class: 'cover from-icon', 'aria-hidden': 'true' }, h('img', { src: group.iconImage, alt: '', decoding: 'async', draggable: 'false' })) : cover(group.cover));
 
 /** Icono redondo de un grupo: imagen propia si la subieron, o si no, el emoji sobre un degradado con el color del grupo. */
 export function groupIcon(group, size = 52) {

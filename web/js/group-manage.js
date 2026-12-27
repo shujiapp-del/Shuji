@@ -1,9 +1,9 @@
 // Gestión de un grupo: personas, roles, insignias, tu color y las animaciones. Todo con las mismas filas y fichas.
 // `ctx` lo da la pantalla del grupo: { root, base, data(), can(permiso), isOwner(), apply(respuesta) }.
 import { api, refreshGroups, store, upload } from './core.js';
-import { avatar, awardChip, h, icon, toast } from './dom.js';
+import { avatar, awardChip, h, hour, icon, shortTime, toast } from './dom.js';
 import { groupJoinFx, groupLeaveFx } from './fx.js';
-import { optGroup, optRow, optSwitch, pageSheet } from './options.js';
+import { optGroup, optRow, optSwitch, pageSheet, pickOne } from './options.js';
 import { confirmSheet, openSheet } from './sheet.js';
 
 export const BADGE_COLORS = ['#4F5DF0', '#FF7A00', '#3DDC84', '#FF5C8A', '#4FD1FF', '#B07CFF', '#F5C451'];
@@ -60,15 +60,84 @@ export function openPerson(ctx, username) {
       ...customBadges.map((b) => marked(optSwitch({ label: b.name, get: () => !!person()?.awards.some((a) => a.id === b.id), set: (on) => (on ? run('POST', `/badges/${b.id}/award`, { username }) : run('DELETE', `/badges/${b.id}/award/${encodeURIComponent(username)}`)) }), h('span', { class: 'gi-emoji' }, b.emoji))),
       line('plus', 'Crear una insignia', () => { close(); openBadgeForm(ctx); })),
     ctx.can('kick') && h('div', { class: 'opts-gap' }),
-    ctx.can('kick') && optGroup(line('logout', 'Expulsar del grupo', () => {
-      close();
-      confirmSheet(root, { title: `¿Expulsar a ${m.user.name}?`, text: 'Dejará de ver el grupo. Podrá volver si tiene el código, así que cámbialo si no quieres que entre.', action: 'Expulsar', onYes: async () => {
-        await api('POST', `${base}/kick`, { username });
-        ctx.removed(username);
-        toast(`${m.user.name} ya no está en el grupo`);
-      } });
-    }, true)),
+    ctx.can('kick') && optGroup(
+      optRow({ ic: 'mute', label: 'Silenciar', value: () => (person()?.silencedUntil ? `Hasta ${untilText(person().silencedUntil)}` : 'No'), onClick: () => { close(); openSilence(ctx, username); } }),
+      line('logout', 'Expulsar del grupo', () => { close(); openKick(ctx, m.user); }, true)),
   ].filter(Boolean));
+}
+
+// ---------- moderar ----------
+const untilText = (ts) => (new Date(ts).toDateString() === new Date().toDateString() ? `las ${hour(ts)}` : new Date(ts).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' }));
+
+function openSilence(ctx, username) {
+  const m = ctx.data().members.find((x) => x.user.username === username);
+  const until = m?.silencedUntil;
+  const times = [[10, '10 minutos'], [60, '1 hora'], [1440, '1 día'], [10_080, '1 semana']].map(([id, label]) => ({ id, label }));
+  pickOne(ctx.root, `Silenciar a ${m.user.name}`, [...(until ? [{ id: 0, label: 'Quitar el silencio', sub: `Termina ${untilText(until)}` }] : []), ...times], null, async (minutes) => {
+    try {
+      ctx.apply(await api('POST', `${ctx.base}/silence`, { username, minutes }));
+      toast(minutes ? `${m.user.name} no podrá escribir durante ${times.find((t) => t.id === minutes).label.replace(/^1 (hora|semana)/, 'una $1').replace(/^1 día/, 'un día')}` : `${m.user.name} ya puede escribir`);
+    } catch (err) { toast(err.message, true); }
+  }, 'Seguirá en el grupo y podrá leer, pero no escribir ni hablar.');
+}
+
+/** Expulsar: puede volver con el código, o se le cierra la puerta. */
+function openKick(ctx, user) {
+  let ban = false;
+  const go = async () => {
+    await api('POST', `${ctx.base}/kick`, { username: user.username, ban });
+    ctx.removed(user.username);
+    close();
+    toast(ban ? `${user.name} ya no podrá volver a entrar` : `${user.name} ya no está en el grupo`);
+  };
+  const btn = h('button', { class: 'btn danger-solid block', type: 'button', onClick: async () => { btn.disabled = true; try { await go(); } catch (err) { btn.disabled = false; toast(err.message, true); } } }, 'Expulsar');
+  const close = openSheet(ctx.root, `¿Expulsar a ${user.name}?`, h('div', { class: 'opts-menu' },
+    h('p', { class: 'hint ask' }, 'Dejará de ver el grupo y sus mensajes.'),
+    optGroup(optSwitch({ label: 'No dejar que vuelva', sub: 'Aunque tenga el código o el enlace.', get: () => ban, set: (on) => { ban = on; } })),
+    btn, h('button', { class: 'btn line block', type: 'button', onClick: () => close() }, 'Cancelar')));
+}
+
+/** Quién no puede volver a entrar. */
+export async function openBans(ctx) {
+  const box = h('div', { class: 'opts-menu' });
+  openSheet(ctx.root, 'No pueden entrar', box);
+  const load = async () => {
+    try {
+      const { bans } = await api('GET', `${ctx.base}/bans`);
+      box.replaceChildren(bans.length ? optGroup(...bans.map((b) => h('div', { class: 'opt gm-ban' }, avatar(b.user, { size: 40 }), h('span', { class: 'tx' }, b.user.name, h('small', null, `@${b.user.username}`)),
+        h('button', { class: 'btn soft small', type: 'button', onClick: async (e) => { e.currentTarget.disabled = true; try { await api('DELETE', `${ctx.base}/bans/${encodeURIComponent(b.user.username)}`); toast(`${b.user.name} ya puede volver a entrar`); load(); } catch (err) { toast(err.message, true); } } }, 'Dejar entrar'))))
+        : h('p', { class: 'hint ask' }, 'Nadie por ahora. Al expulsar a alguien puedes elegir que no vuelva.'));
+    } catch (err) { box.replaceChildren(h('p', { class: 'error' }, err.message)); }
+  };
+  await load();
+}
+
+const LOG = {
+  kick: ['logout', (x) => ['Expulsión de ', x.target]], ban: ['block', (x) => ['Expulsión de ', x.target, ', sin poder volver']], unban: ['check-circle', (x) => [x.target, ' puede volver a entrar']],
+  silence: ['mute', (x) => [x.target, ` en silencio durante ${x.detail}`]], unsilence: ['volume', (x) => ['Fin del silencio de ', x.target]],
+  admin: ['star', (x) => [x.target, ' administra el grupo']], unadmin: ['user', (x) => [x.target, ' ya no administra el grupo']],
+  msgdel: ['trash', (x) => ['Mensaje borrado de ', x.target]], code: ['key', () => ['Código del grupo cambiado']],
+  channel: ['hashtag', (x) => ['Canal nuevo: #', x.detail]], chandel: ['trash', (x) => ['Canal borrado: #', x.detail]], slow: ['hourglass', (x) => ['Modo lento en #', x.detail]], unslow: ['hourglass', (x) => ['Fin del modo lento en #', x.detail]],
+};
+// «Ayer» o «lunes» llevan también la hora; si es de hoy, shortTime ya la da
+const daysAgoText = (ts) => (new Date(ts).toDateString() === new Date().toDateString() ? '' : ` a las ${hour(ts)}`);
+/** Lo que ha hecho cada persona que administra, lo último primero. */
+export async function openLog(ctx) {
+  const list = h('div', { class: 'gm-log' });
+  const more = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load() }, 'Ver más');
+  openSheet(ctx.root, 'Registro', h('div', { class: 'opts-menu' }, list, more));
+  let next = null;
+  async function load() {
+    try {
+      const d = await api('GET', `${ctx.base}/log${next ? `?before=${next}` : ''}`);
+      list.append(...d.log.filter((x) => LOG[x.kind]).map((x) => h('div', { class: 'gm-log-row' }, h('span', { class: 'cs-ic' }, icon(LOG[x.kind][0], 20)),
+        h('p', null, ...LOG[x.kind][1]({ ...x, target: h('b', null, x.target ?? 'alguien que ya no tiene cuenta') }), h('small', null, `${x.actor.username === store.me.username ? 'Por ti' : `Por ${x.actor.name}`}, ${shortTime(x.at).toLowerCase()}${daysAgoText(x.at)}`)))));
+      if (!list.childElementCount) list.append(h('p', { class: 'hint ask' }, 'Todavía no hay nada. Aquí verás quién expulsa, silencia, borra mensajes o cambia los canales.'));
+      next = d.next;
+      more.hidden = !next;
+    } catch (err) { toast(err.message, true); }
+  }
+  await load();
 }
 
 // ---------- roles ----------
