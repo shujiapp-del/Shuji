@@ -31,6 +31,8 @@ export function openMessageMenu(root, el, { mine, react, actions }) {
   root.append(wrap);
   const free = pushLayer(wrap, close);
 
+  const desk = matchMedia('(min-width: 900px) and (hover: hover)').matches; // con ratón, el mensaje se queda donde está y el menú se pone al lado
+  if (desk) { wrap.classList.add('desk'); focus.remove(); }
   const box = root.getBoundingClientRect();
   const r = el.getBoundingClientRect();
   const barH = bar ? bar.offsetHeight + GAP : 0;
@@ -42,11 +44,17 @@ export function openMessageMenu(root, el, { mine, react, actions }) {
   Object.assign(focus.style, { top: `${top}px`, left: `${r.left - box.left}px`, width: `${r.width}px` });
   focus.style.setProperty('--ar', r.width / r.height);
   if (msgH < r.height) { focus.style.height = `${msgH}px`; focus.classList.add('cut'); }
-  if (Math.abs(from - top) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) focus.animate([{ transform: `translateY(${from - top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .9, .3, 1)' });
-  if (bar) { bar.style.top = `${top - barH}px`; side(bar); }
-  list.style.top = `${top + msgH + GAP}px`;
+  if (!desk && Math.abs(from - top) > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) focus.animate([{ transform: `translateY(${from - top}px)` }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.2, .9, .3, 1)' });
+  const listTop = desk ? Math.min(Math.max(PAD + barH, from + r.height + GAP), box.height - PAD - listH) : top + msgH + GAP;
+  if (bar) { bar.style.top = `${desk ? Math.max(PAD, Math.min(from, listTop) - barH) : top - barH}px`; side(bar); }
+  list.style.top = `${listTop}px`;
   list.style.maxHeight = `${listH}px`;
   side(list);
+  // sin sitio debajo, al costado del mensaje en vez de encima de él
+  if (desk && listTop < from + r.height) {
+    const left = mine ? r.left - box.left - list.offsetWidth - GAP : r.right - box.left + GAP;
+    if (left >= PAD && left + list.offsetWidth + PAD <= box.width) list.style.left = `${left}px`;
+  }
   wrap.querySelector('button')?.focus({ preventScroll: true });
 }
 

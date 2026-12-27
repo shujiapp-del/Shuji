@@ -22,7 +22,7 @@
 .nlink:focus-visible { outline: none; }
 .nlink:focus-visible .note { box-shadow: 0 0 0 2px var(--accent-text); }
 /* La nota se apoya sobre la foto, sin empujarla: así todas las caras quedan a la misma altura. */
-:is(.nitem, .nlink) .note { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 20px); width: max-content; max-width: 88px; box-sizing: border-box; text-align: center; padding: 6px 10px; border-radius: 16px; font-size: 12px; line-height: 1.25; overflow-wrap: break-word; transform: translateX(-50%); }
+:is(.nitem, .nlink) .note { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 20px); width: max-content; max-width: 82px; box-sizing: border-box; text-align: center; padding: 6px 9px; border-radius: 16px; font-size: 12px; line-height: 1.25; overflow-wrap: break-word; transform: translateX(-50%); }
 :is(.nitem, .nlink) .note .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 :is(.nitem, .nlink) .note .music { max-width: 100%; }
 :is(.nitem, .nlink) .note::before { display: block; width: 8px; height: 8px; bottom: -6px; margin-left: -10px; }

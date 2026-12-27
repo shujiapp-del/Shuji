@@ -5,6 +5,27 @@ import { h, icon, toast } from './dom.js';
 import { pushLayer } from './layers.js';
 
 /** Panel inferior con título y contenido. Devuelve la función que lo cierra. */
+// En un ordenador, un menú de opciones se abre junto a lo que se ha pulsado, no como una ventana en medio de la pantalla.
+let pressed = null; // { el, x, y, at }
+const wide = matchMedia('(min-width: 900px) and (hover: hover)');
+for (const ev of ['pointerdown', 'contextmenu']) document.addEventListener(ev, (e) => { pressed = { el: e.target.closest?.('button, a') ?? e.target, x: e.clientX, y: e.clientY, menu: ev === 'contextmenu', at: performance.now() }; }, true);
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') pressed = { el: document.activeElement, at: performance.now() }; }, true);
+/** Coloca la hoja al lado del botón si es un menú corto. Lo que lleva campos, ruedas o listas largas sigue siendo una ventana. */
+function placeBeside(wrap, content) {
+  const p = pressed;
+  if (!wide.matches || !p?.el?.isConnected || performance.now() - p.at > 1200 || !content?.matches?.('.opts-menu, .att-tray')) return;
+  if (content.querySelector('input, select, textarea, .btn, h2, .ct-list') || content.querySelectorAll('button, a').length > 12) return;
+  const box = wrap.querySelector('.sheet');
+  wrap.classList.add('beside');
+  const r = p.menu ? { left: p.x, right: p.x, top: p.y, bottom: p.y } : p.el.getBoundingClientRect();
+  const [w, hh] = [box.offsetWidth, box.offsetHeight];
+  const left = r.left + w + 12 <= innerWidth ? r.left : r.right - w;
+  const top = r.bottom + 8 + hh + 12 <= innerHeight ? r.bottom + 8 : r.top - 8 - hh;
+  box.style.left = `${Math.min(innerWidth - w - 12, Math.max(12, left))}px`;
+  box.style.top = `${Math.min(innerHeight - hh - 12, Math.max(12, top))}px`;
+  box.style.transformOrigin = `${left === r.left ? 'left' : 'right'} ${top > r.top ? 'top' : 'bottom'}`;
+}
+
 export function openSheet(root, title, content, { onClose } = {}) {
   const previous = document.activeElement;
   const close = () => {
@@ -22,6 +43,7 @@ export function openSheet(root, title, content, { onClose } = {}) {
     h('div', { class: 'sheet', role: 'dialog', 'aria-modal': 'true', 'aria-label': title }, h('div', { class: 'sheet-head' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('back')), h('h2', null, title)), content),
   );
   root.append(sheet);
+  placeBeside(sheet, content);
   // El propio fondo cierra la hoja a su manera (hay quien lo cambia para avisar antes); si se cambia de pantalla, sin más.
   const free = pushLayer(sheet, () => sheet.querySelector('.sheet-back').click(), close);
   return close;

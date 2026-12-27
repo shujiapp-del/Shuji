@@ -135,6 +135,28 @@
   .sheet-head .icon-btn svg { display: none; }
   .sheet-head .icon-btn::after { content: ""; width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--x) center / contain no-repeat; mask: var(--x) center / contain no-repeat; --x: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round'%3E%3Cpath d='M5 5l14 14M19 5 5 19'/%3E%3C/svg%3E"); }
 }
+/* Lo que flota encima del resto: blanco en claro, un punto más claro que el fondo en oscuro. */
+:root { --pop: #1C1C1E; }
+:root[data-theme="light"] { --pop: #FFF; }
+/* Menú corto junto al botón que lo abre: sin velo, compacto y del tamaño de sus opciones. */
+.sheet-wrap.beside { display: block; }
+.sheet-wrap.beside .sheet-back { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.sheet-wrap.beside .sheet { position: absolute; width: max-content; min-width: 240px; max-width: 340px; max-height: calc(100vh - 24px); padding: 0; border-radius: 16px; background: var(--pop); box-shadow: 0 12px 40px rgba(0, 0, 0, .28); }
+.sheet-wrap.beside .sheet-head { position: static; display: block; justify-items: start; min-height: 0; margin: 0; padding: 12px 16px 4px; background: none; }
+.sheet-wrap.beside .sheet-head h2 { font-size: 13px; font-weight: 600; color: var(--muted); text-align: left; }
+.sheet-wrap.beside .sheet-head .icon-btn { display: none; }
+.sheet-wrap.beside .opts-menu { gap: 0; padding: 0 0 6px; }
+.sheet-wrap.beside .opts-menu > * { margin: 0; border-radius: 0; background: none; }
+.sheet-wrap.beside .opts-menu > * + * { border-top: 1px solid var(--line-soft); }
+.sheet-wrap.beside .opt { min-height: 44px; font-size: 15px; gap: 12px; }
+.sheet-wrap.beside .opt > svg:first-child { width: 20px; height: 20px; }
+.sheet-wrap.beside .opt + .opt::before { display: none; }
+.sheet-wrap.beside :is(button, a, label).opt:hover { background: var(--surface-2); }
+.sheet-wrap.beside .att-tray { padding: 8px 12px 14px; }
+:root .mmenu-wrap.desk .mmenu-back { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+.mmenu-wrap.desk :is(.mmenu-bar, .mmenu-list) { background: var(--pop); -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: 0 12px 40px rgba(0, 0, 0, .28); }
+.mmenu-wrap.desk .mmenu-list button { height: 40px; font-size: 15px; }
+.mmenu-wrap.desk .mmenu-list button svg { width: 20px; height: 20px; }
 @keyframes dlgIn { from { opacity: 0; transform: scale(.96); } }
 @media (prefers-reduced-motion: reduce) { .sheet { animation: none; } }
 
