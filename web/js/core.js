@@ -1,4 +1,5 @@
 // Estado compartido, llamadas al servidor y tiempo real.
+import { forgetAll, forgetPath, recall, remember } from './offline-data.js';
 
 export const store = {
   me: null,
@@ -29,15 +30,16 @@ export class ApiError extends Error {
     this.status = status;
   }
 }
-/** No se pudo llegar al servidor. */
 /** ¿Es algo que no existe o no se puede ver (y no un fallo de la red o del servidor, que se puede reintentar)? */
 export const gone = (err) => err instanceof ApiError && err.status < 500;
+/** No se pudo llegar al servidor. */
 export class NetError extends Error {}
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const timeoutSignal = () => (typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(20000) : undefined);
 const netMessage = (e) => (e?.name === 'TimeoutError' ? 'La conexión está muy lenta. Inténtalo otra vez.' : 'Sin conexión. Revisa tu internet e inténtalo otra vez.');
 
+let cutOff = false; // lo último se ha tenido que leer de la copia del aparato
 export async function api(method, path, data) {
   const attempts = method === 'GET' ? 2 : 1; // las lecturas se reintentan una vez; las escrituras nunca (podrían duplicarse)
   let res;
@@ -51,10 +53,14 @@ export async function api(method, path, data) {
       });
       break;
     } catch (e) {
+      // sin red se enseña lo último que se vio, si se guardó; la barra de arriba ya dice que no hay conexión
+      const saved = method === 'GET' && (i === attempts - 1 || navigator.onLine === false) ? await recall(path, store.me?.username) : null;
+      if (saved) { cutOff = true; bus.emit('net', { online: false }); return saved; }
       if (i === attempts - 1) throw new NetError(netMessage(e));
       await sleep(600);
     }
   }
+  if (cutOff) { cutOff = false; bus.emit('net', { online: true }); } // ya se llega otra vez
   const body = await res.json().catch(() => ({}));
   if (!res.ok) {
     if (res.status === 401 && !path.startsWith('/api/login') && !path.startsWith('/api/register')) bus.emit('unauthorized');
@@ -66,8 +72,11 @@ export async function api(method, path, data) {
     throw new ApiError(body.error || fallback, res.status);
   }
   if (method !== 'GET') bus.emit('changed', { method, path });
+  else remember(path, body, store.me?.username, !(/^\/api\/groups\/(\d+)\/messages/.test(path) && store.groups.find((g) => g.id === Number(path.split('/')[3]))?.timer));
+  if (method === 'DELETE') forgetPath(path, store.me?.username);
   return body;
 }
+for (const ev of ['logout', 'unauthorized', 'suspended']) bus.on(ev, forgetAll);
 
 // ---------- registro de errores de la app ----------
 const reported = new Set();
