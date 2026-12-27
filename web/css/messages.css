@@ -36,7 +36,7 @@
 .gm-av-btn { flex: none; display: inline-flex; padding: 0; border: 0; background: none; cursor: pointer; }
 .gm-name-btn { display: flex; align-items: center; gap: 6px; max-width: 100%; margin: 0 0 1px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; line-height: 1.35; text-align: left; cursor: pointer; color: var(--rc); }
 .gm-name-btn b { font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.gm-name-btn:hover b { text-decoration: underline; }
+@media (hover: hover) { .gm-name-btn:hover b { text-decoration: underline; } }
 .gm-role { flex: none; font-size: 13px; font-weight: 400; color: var(--muted); }
 :root:not([data-theme="light"]) .gm-name-btn { color: color-mix(in srgb, var(--rc) 50%, #fff); }
 :root[data-theme="light"] .gm-name-btn { color: color-mix(in srgb, var(--rc) 62%, #000); }

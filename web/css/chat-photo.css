@@ -71,7 +71,7 @@
 .panel-tabs button[aria-selected="true"] { background: var(--surface-2); color: var(--text); }
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 .emoji-grid button { height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; font-size: 27px; line-height: 1; cursor: pointer; }
-.emoji-grid button:hover { background: var(--surface-2); }
+@media (hover: hover) { .emoji-grid button:hover { background: var(--surface-2); } }
 .emoji-grid .pack { grid-column: 1 / -1; margin: 8px 4px 4px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--muted); }
 
 /* Varias fotos seguidas: una rejilla de dos columnas; si son impares, la primera ocupa todo el ancho. */

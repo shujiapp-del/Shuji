@@ -101,7 +101,7 @@ h1, h2, h3, p { margin: 0; }
 .top h1 { flex: 1; min-width: 0; font-size: 22px; font-weight: 700; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .top.has-back h1 { font-size: 18px; }
 .icon-btn { width: 44px; height: 44px; border: none; background: transparent; border-radius: 22px; display: inline-flex; align-items: center; justify-content: center; flex: none; color: var(--text); transition: background .18s, transform .12s; }
-.icon-btn:hover { background: var(--surface-2); }
+@media (hover: hover) { .icon-btn:hover { background: var(--surface-2); } }
 .icon-btn:active { transform: scale(.92); }
 .icon-btn.has-badge { position: relative; }
 .bell-count { position: absolute; top: 4px; right: 4px; min-width: 16px; height: 16px; padding: 0 4px; border-radius: 8px; background: var(--act); color: var(--on-act); font-size: 11px; font-weight: 700; display: flex; align-items: center; justify-content: center; }
@@ -117,7 +117,7 @@ svg.icon { flex: none; }
 .btn { min-height: 48px; padding: 0 20px; border-radius: 14px; border: none; background: var(--surface-2); color: var(--text); font-size: 15px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; gap: 8px; transition: transform .12s ease, background .2s; }
 .btn:active { transform: scale(0.97); }
 .btn.primary { background: var(--act); color: var(--on-act); }
-.btn.primary:hover { background: color-mix(in srgb, var(--act) 88%, var(--bg)); }
+@media (hover: hover) { .btn.primary:hover { background: color-mix(in srgb, var(--act) 88%, var(--bg)); } }
 .btn.danger { background: transparent; color: var(--danger-text); }
 .btn.block { width: 100%; }
 .btn.small { min-height: 36px; padding: 0 16px; border-radius: 10px; font-size: 15px; }
@@ -217,7 +217,7 @@ textarea.input { padding: 12px 16px; min-height: 84px; resize: none; line-height
 /* ---------- listas ---------- */
 .list { display: flex; flex-direction: column; }
 .row { min-height: 72px; padding: 8px 16px; display: flex; align-items: center; gap: 12px; border: none; background: transparent; text-align: left; width: 100%; transition: background .15s; }
-.row:hover { background: var(--surface); }
+@media (hover: hover) { .row:hover { background: var(--surface); } }
 .row:active { background: var(--surface-2); }
 .row .body { flex: 1; min-width: 0; }
 .row .draft { color: var(--ok-ink); font-weight: 600; }
@@ -513,7 +513,8 @@ body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); 
 .mention-box { display: none; position: absolute; left: 12px; right: 12px; bottom: 100%; margin-bottom: 8px; padding: 6px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); box-shadow: 0 10px 28px rgba(0, 0, 0, .28); max-height: 220px; overflow-y: auto; z-index: 5; }
 .mention-box.show { display: block; }
 .mention-opt { display: flex; align-items: center; gap: 8px; width: 100%; padding: 7px 8px; border: 0; background: none; border-radius: 10px; text-align: left; font: inherit; color: inherit; cursor: pointer; }
-.mention-opt.active, .mention-opt:hover { background: var(--surface-2); }
+.mention-opt.active { background: var(--surface-2); }
+@media (hover: hover) { .mention-opt:hover { background: var(--surface-2); } }
 .mention-opt .n { font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mention-opt .u { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -529,7 +530,7 @@ body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); 
 .thread-sep > span:first-child { flex: 1 1 auto; min-width: 0; }
 .thread-actions { display: flex; align-items: center; gap: 6px; flex: none; }
 .thread-close-btn { padding: 5px 11px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface-2); color: var(--text); font: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; white-space: nowrap; }
-.thread-close-btn:hover { background: color-mix(in srgb, var(--act-text) 18%, var(--surface-2)); border-color: var(--act-text); }
+@media (hover: hover) { .thread-close-btn:hover { background: color-mix(in srgb, var(--act-text) 18%, var(--surface-2)); border-color: var(--act-text); } }
 .thread-composer { border-top: 1px solid var(--line); padding-top: 10px; }
 
 /* información del grupo */
@@ -687,9 +688,9 @@ body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); 
 /* Tablón del grupo (catálogo, lanzamientos, eventos, partidos): publicaciones de verdad, no decoración. */
 
 .gaward button { margin-left: 2px; border: none; background: transparent; color: inherit; opacity: .6; font-size: 15px; line-height: 1; padding: 0 2px; }
-.gaward button:hover { opacity: 1; }
+@media (hover: hover) { .gaward button:hover { opacity: 1; } }
 .mini-btn { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--surface-2); color: var(--muted); display: grid; place-items: center; }
-.mini-btn:hover { color: var(--text); }
+@media (hover: hover) { .mini-btn:hover { color: var(--text); } }
 
 /* comunidades destacadas */
 .dcards { display: grid; gap: 14px; padding: 4px 16px 24px; }
@@ -898,7 +899,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
    anterior (degradado + sombra de color fuerte) mientras solo se corregían perfil/feed/
    login por separado. */
 .btn.primary { background: var(--act); box-shadow: none; }
-.btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, var(--bg)); }
+@media (hover: hover) { .btn.primary:hover { background: color-mix(in srgb, var(--act) 86%, var(--bg)); } }
 .btn { transition: transform .14s cubic-bezier(.3, 1.4, .5, 1), background .2s, box-shadow .2s; }
 .top { backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px); }
 .nav a { position: relative; transition: color .2s, transform .15s; }
@@ -907,7 +908,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .badge, .nav .count { animation: badgePop .45s cubic-bezier(.2, 1.6, .4, 1); }
 @keyframes badgePop { from { transform: scale(0); } }
 .avatar { transition: transform .2s cubic-bezier(.3, 1.4, .5, 1); }
-a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
+@media (hover: hover) { a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); } }
 .input { transition: border-color .2s, box-shadow .2s, background .2s; }
 .chip { transition: background .2s, color .2s, transform .14s cubic-bezier(.3, 1.4, .5, 1); }
 .chip:active { transform: scale(.94); }
@@ -1309,7 +1310,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .snav { display: none; }
 @media (min-width: 700px) {
   .snav { position: absolute; top: 50%; z-index: 4; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; }
-  .snav:hover { background: rgba(255, 255, 255, .24); }
+  @media (hover: hover) { .snav:hover { background: rgba(255, 255, 255, .24); } }
   .snav.l { left: -64px; }
   .snav.r { right: -64px; }
   .snav.r .icon { transform: rotate(180deg); }
@@ -1418,7 +1419,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .crop-layer { position: fixed; inset: 0; z-index: 80; background: #0A0A0F; display: flex; flex-direction: column; animation: fade .2s ease-out; }
 .crop-head { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 10px) 10px 20px; background: linear-gradient(to bottom, rgba(0,0,0,.5), transparent); }
 .crop-head .icon-btn { color: #fff; }
-.crop-head .icon-btn:hover { background: rgba(255,255,255,.14); }
+@media (hover: hover) { .crop-head .icon-btn:hover { background: rgba(255,255,255,.14); } }
 .crop-head h2 { font-size: 16px; color: #fff; text-shadow: 0 1px 6px rgba(0,0,0,.4); }
 .crop-stage { flex: 1 1 auto; min-height: 0; display: flex; align-items: center; justify-content: center; }
 .crop-frame { position: relative; border-radius: 0; overflow: hidden; box-shadow: none; touch-action: none; line-height: 0; }
@@ -1463,7 +1464,8 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .crop-corner-br { bottom: -5px; right: -5px; }
 .crop-corner-br::before, .crop-corner-br::after { bottom: 0; right: 0; }
 .crop-handle { position: absolute; background: #fff; border-radius: 999px; box-shadow: 0 1px 6px rgba(0,0,0,.45), 0 0 0 1px rgba(0,0,0,.12); touch-action: none; transition: transform .12s, box-shadow .12s; }
-.crop-handle:hover, .crop-handle.dragging { box-shadow: 0 0 0 5px rgba(255,255,255,.22), 0 1px 6px rgba(0,0,0,.45); }
+.crop-handle.dragging { box-shadow: 0 0 0 5px rgba(255,255,255,.22), 0 1px 6px rgba(0,0,0,.45); }
+@media (hover: hover) { .crop-handle:hover { box-shadow: 0 0 0 5px rgba(255,255,255,.22), 0 1px 6px rgba(0,0,0,.45); } }
 .crop-handle:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
 .crop-handle-top, .crop-handle-bottom { left: 50%; width: 40px; height: 5px; margin-left: -20px; cursor: ns-resize; }
 .crop-handle-left, .crop-handle-right { top: 50%; width: 5px; height: 40px; margin-top: -20px; cursor: ew-resize; }
@@ -1517,7 +1519,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .editor .ctop { display: flex; align-items: center; gap: 10px; padding: calc(env(safe-area-inset-top, 0px) + 12px) 14px 14px; border-bottom: 1px solid rgba(255,255,255,.08); }
 .editor .ctop h2 { font-family: var(--font-display); font-size: 17px; font-weight: 600; letter-spacing: .1px; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .editor .icon-btn { color: #fff; }
-.editor .icon-btn:hover { background: rgba(255,255,255,.14); }
+@media (hover: hover) { .editor .icon-btn:hover { background: rgba(255,255,255,.14); } }
 /* deshacer/rehacer (Ctrl+Z / Ctrl+Shift+Z o Ctrl+Y): dos botones pequeños a la derecha de la
    cabecera, apagados del todo cuando no hay nada que deshacer o rehacer — se reusa el mismo
    icono de flecha para los dos, espejado con CSS en vez de dibujar un segundo icono igual. */
@@ -1675,7 +1677,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .anon-meta { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; color: var(--muted); font-size: 13px; }
 .anon-acts { display: flex; gap: 4px; }
 .anon-act { min-height: 44px; padding: 0 10px; border: none; background: transparent; color: var(--muted); font-size: 13px; font-weight: 600; border-radius: 12px; }
-.anon-act:hover { background: var(--surface-2); color: var(--text); }
+@media (hover: hover) { .anon-act:hover { background: var(--surface-2); color: var(--text); } }
 .anon-sheet { padding: 8px 0 4px; gap: 14px; }
 .anon-foot { display: flex; justify-content: flex-end; }
 
@@ -1723,7 +1725,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ffollow { flex: none; min-height: 34px; padding: 0 14px; border-radius: 10px; border: 0; background: var(--surface-2); color: var(--text); font-size: 14px; font-weight: 600; }
 .ffollow[hidden] { display: none; }
 .fmore { flex: none; width: 40px; height: 40px; border: 0; border-radius: 20px; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
-.fmore:hover { background: var(--surface-2); }
+@media (hover: hover) { .fmore:hover { background: var(--surface-2); } }
 .fmediabox { touch-action: pan-x pan-y; position: relative; background: var(--surface-2); max-height: 88vh; overflow: hidden; }
 .fmain { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* Carrusel de varias fotos en una publicación: una tira que se desliza con scroll-snap (como
@@ -1862,7 +1864,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .ttt-board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .ttt-cell { aspect-ratio: 1; min-width: 0; border: 1px solid var(--line-soft); border-radius: 10px; background: var(--surface); font-size: 22px; font-weight: 800; line-height: 1; display: flex; align-items: center; justify-content: center; color: var(--text); }
 .ttt-cell:not(:disabled) { cursor: pointer; }
-.ttt-cell:not(:disabled):hover { background: var(--line-soft); }
+@media (hover: hover) { .ttt-cell:not(:disabled):hover { background: var(--line-soft); } }
 .ttt-cell.x { color: var(--accent); }
 .ttt-cell.o { color: #2ECC71; }
 .ttt-card.done .ttt-cell:disabled { opacity: .75; }
@@ -1900,7 +1902,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .grole::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--c); flex: none; }
 .grole.big { min-height: 34px; padding: 0 14px; font-size: 13px; border-radius: 17px; }
 button.grole.big { cursor: pointer; }
-button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparent); }
+@media (hover: hover) { button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparent); } }
 
 /* ---------- conexiones del perfil ---------- */
 /* Molde hexagonal compartido: insignia con aro y brillo, mismo lenguaje visual en Conexiones,
@@ -2007,7 +2009,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 .plan-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .plan-card { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 2px; min-height: 108px; padding: 24px 16px 14px; border-radius: 16px; border: 1px solid var(--line-soft); background: var(--surface-2); color: var(--text); text-align: left; cursor: pointer; transition: transform .12s, border-color .2s; }
-.plan-card:hover { border-color: #F5C451; transform: translateY(-1px); }
+@media (hover: hover) { .plan-card:hover { border-color: #F5C451; transform: translateY(-1px); } }
 .plan-card b { font-size: 14px; margin-top: 2px; }
 .plan-price { font-size: 20px; font-weight: 800; letter-spacing: -.01em; margin-top: 2px; }
 .plan-card small { font-size: 11.5px; color: var(--muted); margin-top: 4px; }
@@ -2019,7 +2021,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .gift-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 18px; background: var(--accent-soft); border: 1px solid var(--accent-line); }
 .gift-row .t { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
 .btn.gold { background: linear-gradient(135deg, #F5C451, #E09B2A); color: #2A1E07; border: 0; }
-.btn.gold:hover { background: linear-gradient(135deg, #FFD76A, #E6A333); }
+@media (hover: hover) { .btn.gold:hover { background: linear-gradient(135deg, #FFD76A, #E6A333); } }
 
 /* ---------- permisos de rol ---------- */
 
@@ -2035,7 +2037,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .chancat-head .chev { display: flex; transition: transform .18s ease; }
 .chancat-head.collapsed .chev { transform: rotate(-90deg); }
 .chanrow { position: relative; display: flex; align-items: center; gap: 8px; width: 100%; padding: 0 10px; border: 0; background: none; color: var(--muted); font-size: 16px; font-weight: 600; text-align: left; }
-.chanrow:hover { background: var(--surface-2); color: var(--text); }
+@media (hover: hover) { .chanrow:hover { background: var(--surface-2); color: var(--text); } }
 .chanrow .hash { width: 20px; opacity: .55; font-size: 18px; font-weight: 700; text-align: center; }
 .chanrow.unread { color: var(--text); font-weight: 600; }
 .chanrow .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -2121,14 +2123,14 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .study-progress-fill { height: 100%; border-radius: inherit; background: linear-gradient(90deg, color-mix(in srgb, var(--g, var(--accent)) 75%, #fff), var(--g, var(--accent))); transition: width 1s linear; }
 .study-card-controls { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .study-chip { min-height: 32px; padding: 0 13px; border-radius: 999px; border: 1px solid transparent; background: var(--surface); color: var(--text); font-size: 12.5px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, color .15s, transform .1s; }
-.study-chip:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--g, var(--accent)) 45%, transparent); }
+@media (hover: hover) { .study-chip:hover { transform: translateY(-1px); border-color: color-mix(in srgb, var(--g, var(--accent)) 45%, transparent); } }
 .study-chip.active { background: var(--g, var(--accent)); color: var(--bg); border-color: transparent; }
 .study-chip.stop { background: transparent; color: var(--danger); }
 .study-card-hint { margin: 0; line-height: 1.4; }
 
 /* ---------- canales de foro (como en Discord): tarjetas en vez de chat, cada una es su propio hilo ---------- */
 .forum-card { display: block; width: calc(100% - 16px); margin: 0 8px 8px; padding: 16px; border-radius: 16px; border: 1px solid var(--line); background: var(--surface); text-align: left; cursor: pointer; transition: background .15s, transform .12s; }
-.forum-card:hover { background: var(--surface-2); }
+@media (hover: hover) { .forum-card:hover { background: var(--surface-2); } }
 .forum-card:active { transform: scale(.995); }
 .forum-card.closed { opacity: .72; }
 .forum-card-head { display: flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 600; }
@@ -2180,7 +2182,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 
 /* ---- botones de tono suave (secundarios) ---- */
 .btn.soft { background: var(--surface-2); color: var(--text); border: 0; box-shadow: none; }
-.btn.soft:hover { background: color-mix(in srgb, var(--surface-2) 88%, var(--text)); }
+@media (hover: hover) { .btn.soft:hover { background: color-mix(in srgb, var(--surface-2) 88%, var(--text)); } }
 
 /* ---- perfil: cabecera ---- */
 /* Antes: seis filas sueltas apiladas. Ahora: nombre grande; usuario y nivel en la misma línea
@@ -2219,7 +2221,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
    (termina donde termina el avatar) y el texto alineado con el nombre */
 .frepost-banner { gap: 10px; padding: 10px 14px 0 33px; font-size: 13px; font-weight: 700; color: var(--muted); line-height: 1.2; }
 .frepost-banner svg { width: 16px; height: 16px; margin-left: 5px; stroke-width: 2.2; }
-.frepost-banner:hover { text-decoration: underline; text-underline-offset: 2px; }
+@media (hover: hover) { .frepost-banner:hover { text-decoration: underline; text-underline-offset: 2px; } }
 .frepost-banner + .fhead { padding-top: 6px; }
 
 .fpost > .fcap { padding: 0 16px 8px; font-size: calc(16px * var(--read, 1)); line-height: 1.4; }
@@ -2234,9 +2236,10 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* fila de acciones: iconos en el color del texto, números al lado; cada estado con su color propio */
 .fbtn { gap: 6px; color: var(--text); font-size: 15px; font-variant-numeric: tabular-nums; transition: color .15s; }
 .fbtn svg { width: 26px; height: 26px; }
-.fbtn:hover { color: var(--text); }
+@media (hover: hover) { .fbtn:hover { color: var(--text); } }
 .fbtn.on { color: var(--accent-text); }
-.fbtn.repost:hover, .fbtn.repost.on { color: var(--repost); }
+.fbtn.repost.on { color: var(--repost); }
+@media (hover: hover) { .fbtn.repost:hover { color: var(--repost); } }
 .fbtn.repost.on svg { stroke-width: 2.4; }
 .fbtn.save.on { color: var(--accent-text); }
 .fbtn.react .stk, .fbtn.react .cstk { width: 22px; height: 22px; font-size: 15px; }
@@ -2299,7 +2302,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .list-title-row { display: flex; align-items: baseline; justify-content: space-between; padding: 18px 16px 6px; }
 .list-title-row .list-title { padding: 0; }
 .list-title-row .text-btn { border: 0; background: none; padding: 0; margin: 0; font-size: 13.5px; font-weight: 600; color: var(--muted); }
-.list-title-row .text-btn:hover { color: var(--text); }
+@media (hover: hover) { .list-title-row .text-btn:hover { color: var(--text); } }
 /* 21-dic, tarde: tira de "Recientes" en chips (solo avatar, sin nombre ni @usuario — pedido
  * explícito de la persona: "quita lo del nombre, usuario, todo"), deslizable en horizontal como
  * las de otras apps de mensajería/redes. Cada chip es un enlace al perfil con una "X" pequeña
@@ -2308,7 +2311,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .recents-strip::-webkit-scrollbar { display: none; }
 .recent-chip { position: relative; flex: none; display: block; border-radius: 50%; }
 .recent-x { position: absolute; top: -2px; right: -2px; display: flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--bg); background: var(--surface-2); color: var(--muted); }
-.recent-x:hover { color: var(--text); }
+@media (hover: hover) { .recent-x:hover { color: var(--text); } }
 .btn.follow { background: var(--act); color: var(--on-act); box-shadow: none; }
 /* Buscar: selector de qué se busca (personas, comunidades o etiquetas). Es la misma píldora `.seg`,
  * con un poco menos de alto y el margen de la cuadrícula de 8px. */
@@ -2404,7 +2407,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 /* ---- información del grupo ---- */
 /* volver: velo oscuro fijo sobre la portada y flecha blanca (en claro la flecha salía negra sobre negro) */
 .ginfo-back { color: #fff; background: rgba(11, 11, 15, .55); backdrop-filter: blur(6px); }
-.ginfo-back:hover { background: rgba(11, 11, 15, .7); }
+@media (hover: hover) { .ginfo-back:hover { background: rgba(11, 11, 15, .7); } }
 /* Cabecera fija y transparente de la ficha: ocupa todo el ancho y solo el botón de volver recibe toques.
    Sin esto, la regla sticky de design.css le daba un fondo a la caja del botón (una mancha negra). */
 .view > header.top.ginfo-top { position: absolute; left: 0; right: 0; top: 0; z-index: 2; background: transparent; border-bottom: 0; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; pointer-events: none; }
@@ -2559,7 +2562,7 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .fbtn.react.liked { color: #FF3040; }
 .fbtn.react.liked svg { fill: currentColor; }
 /* compartir en tu feed: el color de marca, no el verde de otra app */
-.fbtn.repost:hover { color: var(--text); }
+@media (hover: hover) { .fbtn.repost:hover { color: var(--text); } }
 .fbtn.repost.on { color: var(--accent-text); }
 .section-label.with-icon { display: flex; align-items: center; gap: 7px; }
 .section-label.with-icon .icon { width: 15px; height: 15px; color: var(--muted); }
@@ -2607,12 +2610,14 @@ button.grole.big:hover { background: color-mix(in srgb, var(--c) 22%, transparen
 .mmenu-bar, .mmenu-list { border: 1px solid var(--line); background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(24px); -webkit-backdrop-filter: blur(24px); box-shadow: 0 16px 40px -16px rgba(0, 0, 0, .55); }
 .mmenu-bar { display: flex; gap: 2px; padding: 4px; border-radius: 999px; }
 .mmenu-bar button { width: 44px; height: 44px; display: grid; place-items: center; border: none; border-radius: 50%; background: transparent; font-size: 25px; line-height: 1; cursor: pointer; transition: transform .14s cubic-bezier(.2, 1.4, .4, 1), background .12s; }
-.mmenu-bar button:hover, .mmenu-bar button:focus-visible { transform: scale(1.18); outline: none; }
+.mmenu-bar button:focus-visible { transform: scale(1.18); outline: none; }
+@media (hover: hover) { .mmenu-bar button:hover { transform: scale(1.18); outline: none; } }
 .mmenu-bar button.on { background: var(--surface-2); }
 .mmenu-list { min-width: 248px; border-radius: 16px; overflow: hidden auto; scrollbar-width: none; }
 .mmenu-list button { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; height: 44px; padding: 0 16px; border: none; background: transparent; color: var(--text); font: inherit; font-size: 17px; text-align: left; cursor: pointer; }
 .mmenu-list button + button { border-top: 1px solid var(--line-soft); }
-.mmenu-list button:hover, .mmenu-list button:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); outline: none; }
+.mmenu-list button:focus-visible { background: color-mix(in srgb, var(--text) 7%, transparent); outline: none; }
+@media (hover: hover) { .mmenu-list button:hover { background: color-mix(in srgb, var(--text) 7%, transparent); outline: none; } }
 .mmenu-list button.danger { color: #FF453A; }
 .mmenu-list button svg { flex: none; opacity: .9; }
 @keyframes mmFade { from { opacity: 0; } }

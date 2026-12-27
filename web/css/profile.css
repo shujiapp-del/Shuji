@@ -376,3 +376,4 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .in-steps b { font-weight: 600; }
 .in-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: #fff; font-size: 14px; font-weight: 700; }
 .opts-note + .btn.block { margin-top: 12px; }
+:is(a, button).opt:active, .mmenu-list button:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
