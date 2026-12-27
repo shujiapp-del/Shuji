@@ -659,7 +659,7 @@ body:has(.sheet-wrap) .toast { top: calc(env(safe-area-inset-top, 0px) + 16px); 
 @keyframes vPing { 0% { opacity: .7; transform: scale(.9); } 40%, 100% { opacity: 0; transform: scale(1.9); } }
 /* Etiqueta discreta de "Cuenta de negocio": solo texto, nunca un check — para que no se confunda con
    los sellos de verificación de arriba (son dos cosas distintas: quién lo verificó vs. qué tipo de cuenta es). */
-.biz-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 700; letter-spacing: .02em; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); vertical-align: middle; }
+.biz-badge { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 600; letter-spacing: .02em; color: var(--muted); background: var(--surface-2); border: 1px solid var(--line); vertical-align: middle; }
 .gaward { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px 0 4px; border-radius: 12px; font-size: 13px; font-weight: 600; color: var(--c); background: color-mix(in srgb, var(--c) 15%, transparent); border: 1px solid color-mix(in srgb, var(--c) 34%, transparent); white-space: nowrap; }
 .gaward i { font-style: normal; width: 16px; height: 16px; border-radius: 50%; display: grid; place-items: center; font-size: 10px; background: color-mix(in srgb, var(--c) 28%, transparent); }
 .gaward.only { padding: 0 4px; }
@@ -2706,3 +2706,12 @@ button.grole.big { cursor: pointer; }
 @media (max-width: 767px) { .kb .nav { display: none; } }
 /* lo que va fijo a la pantalla no encoge con la app */
 .kb :is(.sview, .ps, .pv) { bottom: var(--kb, 0); }
+
+/* Ficha del grupo: la barra, al bajar */
+.ginfo-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 18px; opacity: 0; transition: opacity .15s; }
+.view > header.top.ginfo-top.solid { background: var(--bg); border-bottom: 1px solid var(--line-soft); pointer-events: auto; }
+.ginfo-top.solid .ginfo-name { opacity: 1; }
+.view > header.top.ginfo-top.solid .ginfo-back { background: none; color: var(--text); }
+/* El nombre y su etiqueta, con aire entre los dos */
+:is(.fuser, .ct-t, .sc-body) b.with-marks { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.notif-text .biz-badge { margin-left: 6px; }

@@ -2352,7 +2352,10 @@ export async function groupInfoView(root, id) {
   const remove = () => confirmSheet(root, { title: `¿Borrar ${group.name}?`, text: 'Se borran el grupo y todos sus mensajes para todas las personas. No se puede deshacer.', action: 'Borrar para todos', onYes: () => goodbye(() => api('DELETE', `/api/groups/${id}`), `${group.name} fue borrado`) });
 
   root.classList.add('group-view');
-  root.append(h('header', { class: 'top has-back float ginfo-top' }, h('a', { class: 'icon-btn ginfo-back', href: `#/grupo/${id}`, 'aria-label': 'Volver al chat del grupo' }, icon('back'))), body);
+  // Sobre la portada solo está la flecha; al bajar, la barra toma fondo y el nombre, para que nada se lea por debajo.
+  const bar = h('header', { class: 'top has-back float ginfo-top' }, h('a', { class: 'icon-btn ginfo-back', href: `#/grupo/${id}`, 'aria-label': 'Volver al chat del grupo' }, icon('back')), h('b', { class: 'ginfo-name', 'aria-hidden': 'true' }, group.name));
+  root.addEventListener('scroll', () => bar.classList.toggle('solid', root.scrollTop > 230), { passive: true });
+  root.append(bar, body);
   paint();
 
   const off = bus.on('group', (ev) => {
