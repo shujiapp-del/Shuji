@@ -173,6 +173,7 @@ export function createStoriesSchema(db: Database) {
   const cols = (db.query("PRAGMA table_info(stories)").all() as Row[]).map((r) => r.name);
   if (!cols.includes("clip")) db.exec("ALTER TABLE stories ADD COLUMN clip TEXT"); // el trozo elegido del vídeo, mientras no esté cortado
   if (!cols.includes("alt")) db.exec("ALTER TABLE stories ADD COLUMN alt TEXT NOT NULL DEFAULT ''");
+  if (!cols.includes("spots")) db.exec("ALTER TABLE stories ADD COLUMN spots TEXT"); // dónde está cada mención en la imagen, para poder tocarla
   if (!cols.includes("widgets")) db.exec("ALTER TABLE stories ADD COLUMN widgets TEXT");
   if (!cols.includes("link_url")) db.exec("ALTER TABLE stories ADD COLUMN link_url TEXT");
   if (!cols.includes("link_label")) db.exec("ALTER TABLE stories ADD COLUMN link_label TEXT");
@@ -258,6 +259,7 @@ export function registerStories(c: StoriesContext) {
     return {
       id: s.id,
       mentions,
+      spots: (s.spots ? JSON.parse(s.spots) as { u: string }[] : []).filter((x) => mentions.includes(x.u)),
       alt: s.alt ?? "",
       repostOf: s.from_user_id ? (userById(s.from_user_id)?.username ?? null) : null,
       audio: !!db.query("SELECT 1 FROM story_audio WHERE story_id = ?").get(s.id) ? `/api/stories/${s.id}/audio` : null,
@@ -286,6 +288,14 @@ export function registerStories(c: StoriesContext) {
     };
   };
 
+  /** Dónde se puso cada mención (en tanto por uno del lienzo). Lo que no cuadre se ignora: solo sirve para poder tocarla. */
+  function saveSpots(id: number, url: URL) {
+    let list: any;
+    try { list = JSON.parse(url.searchParams.get("spots") ?? "[]"); } catch { return; }
+    const n = (v: unknown, max: number) => (typeof v === "number" && v >= -0.5 && v <= max ? Math.round(v * 1000) / 1000 : NaN);
+    const spots = (Array.isArray(list) ? list : []).slice(0, MAX_MENTIONS).map((x) => ({ u: String(x?.u ?? "").toLowerCase(), x: n(x?.x, 1.5), y: n(x?.y, 1.5), w: n(x?.w, 1.5), h: n(x?.h, 1.5) })).filter((x) => /^[a-z0-9._]{3,20}$/.test(x.u) && [x.x, x.y, x.w, x.h].every(Number.isFinite));
+    if (spots.length) db.query("UPDATE stories SET spots = ? WHERE id = ?").run(JSON.stringify(spots), id);
+  }
   /** Guarda las menciones (hasta 5, sin bloqueos, sin uno mismo) y avisa a cada persona. */
   function saveMentions(s: Row, me: Row, ...texts: string[]) {
     let n = 0;
@@ -488,6 +498,7 @@ export function registerStories(c: StoriesContext) {
       db.query("INSERT INTO story_images (story_id, mime, data) VALUES (?, ?, ?)").run(id, info.mime, bytes);
       return id;
     })();
+    saveSpots(created, url);
     const made = storyById(created)!;
     saveMentions(made, me, x.caption, ...x.tagged.map((t) => `@${t}`));
     return json({ story: view(made, me) }, 201);
@@ -543,6 +554,7 @@ export function registerStories(c: StoriesContext) {
       if (!db.query("UPDATE stories SET video_file = ?, video_mime = ?, clip = NULL WHERE id = ?").run(file, out.mime, id).changes) unlinkSync(join(c.mediaDir, file));
       unlinkSync(old);
     }, STORY_VIDEO_MAX_SECS, clip);
+    saveSpots(id, url);
     const made = storyById(id);
     if (!made) throw new HttpError(404, "Esa historia ya no está");
     saveMentions(made, me, x.caption, ...x.tagged.map((t) => `@${t}`));

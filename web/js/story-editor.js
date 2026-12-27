@@ -771,7 +771,10 @@ export async function openStoryEditor(onDone, { openCloseFriends, file: first = 
     const alt = [...items.filter((i) => i.type === 'text').map((i) => i.text), ...items.filter((i) => i.type === 'song').map((i) => `♪ ${i.title}${i.artist ? ` — ${i.artist}` : ''}`), ...items.filter((i) => i.type === 'mention').map((i) => `@${i.username}`), ...items.filter((i) => i.type === 'poll').map((i) => `Encuesta: ${i.q}`), ...items.filter((i) => i.type === 'question').map((i) => `Pregunta: ${i.q}`), ...items.filter((i) => i.type === 'countdown').map((i) => `Cuenta atrás: ${i.label}`)].join(' · ').slice(0, 240);
     const widgets = items.filter(isWidget).map((i) => ({ t: i.type, q: i.q, a: i.a, b: i.b, label: i.label, end: i.end, x: Number((i.x / LW).toFixed(3)), y: Number((i.y / LH).toFixed(3)), s: Number(i.scale.toFixed(2)) }));
     const mentions = [...new Set(items.filter((i) => i.type === 'mention').map((i) => i.username))].join(',');
-    return `audience=${audience}&alt=${encodeURIComponent(alt)}&mentions=${encodeURIComponent(mentions)}${allowReplies ? '' : '&allowReplies=0'}${video?.clip ? `&from=${video.clip.from}&to=${video.clip.to}` : ''}${widgets.length ? `&widgets=${encodeURIComponent(JSON.stringify(widgets))}` : ''}${link ? `&link=${encodeURIComponent(link.url)}&linklabel=${encodeURIComponent(link.label)}` : ''}`;
+    const ctx = document.createElement('canvas').getContext('2d');
+    const at = (n, of) => Number((n / of).toFixed(3));
+    const spots = items.filter((i) => i.type === 'mention').map((i) => { const [w, h2] = sizeOf(ctx, i); return { u: i.username, x: at(i.x, LW), y: at(i.y, LH), w: at(w * i.scale, LW), h: at(h2 * i.scale, LH) }; });
+    return `audience=${audience}${spots.length ? `&spots=${encodeURIComponent(JSON.stringify(spots))}` : ''}&alt=${encodeURIComponent(alt)}&mentions=${encodeURIComponent(mentions)}${allowReplies ? '' : '&allowReplies=0'}${video?.clip ? `&from=${video.clip.from}&to=${video.clip.to}` : ''}${widgets.length ? `&widgets=${encodeURIComponent(JSON.stringify(widgets))}` : ''}${link ? `&link=${encodeURIComponent(link.url)}&linklabel=${encodeURIComponent(link.label)}` : ''}`;
   }
 
   /** Historia en vídeo: el archivo original más una capa PNG transparente con lo de encima (si hay algo). Las

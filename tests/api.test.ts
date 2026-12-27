@@ -2994,6 +2994,17 @@ describe("historias de 24 horas", () => {
     expect((await fetch(base + story.image)).status).toBe(401);
   });
 
+  test("cada mención guarda su sitio en la imagen; lo que no cuadra se ignora", async () => {
+    const a = await register("hist.s1");
+    await register("hist.s2");
+    const spots = [{ u: "hist.s2", x: 0.5, y: 0.25, w: 0.4, h: 0.07 }, { u: "nadie.existe", x: 0.5, y: 0.5, w: 0.1, h: 0.1 }, { u: "hist.s2", x: "mal", y: 9, w: 0, h: 0 }];
+    const r = await putImage(a, PNG, `?audience=close&mentions=hist.s2&spots=${encodeURIComponent(JSON.stringify(spots))}`);
+    expect((await r.json()).story.spots).toEqual([spots[0]]);
+    const roto = await putImage(a, PNG, "?audience=close&spots=%7Bmal");
+    expect(roto.status).toBe(201);
+    expect((await roto.json()).story.spots).toEqual([]);
+  });
+
   test("menciones: avisan, dan acceso a la historia y se pueden republicar", async () => {
     const a = await register("hist.m1");
     const b = await register("hist.m2"); // mencionado, sin chat con a

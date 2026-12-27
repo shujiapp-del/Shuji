@@ -1288,7 +1288,11 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .stories-row::-webkit-scrollbar { display: none; }
 
 .sview { position: fixed; inset: 0; z-index: 60; background: #000; display: flex; flex-direction: column; color: #fff; animation: fade .2s ease-out; }
-@media (min-width: 700px) { .sview { inset: 0 auto 0 50%; width: min(440px, 100vw); transform: translateX(-50%); border-radius: 0; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .94); } }
+/* En un ordenador, una tarjeta con la forma de la historia: todo queda dentro, sin franjas. */
+@media (min-width: 700px) {
+  .sview { inset: 50% auto auto 50%; width: auto; height: min(100vh - 48px, 920px); aspect-ratio: 9 / 16; transform: translate(-50%, -50%); border-radius: 20px; box-shadow: 0 0 0 100vmax rgba(0, 0, 0, .94); }
+  .sview > .sstage { border-radius: inherit; }
+}
 .snav { display: none; }
 @media (min-width: 700px) {
   .snav { position: absolute; top: 50%; z-index: 4; display: grid; place-items: center; width: 44px; height: 44px; margin-top: -22px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; }
@@ -1512,7 +1516,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
    vez del marco en miniatura usa toda la pantalla real, con una zona de edición notablemente más
    grande y cómoda en vez de una ventanita en medio de dos franjas oscuras. */
 @media (min-width: 700px) {
-  .sview.editor { inset: 0; width: auto; transform: none; box-shadow: none; border-radius: 0; align-items: center; justify-content: center; }
+  .sview.editor { inset: 0; width: auto; height: auto; aspect-ratio: auto; transform: none; box-shadow: none; border-radius: 0; align-items: center; justify-content: center; }
   .sview.editor .ctop { width: min(640px, calc(100% - 32px)); margin: 0 auto; }
   .sview.editor .estage { max-width: min(620px, calc(100% - 48px)); max-height: min(74vh, 780px); }
   .sview.editor .ectl { width: min(620px, calc(100% - 48px)); }
@@ -1613,7 +1617,8 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 
 /* ---- pegatinas interactivas en el visor ---- */
 .sstage { container-type: size; }
-.sframe { position: relative; height: min(100cqh, 100cqw * 16 / 9); aspect-ratio: 9 / 16; overflow: hidden; }
+/* Por encima de las zonas de pasar (z-index 1) pero sin parar los toques: solo las pegatinas y las menciones los reciben. */
+.sframe { position: relative; z-index: 2; pointer-events: none; height: min(100cqh, 100cqw * 16 / 9); aspect-ratio: 9 / 16; overflow: hidden; }
 .sframe img { width: 100%; height: 100%; object-fit: cover; display: block; }
 /* historia en vídeo en el visor: el vídeo entero (sin recortar) y la capa transparente del editor encima */
 .sframe .svideo { width: 100%; height: 100%; object-fit: contain; display: block; position: relative; }
@@ -1621,6 +1626,7 @@ a.at { color: var(--act-text); font-weight: 400; text-decoration: none; }
 .sframe .soverlay { position: absolute; inset: 0; pointer-events: none; }
 .svidmsg { position: absolute; inset: 0; display: grid; place-items: center; padding: 24px; text-align: center; font-size: 15px; color: rgba(255,255,255,.85); }
 .sbox { position: absolute; left: 0; top: 0; width: 360px; height: 640px; transform-origin: 0 0; transform: scale(var(--k, 1)); z-index: 2; pointer-events: none; }
+.sspot { pointer-events: auto; position: absolute; transform: translate(-50%, -50%); border-radius: 999px; }
 .swidget { pointer-events: auto; position: absolute; transform: translate(-50%, -50%) scale(var(--s, 1)); z-index: 2; color: #fff; text-align: center; }
 .swidget p { margin: 0; font-weight: 800; font-size: 16px; overflow-wrap: anywhere; }
 .swidget small { display: block; font-size: 12px; opacity: .85; margin-top: 4px; }

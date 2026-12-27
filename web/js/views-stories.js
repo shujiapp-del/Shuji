@@ -241,12 +241,13 @@ export function openViewer(groups, startGroup, onClose) {
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: () => openMenu(s) }, icon('more', 20)),
       h('button', { class: 'icon-btn x', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('close', 22)),
     );
+    const loose = (s.mentions ?? []).filter((u) => !s.spots?.some((p) => p.u === u)); // menciones que no están puestas en la imagen
     stage.className = `sstage ${s.kind === 'text' ? `sbg-${s.bg}` : s.kind === 'post' ? `sbg-${s.bg} spost` : 'photo'} enter`;
     stage.replaceChildren(
       s.kind === 'text' ? h('p', { class: 'stext' }, s.text)
         : s.kind === 'post' ? h('div', { class: 'spost-wrap' }, h('p', { class: 'spost-label' }, icon('repost', 15), 'Publicación compartida'), lazySharedPost(`:post:${s.sharedPostId}:`))
         : s.kind === 'video' ? framedVideo(s)
-        : s.widgets?.length ? framedWithWidgets(s)
+        : s.widgets?.length || s.spots?.length ? framedWithWidgets(s)
         // antes esta foto (la más común: sin pegatinas) iba suelta dentro de .sstage con
         // object-fit:contain — cualquier foto que no fuera ya 9:16 (la mayoría de fotos reales,
         // que vienen cuadradas o en 4:3) quedaba con barras negras arriba y abajo, mostrando la
@@ -256,7 +257,7 @@ export function openViewer(groups, startGroup, onClose) {
       (s.kind === 'image' || s.kind === 'video') && s.caption && h('p', { class: 'scap' }, s.caption),
       s.music ? h('div', { class: 'smusic' }, h('span', null, icon('music', 16), `${s.music.title} · ${s.music.artist}`), s.music.licenseName && !/propia|dominio/i.test(s.music.licenseName) && h('small', null, s.music.credit)) : null,
       s.link ? h('button', { class: 'smusic link', type: 'button', onClick: () => { paused = true; openExternal(layer, { url: s.link.url, label: s.link.label || 'la canción' }); } }, h('span', null, icon('music', 16), s.link.label || 'Escuchar canción'), h('small', null, `Abrir en ${s.link.service || 'la plataforma'}`)) : null,
-      s.mentions?.length ? h('div', { class: 'smentions' }, ...s.mentions.map((u) => h('a', { class: 'smention', href: `#/u/${u}`, onClick: close }, `@${u}`))) : null,
+      loose.length ? h('div', { class: 'smentions' }, ...loose.map((u) => h('a', { class: 'smention', href: `#/u/${u}`, onClick: close }, `@${u}`))) : null,
       h('button', { class: 'tap l', type: 'button', 'aria-label': 'Anterior', onClick: prev }),
       h('button', { class: 'tap r', type: 'button', 'aria-label': 'Siguiente', onClick: next }),
     );
@@ -280,6 +281,8 @@ export function openViewer(groups, startGroup, onClose) {
     const frame = h('div', { class: 'sframe' }, media, ...extra, box);
     const fit = () => { box.style.setProperty('--k', String(frame.clientWidth / 360)); };
     if (typeof ResizeObserver === 'function') new ResizeObserver(fit).observe(frame); else setTimeout(fit, 0);
+    // La mención ya va dibujada en la foto: encima, solo una zona que se puede tocar.
+    for (const p of s.spots ?? []) box.append(h('a', { class: 'sspot', href: `#/u/${encodeURIComponent(p.u)}`, 'aria-label': `Ver el perfil de @${p.u}`, style: { left: `${p.x * 360}px`, top: `${p.y * 640}px`, width: `${p.w * 360}px`, height: `${p.h * 640}px` }, onClick: (e) => { e.stopPropagation(); close(); } }));
     (s.widgets ?? []).forEach((w, idx) => box.append(widgetEl(s, w, idx)));
     return frame;
   }
