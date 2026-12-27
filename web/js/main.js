@@ -1,4 +1,5 @@
 // Arranque, rutas y barra inferior.
+import './install.js'; // cuanto antes: el aviso del navegador llega una sola vez
 import { watchKeyboard } from './keyboard.js';
 import { skelScreen } from './skeleton.js';
 import { swipeTabs } from './tab-swipe.js';

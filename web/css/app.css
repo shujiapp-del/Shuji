@@ -1650,7 +1650,7 @@ a:hover > .avatar, .row:hover .avatar { transform: scale(1.04); }
 .swidget.poll small { color: #555; }
 .swidget.question { width: 240px; background: linear-gradient(135deg, #7B5CFF, #FF6FA5); border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.3); }
 .qrow { display: flex; gap: 6px; margin-top: 10px; }
-.qrow input { flex: 1; min-width: 0; min-height: 40px; border: none; border-radius: 16px; padding: 0 12px; font-size: 14px; background: rgba(255,255,255,.96); color: #111; }
+.qrow input { flex: 1; min-width: 0; min-height: 40px; border: none; border-radius: 16px; padding: 0 12px; font-size: 16px; background: rgba(255,255,255,.96); color: #111; }
 .qsend { width: 40px; min-height: 40px; border: none; border-radius: 20px; background: #fff; color: #7B5CFF; display: grid; place-items: center; }
 .swidget.countdown { width: 230px; background: rgba(20,20,32,.94); border-radius: 24px; padding: 14px; box-shadow: 0 6px 18px rgba(0,0,0,.35); }
 .cnums { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-top: 10px; }

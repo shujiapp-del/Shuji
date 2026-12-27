@@ -1,4 +1,5 @@
 // Ajustes: una página de filas cortas; cada fila abre la suya. Privacidad, avisos, contraseña, tiempo y datos.
+import { canInstall, installed, isIOS, openInstall } from './install.js';
 import { api, bus, disconnect, store, wantsNotice } from './core.js';
 import { leaveAccount, openAccounts } from './accounts.js';
 import { avatar, dayLabel, h, hour, icon, toast } from './dom.js';
@@ -47,10 +48,11 @@ export function settingsView(root) {
         go('lock', 'Privacidad', '#/perfil/privacidad', store.me.privacy.profile === 'everyone' ? 'Pública' : 'Privada'),
         go('download', 'Tus datos', '#/perfil/datos')),
       title('Aplicación'),
-      optGroup(
+      optGroup(...[
         go('theme', 'Aspecto', '#/perfil/tema', `${THEMES.find((t) => t.id === getTheme())?.label ?? ''}, ${(ACCENTS.find((a) => a.id === getAccent())?.label ?? '').toLowerCase()}`),
         go('bell', 'Avisos', '#/perfil/avisos'),
-        optRow({ ic: 'hourglass', label: 'Tiempo de uso', href: '#/perfil/tiempo', value: `Hoy ${usageToday()} min` })),
+        canInstall() && h('button', { class: 'opt', type: 'button', onClick: () => openInstall(root) }, icon('download', 24), h('span', { class: 'lb' }, 'Instalar la app')),
+        optRow({ ic: 'hourglass', label: 'Tiempo de uso', href: '#/perfil/tiempo', value: `Hoy ${usageToday()} min` })].filter(Boolean)),
       title('Más de Shuji'),
       optGroup(
         go('crown', 'Premium', '#/perfil/premium', store.me.premium ? 'Activo' : ''),
@@ -134,7 +136,8 @@ export function noticesView(root) {
       optGroup(optSwitch({ label: 'Avisos en este aparato', sub: 'Te llegan aunque la app esté cerrada.', off: blocked, get: () => st.subscribed, set: async (on) => {
         try { if (on) await enablePush(); else await disablePush(); st.subscribed = on; } catch (err) { toast(err.message, true); }
       } })),
-      blocked ? note(st.supported ? 'Este navegador tiene bloqueados los avisos de Shuji. Se activan en los ajustes del sitio, desde el candado de la barra de direcciones.' : 'Este navegador no admite avisos.') : '');
+      blocked ? note(st.supported ? 'Este navegador tiene bloqueados los avisos de Shuji. Se activan en los ajustes del sitio, desde el candado de la barra de direcciones.' : isIOS() && !installed() ? 'En el iPhone, los avisos llegan cuando la app está instalada.' : 'Este navegador no admite avisos.') : '',
+      !st.supported && isIOS() && !installed() ? h('button', { class: 'btn soft block', type: 'button', onClick: () => openInstall(root) }, 'Cómo instalarla') : '');
   };
   paint();
   pushStatus().then((s) => { st = s; paint(); });
