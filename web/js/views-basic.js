@@ -1,5 +1,6 @@
 // Pantallas: acceso, lista de chats y búsqueda.
 import { skelRows } from './skeleton.js';
+import { paintCalls } from './call-log.js';
 import { api, bus, refreshChats, refreshGroups, store, typingIn } from './core.js';
 import { emptyArt, avatar, foldText, groupIcon, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast, verifiedMark } from './dom.js';
 import { statusMark } from './bubble.js';
@@ -27,7 +28,7 @@ export async function chatsView(root) {
   // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la
   // última elección en la pestaña.
   let filter = 'all';
-  try { const saved = sessionStorage.getItem('chatsFilter'); if (['unread', 'requests', 'archived'].includes(saved)) filter = saved; } catch {}
+  try { const saved = sessionStorage.getItem('chatsFilter'); if (['unread', 'requests', 'archived', 'calls'].includes(saved)) filter = saved; } catch {}
   const segments = h('div', { class: 'chat-segments', role: 'tablist', 'aria-label': 'Ver chats' });
   // "No leído" es lo que tiene mensajes sin leer o lo que marcaste tú a mano. Los archivados salen de la lista normal (26-dic).
   const isUnread = (c) => !c.prefs?.archived && (c.unread > 0 || !!c.prefs?.markedUnread);
@@ -40,7 +41,8 @@ export async function chatsView(root) {
     segments.replaceChildren(
       seg('all', 'Todos'),
       seg('unread', unreadCount ? `No leídos · ${count(unreadCount)}` : 'No leídos'),
-      seg('requests', requests ? `Solicitudes · ${count(requests)}` : 'Solicitudes'),
+      seg('calls', 'Llamadas'),
+      ...(requests || filter === 'requests' ? [seg('requests', requests ? `Solicitudes · ${count(requests)}` : 'Solicitudes')] : []), // sin ninguna, sobra
     );
     segments.parentElement.hidden = filter === 'archived';
   };
@@ -184,6 +186,7 @@ export async function chatsView(root) {
       paintRequestsList();
       return;
     }
+    if (filter === 'calls') return void paintCalls(list, () => filter === 'calls' && list.isConnected);
     // Como WhatsApp: los archivados son una fila arriba de la lista, con su cuenta, no una pestaña más.
     const archivedCount = store.chats.filter(isArchived).length;
     const goTo = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); };
@@ -224,15 +227,16 @@ export async function chatsView(root) {
   };
 
   paint();
-  const off = [bus.on('chats', paint), bus.on('chatRequests', paint), bus.on('draft', paint), bus.on('typers', paint)];
-  window.addEventListener('hashchange', paint);
+  const calm = () => { if (filter !== 'calls') paint(); else paintSegments(); }; // la lista de llamadas no cambia porque alguien escriba
+  const off = [bus.on('chats', calm), bus.on('chatRequests', calm), bus.on('draft', calm), bus.on('typers', calm), bus.on('callsreload', () => { if (filter === 'calls') paint(); })];
+  window.addEventListener('hashchange', calm);
   refreshChats().catch(() => {});
   return () => {
     grow.disconnect();
     off.forEach((f) => f());
     offNotes.forEach((f) => f());
     stories.destroy();
-    window.removeEventListener('hashchange', paint);
+    window.removeEventListener('hashchange', calm);
   };
 }
 

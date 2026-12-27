@@ -1,6 +1,7 @@
 // Qué es un mensaje según su cuerpo: texto, foto, documento, sticker, tarjeta… Un solo sitio para que las listas,
 // las citas, los menús y las burbujas de los chats y de los grupos digan siempre lo mismo.
 import { h, icon, timerOf, timerText } from './dom.js';
+import { callOf, callText } from './call-log.js';
 import { photoOf } from './chat-photo.js';
 import { placeOf, PLACE_RE } from './place-card.js';
 import { onceOf } from './once.js';
@@ -18,6 +19,7 @@ const CARDS = [
   [PLACE_RE, 'map-pin', (m) => m[3] || 'Ubicación'],
   [/^:ttt:\d{1,9}:$/, 'grid', () => '3 en raya'],
   [/^:poll:\d{1,9}:$/, 'poll', () => 'Encuesta'],
+  [/^:call:(?:voice|video):[a-z]+:\d{1,6}:$/, 'phone', (m) => callText(callOf(m[0]))],
   [/^:event:\d{1,9}:$/, 'calendar', () => 'Evento'],
 ];
 

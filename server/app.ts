@@ -14,6 +14,7 @@ import { registerLinkPreview, type LinkFetch } from "./link-preview";
 import { FILE_RE, ONCE_RE, searchable, searchHit, IMG_RE, createChatMedia, createChatMediaSchema, PLACE_RE } from "./chat-media";
 import { createGroupsSchema, registerGroups } from "./groups";
 import { EVENT_RE } from "./group-events";
+import { CALL_RE, registerCalls } from "./calls";
 import { createPremiumSchema, isPremium, ownsItem, premiumTier, registerPremium } from "./premium";
 import { PROMO_DAY_MS, PROMO_PLANS, isPromoted, promoDays } from "./promotion";
 import { createStoriesSchema, registerStories } from "./stories";
@@ -927,6 +928,7 @@ export function createApp(opts: AppOptions) {
    *  abajo — se declara aquí para poder usarlo dentro de sendDirectMessage y la nota de voz. */
   let sendPush: (userId: number, notif: { title: string; body?: string; url?: string; tag?: string }) => void = () => {};
   function checkSticker(msg: string, me: Row) {
+    if (CALL_RE.test(msg)) throw new HttpError(400, "Ese mensaje no se puede enviar"); // solo lo escribe el servidor al terminar una llamada
     if (TIMER_RE.test(msg)) throw new HttpError(400, "Ese texto lo usa la app para sus avisos");
     if (SHARE_RE.test(msg)) { checkShare(msg, me); return; }
     const sharedStory = STORY_SHARE_RE.exec(msg);
@@ -1132,7 +1134,7 @@ export function createApp(opts: AppOptions) {
     if (SHARE_RE.test(msg) || STORY_SHARE_RE.test(msg) || /^:user:[a-z0-9._]{3,20}:$/.test(msg) || PLACE_RE.test(msg)) return false;
     if (STICKER_RE.test(msg) || CUSTOM_STICKER_RE.test(msg)) return false;
     if (VOICE_RE.test(msg) || IMG_RE.test(msg) || ONCE_RE.test(msg) || FILE_RE.test(msg)) return false;
-    if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg) || EVENT_RE.test(msg)) return false;
+    if (TIMER_RE.test(msg) || /^:ttt:\d{1,9}:$/.test(msg) || /^:poll:\d{1,9}:$/.test(msg) || EVENT_RE.test(msg) || CALL_RE.test(msg)) return false;
     return true;
   }
 
@@ -1199,24 +1201,6 @@ export function createApp(opts: AppOptions) {
     const me = userById(userId);
     if (!me) return;
     for (const r of rows) push(r.sender as number, { t: "delivered", by: me.username });
-  }
-
-  // ---------- llamadas de voz/video 1 a 1 (mismo patrón que los canales de voz de grupo: malla WebRTC
-  // directa entre las dos personas, señalización relayada por el WebSocket, solo STUN) ----------
-  const hasActiveCall = (uid: number): boolean => !!db.query("SELECT 1 FROM dm_calls WHERE (a = ? OR b = ?) AND status != 'ended'").get(uid, uid);
-  function callOf(id: number, me: Row): Row {
-    const call = db.query("SELECT * FROM dm_calls WHERE id = ?").get(id) as Row | null;
-    if (!call || (call.a !== me.id && call.b !== me.id)) throw new HttpError(404, "Esa llamada ya no existe");
-    return call;
-  }
-  const otherOfCall = (call: Row, me: Row) => (call.a === me.id ? call.b : call.a) as number;
-  /** Termina en cascada cualquier llamada (sonando o activa) en la que estuviera esta persona, avisando al otro lado — para cuando se desconecta del todo o borra la cuenta. */
-  function endAllCallsForUser(uid: number) {
-    for (const call of db.query("SELECT * FROM dm_calls WHERE (a = ? OR b = ?) AND status != 'ended'").all(uid, uid) as Row[]) {
-      const other = call.a === uid ? (call.b as number) : (call.a as number);
-      db.query("UPDATE dm_calls SET status = 'ended', ended_at = ? WHERE id = ?").run(Date.now(), call.id);
-      push(other, { t: "call", event: "end", callId: call.id, reason: "disconnected" });
-    }
   }
 
   // ---------- rutas de la API ----------
@@ -1538,7 +1522,7 @@ export function createApp(opts: AppOptions) {
     const password = typeof b.password === "string" ? b.password : "";
     if (!(await Bun.password.verify(password, me.pass))) throw new HttpError(403, "La contraseña no es correcta");
     groupsApi.leaveAllVoiceEverywhere(me.id); // avisar a quien siguiera con ella en una llamada, antes de que la cascada borre las filas
-    endAllCallsForUser(me.id); // igual, pero para una llamada 1 a 1 en curso
+    calls.endAll(me.id); // igual, pero para una llamada 1 a 1 en curso
     db.transaction(() => {
       // los grupos que lideraba pasan a la persona más antigua; si no queda nadie, se cierran
       for (const g of db.query("SELECT id FROM groups WHERE owner_id = ?").all(me.id) as Row[]) {
@@ -2833,57 +2817,20 @@ export function createApp(opts: AppOptions) {
     return new Response(v.data as Uint8Array, { headers: { "Content-Type": v.mime, "Cache-Control": "private, max-age=86400", "X-Content-Type-Options": "nosniff" } });
   });
 
-  // ---------- llamadas de voz/video 1 a 1 ----------
-  /** Iniciar una llamada: solo si ninguna de las dos personas tiene ya otra llamada sonando o activa. */
-  route("POST", "/api/chats/:username/call", true, async ({ req, me, params }) => {
-    if (!callLimit(String(me.id))) throw new HttpError(429, "Has llamado muchas veces seguidas, espera un poco");
-    const other = userByName(decodeURIComponent(params[0]));
-    if (!other) throw new HttpError(404, "No encontramos a esa persona");
-    if (other.id === me.id) throw new HttpError(400, "No puedes llamarte a ti misma");
-    if (blockedEither(me.id, other.id)) throw new HttpError(403, "No podéis llamaros");
-    if (messageGate(me, other, false).pending) throw new HttpError(403, `${other.name} tiene que aceptar tu solicitud antes de que puedas llamar`);
-    if (hasActiveCall(me.id)) throw new HttpError(409, "Ya tienes una llamada en curso");
-    if (hasActiveCall(other.id)) throw new HttpError(409, `${other.name} ya está en otra llamada`);
-    const b = await body(req);
-    const video = b.video === true ? 1 : 0;
-    const [a, bb] = pair(me.id, other.id);
-    const info = db.query("INSERT INTO dm_calls (a, b, caller, video, status, created_at) VALUES (?, ?, ?, ?, 'ringing', ?)").run(a, bb, me.id, video, Date.now());
-    const callId = Number(info.lastInsertRowid);
-    push(other.id, { t: "call", event: "ring", callId, from: me.username, name: me.name, photo: photoUrl(me.id, me.username), video: video === 1 });
-    return json({ callId, status: "ringing" }, 201);
-  });
-  /** Quien recibe la llamada la acepta: a partir de aquí, quien llamó manda la oferta WebRTC por «signal». */
-  route("POST", "/api/chats/:username/call/:id/accept", true, ({ params, me }) => {
-    const call = callOf(Number(params[1]), me);
-    if (call.status !== "ringing") throw new HttpError(409, "Esa llamada ya no está sonando");
-    if (call.caller === me.id) throw new HttpError(403, "No puedes aceptar tu propia llamada");
-    db.query("UPDATE dm_calls SET status = 'active' WHERE id = ?").run(call.id);
-    push(otherOfCall(call, me), { t: "call", event: "accept", callId: call.id });
-    return json({ ok: true });
-  });
-  /** Rechazar una llamada que está sonando (o que quien llamó cancela antes de que la acepten). */
-  route("POST", "/api/chats/:username/call/:id/decline", true, ({ params, me }) => {
-    const call = callOf(Number(params[1]), me);
-    if (call.status !== "ringing") throw new HttpError(409, "Esa llamada ya no está sonando");
-    db.query("UPDATE dm_calls SET status = 'ended', ended_at = ? WHERE id = ?").run(Date.now(), call.id);
-    push(otherOfCall(call, me), { t: "call", event: "end", callId: call.id, reason: call.caller === me.id ? "canceled" : "declined" });
-    return json({ ok: true });
-  });
-  /** Colgar una llamada ya activa (cualquiera de las dos puede hacerlo). */
-  route("POST", "/api/chats/:username/call/:id/hangup", true, ({ params, me }) => {
-    const call = callOf(Number(params[1]), me);
-    if (call.status === "ended") return json({ ok: true });
-    db.query("UPDATE dm_calls SET status = 'ended', ended_at = ? WHERE id = ?").run(Date.now(), call.id);
-    push(otherOfCall(call, me), { t: "call", event: "end", callId: call.id, reason: "hangup" });
-    return json({ ok: true });
-  });
-  /** Relé de señalización WebRTC (oferta/respuesta/candidatos ICE) entre las dos personas de la llamada. */
-  route("POST", "/api/chats/:username/call/:id/signal", true, async ({ req, params, me }) => {
-    const call = callOf(Number(params[1]), me);
-    if (call.status === "ended") throw new HttpError(404, "Esa llamada ya terminó");
-    const b = await body(req);
-    push(otherOfCall(call, me), { t: "callsignal", callId: call.id, from: me.id, data: b.data });
-    return json({ ok: true });
+  // ---------- llamadas (server/calls.ts) ----------
+  const calls = registerCalls({
+    db, route, json: (d, st) => json(d, st), body, HttpError, push, sendPush: (uid, n) => sendPush(uid, n), online, userById, userByName, publicUser, photoUrl, blockedEither, limit: callLimit,
+    wantsPush: (uid, from) => !isMuted(uid, from) && noticeOn(uid, "messages"),
+    gatePending: (me, other) => messageGate(me, other, false).pending,
+    log: (me, other, msg, seen) => {
+      const [a, b] = pair(me.id, other.id);
+      const now = Date.now();
+      const here = online(other.id);
+      const id = Number(db.query("INSERT INTO messages (a, b, sender, body, created_at, delivered_at, read_at, expires_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)").run(a, b, me.id, msg, now, here || seen ? now : null, seen ? now : null, timerOf(a, b) ? now + timerOf(a, b) * 1000 : null).lastInsertRowid);
+      const row = db.query("SELECT * FROM messages WHERE id = ?").get(id) as Row;
+      push(other.id, { t: "message", from: me.username, message: messageView(row, other, me) });
+      push(me.id, { t: "message", from: other.username, message: messageView(row, me, other), echo: true });
+    },
   });
 
   /** Destacar o quitar de destacados (26-dic). Solo texto normal: un sticker, nota de voz o contenido
@@ -3268,7 +3215,7 @@ export function createApp(opts: AppOptions) {
   // caducadas porque aquí "a tiempo" importa de verdad — a alguien le puede molestar que su mensaje
   // programado para las 18:00 en punto llegue con minutos de retraso).
   scheduledMessagesSweep();
-  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); }, 15_000);
+  const scheduledTimer = setInterval(() => { scheduledMessagesSweep(); expiredMessagesSweep(); groupsApi.sweepEvents(); calls.sweep(); }, 15_000);
   const sweepMedia = () => { media.sweep(); linkPreviews.sweep(); };
   sweepMedia();
   const mediaTimer = setInterval(sweepMedia, 3_600_000);
@@ -3363,7 +3310,7 @@ export function createApp(opts: AppOptions) {
         const first = set.size === 0;
         set.add(ws);
         sockets.set(id, set);
-        if (first) { notifyPresence(id); flushDeliveries(id); }
+        if (first) { notifyPresence(id); flushDeliveries(id); calls.connected(id); }
       },
       message(ws, raw) {
         let data: Row;
@@ -3392,7 +3339,7 @@ export function createApp(opts: AppOptions) {
           sockets.delete(id);
           db.query("UPDATE users SET last_seen = ? WHERE id = ?").run(Date.now(), id);
           groupsApi.leaveAllVoiceEverywhere(id);
-          endAllCallsForUser(id);
+          calls.endAll(id);
           notifyPresence(id);
         }
       },
@@ -3409,6 +3356,7 @@ export function createApp(opts: AppOptions) {
     sweepScheduledMessages: scheduledMessagesSweep,
     sweepMessages: expiredMessagesSweep,
     sweepEvents: () => groupsApi.sweepEvents(),
+    sweepCalls: () => calls.sweep(),
     stop() {
       clearInterval(scheduledTimer);
       clearInterval(mediaTimer);

@@ -1,0 +1,75 @@
+/* Llamadas: la pantalla de la llamada (siempre oscura, como en cualquier teléfono), su versión pequeña, y lo que queda anotado. */
+.call { position: fixed; inset: 0; z-index: 90; display: flex; flex-direction: column; color: #fff; background: #0B0B0D; overflow: hidden; animation: fade .2s ease-out; }
+.call-bg { position: absolute; inset: -12%; width: 124%; height: 124%; object-fit: cover; filter: blur(56px) brightness(.42) saturate(1.2); pointer-events: none; }
+.call-bg .avatar { --s: 100% !important; width: 100%; height: 100%; border-radius: 0; font-size: 0; }
+.call-top { position: relative; z-index: 2; display: flex; min-height: 56px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 0; }
+.call-top .icon-btn { color: #fff; }
+.call-who { position: relative; z-index: 2; flex: 1; display: flex; flex-direction: column; align-items: center; padding: 8vh 24px 0; text-align: center; }
+.call-face { position: relative; display: grid; border-radius: 50%; }
+.call-face.ringing::before, .call-face.ringing::after { content: ""; position: absolute; inset: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .5); animation: callRing 2.4s ease-out infinite; }
+.call-face.ringing::after { animation-delay: 1.2s; }
+@keyframes callRing { from { transform: scale(1); opacity: .7; } to { transform: scale(1.7); opacity: 0; } }
+.call h2 { max-width: 100%; margin: 24px 0 0; font-size: 28px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; overflow-wrap: anywhere; }
+.call-status { margin: 6px 0 0; color: rgba(255, 255, 255, .78); font-size: 17px; font-variant-numeric: tabular-nums; }
+.call-actions { position: relative; z-index: 2; display: flex; justify-content: center; gap: clamp(12px, 5vw, 28px); padding: 16px 16px calc(env(safe-area-inset-bottom, 0px) + 40px); }
+.call-actions.two { gap: clamp(24px, 11vw, 56px); }
+.call-btn { display: grid; justify-items: center; gap: 8px; min-width: 68px; padding: 0; border: 0; background: none; color: #fff; font: 400 14px/1.2 var(--font); cursor: pointer; }
+.call-btn i { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; background: rgba(255, 255, 255, .18); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); transition: transform .12s, background .15s; }
+.call-btn:active i { transform: scale(.92); }
+.call-btn[aria-pressed="true"] i { background: #fff; color: #111; }
+.call-btn.end i { background: #E5383B; }
+:is(.call-btn, .call-mini).end svg { transform: rotate(135deg); }
+.call-btn.go i { background: #2FAE57; animation: callGo 1.6s ease-in-out infinite; }
+@keyframes callGo { 50% { transform: scale(1.07); } }
+
+/* Vídeo: el otro lado llena la pantalla y tú vas en una esquina; mientras suena, te ves tú. */
+.call-remote, .call-self.full { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: #000; }
+.call-self { transform: scaleX(-1); }
+.call-self:not(.full) { position: absolute; z-index: 2; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px); width: 104px; height: 148px; border-radius: 18px; object-fit: cover; background: #000; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
+.call.video .call-who { padding-top: 0; }
+.call.video:not(.in) .call-face { display: none; }
+.call.video.cam-off:not(.seen) .call-face { display: grid; margin-top: 8vh; }
+.call.video h2 { margin-top: 0; font-size: 22px; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+.call.video .call-status { text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
+.call.video.in h2 { margin-top: 24px; font-size: 28px; }
+.call.video.in .call-who { padding-top: 8vh; }
+.call.video::after { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(rgba(0, 0, 0, .5), transparent 24%, transparent 66%, rgba(0, 0, 0, .55)); pointer-events: none; }
+@media (min-width: 768px) { .call-self:not(.full) { right: 32px; bottom: 32px; width: 240px; height: 160px; } .call-remote { object-fit: contain; } }
+
+/* Minimizada: una píldora arriba (o una ventanita con el vídeo) para seguir usando la app. */
+.call.small { inset: calc(env(safe-area-inset-top, 0px) + 8px) auto auto 50%; display: flex; flex-direction: row; align-items: center; gap: 4px; width: min(360px, calc(100vw - 24px)); padding: 6px 8px 6px 6px; box-sizing: border-box; border-radius: 28px; background: #1C1C1E; box-shadow: 0 8px 32px rgba(0, 0, 0, .45), 0 0 0 1px rgba(255, 255, 255, .08); transform: translateX(-50%); animation: none; }
+/* En el móvil la píldora no tapa la cabecera: la pantalla baja lo que ocupa. */
+@media (max-width: 767px) { .call-docked .shell { box-sizing: border-box; padding-top: calc(env(safe-area-inset-top, 0px) + 68px); } }
+.call.small::after { display: none; }
+.call-back { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 4px; border: 0; background: none; color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.call-back > span:last-child { min-width: 0; display: grid; }
+.call-back b { font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.call-back .call-status { margin: 0; font-size: 13px; color: #5BD37F; }
+.call-mini { flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .12); color: #fff; cursor: pointer; }
+.call-mini[aria-pressed="true"] { background: #fff; color: #111; }
+.call-mini.end { background: #E5383B; }
+.call.small.seen { inset: auto 16px calc(env(safe-area-inset-bottom, 0px) + 88px) auto; flex-wrap: wrap; width: 168px; padding: 0 8px 8px; border-radius: 20px; overflow: hidden; transform: none; justify-content: space-between; }
+.call.small.seen .call-remote { position: static; flex: none; width: calc(100% + 16px); height: 190px; margin: 0 -8px; object-fit: cover; }
+@media (min-width: 768px) { .call.small.seen { inset: auto 24px 24px auto; width: 300px; } }
+
+/* En la conversación */
+.call-line { display: flex; align-items: center; gap: 12px; min-width: 200px; padding: 10px 16px 10px 10px; border: 0; border-radius: 20px; background: var(--bub-them); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.msg.mine .call-line { background: var(--bub-mine); }
+.cl-ic { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: color-mix(in srgb, var(--text) 12%, transparent); }
+.call-line.lost .cl-ic { background: #E5383B; color: #fff; }
+.cl-t { display: grid; gap: 1px; }
+.cl-t b { font-size: 16px; font-weight: 600; }
+.cl-t small { font-size: 14px; color: var(--bub-meta); }
+.msg.them .cl-t small { color: var(--muted); }
+
+/* En la lista */
+.row.call-row { gap: 4px; padding-right: 8px; }
+.cr-who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; color: var(--text); }
+.call-row .sub { display: flex; align-items: center; gap: 4px; }
+.cr-dir { display: grid; }
+.cr-dir.out { transform: rotate(45deg); } .cr-dir:is(.in, .lost) { transform: rotate(-135deg); }
+.call-row.lost .name, .call-row.lost .cr-dir { color: var(--danger-text); }
+.cr-n { font-weight: 400; }
+.cr-at { flex: none; color: var(--muted); font-size: 14px; }
+.call-clear { align-self: center; min-height: 44px; margin: 16px auto 24px; padding: 0 16px; border: 0; background: none; color: var(--muted); font: 600 15px/1 var(--font); cursor: pointer; }
+@media (prefers-reduced-motion: reduce) { .call-face.ringing::before, .call-face.ringing::after, .call-btn.go i { animation: none; } }

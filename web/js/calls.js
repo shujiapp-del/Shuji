@@ -1,276 +1,261 @@
-// Llamadas de voz/video 1 a 1: igual patrón que los canales de voz de grupo (malla WebRTC directa,
-// señalización relayada por el servidor, solo STUN), pero entre dos personas y con un "teléfono que
-// suena" de verdad (sonando → aceptada/activa → colgada), vivo en toda la app (no solo dentro del chat),
-// como una llamada de teléfono real.
+// Llamadas de voz y vídeo entre dos personas. El audio y el vídeo van directos de un aparato al otro (WebRTC); el servidor
+// solo avisa y pasa la señalización (server/calls.ts). Vive en toda la app: la llamada sigue al cambiar de pantalla.
 import { api, bus } from './core.js';
 import { avatar, h, icon, toast } from './dom.js';
 
-const RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }; // solo STUN, sin TURN: puede fallar detrás de algunos NATs simétricos
+const RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }; // sin TURN: entre algunas redes no podrá conectar
 const RING_TIMEOUT_MS = 45_000;
 
-let call = null; // { id, username, name, photo, video, role: 'caller'|'callee', status: 'out'|'in'|'active' }
+// { id, username, name, photo, video, role: 'caller'|'callee', status: 'out'|'in'|'active', since } — since: cuándo se oyeron
+let call = null;
 let pc = null;
 let localStream = null;
+let waiting = []; // candidatos que llegan antes de tener la descripción del otro lado
 let ringTimer = null;
+let clock = null;
+let link = ''; // «Conectando…», «Reconectando…» o nada
 let micMuted = false;
 let camOff = false;
+let small = false;
 let overlay = null;
-let localVideoEl = null;
-let remoteVideoEl = null;
-let remoteAudioEl = null;
+const remote = { video: null, audio: null };
+let localVideo = null;
 
-function mount() {
-  return document.getElementById('app') ?? document.body;
+// ---------- tono: dos notas suaves, hechas aquí mismo ----------
+let tone = null;
+function startTone(incoming) {
+  stopTone();
+  try {
+    const ctx = new (window.AudioContext || window.webkitAudioContext)();
+    const beep = () => {
+      for (const [at, hz] of incoming ? [[0, 659], [.18, 784], [.36, 988]] : [[0, 440]]) {
+        const o = ctx.createOscillator();
+        const g = ctx.createGain();
+        const t = ctx.currentTime + at;
+        o.frequency.value = hz;
+        g.gain.setValueAtTime(0, t);
+        g.gain.linearRampToValueAtTime(incoming ? .16 : .05, t + .02);
+        g.gain.exponentialRampToValueAtTime(.0001, t + (incoming ? .5 : 1));
+        o.connect(g).connect(ctx.destination);
+        o.start(t);
+        o.stop(t + 1.1);
+      }
+      if (incoming) navigator.vibrate?.([300, 150, 300]);
+    };
+    beep();
+    tone = { ctx, iv: setInterval(beep, incoming ? 2200 : 3500) };
+  } catch { /* sin sonido hasta que la persona toque algo: el navegador no deja */ }
+}
+function stopTone() {
+  if (!tone) return;
+  clearInterval(tone.iv);
+  tone.ctx.close().catch(() => {});
+  navigator.vibrate?.(0);
+  tone = null;
 }
 
-function clearRing() {
+function closeCall() {
   clearTimeout(ringTimer);
-  ringTimer = null;
-}
-
-function teardownMedia() {
+  clearInterval(clock);
+  stopTone();
   pc?.close();
-  pc = null;
-  if (localStream) { for (const t of localStream.getTracks()) t.stop(); localStream = null; }
-  if (remoteAudioEl) { remoteAudioEl.srcObject = null; remoteAudioEl = null; }
-  if (remoteVideoEl) remoteVideoEl.srcObject = null;
-  if (localVideoEl) localVideoEl.srcObject = null;
-}
-
-function closeOverlay() {
-  clearRing();
-  teardownMedia();
+  for (const t of localStream?.getTracks() ?? []) t.stop();
+  for (const el of [remote.video, remote.audio, localVideo]) if (el) el.srcObject = null;
   overlay?.remove();
-  overlay = null;
-  call = null;
-  micMuted = false;
-  camOff = false;
+  document.body.classList.remove('call-docked');
+  pc = localStream = overlay = call = localVideo = remote.video = remote.audio = clock = null;
+  waiting = [];
+  link = '';
+  micMuted = camOff = small = false;
 }
 
-function sendSignal(data) {
-  if (!call) return;
-  api('POST', `/api/chats/${encodeURIComponent(call.username)}/call/${call.id}/signal`, { data }).catch(() => {});
-}
+const base = () => `/api/chats/${encodeURIComponent(call.username)}/call/${call.id}`;
+const signal = (data) => { if (call?.id) api('POST', `${base()}/signal`, { data }).catch(() => {}); };
 
-async function ensureMedia(video) {
-  if (localStream) return localStream;
-  localStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: video ? { facingMode: 'user' } : false });
-  return localStream;
+async function openMedia(video) {
+  if (!navigator.mediaDevices?.getUserMedia) throw new Error('Las llamadas necesitan una conexión segura (https)');
+  try {
+    localStream ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: video ? { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 } } : false });
+  } catch (err) {
+    throw new Error(err.name === 'NotFoundError' ? `No encontramos ${video ? 'cámara o micrófono' : 'ningún micrófono'} en este aparato` : `Shuji necesita permiso para usar ${video ? 'la cámara y el micrófono' : 'el micrófono'}`);
+  }
 }
 
 function makePeer() {
+  if (pc) return;
   pc = new RTCPeerConnection(RTC_CONFIG);
-  if (localStream) for (const t of localStream.getTracks()) pc.addTrack(t, localStream);
-  pc.onicecandidate = (e) => { if (e.candidate) sendSignal({ type: 'candidate', candidate: e.candidate.toJSON() }); };
+  for (const t of localStream.getTracks()) pc.addTrack(t, localStream);
+  pc.onicecandidate = (e) => { if (e.candidate) signal({ type: 'candidate', candidate: e.candidate.toJSON() }); };
   pc.ontrack = (e) => {
-    const stream = e.streams[0];
-    if (call?.video) {
-      if (remoteVideoEl) remoteVideoEl.srcObject = stream;
-    } else {
-      if (!remoteAudioEl) { remoteAudioEl = new Audio(); remoteAudioEl.autoplay = true; }
-      remoteAudioEl.srcObject = stream;
-    }
+    const el = call.video ? (remote.video ??= h('video', { class: 'call-remote', autoplay: true, playsinline: true })) : (remote.audio ??= new Audio());
+    el.autoplay = true;
+    el.srcObject = e.streams[0];
+    el.play?.().catch(() => {});
+    paint();
   };
-  return pc;
+  pc.onconnectionstatechange = () => {
+    if (!pc) return;
+    const st = pc.connectionState;
+    if (st === 'connected') { call.since ??= Date.now(); link = ''; } else if (st === 'disconnected') link = 'Reconectando…';
+    else if (st === 'failed') { toast('Se perdió la conexión de la llamada', true); return void hangup(); }
+    paintClock();
+  };
 }
-
-async function startOfferFlow() {
-  try {
-    await ensureMedia(call.video);
-  } catch {
-    toast('No se pudo acceder al micrófono o la cámara: revisa los permisos del navegador', true);
-    hangup();
-    return;
-  }
-  makePeer();
-  paintActive();
-  const offer = await pc.createOffer();
-  await pc.setLocalDescription(offer);
-  sendSignal({ type: 'offer', sdp: offer.sdp });
+/** La descripción del otro lado, y después los candidatos que habían llegado antes que ella. */
+async function describe(d) {
+  await pc.setRemoteDescription(d);
+  for (const x of waiting.splice(0)) await pc.addIceCandidate(x).catch(() => {});
 }
-
-async function handleSignal(ev) {
+async function onSignal(ev) {
   if (!call || ev.callId !== call.id) return;
   const d = ev.data;
   try {
     if (d.type === 'offer') {
-      // quien recibe la llamada espera la oferta de quien llamó, y solo entonces pide sus propios permisos
-      try {
-        await ensureMedia(call.video);
-      } catch {
-        toast('No se pudo acceder al micrófono o la cámara: revisa los permisos del navegador', true);
-        hangup();
-        return;
-      }
       makePeer();
-      paintActive();
-      await pc.setRemoteDescription({ type: 'offer', sdp: d.sdp });
+      await describe({ type: 'offer', sdp: d.sdp });
       const answer = await pc.createAnswer();
       await pc.setLocalDescription(answer);
-      sendSignal({ type: 'answer', sdp: answer.sdp });
-    } else if (d.type === 'answer') {
-      await pc.setRemoteDescription({ type: 'answer', sdp: d.sdp });
-    } else if (d.type === 'candidate') {
-      await pc.addIceCandidate(d.candidate);
-    }
-  } catch {
-    /* señalización perdida o fuera de orden: la persona puede colgar y volver a llamar */
-  }
+      signal({ type: 'answer', sdp: answer.sdp });
+    } else if (d.type === 'answer') await describe({ type: 'answer', sdp: d.sdp });
+    else if (d.type === 'candidate') { if (pc?.remoteDescription) await pc.addIceCandidate(d.candidate); else waiting.push(d.candidate); }
+  } catch { /* señalización fuera de orden: se puede colgar y volver a llamar */ }
 }
 
 // ---------- acciones ----------
 export async function startCall(other, video) {
-  if (call) { toast('Ya tienes una llamada en curso', true); return; }
+  if (call) return void toast('Ya tienes una llamada en curso', true);
+  call = { id: null, username: other.username, name: other.name, photo: other.photo, video, role: 'caller', status: 'out' };
+  const mine = call;
+  paint();
   try {
-    const r = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/call`, { video });
-    call = { id: r.callId, username: other.username, name: other.name, photo: other.photo, video, role: 'caller', status: 'out' };
-    paintRingingOut();
-    ringTimer = setTimeout(() => { toast(`${other.name} no contestó`); cancelOutgoing(); }, RING_TIMEOUT_MS);
+    await openMedia(video); // primero el permiso: no se hace sonar a nadie si no se le va a oír
+    if (call !== mine) return;
+    paint();
+    const { callId } = await api('POST', `/api/chats/${encodeURIComponent(other.username)}/call`, { video });
+    if (call !== mine) return void api('POST', `/api/chats/${encodeURIComponent(other.username)}/call/${callId}/decline`).catch(() => {}); // canceló antes de que sonara
+    call.id = callId;
+    startTone(false);
+    ringTimer = setTimeout(() => { toast(`${other.name} no contestó`); endRing(); }, RING_TIMEOUT_MS);
   } catch (err) {
+    if (call === mine) closeCall();
     toast(err.message, true);
   }
 }
-
 function onRing(ev) {
-  if (call) return; // ya hay una llamada: el servidor no deja sonar una segunda, pero por si acaso
+  if (call) return; // el servidor no deja sonar una segunda; o es la misma, al reconectar
   call = { id: ev.callId, username: ev.from, name: ev.name, photo: ev.photo, video: ev.video, role: 'callee', status: 'in' };
-  paintRingingIn();
-  ringTimer = setTimeout(() => { declineCall(); }, RING_TIMEOUT_MS);
+  startTone(true);
+  ringTimer = setTimeout(() => endRing({ timeout: true }), RING_TIMEOUT_MS);
+  paint();
 }
-
-async function acceptCall() {
-  if (!call) return;
-  clearRing();
+async function accept() {
+  clearTimeout(ringTimer);
+  stopTone();
+  const mine = call;
+  call.status = 'active';
+  link = 'Conectando…';
+  paint();
   try {
-    await api('POST', `/api/chats/${encodeURIComponent(call.username)}/call/${call.id}/accept`);
-    call.status = 'active';
-    paintActive(); // mientras llega la oferta de quien llamó, se ve ya la pantalla de llamada activa
+    await openMedia(call.video);
+    if (call !== mine) return;
+    paint();
+    await api('POST', `${base()}/accept`);
+    startClock();
   } catch (err) {
+    if (call !== mine) return;
     toast(err.message, true);
-    closeOverlay();
+    endRing();
   }
 }
-
-async function declineCall() {
+/** Deja de sonar: rechazar, cancelar o que se agote el tiempo. */
+function endRing(why) {
   if (!call) return;
-  const username = call.username;
-  const id = call.id;
-  closeOverlay();
-  try { await api('POST', `/api/chats/${encodeURIComponent(username)}/call/${id}/decline`); } catch {}
+  const url = call.id && `${base()}/decline`;
+  closeCall();
+  if (url) api('POST', url, why).catch(() => {});
 }
-
-async function cancelOutgoing() {
+function hangup() {
   if (!call) return;
-  const username = call.username;
-  const id = call.id;
-  closeOverlay();
-  try { await api('POST', `/api/chats/${encodeURIComponent(username)}/call/${id}/decline`); } catch {}
+  const url = `${base()}/hangup`;
+  closeCall();
+  api('POST', url).catch(() => {});
 }
-
-async function hangup() {
-  if (!call) return;
-  const username = call.username;
-  const id = call.id;
-  closeOverlay();
-  try { await api('POST', `/api/chats/${encodeURIComponent(username)}/call/${id}/hangup`); } catch {}
+async function accepted() {
+  clearTimeout(ringTimer);
+  stopTone();
+  call.status = 'active';
+  link = 'Conectando…';
+  makePeer();
+  startClock();
+  const offer = await pc.createOffer();
+  await pc.setLocalDescription(offer);
+  signal({ type: 'offer', sdp: offer.sdp });
 }
-
-function toggleMic() {
-  if (!localStream) return;
-  micMuted = !micMuted;
-  for (const t of localStream.getAudioTracks()) t.enabled = !micMuted;
-  paintActive();
-}
-function toggleCam() {
-  if (!localStream || !call?.video) return;
-  camOff = !camOff;
-  for (const t of localStream.getVideoTracks()) t.enabled = !camOff;
-  paintActive();
-}
+const toggle = (kind) => {
+  if (kind === 'audio') micMuted = !micMuted; else camOff = !camOff;
+  for (const t of kind === 'audio' ? localStream?.getAudioTracks() ?? [] : localStream?.getVideoTracks() ?? []) t.enabled = !(kind === 'audio' ? micMuted : camOff);
+  paint();
+};
+const toChat = () => { small = true; const to = `#/chat/${encodeURIComponent(call.username)}`; if (location.hash !== to) location.hash = to; paint(); };
 
 // ---------- pintar ----------
-function ensureOverlay() {
-  if (overlay) return overlay;
-  overlay = h('div', { class: 'call-overlay', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Llamada' });
-  mount().append(overlay);
-  return overlay;
-}
+const two = (n) => String(n).padStart(2, '0');
+export const callTime = (secs) => (secs >= 3600 ? `${Math.floor(secs / 3600)}:${two(Math.floor(secs / 60) % 60)}:${two(secs % 60)}` : `${Math.floor(secs / 60)}:${two(secs % 60)}`);
+const statusText = () => (call.status === 'in' ? (call.video ? 'Videollamada de Shuji' : 'Llamada de voz de Shuji') : call.status === 'out' ? 'Llamando…' : link || (call.since ? callTime(Math.floor((Date.now() - call.since) / 1000)) : 'Conectando…'));
+const paintClock = () => { const el = overlay?.querySelector('.call-status'); if (el && call) el.textContent = statusText(); };
+function startClock() { clearInterval(clock); clock = setInterval(paintClock, 500); paint(); }
 
-function paintRingingOut() {
-  const ov = ensureOverlay();
-  ov.className = 'call-overlay';
-  ov.replaceChildren(
-    h('div', { class: 'call-card' },
-      avatar({ username: call.username, name: call.name, photo: call.photo }, { size: 110 }),
-      h('h2', null, call.name),
-      h('p', { class: 'call-status' }, call.video ? 'Videollamada…' : 'Llamando…'),
-      h('div', { class: 'call-actions' },
-        h('button', { class: 'call-btn hangup', type: 'button', 'aria-label': 'Cancelar llamada', onClick: cancelOutgoing }, icon('phoneoff', 26))),
-    ),
-  );
-}
+const round = (ic, label, run, cls = '', pressed = null) => h('button', { class: `call-btn ${cls}`, type: 'button', 'aria-pressed': pressed, onClick: run }, h('i', null, icon(ic, 26)), h('span', null, label));
 
-function paintRingingIn() {
-  const ov = ensureOverlay();
-  ov.className = 'call-overlay incoming';
-  ov.replaceChildren(
-    h('div', { class: 'call-card' },
-      avatar({ username: call.username, name: call.name, photo: call.photo }, { size: 110 }),
-      h('h2', null, call.name),
-      h('p', { class: 'call-status' }, call.video ? 'Videollamada entrante…' : 'Llamada entrante…'),
-      h('div', { class: 'call-actions' },
-        h('button', { class: 'call-btn decline', type: 'button', 'aria-label': 'Rechazar', onClick: declineCall }, icon('phoneoff', 26)),
-        h('button', { class: 'call-btn accept', type: 'button', 'aria-label': 'Aceptar', onClick: acceptCall }, icon('phone', 26))),
-    ),
-  );
-}
-
-function paintActive() {
-  const ov = ensureOverlay();
-  ov.className = 'call-overlay active';
-  if (call.video) {
-    if (!remoteVideoEl) { remoteVideoEl = h('video', { class: 'call-remote-video', autoplay: true, playsinline: true }); }
-    if (!localVideoEl) { localVideoEl = h('video', { class: 'call-local-video', autoplay: true, muted: true, playsinline: true }); }
-    if (localStream) localVideoEl.srcObject = localStream;
-    ov.replaceChildren(
-      h('div', { class: 'call-video-stage' }, remoteVideoEl, localVideoEl),
-      h('p', { class: 'call-status over-video' }, call.name),
-      h('div', { class: 'call-actions' },
-        h('button', { class: `call-btn soft${micMuted ? ' off' : ''}`, type: 'button', 'aria-label': micMuted ? 'Activar micrófono' : 'Silenciar micrófono', onClick: toggleMic }, icon(micMuted ? 'micoff' : 'mic', 22)),
-        h('button', { class: `call-btn soft${camOff ? ' off' : ''}`, type: 'button', 'aria-label': camOff ? 'Activar cámara' : 'Apagar cámara', onClick: toggleCam }, icon('video', 22)),
-        h('button', { class: 'call-btn hangup', type: 'button', 'aria-label': 'Colgar', onClick: hangup }, icon('phoneoff', 26))),
-    );
-  } else {
-    ov.replaceChildren(
-      h('div', { class: 'call-card' },
-        avatar({ username: call.username, name: call.name, photo: call.photo }, { size: 110 }),
-        h('h2', null, call.name),
-        h('p', { class: 'call-status' }, 'En llamada…'),
-        h('div', { class: 'call-actions' },
-          h('button', { class: `call-btn soft${micMuted ? ' off' : ''}`, type: 'button', 'aria-label': micMuted ? 'Activar micrófono' : 'Silenciar micrófono', onClick: toggleMic }, icon(micMuted ? 'micoff' : 'mic', 22)),
-          h('button', { class: 'call-btn hangup', type: 'button', 'aria-label': 'Colgar', onClick: hangup }, icon('phoneoff', 26))),
-      ),
-    );
+function paint() {
+  if (!call) return;
+  if (!overlay) { overlay = h('div', { role: 'dialog', 'aria-label': 'Llamada' }); (document.getElementById('app') ?? document.body).append(overlay); }
+  const who = { username: call.username, name: call.name, photo: call.photo };
+  const active = call.status === 'active';
+  const seen = active && call.video && remote.video;
+  if (call.video && localStream) {
+    localVideo ??= h('video', { autoplay: true, playsinline: true });
+    localVideo.muted = true;
+    if (localVideo.srcObject !== localStream) localVideo.srcObject = localStream;
+    localVideo.className = seen ? 'call-self' : 'call-self full';
   }
+  document.body.classList.toggle('call-docked', small && !seen);
+  overlay.className = `call ${call.status}${call.video ? ' video' : ''}${seen ? ' seen' : ''}${camOff ? ' cam-off' : ''}${small ? ' small' : ''}`;
+  if (small) {
+    overlay.replaceChildren(...[seen && remote.video,
+      h('button', { class: 'call-back', type: 'button', 'aria-label': 'Volver a la llamada', onClick: () => { small = false; paint(); } }, !seen && avatar(who, { size: 36 }), h('span', null, h('b', null, call.name), h('small', { class: 'call-status' }, statusText()))),
+      h('button', { class: 'call-mini', type: 'button', 'aria-label': micMuted ? 'Activar micrófono' : 'Silenciar micrófono', 'aria-pressed': String(micMuted), onClick: () => toggle('audio') }, icon(micMuted ? 'micoff' : 'mic', 20)),
+      h('button', { class: 'call-mini end', type: 'button', 'aria-label': 'Colgar', onClick: () => (active ? hangup() : endRing()) }, icon('phone', 20))].filter(Boolean));
+  } else {
+    overlay.replaceChildren(...[
+      call.photo ? h('img', { class: 'call-bg', src: call.photo, alt: '' }) : h('span', { class: 'call-bg' }, avatar(who, { size: 400 })),
+      seen && remote.video, call.video && localStream && !camOff && localVideo,
+      h('header', { class: 'call-top' }, call.status !== 'in' && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Minimizar la llamada', onClick: () => { small = true; paint(); } }, icon('down', 26))),
+      h('div', { class: 'call-who' }, h('span', { class: `call-face${active ? '' : ' ringing'}` }, avatar(who, { size: 128 })), h('h2', null, call.name), h('p', { class: 'call-status', 'aria-live': active ? 'off' : 'polite' }, statusText())),
+      call.status === 'in'
+        ? h('div', { class: 'call-actions two' }, round('phone', 'Rechazar', () => endRing(), 'end'), round('chat', 'Escribir', () => { const to = `#/chat/${encodeURIComponent(call.username)}`; endRing(); location.hash = to; }), round(call.video ? 'video' : 'phone', 'Aceptar', accept, 'go'))
+        : h('div', { class: 'call-actions' }, call.video && round('video', camOff ? 'Sin cámara' : 'Cámara', () => toggle('video'), '', String(camOff)), round(micMuted ? 'micoff' : 'mic', micMuted ? 'En silencio' : 'Micrófono', () => toggle('audio'), '', String(micMuted)), round('chat', 'Chat', toChat), round('phone', active ? 'Colgar' : 'Cancelar', () => (active ? hangup() : endRing()), 'end')),
+    ].filter(Boolean));
+  }
+  for (const v of [remote.video, localVideo]) if (v?.isConnected) v.play().catch(() => {}); // al moverse de sitio, el vídeo se para
 }
 
-// ---------- tiempo real: esto se registra una sola vez, al arrancar la app (igual que startGroupAlerts) ----------
+// ---------- tiempo real: se registra una sola vez, al arrancar la app ----------
 export function startCallAlerts() {
   bus.on('call', (ev) => {
     if (ev.event === 'ring') onRing(ev);
     else if (!call || ev.callId !== call.id) return;
-    else if (ev.event === 'accept') {
-      clearRing();
-      if (call.role === 'caller') startOfferFlow();
-    } else if (ev.event === 'end') {
-      const wasActive = call.status === 'active';
-      const reason = ev.reason === 'declined' ? `${call.name} rechazó la llamada` : ev.reason === 'canceled' ? 'Se canceló la llamada' : wasActive ? `Llamada con ${call.name} terminada` : null;
-      closeOverlay();
-      if (reason) toast(reason);
+    else if (ev.event === 'accept') { if (call.role === 'caller') accepted().catch(() => hangup()); } else if (ev.event === 'end') {
+      const { name, role, status } = call;
+      closeCall();
+      if (ev.reason === 'declined') toast(`${name} rechazó la llamada`);
+      else if (status === 'active') toast('Llamada terminada');
+      else if (role === 'caller') toast(`${name} no contestó`);
+      bus.emit('callsreload');
     }
   });
-  bus.on('callsignal', handleSignal);
-  bus.on('logout', () => closeOverlay());
+  bus.on('callsignal', onSignal);
+  bus.on('logout', closeCall);
 }
 
 export const inCall = () => !!call;
