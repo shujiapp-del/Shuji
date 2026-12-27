@@ -1,5 +1,6 @@
 // Publicaciones estilo TikTok/Instagram: foto o vídeo corto, "Para ti" y "Siguiendo", seguir, likes,
 // comentarios con respuestas, guardar, denunciar y compartir. Respeta bloqueos y la privacidad del perfil.
+import { foldSql, foldText } from "./fold";
 import { COLLABS_MAX, createCollabs } from "./collabs";
 import { createPostPolls } from "./post-polls";
 import { nextId } from "./ids";
@@ -1129,6 +1130,27 @@ export function registerPosts(c: PostsContext) {
     for (const r of rows) counts.set(r.tag, (counts.get(r.tag) ?? 0) + 1);
     const trending = [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 20).map(([tag, count]) => ({ tag, count, label: hashtagLabel(tag, rows.filter((r) => r.tag === tag).map((r) => String(r.caption ?? ""))) }));
     return json({ trending });
+  });
+
+  /** Buscar en lo que dicen las publicaciones (y en su lugar), sin tildes: deben estar todas las palabras. Se recorre de lo más
+   *  nuevo a lo más viejo y solo salen las que esa persona puede ver; `next` es desde dónde seguir. */
+  route("GET", "/api/search/posts", true, ({ url, me }) => {
+    const words = foldText((url.searchParams.get("q") ?? "").trim().slice(0, 80)).split(/\s+/).filter(Boolean).slice(0, 6);
+    if (words.join("").length < 2) return json({ posts: [], next: null });
+    const like = words.map((w) => `%${w.replace(/[\\%_]/g, (x) => `\\${x}`)}%`);
+    const where = words.map(() => `${foldSql("caption")} || ' ' || ${foldSql("COALESCE(location, '')")} LIKE ? ESCAPE '\\'`).join(" AND ");
+    const find = db.query(`SELECT * FROM posts WHERE id < ? AND hidden = 0 AND archived = 0 AND ${where} ORDER BY id DESC LIMIT 60`);
+    const found: Row[] = [];
+    let before = Number(url.searchParams.get("before")) || Number.MAX_SAFE_INTEGER;
+    for (let round = 0; round < 5 && found.length <= PAGE; round++) {
+      const rows = find.all(before, ...like) as Row[];
+      found.push(...rows.filter((p) => canSee(p, me)));
+      if (rows.length < 60) { before = 0; break; }
+      before = rows.at(-1)!.id;
+    }
+    const more = found.length > PAGE || before > 0;
+    const posts = found.slice(0, PAGE);
+    return json({ posts: posts.map((p) => view(p, me)), next: more ? (found.length > PAGE ? posts.at(-1)!.id : before) : null });
   });
 
   /** Publicaciones con una #etiqueta (estilo X/Instagram): la etiqueta se normaliza igual que al

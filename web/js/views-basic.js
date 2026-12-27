@@ -15,6 +15,7 @@ import { swipeRow } from './row-actions.js';
 import { communityPeek, communityRow } from './community-row.js';
 import { inviteRow, openInvite } from './invite.js';
 import { groupRow } from './group-row.js';
+import { snippet } from './chat-tools.js';
 import { chatLists, loadLists, openInLists, openListEditor } from './chat-lists.js';
 import { suggestionReason } from './suggestions.js';
 
@@ -338,7 +339,7 @@ export function searchView(root) {
   let suggestions = null;
   let peek = null; // comunidades abiertas, debajo de la gente
   let trendingList = []; // etiquetas en tendencia: se filtran al escribir en la pestaña «Etiquetas»
-  let scope = 'people'; // qué busca el campo: 'people' (personas), 'groups' (comunidades) o 'tags' (etiquetas)
+  let scope = 'people'; // qué busca el campo: 'people' (personas), 'posts' (publicaciones), 'groups' (comunidades) o 'tags' (etiquetas)
   const removed = new Set(); // seguidas o quitadas en esta visita a la pantalla
 
   // Etiquetas en tendencia (6-dic): "descubrir sin saber el nombre de antemano", la parte del
@@ -495,14 +496,45 @@ export function searchView(root) {
     }
   }
 
+  // «Publicaciones»: lo que dicen, con lo buscado resaltado; al llegar al final se cargan más.
+  const moreEnd = new IntersectionObserver((e) => { if (e.some((x) => x.isIntersecting)) runPosts(input.value.trim(), nextPost); }, { rootMargin: '400px' });
+  let nextPost = null;
+  function postRow(p, q) {
+    const pic = p.kind === 'video' ? (p.cover ? h('img', { src: p.cover, alt: '', loading: 'lazy' }) : null) : p.kind === 'image' ? h('img', { src: `${p.media}?thumb=1&v=${p.thumbV ?? 0}`, alt: '', loading: 'lazy', decoding: 'async' }) : null;
+    const text = p.caption.replace(/\s+/g, ' ');
+    return h('a', { class: 'row post-hit', href: `#/post/${p.id}` },
+      avatar(p.user, { size: 44 }),
+      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(p.user.name, p.user), h('time', null, shortTime(p.at))), h('p', null, ...(text ? snippet(text, q.split(/\s+/)[0], 60) : [p.location]))),
+      pic && h('span', { class: 'ph-pic' }, pic));
+  }
+  async function runPosts(raw, before = null) {
+    moreEnd.disconnect();
+    const mine = ++token;
+    if (raw.length < 2) { results.replaceChildren(h('div', { class: 'list-note' }, h('b', null, 'Busca publicaciones'), h('span', null, 'Por lo que dicen o por el lugar.'))); return; }
+    if (!before) results.replaceChildren(skelRows(4));
+    try {
+      const { posts, next } = await api('GET', `/api/search/posts?q=${encodeURIComponent(raw)}${before ? `&before=${before}` : ''}`);
+      if (mine !== token) return;
+      if (!before) results.replaceChildren();
+      results.append(...posts.map((p) => postRow(p, raw)));
+      if (!results.childElementCount && next == null) results.append(h('div', { class: 'list-note' }, h('b', null, 'Sin resultados'), h('span', null, `Ninguna publicación dice «${raw}».`)));
+      nextPost = next;
+      if (next == null) return;
+      const end = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
+      results.append(end);
+      moreEnd.observe(end);
+    } catch (err) { if (mine === token) results.replaceChildren(h('p', { class: 'error pad' }, err.message)); }
+  }
+
   async function run() {
     const raw = input.value.trim();
     // El bloque de tendencias se ve con el campo vacío en «Personas» y «Etiquetas»; en «Comunidades» no aplica.
-    trending.style.display = raw || scope === 'groups' ? 'none' : '';
+    trending.style.display = raw || scope === 'groups' || scope === 'posts' ? 'none' : '';
     // «Recientes» solo se ve en la vista de sugerencias de «Personas»: paintSuggestions lo muestra si hay.
     recentsBox.style.display = 'none';
     if (scope === 'groups') return runGroups(raw);
     if (scope === 'tags') return runTags(raw);
+    if (scope === 'posts') return runPosts(raw);
     // Un # al principio busca una etiqueta, no una persona: lleva directo a la pantalla de esa
     // etiqueta (la misma que ya se abre al tocar un #hashtag en el pie de foto de una
     // publicación), en vez de intentar encontrar a alguien llamado así.
@@ -536,7 +568,7 @@ export function searchView(root) {
       const { users } = await api('GET', `/api/users?q=${encodeURIComponent(q)}`);
       if (mine !== token) return;
       results.replaceChildren();
-      if (users.length === 0) results.append(h('div', { class: 'list-note' }, h('b', null, 'Sin resultados'), h('span', null, `No encontramos a nadie con «${q}».`)));
+      if (users.length === 0) results.append(h('div', { class: 'list-note' }, h('b', null, 'Sin resultados'), h('span', null, `No encontramos a nadie con «${q}».`), h('button', { class: 'btn soft small', type: 'button', onClick: () => setScope('posts') }, 'Buscar en publicaciones')));
       for (const u of users) {
         results.append(
           h(
@@ -553,9 +585,9 @@ export function searchView(root) {
     }
   }
 
-  // Qué busca el campo: personas (lo de siempre), comunidades verificadas o etiquetas. Son tres
+  // Qué busca el campo: personas (lo de siempre), comunidades verificadas o etiquetas. Son
   // pestañas del mismo selector que ya usa la app; cambiar de pestaña repite la búsqueda con lo escrito.
-  const scopeBtns = [['people', 'Personas'], ['groups', 'Comunidades'], ['tags', 'Etiquetas']].map(([id, label]) => h(
+  const scopeBtns = [['people', 'Personas'], ['posts', 'Publicaciones'], ['groups', 'Comunidades'], ['tags', 'Etiquetas']].map(([id, label]) => h(
     'button',
     { type: 'button', 'data-scope': id, 'aria-pressed': String(id === scope), onClick: () => setScope(id) },
     label,
@@ -565,6 +597,7 @@ export function searchView(root) {
     if (id === scope) return;
     scope = id;
     for (const b of scopeBtns) b.setAttribute('aria-pressed', String(b.dataset.scope === id));
+    root.querySelector('.search-scope [aria-pressed="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
     clearTimeout(timer);
     run();
   }
@@ -574,7 +607,7 @@ export function searchView(root) {
     // 21-dic, tarde: se quita la lupa de dentro del campo (pedido de la persona: "ya está lo de
     // buscar afuera" — la pestaña "Buscar" de abajo ya lleva su propio icono de lupa, así que
     // repetirla dentro del campo era redundante).
-    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, comunidades o etiquetas'), h('div', { class: 'search-field' }, input)),
+    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, publicaciones, comunidades o etiquetas'), h('div', { class: 'search-field' }, input)),
     h('div', { class: 'pad' }, h('div', { class: 'search-scope', role: 'group', 'aria-label': 'Qué buscar' }, ...scopeBtns)),
     recentsBox,
     trending,

@@ -10,10 +10,10 @@ import { optGroup } from './options.js';
 import { openSheet } from './sheet.js';
 
 /** El trozo del mensaje donde está lo buscado, con lo buscado resaltado. */
-export function snippet(body, q) {
+export function snippet(body, q, lead = 28) {
   const at = foldText(body).indexOf(foldText(q));
   if (at < 0 || foldText(body).length !== body.length) return [body];
-  const from = at > 28 ? at - 20 : 0;
+  const from = at > lead ? body.lastIndexOf(' ', at - Math.round(lead * 0.7)) + 1 : 0; // empieza en una palabra entera
   return [`${from ? '…' : ''}${body.slice(from, at)}`, h('mark', null, body.slice(at, at + q.length)), body.slice(at + q.length)];
 }
 
