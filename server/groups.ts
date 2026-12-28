@@ -415,6 +415,7 @@ export function createGroupsSchema(db: Database) {
   // Hasta dónde ha leído cada persona en cada canal. «group_members.last_read_id» es solo el punto de partida al entrar.
   db.exec("CREATE TABLE IF NOT EXISTS group_channel_reads (channel_id INTEGER NOT NULL REFERENCES group_channels(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, last_read_id INTEGER NOT NULL, PRIMARY KEY (channel_id, user_id))");
   db.exec("CREATE TABLE IF NOT EXISTS group_message_hides (message_id INTEGER NOT NULL REFERENCES group_messages(id) ON DELETE CASCADE, user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE, PRIMARY KEY (message_id, user_id))");
+  db.exec("CREATE INDEX IF NOT EXISTS idx_group_message_hides_user ON group_message_hides (user_id, message_id); CREATE INDEX IF NOT EXISTS idx_group_voice_group ON group_voice_members (group_id, channel_id);");
   if (chcols.length && !chcols.includes("kind")) db.exec("ALTER TABLE group_channels ADD COLUMN kind TEXT NOT NULL DEFAULT 'text'");
   // Salas de "estudiar juntos": un canal de voz con el modo de estudio encendido lleva un temporizador
   // compartido (enfoque/descanso) que cualquiera conectada puede ver y controlar.
