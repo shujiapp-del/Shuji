@@ -306,7 +306,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .arc-bg small {
   font-size: inherit;
   padding: 4px 8px;
-  border-radius: 10px;
+  border-radius: 12px;
   background: rgba(0,0,0,.62);
 }
 

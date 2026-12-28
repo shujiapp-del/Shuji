@@ -14,7 +14,7 @@
 .vslide .fhead .fuser { flex: 0 1 auto; }
 .vslide .fhead .ffollow { background: rgba(255, 255, 255, .2); color: #fff; }
 .vslide .fhead .fmore { color: #fff; }
-.vslide .fsound { width: 44px; height: 44px; border-radius: 22px; }
+.vslide .fsound { width: 44px; height: 44px; border-radius: 24px; }
 .vslide .fsound svg { width: 24px; height: 24px; }
 .vslide .fpost > .fcap { position: absolute; left: 16px; right: 80px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); z-index: 4; padding: 0; -webkit-line-clamp: 2; }
 .vslide .fpost > .fcap.open { max-height: 50%; overflow-y: auto; }

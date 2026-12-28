@@ -27,7 +27,7 @@
 .au-date > div::after { content: ""; position: absolute; right: 16px; top: 20px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); pointer-events: none; }
 .au-date .input { appearance: none; -webkit-appearance: none; padding-right: 30px; text-overflow: ellipsis; }
 .au-terms { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; font-size: 15px; line-height: 1.45; cursor: pointer; }
-.au-terms input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0; border: 1.75px solid var(--muted); border-radius: 8px; background: none; cursor: pointer; }
+.au-terms input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0; border: 1.75px solid var(--muted); border-radius: 6px; background: none; cursor: pointer; }
 .au-terms input:checked { background: var(--text); border-color: var(--text); }
 .au-terms input:checked::after { content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .au-terms a, .au-switch a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
@@ -45,7 +45,7 @@
 
 /* Código de recuperación (registro y Ajustes) */
 .rec-card { display: grid; gap: 12px; }
-.rec-code { display: block; padding: 22px 8px; border-radius: 18px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }
+.rec-code { display: block; padding: 22px 8px; border-radius: 16px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }
 
 /* Volver a la otra cuenta guardada en el aparato */
 .au-return { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
@@ -72,7 +72,7 @@
 .wl-notes { gap: 12px; justify-items: stretch; }
 .wl-note { display: flex; align-items: center; gap: 12px; width: min(100vw - 48px, 360px); padding: 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
 .wl-note + .wl-note { transform: scale(.94); opacity: .7; }
-.wl-note img { border-radius: 10px; }
+.wl-note img { border-radius: 12px; }
 .wl-note span { flex: 1; display: grid; }
 .wl-note small, .wl-note time { font-size: 14px; color: var(--muted); }
 .wl-note time { align-self: flex-start; }

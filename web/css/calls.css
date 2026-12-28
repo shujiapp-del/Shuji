@@ -29,7 +29,7 @@
 .call-remote.screen { object-fit: contain; }
 .call-top .flip { margin-left: auto; }
 .call-sharing { margin: auto 8px auto auto; padding: 6px 12px; border-radius: 14px; background: rgba(255, 255, 255, .18); font-size: 14px; }
-.call-self:not(.full) { position: absolute; z-index: 2; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px); width: 104px; height: 148px; border-radius: 18px; object-fit: cover; background: #000; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
+.call-self:not(.full) { position: absolute; z-index: 2; right: 16px; bottom: calc(env(safe-area-inset-bottom, 0px) + 164px); width: 104px; height: 148px; border-radius: 16px; object-fit: cover; background: #000; box-shadow: 0 6px 24px rgba(0, 0, 0, .4); }
 .call.video .call-who { padding-top: 0; }
 .call.video:not(.in) .call-face { display: none; }
 .call.video h2 { margin-top: 0; font-size: 22px; text-shadow: 0 1px 8px rgba(0, 0, 0, .5); }
@@ -109,7 +109,7 @@
 .gcall-bar > span { flex: 1; min-width: 0; display: grid; }
 .gcall-bar b { font-size: 15px; font-weight: 600; }
 .gcall-bar small { font-size: 14px; color: var(--muted); overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.gcall-bar i { flex: none; padding: 0 16px; border-radius: 10px; background: #2FAE57; color: #fff; font: 600 15px/36px var(--font); }
+.gcall-bar i { flex: none; padding: 0 16px; border-radius: 12px; background: #2FAE57; color: #fff; font: 600 15px/36px var(--font); }
 .row.chat-row .meta .time-line .in-call { display: inline-flex; align-items: center; gap: 3px; margin-right: 8px; color: #2FAE57; font-weight: 600; }
 
 /* La pantalla de la llamada: una casilla por persona */
