@@ -20,10 +20,11 @@ import { draftOf, saveDraft } from './drafts.js';
 import { onceEl, onceOf } from './once.js';
 import { createPinBanner } from './pin-banner.js';
 import { createTypingState } from './typing-state.js';
+import { createReplyBar } from './reply-bar.js';
 import { linkCardEl } from './link-card.js';
 import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
-import { deletedNote, metaLine, quoteBody, quoteEl, reactsEl } from './bubble.js';
+import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
 import { emptyArt, avatar, awardChip, dayLabel, foldText, groupCover, groupIcon, h, hour, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { pushLayer } from './layers.js';
@@ -464,29 +465,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const bottom = stickToBottom(list); // sigue el final y da el botón de bajar, con los mensajes nuevos
   // "Responder a un mensaje" (23-dic): mismo patrón ya probado del chat 1 a 1 — nunca había llegado
   // a los grupos (solo existía el hilo, mecanismo más pesado para una sub-conversación sostenida).
-  let replyingTo = null;
-  const replyBar = h('div', { class: 'reply-bar', hidden: true });
-  function paintReplyBar() {
-    replyBar.hidden = !replyingTo;
-    if (!replyingTo) { replyBar.replaceChildren(); return; }
-    replyBar.replaceChildren(
-      icon('reply', 20),
-      h('div', { class: 'rb-t' }, ...quoteBody(replyingTo.mine ? 'Respondiéndote a ti' : `Respondiendo a ${replyingTo.sender.name}`, replyingTo.body)),
-      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Cancelar respuesta', onClick: () => { replyingTo = null; paintReplyBar(); input.focus(); } }, icon('close', 18)),
-    );
-  }
-  function startReply(m) {
-    if (typeof m.id !== 'number' || m.pending || m.failed) return;
-    replyingTo = m;
-    paintReplyBar();
-    input.focus();
-  }
-  function takeReply() {
-    const r = replyingTo ? { id: replyingTo.id, mine: replyingTo.mine, senderName: replyingTo.mine ? 'Tú' : replyingTo.sender.name, body: replyingTo.body } : null;
-    replyingTo = null;
-    paintReplyBar();
-    return r;
-  }
+  // Barra «Respondiendo a…» (módulo reply-bar.js).
+  const replyBox = createReplyBar({ focusInput: () => input.focus() });
   // 24-dic: editar un mensaje de canal ya enviado — mismo patrón ya probado en el chat 1 a 1.
   let editingMessage = null;
   const editBar = h('div', { class: 'reply-bar', hidden: true });
@@ -507,8 +487,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   }
   function startEdit(m) {
     if (typeof m.id !== 'number' || !m.mine) return;
-    replyingTo = null;
-    paintReplyBar();
+    replyBox.clear();
     editingMessage = m;
     input.value = m.body;
     autoGrow();
@@ -863,7 +842,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     h('div', { class: 'gm-shell' },
       backdrop,
       chanside,
-      h('div', { class: 'gm-main' }, voicePanel, callBar, pinBanner, list, bottom.el, replyBar, editBar, lockNote, composer),
+      h('div', { class: 'gm-main' }, voicePanel, callBar, pinBanner, list, bottom.el, replyBox.el, editBar, lockNote, composer),
       peopleSide,
     ),
   );
@@ -1161,7 +1140,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
           react: { current: (m.reactions ?? []).find((r) => r.mine)?.value, pick: (e) => reactGroupMsg(m, e), more: () => openGroupReactPicker(m) },
           // Mismo orden que en el chat de dos: lo que más se usa arriba y eliminar al final.
           actions: [
-            { ic: 'reply', label: 'Responder', top: true, run: () => startReply(m) },
+            { ic: 'reply', label: 'Responder', top: true, run: () => replyBox.start(m) },
             { ic: 'thread', label: m.thread ? 'Ver el hilo' : 'Abrir un hilo', run: () => (m.thread ? openThread(m) : createThread(m)) },
             isPlainText && navigator.clipboard && { ic: 'copy', label: 'Copiar', top: true, run: () => navigator.clipboard.writeText(m.body).then(() => toast('Mensaje copiado'), () => toast('No se pudo copiar', true)) },
             canForwardBody(m.body) && { ic: 'share', label: 'Reenviar', top: true, run: openForward },
@@ -1175,8 +1154,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
             { ic: 'trash', label: 'Eliminar', run: () => eraseMany([m]), danger: true },
           ],
         });
-        bubble.append(messageHover({ menu: openActions, reply: () => startReply(m) }));
-        wireMessage(gmEl, { menu: openActions, reply: () => startReply(m), love: () => { if (!(m.reactions ?? []).some((r) => r.mine && r.value === '❤️')) reactGroupMsg(m, '❤️'); } });
+        bubble.append(messageHover({ menu: openActions, reply: () => replyBox.start(m) }));
+        wireMessage(gmEl, { menu: openActions, reply: () => replyBox.start(m), love: () => { if (!(m.reactions ?? []).some((r) => r.mine && r.value === '❤️')) reactGroupMsg(m, '❤️'); } });
       }
       list.append(gmEl);
     }
@@ -1375,7 +1354,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       autoGrow();
       closeMention();
     }
-    const replyTo = takeReply();
+    const replyTo = replyBox.take();
     const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body, at: Date.now(), pending: true, replyTo, sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
     messages.push(temp);
     paint('bottom');
@@ -1407,14 +1386,14 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   // pulsado el micrófono graba, deslizar hacia la izquierda arma la cancelación ----------
   function sendVoiceBlob(blob, ms) {
     const url = URL.createObjectURL(blob);
-    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', voicePreview: { url, ms }, replyTo: takeReply(), pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
+    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', voicePreview: { url, ms }, replyTo: replyBox.take(), pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
     messages.push(temp);
     paint('bottom');
     deliverVoice(temp, blob, ms);
   }
   function sendPhotos(shots, caption, once = false) {
     const channel = currentChannel;
-    const replyTo = takeReply();
+    const replyTo = replyBox.take();
     const temps = shots.map((s, i) => ({ id: `t${++tempId}`, kind: 'text', mine: true, body: '', ...(once ? { oncePreview: { token: '', secs: s.secs ?? 0 } } : { photoPreview: { token: '', src: s.url, w: s.w, h: s.h, caption: i === 0 ? caption : '', video: s.videoUrl, secs: s.secs } }), replyTo: i === 0 ? replyTo : null, pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } }));
     messages.push(...temps);
     paint('bottom');
@@ -1422,7 +1401,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     temps.reduce((before, t, i) => before.then(() => deliverFile(t, `/api/groups/${id}/channels/${channel}/image`, photoBody(shots[i]), { ...photoHeaders(t.photoPreview?.caption, t.replyTo?.id, once), ...clipHeaders(shots[i]) }, shots[i].url)), Promise.resolve());
   }
   function sendFile(f) {
-    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', filePreview: { name: f.name, size: f.size }, replyTo: takeReply(), pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
+    const temp = { id: `t${++tempId}`, kind: 'text', mine: true, body: '', filePreview: { name: f.name, size: f.size }, replyTo: replyBox.take(), pending: true, at: Date.now(), sender: { username: store.me.username, name: store.me.name, photo: store.me.photo } };
     messages.push(temp);
     paint('bottom');
     deliverFile(temp, `/api/groups/${id}/channels/${currentChannel}/file`, f, fileHeaders(f, temp.replyTo?.id));
