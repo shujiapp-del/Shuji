@@ -1227,7 +1227,9 @@ export function registerPosts(c: PostsContext) {
   // ---------- colecciones (carpetas de "Guardados") ----------
   route("GET", "/api/collections", true, ({ me }) => {
     const rows = db.query("SELECT * FROM collections WHERE user_id = ? ORDER BY created_at DESC").all(me.id) as Row[];
-    return json({ collections: rows.map((r) => ({ id: r.id, name: r.name, count: num("SELECT COUNT(*) AS n FROM post_saves WHERE collection_id = ?", r.id) })) });
+    // cuántos guardados tiene cada carpeta, en una sola consulta (antes, una por carpeta)
+    const counts = new Map((db.query("SELECT collection_id, COUNT(*) AS n FROM post_saves WHERE collection_id IN (SELECT id FROM collections WHERE user_id = ?) GROUP BY collection_id").all(me.id) as Row[]).map((r) => [r.collection_id as number, r.n as number]));
+    return json({ collections: rows.map((r) => ({ id: r.id, name: r.name, count: counts.get(r.id as number) ?? 0 })) });
   });
   route("POST", "/api/collections", true, async ({ req, me }) => {
     const b = await c.body(req);

@@ -81,11 +81,14 @@ export function registerAwards(c: {
     const now = mine ? check(u.id) : null;
     const total = (db.query("SELECT COUNT(*) AS n FROM users WHERE is_official = 0").get() as Row).n as number;
     const rows = new Map((db.query("SELECT award, tier, at FROM user_awards WHERE user_id = ?").all(u.id) as Row[]).map((r) => [r.award as string, r]));
+    // cuántas personas llegan a cada grado de cada logro, en una sola consulta (antes, cuatro por logro)
+    const ownersOf = new Map((db.query("SELECT award, SUM(tier >= 1) AS t1, SUM(tier >= 2) AS t2, SUM(tier >= 3) AS t3, SUM(tier >= 4) AS t4 FROM user_awards GROUP BY award").all() as Row[])
+      .map((r) => [r.award as string, [1, 2, 3, 4].map((t) => Number(r[`t${t}`]) || 0)]));
     const items = AWARDS.flatMap((a) => {
       const r = rows.get(a.id);
       const tier = r?.tier ?? 0;
       if (!mine && !tier) return [];
-      const owners = [1, 2, 3, 4].map((t) => (db.query("SELECT COUNT(*) AS n FROM user_awards WHERE award = ? AND tier >= ?").get(a.id, t) as Row).n as number);
+      const owners = ownersOf.get(a.id) ?? [0, 0, 0, 0];
       return [{ id: a.id, tier, at: r?.at ?? null, steps: a.steps, owners: tier ? owners[tier - 1] : 0, share: tier ? owners[tier - 1] / total : 0, shares: owners.map((n) => n / total),
         ...(mine ? { value: now!.get(a.id)?.value ?? 0, next: tier < 4 ? a.steps[tier] : null } : {}) }];
     });
