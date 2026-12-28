@@ -289,7 +289,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 
 /* ---------- nombres de participantes en grupos: colores más calmados ---------- */
 .rc { color: color-mix(in srgb, var(--rc) 72%, currentColor); }
-:root[data-theme="light"] .rc { color: color-mix(in srgb, var(--rc) 62%, #1c1c1e); }
+:root[data-theme="light"] .rc { color: color-mix(in srgb, var(--rc) 45%, #1c1c1e); } /* 45%: todos los colores de la paleta llegan a 4,5:1 sobre blanco */
 
 /* ---------- cabecera de grupo en móvil: iconos más compactos para que el nombre quepa ---------- */
 @media (max-width: 767px) {

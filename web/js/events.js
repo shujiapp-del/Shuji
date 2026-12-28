@@ -70,7 +70,7 @@ export function eventEl(body, gid, root) {
     const past = ev.startsAt < Date.now() - 4 * 3_600_000;
     el.classList.toggle('off', ev.cancelled || past);
     el.replaceChildren(...[
-      h('button', { class: 'ev-top', type: 'button', 'aria-label': `Evento: ${ev.title}`, onClick: () => openEvent(root, gid, id) }, dateTile(ev.startsAt, ev.cancelled || past),
+      h('button', { class: 'ev-top', type: 'button', onClick: () => openEvent(root, gid, id) }, dateTile(ev.startsAt, ev.cancelled || past),
         h('span', { class: 'ev-t' }, h('b', null, ev.title), h('small', null, ev.cancelled ? 'Cancelado' : eventWhen(ev.startsAt, true)), ev.place && h('small', { class: 'ev-place' }, icon('map-pin', 14), h('span', null, ev.place)))),
       !ev.cancelled && h('button', { class: 'ev-who', type: 'button', onClick: () => openEvent(root, gid, id) }, ev.faces.length > 0 && h('span', { class: 'ev-faces' }, ...ev.faces.slice(0, 3).map((u) => avatar(u, { size: 24 }))), h('span', null, going(ev))),
       !ev.cancelled && !past && answerBar(gid, ev)].filter(Boolean));

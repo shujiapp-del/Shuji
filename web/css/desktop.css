@@ -99,7 +99,7 @@
   .gp-row > span:last-child { min-width: 0; display: grid; gap: 1px; }
   .gp-row b { font-size: 15px; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .gp-row small { color: var(--muted); font-size: 13px; }
-  .gp-row.off :is(.avatar, b) { opacity: .55; }
+  .gp-row.off .avatar { opacity: .55; } /* solo el avatar se atenúa: el nombre tiene que seguir legible */
 }
 
 /* ---------- perfil ---------- */

@@ -2073,7 +2073,7 @@ export async function groupInfoView(root, id) {
       { class: 'row member' },
       // Para cualquiera (no solo quien administra): tocar a una persona abre su ficha, con "Reportar"
       // y "Bloquear" a mano — antes solo se podía desde dentro del chat, tocando su nombre en un mensaje.
-      mine ? h('div', { class: 'member-id' }, ...identity) : h('button', { class: 'member-id', type: 'button', 'aria-label': `Ver ficha de ${u.name}`, onClick: () => openGroupMiniProfile(root, u.username, members) }, ...identity),
+      mine ? h('div', { class: 'member-id' }, ...identity) : h('button', { class: 'member-id', type: 'button', onClick: () => openGroupMiniProfile(root, u.username, members) }, ...identity),
       mine && h('button', { class: 'mini-btn', type: 'button', 'aria-label': 'Elegir mi color', title: 'Elegir mi color', onClick: () => openMyColor(manage, autoColor) }, icon('palette', 20)),
       canAct && h('button', { class: 'mini-btn', type: 'button', 'aria-label': `Gestionar a ${u.name}`, onClick: () => openPerson(manage, u.username) }, icon('more', 20)),
     );
