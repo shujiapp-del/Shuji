@@ -315,6 +315,7 @@ export function openDb(path: string): Database {
       read_at INTEGER
     );
     CREATE INDEX IF NOT EXISTS idx_messages_pair ON messages (a, b, id);
+    CREATE INDEX IF NOT EXISTS idx_messages_b ON messages (b, id); -- la lista de chats mira también «b = yo» (el OR de a/b)
     CREATE INDEX IF NOT EXISTS idx_messages_unread ON messages (sender, read_at);
     -- Fijar un mensaje del chat 1 a 1 (23-dic): el grupo ya podía fijar un mensaje de un canal
     -- (ver group_pins en server/groups.ts) desde hace tiempo, pero el chat 1 a 1 nunca tuvo esto.

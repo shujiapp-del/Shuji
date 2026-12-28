@@ -348,7 +348,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const unreadChans = new Map(); // id del canal -> mensajes sin leer
   const syncUnread = () => { unreadChans.clear(); for (const c of channels) if (c.unread && c.id !== currentChannel) unreadChans.set(c.id, c.unread); };
   syncUnread();
-  const chanToggle = h('button', { class: 'icon-btn chantoggle', type: 'button', onClick: () => toggleSide() }, icon('hashtag', 22));
+  const chanToggle = h('button', { class: 'icon-btn chantoggle', type: 'button', 'aria-label': 'Canales', title: 'Canales', onClick: () => toggleSide() }, icon('hashtag', 22));
   let collapsed;
   try {
     collapsed = new Set(JSON.parse(localStorage.getItem(`gm-collapsed-${id}`) || '[]'));
