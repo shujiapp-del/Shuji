@@ -2341,11 +2341,15 @@ export function createApp(opts: AppOptions) {
       .all(me.id) as Row[];
     const unread = new Map(unreadRows.map((r) => [r.sender as number, r.n as number]));
     const prefMap = new Map((db.query("SELECT * FROM chat_prefs WHERE owner_id = ?").all(me.id) as Row[]).map((p) => [p.other_id as number, p]));
+    // Solicitudes y silencios de todas mis conversaciones en dos consultas, en vez de una por chat.
+    const reqMap = new Map((db.query("SELECT * FROM chat_requests WHERE a = ?1 OR b = ?1").all(me.id) as Row[]).map((r) => [(r.a === me.id ? r.b : r.a) as number, r]));
+    const nowMs = Date.now();
+    const mutedSet = new Set((db.query("SELECT other_id FROM chat_mutes WHERE owner_id = ? AND (until IS NULL OR until > ?)").all(me.id, nowMs) as Row[]).map((r) => r.other_id as number));
     const chats = last
       .map((m) => {
         const other = userById(m.a === me.id ? m.b : m.a)!;
-        const req = requestRowOf(me.id, other.id);
-        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), muted: isMuted(me.id, other.id), req };
+        const req = reqMap.get(other.id) ?? null;
+        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), muted: mutedSet.has(other.id), req };
       })
       // Una solicitud pendiente que ME mandaron a MÍ no aparece en la lista normal de chats — vive
       // aparte, en "Solicitudes de mensaje", hasta que la acepto o la rechazo. La que yo mandé SÍ
