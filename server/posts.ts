@@ -167,6 +167,8 @@ export function createPostsSchema(db: Database) {
       PRIMARY KEY (post_id, user_id)
     );
     CREATE INDEX IF NOT EXISTS idx_post_reactions_post ON post_reactions (post_id);
+    CREATE INDEX IF NOT EXISTS idx_post_views_user ON post_views (user_id, post_id);
+    CREATE INDEX IF NOT EXISTS idx_post_saves_user ON post_saves (user_id, created_at);
     CREATE TABLE IF NOT EXISTS post_reposts (
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -180,6 +182,7 @@ export function createPostsSchema(db: Database) {
       created_at INTEGER NOT NULL,
       PRIMARY KEY (post_id, user_id)
     );
+    CREATE INDEX IF NOT EXISTS idx_post_not_interested_user ON post_not_interested (user_id);
     -- @menciones en el pie de foto, para avisar y para que el cliente las pinte como enlaces
     CREATE TABLE IF NOT EXISTS post_mentions (
       post_id INTEGER NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
