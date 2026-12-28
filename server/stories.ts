@@ -596,12 +596,14 @@ export function registerStories(c: StoriesContext) {
   route("GET", "/api/stories/:id/image", true, ({ params, me, url }) => {
     const s = mediaStory(Number(params[0]), me);
     if (!s || (s.kind !== "image" && s.kind !== "video")) throw new HttpError(404, "No encontramos esa historia");
-    const row = db.query("SELECT mime, data, thumb FROM story_images WHERE story_id = ?").get(s.id) as Row | null;
-    if (!row) throw new HttpError(404, "No encontramos esa historia");
-    if (url.searchParams.get("thumb") === "1" && row.thumb) {
-      return new Response(row.thumb as Uint8Array, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+    // La miniatura se pide sin leer la imagen completa (que puede pesar cientos de KB).
+    const meta = db.query("SELECT mime, thumb FROM story_images WHERE story_id = ?").get(s.id) as Row | null;
+    if (!meta) throw new HttpError(404, "No encontramos esa historia");
+    if (url.searchParams.get("thumb") === "1" && meta.thumb) {
+      return new Response(meta.thumb as Uint8Array, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
     }
-    return new Response(row.data as Uint8Array, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
+    const row = db.query("SELECT data FROM story_images WHERE story_id = ?").get(s.id) as Row;
+    return new Response(row.data as Uint8Array, { headers: { "Content-Type": meta.mime, "Cache-Control": "private, max-age=3600", "X-Content-Type-Options": "nosniff" } });
   });
 
   /** El vídeo de una historia en vídeo, por rangos (como el de las publicaciones), con las mismas reglas de quién
