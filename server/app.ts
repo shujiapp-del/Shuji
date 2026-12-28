@@ -344,6 +344,7 @@ export function openDb(path: string): Database {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       PRIMARY KEY (message_id, user_id)
     );
+    CREATE INDEX IF NOT EXISTS idx_message_hides_user ON message_hides (user_id, message_id); -- casi todas las consultas filtran por user_id
     -- Mensajes destacados (26-dic): cada persona guarda los suyos; solo texto normal, y se ven solo en su lado.
     CREATE TABLE IF NOT EXISTS message_stars (
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
