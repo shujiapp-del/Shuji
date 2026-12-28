@@ -1385,8 +1385,10 @@ export function createApp(opts: AppOptions) {
   // Igual que en la lista: lo de quien bloqueaste no cuenta como pendiente (si no, el número de la
   // campana no cuadraría con lo que de verdad se ve al entrar en "Actividad").
   route("GET", "/api/notifications/unread-count", true, ({ me }) => {
-    const rows = db.query("SELECT actor_id FROM notifications WHERE user_id = ? AND read_at IS NULL").all(me.id) as Row[];
-    return json({ count: rows.filter((r) => !blockedEither(r.actor_id as number, me.id)).length });
+    // Cuenta por autor (no trae cada aviso) y descarta a quien bloqueaste: el mismo resultado, con menos filas.
+    const byActor = db.query("SELECT actor_id, COUNT(*) AS n FROM notifications WHERE user_id = ? AND read_at IS NULL GROUP BY actor_id").all(me.id) as Row[];
+    const count = byActor.reduce((sum, r) => sum + (blockedEither(r.actor_id as number, me.id) ? 0 : (r.n as number)), 0);
+    return json({ count });
   });
   route("POST", "/api/notifications/read-all", true, ({ me }) => {
     db.query("UPDATE notifications SET read_at = ? WHERE user_id = ? AND read_at IS NULL").run(Date.now(), me.id);
