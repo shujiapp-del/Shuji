@@ -2105,6 +2105,14 @@ export function createApp(opts: AppOptions) {
         } else if (r.target_kind === "story" && r.content_id != null) db.query("DELETE FROM stories WHERE id = ?").run(r.content_id);
         else if (r.target_kind === "sticker" && r.content_id != null) db.query("UPDATE user_stickers SET hidden = 1 WHERE id = ?").run(r.content_id);
       }
+      // Descartar una denuncia de publicación devuelve la publicación si el ocultado automático
+      // (3 personas distintas) fue un falso positivo: se quitan sus denuncias y se cierran las demás
+      // abiertas sobre el mismo contenido, así una denuncia nueva empieza de cero.
+      if (action === "dismissed" && r.target_kind === "post" && r.content_id != null) {
+        db.query("UPDATE posts SET hidden = 0 WHERE id = ?").run(r.content_id);
+        db.query("DELETE FROM post_reports WHERE post_id = ?").run(r.content_id);
+        db.query("UPDATE reports SET status = 'dismissed' WHERE target_kind = 'post' AND content_id = ? AND status != 'dismissed'").run(r.content_id);
+      }
       db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
     } else if (kind === "group") {
       const r = db.query("SELECT * FROM group_reports WHERE id = ?").get(id) as Row | null;

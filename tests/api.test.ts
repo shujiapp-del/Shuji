@@ -4085,6 +4085,34 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect((await a.call("POST", `/api/posts/${p.id}/react`, { sticker: `:cs:${token}:` })).status).toBe(400);
   });
 
+  test("moderación: cuenta suspendida sin publicaciones visibles; descartar una denuncia devuelve la publicación", async () => {
+    const a = await register("mod.a");
+    const r1 = await register("mod.r1");
+    const r2 = await register("mod.r2");
+    const r3 = await register("mod.r3");
+    const admin = await register("mod.adm");
+    // La primera cuenta de la base de pruebas puede heredar el rol de administración: aquí solo lo tiene "mod.adm".
+    app.db.query("UPDATE users SET is_admin = 0 WHERE username IN (?, ?, ?, ?)").run("mod.a", "mod.r1", "mod.r2", "mod.r3");
+    app.db.query("UPDATE users SET is_admin = 1 WHERE username = ?").run("mod.adm");
+    const p = await publish(a);
+    expect((await r1.call("GET", `/api/posts/${p.id}`)).status).toBe(200);
+    const susp = await admin.call("POST", "/api/admin/users/mod.a/suspend", { on: true, reason: "spam" });
+    expect(susp.status).toBe(200);
+    expect((await r1.call("GET", `/api/posts/${p.id}`)).status).toBe(404); // suspendida: nadie más la ve
+    await admin.call("POST", "/api/admin/users/mod.a/suspend", { on: false });
+    expect((await r1.call("GET", `/api/posts/${p.id}`)).status).toBe(200);
+    // ocultada por 3 denuncias; el panel la descarta y vuelve a verse
+    const q = await publish(a);
+    for (const r of [r1, r2, r3]) await r.call("POST", `/api/posts/${q.id}/report`, { reason: "spam" });
+    expect((await r1.call("GET", `/api/posts/${q.id}`)).status).toBe(404);
+    const rep = (await admin.call("GET", "/api/admin/reports?status=all")).body.reports.find((x: any) => x.kind === "user" && x.targetKind === "post" && x.contentId === q.id);
+    expect((await admin.call("POST", `/api/admin/reports/user/${rep.id}/resolve`, { action: "dismissed" })).status).toBe(200);
+    expect((await r1.call("GET", `/api/posts/${q.id}`)).status).toBe(200);
+    // y una denuncia nueva empieza de cero: con una sola persona no vuelve a ocultarse
+    await r1.call("POST", `/api/posts/${q.id}/report`, { reason: "spam" });
+    expect((await r2.call("GET", `/api/posts/${q.id}`)).status).toBe(200);
+  });
+
   test("denuncias: con 3 personas distintas la publicación se oculta; compartir en chat", async () => {
     const a = await register("pst.a7");
     const r1 = await register("pst.r1");

@@ -404,7 +404,8 @@ export function registerPosts(c: PostsContext) {
     if (p.user_id === me.id) return true;
     if (p.hidden || p.archived || p.audience === "only_me") return false;
     const owner = c.userById(p.user_id);
-    if (!owner || c.blockedEither(owner.id, me.id)) return false;
+    // Cuenta suspendida por quien administra: sus publicaciones dejan de verse para los demás.
+    if (!owner || owner.suspended === 1 || c.blockedEither(owner.id, me.id)) return false;
     const together = collabs.ids(p.id);
     if (together.includes(me.id) || collabs.invited(p.id, me.id)) return true; // también es suya, o tiene que decidir si lo es
     const follows = iFollow(me.id, owner.id) || together.some((id) => iFollow(me.id, id) && !c.blockedEither(id, me.id));
