@@ -21,12 +21,13 @@ import { onceEl, onceOf } from './once.js';
 import { createPinBanner } from './pin-banner.js';
 import { createTypingState } from './typing-state.js';
 import { createReplyBar } from './reply-bar.js';
+import { createWriteGate } from './write-gate.js';
 import { linkCardEl } from './link-card.js';
 import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
 import { deletedNote, metaLine, quoteEl, reactsEl } from './bubble.js';
 import { messageSlide, olderLoader, stickToBottom } from './msg-motion.js';
-import { emptyArt, avatar, awardChip, dayLabel, foldText, groupCover, groupIcon, h, hour, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
+import { emptyArt, avatar, awardChip, dayLabel, foldText, groupCover, groupIcon, h, icon, nameWithMarks, onHold, premiumStar, deletedLabel, setFittingPlaceholder, shortTime, sortConversation, sponsoredPill, toast, toneFor, verifiedMark, onlyEmoji, timerOptions, timerText } from './dom.js';
 import { pushLayer } from './layers.js';
 import { fileEl, fileHeaders, showProgress } from './file-msg.js';
 import { canForwardBody, fileOf, isCard, isPlain, summary } from './msg-kinds.js';
@@ -540,20 +541,9 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   const sendBtn = h('button', { class: 'send', type: 'button', 'aria-label': 'Enviar', disabled: true }, icon('send', 22));
   const micBtn = voiceButton(() => composer, sendVoiceBlob);
   const composer = h('div', { class: 'composer voice-composer' });
-  // Canal de solo anuncios (26-dic): en vez del cuadro de escribir, quien no puede escribir ve este aviso.
-  const lockNote = h('div', { class: 'chan-locked', hidden: true }, icon('lock', 16), h('span', null, 'Solo quienes gestionan mensajes pueden escribir en este canal'));
-  const quietUntil = () => { const t = members.find((m) => m.user.username === store.me.username)?.silencedUntil ?? 0; return t > Date.now() ? t : 0; };
-  const cantWrite = (ch) => !!quietUntil() || (!!ch?.locked && !myPerms.has('messages'));
-  let quietTimer;
-  /** El cuadro de escribir o, en su lugar, por qué no se puede. */
-  function paintWrite(ch) {
-    clearTimeout(quietTimer);
-    const until = quietUntil();
-    composer.hidden = ch?.kind === 'forum' || cantWrite(ch);
-    lockNote.hidden = !cantWrite(ch);
-    lockNote.lastElementChild.textContent = until ? `Estás en silencio hasta ${new Date(until).toDateString() === new Date().toDateString() ? `las ${hour(until)}` : dayLabel(until).toLowerCase()}` : 'Solo quienes gestionan mensajes pueden escribir en este canal';
-    if (until) quietTimer = setTimeout(() => paintWrite(channels.find((c) => c.id === currentChannel)), Math.min(until - Date.now() + 500, 2_000_000_000));
-  }
+  // Canal de solo anuncios (26-dic) y silencios: en vez del cuadro de escribir, aviso con el motivo (módulo write-gate.js).
+  const writeGate = createWriteGate({ composer, members: () => members, perms: () => myPerms, currentChannel: () => channels.find((c) => c.id === currentChannel) });
+  const lockNote = writeGate.el;
   composer.append(attachButton(root, { extra: [['map-pin', 'Ubicación', () => openPlaceSend(root, send)], ['user', 'Perfil', () => pickPersonToSend(root, send)], ['poll', 'Encuesta', () => openPollComposer()], ['calendar', 'Evento', () => openEventForm(root, id, { channel: currentChannel })]], onSend: (shots, caption, once) => sendPhotos(shots, caption, once), onFile: (f) => sendFile(f) }), h('div', { class: 'cfield' }, input, stickerButton(composer, (st) => send(stickerBody(st)), { onEmoji: (e) => insertAtCursor(input, e) })), micBtn, sendBtn);
   wirePasteAndDrop(input, root, (shots, caption, once) => sendPhotos(shots, caption, once), () => !composer.hidden && composer.isConnected, (f) => sendFile(f));
   const voicePanel = h('div', { class: 'voice-bar' });
@@ -632,7 +622,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     if (ch?.kind === 'voice') paintVoicePanel();
     else stopStudyTick();
     // Un canal de foro no tiene cuadro de escribir normal: se escribe creando una publicación nueva.
-    paintWrite(ch);
+    writeGate.paint(ch);
     // Un canal de anuncios vacío dice que es de anuncios (la regla CSS .gm-list[data-announce] lo pinta).
     if (ch?.locked) list.dataset.announce = ''; else delete list.dataset.announce;
     messages = [];
@@ -1551,7 +1541,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
       if (ev.event === 'typing') { typing.set(ev.channel, ev.username, ev.name); return; }
       if (ev.event === 'silenced') {
         members = members.map((m) => (m.user.username === store.me.username ? { ...m, silencedUntil: ev.until } : m));
-        paintWrite(channels.find((c) => c.id === currentChannel));
+        writeGate.paint(channels.find((c) => c.id === currentChannel));
         return;
       }
       if (ev.event === 'msgdel') {
@@ -1651,6 +1641,8 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   paintChans();
   messages.push(...waitingHere());
   paint();
+  // Al abrir, el cuadro de escribir (o el aviso de silencio o de canal solo de anuncios) se pinta ya: cambiar de canal no ocurre si el canal es el de siempre.
+  writeGate.paint(channels.find((c) => c.id === currentChannel));
   // Si lo nuevo está en otro canal se abre ese: el número de la lista de grupos era por él.
   const fresh = focusMessageId == null && !channels[0]?.unread && channels.find((c) => unreadChans.has(c.id));
   if (fresh) switchChannel(fresh.id); else markRead();
