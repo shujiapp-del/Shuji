@@ -19,6 +19,7 @@ import { sharedStoryEl } from './views-stories.js';
 import { draftOf, saveDraft } from './drafts.js';
 import { onceEl, onceOf } from './once.js';
 import { createPinBanner } from './pin-banner.js';
+import { createTypingState } from './typing-state.js';
 import { linkCardEl } from './link-card.js';
 import { newCid, queueMessage, waitingFor } from './outbox.js';
 import { takeShared } from './share-in.js';
@@ -427,28 +428,12 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   });
   const pinBanner = pinBar.el;
   const loadPins = () => pinBar.load();
-  // 23-dic: indicador de "escribiendo…" para canales de grupo — el chat 1 a 1 ya lo tenía, los grupos
-  // nunca lo tuvieron ("faltan cosas"). Por canal (no por todo el grupo), con varias personas a la vez.
-  const typingByChannel = new Map(); // id de canal -> Map(username -> {name, timer})
-  function setTyping(channelId, username, name) {
-    let m = typingByChannel.get(channelId);
-    if (!m) { m = new Map(); typingByChannel.set(channelId, m); }
-    clearTimeout(m.get(username)?.timer);
-    const timer = setTimeout(() => { m.delete(username); if (channelId === currentChannel) paintHeadSub(); }, 3500);
-    m.set(username, { name, timer });
-    if (channelId === currentChannel) paintHeadSub();
-  }
-  function typingText() {
-    const names = [...(typingByChannel.get(currentChannel)?.values() ?? [])].map((x) => x.name);
-    if (names.length === 0) return null;
-    if (names.length === 1) return `${names[0]} está escribiendo…`;
-    if (names.length === 2) return `${names[0]} y ${names[1]} están escribiendo…`;
-    return 'Varias personas están escribiendo…';
-  }
+  // 23-dic: indicador de "escribiendo…" para canales de grupo (módulo typing-state.js).
+  const typing = createTypingState({ currentChannel: () => currentChannel, repaint: () => paintHeadSub() });
   // la cabecera dice en qué canal estás (antes solo lo decía el texto gris del cuadro de escribir)
   const paintHeadSub = () => {
-    const typing = typingText();
-    if (typing) { headSub.textContent = typing; headSub.classList.add('typing-now'); return; }
+    const typingNow = typing.text();
+    if (typingNow) { headSub.textContent = typingNow; headSub.classList.add('typing-now'); return; }
     headSub.classList.remove('typing-now');
     const ch = channels.find((c) => c.id === currentChannel);
     const where = !ch ? '' : ch.kind === 'voice' || ch.kind === 'forum' ? ch.name : `#${ch.name}`;
@@ -1584,7 +1569,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
     bus.on('group', (ev) => {
       if (ev.group !== Number(id)) return;
       if (ev.event === 'kicked' || ev.event === 'deleted') return void (location.hash = '#/grupos');
-      if (ev.event === 'typing') { setTyping(ev.channel, ev.username, ev.name); return; }
+      if (ev.event === 'typing') { typing.set(ev.channel, ev.username, ev.name); return; }
       if (ev.event === 'silenced') {
         members = members.map((m) => (m.user.username === store.me.username ? { ...m, silencedUntil: ev.until } : m));
         paintWrite(channels.find((c) => c.id === currentChannel));
