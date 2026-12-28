@@ -304,3 +304,8 @@ input#q.input, input#q.input:focus { background: transparent; }
 /* ---------- visor de historias: la cabecera se lee sobre fotos claras ---------- */
 .sview:not(.editor) .shead::before { content: ""; position: absolute; z-index: -1; left: -10px; right: -10px; top: -22px; height: 120px; background: linear-gradient(rgba(0, 0, 0, .42), rgba(0, 0, 0, 0)); pointer-events: none; }
 .shead .who small { text-shadow: 0 1px 4px rgba(0, 0, 0, .65), 0 0 2px rgba(0, 0, 0, .45); }
+
+/* ---------- llamada en escritorio: el avatar tiene más presencia en pantallas grandes ---------- */
+@media (min-width: 1024px) {
+  .call-face { transform: scale(1.4); transform-origin: center; margin: 12px auto 34px; }
+}
