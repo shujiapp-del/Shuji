@@ -207,7 +207,7 @@ export function avatar(user, { size = 48, framed = false, presence = false } = {
   const monogram = () => h('span', { class: 'mono', 'aria-hidden': 'true' }, initialsOf(user.name || user.username));
   const face = h('span', { class: 'face' });
   if (user.photo) {
-    const img = h('img', { src: user.photo, alt: '', decoding: 'async', draggable: 'false' });
+    const img = h('img', { src: user.photo, alt: '', decoding: 'async', loading: 'lazy', draggable: 'false' });
     img.addEventListener('error', () => img.replaceWith(monogram()));
     face.append(img);
   } else {
@@ -229,7 +229,7 @@ export function cover({ style = 'aurora', color = '#9AA3C4', color2 = '#17151F',
     return el;
   }
   if (style === 'photo' && image) {
-    const img = h('img', { class: 'cover-img', src: image, alt: '', decoding: 'async', draggable: 'false' });
+    const img = h('img', { class: 'cover-img', src: image, alt: '', decoding: 'async', loading: 'lazy', draggable: 'false' });
     img.addEventListener('error', () => img.remove());
     el.append(img);
     return el;
@@ -359,7 +359,7 @@ export const groupCover = (group) => (group.iconImage && !group.cover?.image && 
 /** Icono redondo de un grupo: imagen propia si la subieron, o si no, el emoji sobre un degradado con el color del grupo. */
 export function groupIcon(group, size = 52) {
   const tier = group.boost?.tier ?? group.boostTier ?? 0; // las mejoras de la comunidad dan un marco animado
-  const face = group.iconImage ? h('img', { class: 'gicon-img', src: group.iconImage, alt: '', decoding: 'async', draggable: 'false' }) : h('span', null, group.icon);
+  const face = group.iconImage ? h('img', { class: 'gicon-img', src: group.iconImage, alt: '', decoding: 'async', loading: 'lazy', draggable: 'false' }) : h('span', null, group.icon);
   return h('div', { class: `gicon${tier ? ` boost t${tier}` : ''}`, style: { '--s': `${size}px`, '--g': group.color }, 'aria-hidden': 'true' }, tier ? h('i', { class: 'gring' }) : null, face);
 }
 
