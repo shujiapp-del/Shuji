@@ -59,13 +59,17 @@ function listen(id, stream) {
 function watchVoices() {
   clearInterval(watching);
   watching = setInterval(() => {
+    if (document.visibilityState !== 'visible') return; // en segundo plano no hay aro que pintar
     const now = Date.now();
     for (const [id, m] of meters) {
       m.analyser.getByteTimeDomainData(m.data);
       let sum = 0;
       for (const x of m.data) sum += ((x - 128) / 128) ** 2;
       if (Math.sqrt(sum / m.data.length) > .015 && !(id === store.me?.id && room?.muted)) m.until = now + 400;
-      for (const el of document.querySelectorAll(`[data-voice-peer="${id}"]`)) el.classList.toggle('speaking', m.until > now);
+      const speaking = m.until > now;
+      if (speaking === !!m.speaking) continue; // solo tocamos el DOM cuando cambia si habla
+      m.speaking = speaking;
+      for (const el of document.querySelectorAll(`[data-voice-peer="${id}"]`)) el.classList.toggle('speaking', speaking);
     }
   }, 120);
 }
