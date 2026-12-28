@@ -14,9 +14,9 @@ import type { QuietApi } from "./quiet";
 
 type Row = Record<string, any>;
 const DAY = 86_400_000;
-// Mismos umbrales que REACH_TIERS en app.ts (duplicado aquí para evitar un import circular,
+// Umbrales de alcance (también los usa server/admin.ts).
 // igual que ya pasa con DAY) — insignia automática de alcance por número de seguidores.
-const REACH_TIERS = [100, 1_000, 10_000];
+export const REACH_TIERS = [100, 1_000, 10_000];
 // "only_me" (Solo yo) es audiencia válida desde la edición/publicación nivel Instagram (dic-2026):
 // una publicación que solo ve quien la hizo, como un borrador guardado en el feed de nadie más.
 export const POST_AUDIENCES = ["everyone", "followers", "close", "only_me"];
