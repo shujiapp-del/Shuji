@@ -1267,9 +1267,12 @@ export function createApp(opts: AppOptions) {
     return json({ from: { username: u.username, name: u.name, photo: photoUrl(u.id, u.username) ? `/api/invites/${params[0]}/photo` : null } });
   });
   route("GET", "/api/invites/:code/photo", false, ({ params }) => {
-    const r = db.query("SELECT mime, data, small FROM avatars WHERE user_id = ?").get(invites.ownerOf(params[0]) ?? 0) as Row | null;
+    const owner = invites.ownerOf(params[0]) ?? 0;
+    const small = (db.query("SELECT small FROM avatars WHERE user_id = ?").get(owner) as Row | null)?.small;
+    if (small) return new Response(small as Uint8Array, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=600", ...SECURITY_HEADERS } });
+    const r = db.query("SELECT mime, data FROM avatars WHERE user_id = ?").get(owner) as Row | null;
     if (!r) throw new HttpError(404, "Sin foto");
-    return new Response(r.small ?? r.data, { headers: { "Content-Type": r.small ? "image/jpeg" : r.mime, "Cache-Control": "private, max-age=600", ...SECURITY_HEADERS } });
+    return new Response(r.data, { headers: { "Content-Type": r.mime, "Cache-Control": "private, max-age=600", ...SECURITY_HEADERS } });
   });
 
   // ---------- palabras ocultas (server/hidden-words.ts) ----------
@@ -1723,11 +1726,11 @@ export function createApp(opts: AppOptions) {
   route("GET", "/api/avatar/:username", true, ({ params, me, url }) => {
     const u = userByName(params[0]);
     if (!u || (u.id !== me.id && (blockedEither(u.id, me.id) || !canSeeProfile(u, me)))) throw new HttpError(404, "No existe");
-    const row = db.query("SELECT mime, data, small FROM avatars WHERE user_id = ?").get(u.id) as Row | null;
+    // La versión pequeña (la que piden las listas) no lee la foto completa.
+    const small = url.searchParams.get("s") === "1" ? (db.query("SELECT small FROM avatars WHERE user_id = ?").get(u.id) as Row | null)?.small : null;
+    if (small) return new Response(small as Uint8Array, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
+    const row = db.query("SELECT mime, data FROM avatars WHERE user_id = ?").get(u.id) as Row | null;
     if (!row) throw new HttpError(404, "No existe");
-    if (url.searchParams.get("s") === "1" && row.small) {
-      return new Response(row.small, { headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
-    }
     return new Response(row.data, { headers: { "Content-Type": row.mime, "Cache-Control": "private, max-age=86400", ...SECURITY_HEADERS } });
   });
 
