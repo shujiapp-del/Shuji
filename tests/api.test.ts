@@ -4115,11 +4115,13 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     // La primera cuenta de la base de pruebas puede heredar el rol de administración: aquí solo lo tiene "mod.adm".
     app.db.query("UPDATE users SET is_admin = 0 WHERE username IN (?, ?, ?, ?)").run("mod.a", "mod.r1", "mod.r2", "mod.r3");
     app.db.query("UPDATE users SET is_admin = 1 WHERE username = ?").run("mod.adm");
-    const p = await publish(a);
+    const p = await publish(a, "kind=image&caption=zebrasuspendida");
     expect((await r1.call("GET", `/api/posts/${p.id}`)).status).toBe(200);
+    expect((await r1.call("GET", "/api/search/posts?q=zebrasuspendida")).body.posts).toHaveLength(1);
     const susp = await admin.call("POST", "/api/admin/users/mod.a/suspend", { on: true, reason: "spam" });
     expect(susp.status).toBe(200);
     expect((await r1.call("GET", `/api/posts/${p.id}`)).status).toBe(404); // suspendida: nadie más la ve
+    expect((await r1.call("GET", "/api/search/posts?q=zebrasuspendida")).body.posts).toHaveLength(0); // ni en la búsqueda
     await admin.call("POST", "/api/admin/users/mod.a/suspend", { on: false });
     expect((await r1.call("GET", `/api/posts/${p.id}`)).status).toBe(200);
     // ocultada por 3 denuncias; el panel la descarta y vuelve a verse
