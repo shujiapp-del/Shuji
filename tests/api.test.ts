@@ -3092,6 +3092,27 @@ describe("historias de 24 horas", () => {
     expect((await a.call("DELETE", `/api/my-stickers/${token}`)).body.mine).toHaveLength(0);
   });
 
+  test("stickers: descartar la denuncia del panel devuelve un sticker ocultado por error", async () => {
+    const a = await register("stq.a");
+    const b = await register("stq.b");
+    const c = await register("stq.c");
+    const d = await register("stq.d");
+    const admin = await register("stq.adm");
+    app.db.query("UPDATE users SET is_admin = 0 WHERE username IN (?, ?, ?, ?)").run("stq.a", "stq.b", "stq.c", "stq.d");
+    app.db.query("UPDATE users SET is_admin = 1 WHERE username = ?").run("stq.adm");
+    const ok = await fetch(base + "/api/my-stickers", { method: "PUT", headers: { "Content-Type": "image/png", cookie: a.cookie() }, body: PNG });
+    const token = (await ok.json()).created;
+    for (const x of [b, c, d]) await x.call("POST", `/api/sticker-img/${token}/report`);
+    expect((await fetch(base + `/api/sticker-img/${token}`, { headers: { cookie: b.cookie() } })).status).toBe(404);
+    const rep = (await admin.call("GET", "/api/admin/reports?status=all")).body.reports.find((x: any) => x.kind === "user" && x.targetKind === "sticker" && x.messageBody === `[sticker ${token}]`);
+    expect(rep).toBeTruthy();
+    expect((await admin.call("POST", `/api/admin/reports/user/${rep.id}/resolve`, { action: "dismissed" })).status).toBe(200);
+    expect((await fetch(base + `/api/sticker-img/${token}`, { headers: { cookie: b.cookie() } })).status).toBe(200);
+    // una denuncia nueva empieza de cero
+    await b.call("POST", `/api/sticker-img/${token}/report`);
+    expect((await fetch(base + `/api/sticker-img/${token}`, { headers: { cookie: c.cookie() } })).status).toBe(200);
+  });
+
   test("stickers con sonido: un sticker puede llevar, o no, un sonido corto adjunto", async () => {
     const a = await register("stv.a");
     const b = await register("stv.b");

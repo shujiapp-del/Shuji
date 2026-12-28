@@ -2113,6 +2113,12 @@ export function createApp(opts: AppOptions) {
         db.query("DELETE FROM post_reports WHERE post_id = ?").run(r.content_id);
         db.query("UPDATE reports SET status = 'dismissed' WHERE target_kind = 'post' AND content_id = ? AND status != 'dismissed'").run(r.content_id);
       }
+      // Igual con un sticker propio ocultado por 3 denuncias: si era un falso positivo, vuelve a verse.
+      if (action === "dismissed" && r.target_kind === "sticker" && r.content_id != null) {
+        db.query("UPDATE user_stickers SET hidden = 0 WHERE id = ?").run(r.content_id);
+        db.query("DELETE FROM sticker_reports WHERE sticker_id = ?").run(r.content_id);
+        db.query("UPDATE reports SET status = 'dismissed' WHERE target_kind = 'sticker' AND content_id = ? AND status != 'dismissed'").run(r.content_id);
+      }
       db.query("UPDATE reports SET status = ? WHERE id = ?").run(action, id);
     } else if (kind === "group") {
       const r = db.query("SELECT * FROM group_reports WHERE id = ?").get(id) as Row | null;
