@@ -185,16 +185,18 @@ export async function notificationsView(root) {
 /** Insignia de "sin leer" para el botón de campana — se actualiza sola al reconectar, al llegar algo
  *  nuevo (seguidor/comentario en vivo) o al volver de ver la actividad. Devuelve el elemento y una
  *  función para dejar de escuchar cuando la pantalla que la montó se cierra. */
-export function bellBadge() {
+export function bellBadge({ onCount } = {}) {
   const dot = h('span', { class: 'bell-count', hidden: true });
+  const paint = (n) => {
+    dot.hidden = !n;
+    dot.textContent = n > 9 ? '9+' : String(n);
+    onCount?.(n > 9 ? '9+' : String(n), n); // el nombre accesible lleva el mismo número que se ve
+  };
   const refresh = () => {
-    api('GET', '/api/notifications/unread-count').then((d) => {
-      dot.hidden = !d.count;
-      dot.textContent = d.count > 9 ? '9+' : String(d.count);
-    }).catch(() => {});
+    api('GET', '/api/notifications/unread-count').then((d) => paint(d.count)).catch(() => {});
   };
   refresh();
-  const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => { dot.hidden = true; }),
+  const offs = [bus.on('reconnected', refresh), bus.on('notifications-read', () => paint(0)),
     bus.on('follow', refresh), bus.on('visit', refresh), bus.on('postcomment', refresh), bus.on('mention', refresh), bus.on('postreact', refresh), bus.on('postrepost', refresh),
     bus.on('postmention', refresh), bus.on('commentmention', refresh), bus.on('posttag', refresh),
     bus.on('storymention', refresh), bus.on('storyreact', refresh), bus.on('storyvote', refresh), bus.on('storychain', refresh), bus.on('storyrepost', refresh),

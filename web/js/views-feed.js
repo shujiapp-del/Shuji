@@ -802,12 +802,14 @@ export function feedView(root) {
   const pull = h('div', { class: 'pull', 'aria-hidden': 'true' }, h('i', { class: 'spin-ring' }));
   const feed = h('div', { class: 'feed' });
   const sentinel = h('div', { class: 'fsentinel', 'aria-hidden': 'true' });
-  const bell = bellBadge();
+  const bellLink = h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' });
+  const bell = bellBadge({ onCount: (shown, n) => bellLink.setAttribute('aria-label', n ? `Actividad, ${shown} sin leer` : 'Actividad') });
+  bellLink.append(icon('bell'), bell.el);
   const memSlot = h('div');
   const stories = storiesRow();
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
-      h('a', { class: 'icon-btn has-badge', href: '#/actividad', 'aria-label': 'Actividad' }, icon('bell'), bell.el),
+      bellLink,
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     stories.el,
     h('div', { class: 'feed-tabbar' }, tabsEl),

@@ -31,7 +31,7 @@ export async function chatsView(root) {
   try { const saved = sessionStorage.getItem('chatsFilter'); if (['unread', 'requests', 'archived', 'calls'].includes(saved) || saved?.startsWith('l:')) filter = saved; } catch {}
   const listOf = () => (filter.startsWith('l:') ? chatLists().find((l) => `l:${l.id}` === filter) : null);
   const choose = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch { /* se recuerda solo mientras tanto */ } paint(); };
-  const segments = h('div', { class: 'chat-segments', role: 'tablist', 'aria-label': 'Ver chats' });
+  const segments = h('div', { class: 'chat-segments', role: 'group', 'aria-label': 'Ver chats' });
   // "No leído" es lo que tiene mensajes sin leer o lo que marcaste tú a mano. Los archivados salen de la lista normal (26-dic).
   const isUnread = (c) => !c.prefs?.archived && (c.unread > 0 || !!c.prefs?.markedUnread);
   const isArchived = (c) => !!c.prefs?.archived;
@@ -40,7 +40,7 @@ export async function chatsView(root) {
   const paintSegments = () => {
     const unreadCount = store.chats.filter(isUnread).length;
     const requests = store.chatRequests.length;
-    const seg = (id, label) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(filter === id), onClick: () => (filter === id && id.startsWith('l:') ? editList(listOf()) : choose(id)) }, label);
+    const seg = (id, label) => h('button', { type: 'button', 'aria-pressed': String(filter === id), onClick: () => (filter === id && id.startsWith('l:') ? editList(listOf()) : choose(id)) }, label);
     const seen = segments.scrollLeft;
     segments.replaceChildren(
       seg('all', 'Todos'),
@@ -51,7 +51,7 @@ export async function chatsView(root) {
       store.chats.length + store.groups.length > 0 ? h('button', { class: 'seg-add', type: 'button', 'aria-label': 'Nueva lista', onClick: () => editList(null) }, icon('plus', 18)) : '',
     );
     segments.scrollLeft = seen;
-    const on = segments.querySelector('[aria-selected="true"]');
+    const on = segments.querySelector('[aria-pressed="true"]');
     if (on) segments.scrollLeft = Math.max(Math.min(seen, on.offsetLeft - segments.offsetLeft - 24), on.offsetLeft - segments.offsetLeft + on.offsetWidth - segments.clientWidth + 24); // la elegida, entera a la vista
     segments.parentElement.hidden = filter === 'archived';
   };

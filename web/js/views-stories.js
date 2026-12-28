@@ -84,7 +84,7 @@ export function storiesRow({ withNotes = false } = {}) {
     const mine = data.mine;
     // Lo tuyo es una sola pieza: la foto abre tu historia (o crea la primera), el «+» añade otra y el globo es tu nota.
     const me = h('div', { class: `sitem me${mine.length ? ' has' : ''}` },
-      withNotes && noteLink('#/perfil/nota', notes.mine ? 'Tu nota' : 'Crear una nota', notes.mine ? noteBubble(notes.mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…')),
+      withNotes && noteLink('#/perfil/nota', notes.mine ? (notes.mine.text ? `Tu nota: ${notes.mine.text}` : 'Tu nota') : 'Crear una nota', notes.mine ? noteBubble(notes.mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…')),
       h('button', { class: 'sopen', type: 'button', 'aria-label': mine.length ? 'Ver tu historia' : 'Crear una historia', onClick: () => (mine.length ? openViewer([{ user: store.me, stories: mine }], 0, reload) : openCreator(reload)) },
         h('span', { class: 'ring' }, avatar(store.me, { size: 60 })),
         h('small', null, 'Tu historia')),
@@ -96,7 +96,7 @@ export function storiesRow({ withNotes = false } = {}) {
       const n = said.get(p.user.username);
       said.delete(p.user.username);
       return onHold(h('div', { class: `sitem${p.quiet ? ' quiet' : p.unseen ? ' unseen' : ''}${p.stories.some((x) => x.audience === 'close') ? ' close' : ''}` },
-        n && noteLink(chatOf(p.user), `Nota de ${p.user.name}`, bubbleOf(n)),
+        n && noteLink(chatOf(p.user), n.note?.text ? `Nota de ${p.user.name}: ${n.note.text}` : `Nota de ${p.user.name}`, bubbleOf(n)),
         h('button', { class: 'sopen', type: 'button', 'aria-label': `Historia de ${p.user.name}`, onClick: () => (p.quiet ? openViewer([p], 0, reload) : openViewer(loud, loud.indexOf(p), reload)) },
           h('span', { class: 'ring' }, avatar(p.user, { size: 60 })),
           h('small', null, p.user.name))), () => import('./quiet.js').then((m) => m.openQuiet(el.closest('.view') ?? document.body, p.user)));

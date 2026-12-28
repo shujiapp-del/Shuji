@@ -33,9 +33,9 @@
 .rail:has(:is(.nitem, .nlink) .note:not(.ghost)) { padding-top: 32px; }
 
 .feed-tabs, .chat-segments, .search-scope { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: none; }
-.feed-tabs button, .chat-segments [role="tab"], .search-scope button { position: relative; flex: none; min-height: 36px; height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--surface-2); color: var(--text); font: 600 15px/1 var(--font); cursor: pointer; }
-.feed-tabs button::after, .chat-segments [role="tab"]::after, .search-scope button::after { content: ""; position: absolute; inset: -4px 0; }
-.feed-tabs button[aria-selected="true"], .chat-segments [role="tab"][aria-selected="true"], .search-scope button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
+.feed-tabs button, .chat-segments [aria-pressed], .search-scope button { position: relative; flex: none; min-height: 36px; height: 36px; padding: 0 16px; border: 0; border-radius: 18px; background: var(--surface-2); color: var(--text); font: 600 15px/1 var(--font); cursor: pointer; }
+.feed-tabs button::after, .chat-segments [aria-pressed]::after, .search-scope button::after { content: ""; position: absolute; inset: -4px 0; }
+.feed-tabs button[aria-selected="true"], .chat-segments [aria-pressed="true"], .search-scope button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 
 /* Buscador: el mismo campo en Chats (que lleva a Buscar) y en Buscar. */
 .search-field { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 22px; background: var(--surface-2); color: var(--muted); font-size: 16px; text-decoration: none; }
