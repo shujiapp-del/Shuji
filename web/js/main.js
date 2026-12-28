@@ -123,7 +123,10 @@ const TABS = [
 function paintAppBadge() {
   const n = store.me ? unreadTotal() + unreadGroups() : 0;
   if ('setAppBadge' in navigator) (n ? navigator.setAppBadge(n) : navigator.clearAppBadge()).catch(() => {});
+  document.title = tabTitle(n);
 }
+/** El título de la pestaña lleva el número de no leídos: se ve aunque la app esté en otra pestaña. */
+function tabTitle(n = store.me ? unreadTotal() + unreadGroups() : 0) { return n ? `(${n > 99 ? '99+' : n}) Shuji` : 'Shuji'; }
 
 function paintNav(active) {
   paintAppBadge();
@@ -297,7 +300,7 @@ async function render() {
   currentTab = route.tab;
   if (route.nav && before) useFresh();
   paintNav(currentTab);
-  document.title = 'Shuji';
+  document.title = tabTitle();
   if (kept) {
     cleanup = kept.cleanup;
     settled = true;
