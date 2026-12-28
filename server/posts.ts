@@ -1051,7 +1051,16 @@ export function registerPosts(c: PostsContext) {
         const hit = tags.reduce((s, t) => s + (interests.get(t) ?? 0), 0);
         return hit ? 1 + Math.min(hit / 10, 1.2) : 1; // tope +120%: un tema que te interesa pesa mucho, pero nunca tapa todo lo demás
       };
-      const scored = cand.map((p) => ({ p, s: score(p, now, num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", p.id), num("SELECT COUNT(*) AS n FROM comments WHERE post_id = ? AND filtered != 1", p.id)) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) * (seed ? seededJitter(seed, p.id) : 1) }));
+      // reacciones y comentarios de todos los candidatos en dos consultas agrupadas (antes, dos por publicación)
+      const reactN = new Map<number, number>();
+      const commentN = new Map<number, number>();
+      if (cand.length) {
+        const ids = cand.map((p) => p.id);
+        const marks = ids.map(() => "?").join(",");
+        for (const r of db.query(`SELECT post_id, COUNT(*) AS n FROM post_reactions WHERE post_id IN (${marks}) GROUP BY post_id`).all(...ids) as Row[]) reactN.set(r.post_id as number, r.n as number);
+        for (const r of db.query(`SELECT post_id, COUNT(*) AS n FROM comments WHERE post_id IN (${marks}) AND filtered != 1 GROUP BY post_id`).all(...ids) as Row[]) commentN.set(r.post_id as number, r.n as number);
+      }
+      const scored = cand.map((p) => ({ p, s: score(p, now, reactN.get(p.id) ?? 0, commentN.get(p.id) ?? 0) * (seen.has(p.id) ? 0.05 : 1) * (iFollow(me.id, p.user_id) ? 1.5 : 1) * interestBoost(p) * (seed ? seededJitter(seed, p.id) : 1) }));
       scored.sort((a, b) => b.s - a.s || b.p.id - a.p.id);
       list = scored.map((x) => x.p);
       if (snapKey) rememberForYou(snapKey, list.map((p) => p.id), now);
