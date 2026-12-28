@@ -309,3 +309,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 @media (min-width: 1024px) {
   .call-face { transform: scale(1.4); transform-origin: center; margin: 12px auto 34px; }
 }
+
+/* ---------- listas largas: el navegador no dibuja las filas que no se ven ---------- */
+/* Solo las filas de chat (son planas); las publicaciones tienen menús que no deben recortarse. */
+.chat-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
