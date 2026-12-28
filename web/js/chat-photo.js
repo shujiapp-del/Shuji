@@ -148,7 +148,7 @@ export async function openPhotoSend(files, onSend, text = '') {
     sendBtn.setAttribute('aria-label', shots.length > 1 ? `Enviar ${shots.length}` : 'Enviar');
   };
   const editBtn = h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Decorar la foto', onClick: edit }, icon('edit', 24));
-  const sendBtn = h('button', { class: 'ps-send', type: 'button', onClick: send }, icon('send', 24));
+  const sendBtn = h('button', { class: 'ps-send', type: 'button', 'aria-label': 'Enviar foto', onClick: send }, icon('send', 24));
   caption.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && matchMedia('(pointer: fine)').matches) { e.preventDefault(); send(); } });
   caption.addEventListener('input', () => { caption.style.height = 'auto'; caption.style.height = `${Math.min(caption.scrollHeight, 120)}px`; });
   const layer = h('div', { class: 'ps', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Enviar fotos o vídeos' },
