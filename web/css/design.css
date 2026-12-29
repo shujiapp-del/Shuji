@@ -107,7 +107,7 @@
 .nav a { color: var(--text); }
 .nav a .nicon { display: grid; place-items: center; min-height: 32px; }
 .nav a[aria-current="page"] { color: var(--text); font-weight: 700; }
-.nav a[aria-current="page"] .nicon .icon { stroke-width: 2.6; }
+.nav a[aria-current="page"] .nicon .icon { stroke-width: 2.1; }
 .nav a[aria-current="page"] .nicon .avatar { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--text); }
 /* En el teléfono la barra es de cristal y el contenido pasa por debajo; solo iconos, con el nombre para lectores de pantalla. */
 @media (max-width: 767px) {
