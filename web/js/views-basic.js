@@ -92,7 +92,7 @@ export async function chatsView(root) {
   const segmentsWrap = h('div', { class: 'chat-segments-wrap' }, segments);
   const search = chatSearch(() => [rail, segmentsWrap, list]);
   root.append(
-    h('header', { class: 'top chats-top' }, h('h1', null, 'Chats'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Nuevo mensaje' }, icon('edit'))),
+    h('header', { class: 'top chats-top' }, h('h1', null, 'Mensajes'), h('a', { class: 'icon-btn', href: '#/buscar', 'aria-label': 'Nuevo mensaje' }, icon('edit'))),
     search.el,
     rail,
     segmentsWrap,
