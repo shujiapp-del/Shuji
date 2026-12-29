@@ -330,3 +330,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Chats, al estilo de TikTok: la fila de actividad lleva su icono en el color de acento */
 .act-row .ar-ic { width: 64px; height: 64px; background: var(--act); color: var(--on-act); }
 .chat-row .avatar, .chat-row .av { width: 64px; height: 64px; }
+
+/* Mensajes (como en TikTok): título centrado, acciones a los lados */
+.top.chats-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
+.top.chats-top h1 { text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+.top.chats-top .icon-btn { width: 44px; height: 44px; }
