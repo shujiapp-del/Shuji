@@ -248,7 +248,9 @@
 /* ---------- aire en la fila de historias y los filtros ---------- */
 .stories-row { gap: 16px; padding-top: 44px; margin-top: -34px; }
 .stories-row :is(.sitem, .nitem) { width: 80px; }
-:is(.nitem, .nlink) .note { bottom: calc(100% + 6px); }
+:is(.nitem, .nlink) .note { bottom: calc(100% + 6px); padding: 8px 12px; font-size: 13px; font-weight: 500; max-width: 96px; }
+/* sin colitas: la nota es una píldora limpia encima de la foto, sin tapar el anillo */
+:is(.nitem, .nlink) .note::before, :is(.nitem, .nlink) .note::after { display: none; }
 .chips.row { gap: 8px; }
 
 /* ---------- Actividad: filas con respiro ---------- */
@@ -289,7 +291,10 @@ input#q.input, input#q.input:focus { background: transparent; }
 .estart-btn small { text-shadow: 0 1px 4px rgba(0, 0, 0, .7), 0 0 1px rgba(0, 0, 0, .6); }
 
 /* ---------- feed: la fila de historias no se monta sobre el título "Inicio" ---------- */
-.top + .stories-row { margin-top: -6px; padding-top: 34px; }
+.top + .stories-row { margin-top: 0; padding-top: 8px; }
+/* historias: anillos más grandes, la fila respira bajo el título */
+.stories-row :is(.sitem, .nitem) { width: 84px; }
+.stories-row :is(.sitem, .nitem) .ring, .stories-row .nitem .av { width: 76px; height: 76px; }
 
 /* ---------- nombres de participantes en grupos: colores más calmados ---------- */
 .rc { color: color-mix(in srgb, var(--rc) 72%, currentColor); }
