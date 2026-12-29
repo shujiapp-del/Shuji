@@ -115,7 +115,7 @@
 .ev-card.gone { display: flex; align-items: center; gap: 8px; width: auto; color: var(--muted); font-size: 15px; }
 .ev-top { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .ev-date { flex: none; display: grid; align-content: center; justify-items: center; width: 52px; height: 56px; border-radius: 12px; background: var(--bg); overflow: hidden; }
-.ev-date small { align-self: start; width: 100%; padding: 4px 0; background: #D42A30; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; text-transform: uppercase; letter-spacing: .04em; }
+.ev-date small { align-self: start; width: 100%; padding: 4px 0; background: var(--act); color: var(--on-act); font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; text-transform: uppercase; letter-spacing: .04em; }
 .ev-date b { font-size: 22px; font-weight: 700; line-height: 34px; font-variant-numeric: tabular-nums; }
 .ev-date.off small { background: var(--muted); color: var(--bg); }
 .ev-t { min-width: 0; display: grid; gap: 2px; }
