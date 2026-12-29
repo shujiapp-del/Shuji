@@ -248,9 +248,13 @@
 /* ---------- aire en la fila de historias y los filtros ---------- */
 .stories-row { gap: 16px; padding-top: 44px; margin-top: -34px; }
 .stories-row :is(.sitem, .nitem) { width: 80px; }
-:is(.nitem, .nlink) .note { bottom: calc(100% + 6px); padding: 8px 12px; font-size: 13px; font-weight: 500; max-width: 96px; }
-/* sin colitas: la nota es una píldora limpia encima de la foto, sin tapar el anillo */
-:is(.nitem, .nlink) .note::before, :is(.nitem, .nlink) .note::after { display: none; }
+/* nota tipo Instagram: burbuja con colita de dos puntos, en el hueco entre la burbuja y el anillo (no tapa la foto) */
+:is(.nitem, .nlink) .note { bottom: calc(100% + 17px); padding: 8px 12px; font-size: 13px; font-weight: 500; max-width: 96px; background: var(--surface-2); border: 1px solid var(--line); color: var(--text); }
+:is(.nitem, .nlink) .note::before, :is(.nitem, .nlink) .note::after { display: block; content: ""; position: absolute; left: 50%; border-radius: 50%; background: var(--surface-2); border: 1px solid var(--line); box-sizing: border-box; }
+:is(.nitem, .nlink) .note::before { width: 7px; height: 7px; bottom: -9px; margin-left: -4px; }
+:is(.nitem, .nlink) .note::after { width: 4px; height: 4px; bottom: -15px; margin-left: -2px; }
+/* anillo de historias: degradado vivo tipo Instagram */
+.sitem.unseen .ring, .sitem.me.has .ring { background: conic-gradient(from 0deg, #F58529, #FEDA77, #DD2A7B, #8134AF, #515BD4, #F58529); }
 .chips.row { gap: 8px; }
 
 /* ---------- Actividad: filas con respiro ---------- */
