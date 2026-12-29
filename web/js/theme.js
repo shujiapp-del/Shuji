@@ -36,7 +36,8 @@ export function getTheme() {
 }
 
 export function getAccent() {
-  try { const v = localStorage.getItem(KEY_ACCENT); return ACCENTS.some((a) => a.id === v) ? v : 'azul'; } catch { return 'azul'; }
+  // Por defecto, blanco y negro (decidido el 29 dic). Quien ya eligió otro color lo conserva.
+  try { const v = localStorage.getItem(KEY_ACCENT); return ACCENTS.some((a) => a.id === v) ? v : 'mono'; } catch { return 'mono'; }
 }
 
 function paintMeta(theme) {
