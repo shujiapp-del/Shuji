@@ -34,7 +34,7 @@
 .gf-head { display: grid; justify-items: center; padding: 16px 0 20px; }
 .gf-head button { position: relative; padding: 0; border: 0; background: none; color: inherit; cursor: pointer; }
 .gf-cover { width: 100%; }
-.gf-cover .cover { height: 132px; border-radius: 20px; }
+.gf-cover .cover { height: 132px; border-radius: 16px; }
 .gf-cover .cover::after { display: none; }
 .gf-icon { margin-top: -48px; border-radius: 50%; box-shadow: 0 0 0 5px var(--bg); background: var(--bg) !important; }
 .gf-edit { position: absolute; right: 10px; top: 10px; z-index: 1; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; }
@@ -111,10 +111,10 @@
 .gm-form .error:empty, .opts-page > .error:empty { display: none; }
 
 /* ---------- eventos ---------- */
-.ev-card { display: grid; gap: 12px; width: 300px; max-width: 100%; box-sizing: border-box; padding: 14px; border-radius: 20px; background: var(--bub-them); color: var(--text); }
+.ev-card { display: grid; gap: 12px; width: 300px; max-width: 100%; box-sizing: border-box; padding: 14px; border-radius: 16px; background: var(--bub-them); color: var(--text); }
 .ev-card.gone { display: flex; align-items: center; gap: 8px; width: auto; color: var(--muted); font-size: 15px; }
 .ev-top { display: flex; align-items: center; gap: 12px; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-.ev-date { flex: none; display: grid; align-content: center; justify-items: center; width: 52px; height: 56px; border-radius: 14px; background: var(--bg); overflow: hidden; }
+.ev-date { flex: none; display: grid; align-content: center; justify-items: center; width: 52px; height: 56px; border-radius: 12px; background: var(--bg); overflow: hidden; }
 .ev-date small { align-self: start; width: 100%; padding: 3px 0; background: #D42A30; color: #fff; font-size: 11px; font-weight: 700; line-height: 1.2; text-align: center; text-transform: uppercase; letter-spacing: .04em; }
 .ev-date b { font-size: 22px; font-weight: 700; line-height: 34px; font-variant-numeric: tabular-nums; }
 .ev-date.off small { background: var(--muted); color: var(--bg); }

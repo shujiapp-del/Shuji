@@ -17,7 +17,7 @@
 .au .field { margin: 0; }
 .au .field > span { display: block; margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
 .au-in { position: relative; }
-.au .input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--text); font-size: 17px; box-shadow: none; }
+.au .input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 17px; box-shadow: none; }
 .au .input:focus { border-color: var(--text); box-shadow: none; outline: none; }
 .au .input::placeholder { color: var(--muted); }
 .au-in:has(.au-eye) .input { padding-right: 52px; }
@@ -27,13 +27,13 @@
 .au-date > div::after { content: ""; position: absolute; right: 16px; top: 20px; width: 7px; height: 7px; border: solid var(--muted); border-width: 0 1.75px 1.75px 0; transform: rotate(45deg); pointer-events: none; }
 .au-date .input { appearance: none; -webkit-appearance: none; padding-right: 30px; text-overflow: ellipsis; }
 .au-terms { display: flex; align-items: flex-start; gap: 12px; padding: 4px 0; font-size: 15px; line-height: 1.45; cursor: pointer; }
-.au-terms input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0; border: 1.75px solid var(--muted); border-radius: 6px; background: none; cursor: pointer; }
+.au-terms input { appearance: none; -webkit-appearance: none; flex: none; position: relative; width: 24px; height: 24px; margin: 0; border: 1.75px solid var(--muted); border-radius: 8px; background: none; cursor: pointer; }
 .au-terms input:checked { background: var(--text); border-color: var(--text); }
 .au-terms input:checked::after { content: ""; position: absolute; left: 7px; top: 3px; width: 5px; height: 10px; border: solid var(--bg); border-width: 0 2px 2px 0; transform: rotate(45deg); }
 .au-terms a, .au-switch a { color: var(--text); font-weight: 600; text-underline-offset: 3px; }
 .au .error { margin: 0; min-height: 0; font-size: 15px; }
 .au .error:empty { display: none; }
-.au .btn.block { min-height: 52px; border-radius: 14px; font-size: 17px; font-weight: 700; }
+.au .btn.block { min-height: 52px; border-radius: 12px; font-size: 17px; font-weight: 700; }
 .au .btn.primary { background: var(--text); color: var(--bg); }
 .au .btn.line { background: none; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
 .au-link { align-self: center; margin-top: 8px; padding: 12px; font-size: 15px; font-weight: 600; color: var(--text); text-decoration: none; }
@@ -70,7 +70,7 @@
 .wl-list h2 { margin: 16px 16px 4px; font-size: 17px; font-weight: 600; }
 .wl-list .btn { min-width: 92px; }
 .wl-notes { gap: 12px; justify-items: stretch; }
-.wl-note { display: flex; align-items: center; gap: 12px; width: min(100vw - 48px, 360px); padding: 14px; border: 1px solid var(--line); border-radius: 20px; background: var(--surface); }
+.wl-note { display: flex; align-items: center; gap: 12px; width: min(100vw - 48px, 360px); padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .wl-note + .wl-note { transform: scale(.94); opacity: .7; }
 .wl-note img { border-radius: 12px; }
 .wl-note span { flex: 1; display: grid; }

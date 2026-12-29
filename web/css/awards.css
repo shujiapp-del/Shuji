@@ -42,8 +42,8 @@
 .aw-what, .aw-rare { margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; text-wrap: balance; }
 .aw-rare { color: var(--text); font-weight: 600; margin-top: 4px; }
 .aw-goal { width: 100%; display: grid; justify-items: center; gap: 8px; margin-top: 16px; }
-.aw-goal .aw-bar { width: 100%; height: 8px; border-radius: 6px; }
-.aw-goal .aw-bar i { border-radius: 6px; min-width: 8px; }
+.aw-goal .aw-bar { width: 100%; height: 8px; border-radius: 8px; }
+.aw-goal .aw-bar i { border-radius: 8px; min-width: 8px; }
 .aw-goal p { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
 .aw-steps { width: 100%; box-sizing: border-box; margin: 20px 0 16px; padding: 4px 16px; border-radius: 16px; background: var(--surface); list-style: none; text-align: left; }
 .aw-steps li { display: flex; align-items: center; gap: 12px; min-height: 60px; color: var(--muted); font-size: 15px; }

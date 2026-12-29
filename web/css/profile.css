@@ -5,7 +5,7 @@
 
 /* ---------- barra de arriba ---------- */
 .pplate { position: relative; }
-.pplate > .cover { height: 120px; border-radius: 20px; }
+.pplate > .cover { height: 120px; border-radius: 16px; }
 .pplate.bare > .cover { display: none; }
 .pplate.bare > .cover.cover-photo, .pplate.bare > .cover.cover-video { display: block; height: 150px; border-radius: 0; }
 .ph-bar { display: flex; align-items: center; gap: 4px; min-height: 64px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px 16px; }
@@ -151,7 +151,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .cr-preview { position: relative; border-radius: 16px; overflow: hidden; background: var(--surface); }
 .cr-preview img, .cr-preview video { width: 100%; max-height: 60vh; object-fit: contain; display: block; }
 .cr-over { position: absolute; top: 10px; right: 10px; display: flex; gap: 8px; }
-:is(.cr-over, .cr-under) button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: rgba(0, 0, 0, .6); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+:is(.cr-over, .cr-under) button { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 16px; background: rgba(0, 0, 0, .6); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .cr-under { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 8px; }
 .cr-num { position: absolute; top: 10px; left: 10px; padding: 6px 12px; border-radius: 16px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 13px; font-weight: 600; }
 .cr-extra { display: flex; gap: 8px; overflow-x: auto; }
@@ -173,7 +173,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .qr-sheet .hint { text-align: center; }
 .qr-sheet .prof-actions { width: 100%; }
 .qr-sheet .txt-btn { justify-self: center; color: var(--act-text); }
-.qr-card { display: grid; justify-items: center; gap: 8px; width: min(100%, 300px); padding: 0 16px 18px; margin-top: 36px; border-radius: 28px; background: #fff; border: 1px solid var(--line); color: #0F0F0F; }
+.qr-card { display: grid; justify-items: center; gap: 8px; width: min(100%, 300px); padding: 0 16px 18px; margin-top: 36px; border-radius: 24px; background: #fff; border: 1px solid var(--line); color: #0F0F0F; }
 .qr-card > :is(.avatar, .gicon) { margin-top: -32px; box-shadow: 0 0 0 5px #fff; }
 .qr-card .qr { width: 100%; height: auto; display: block; }
 .qr-card b { font-size: 17px; }
@@ -208,7 +208,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .notif-text { font-size: 15px; line-height: 1.35; white-space: normal; overflow-wrap: anywhere; }
 .notif-text b { display: inline; font-weight: 700; }
 .notif-ago { color: var(--muted); white-space: nowrap; }
-.notif-thumb { flex: none; width: 48px; height: 48px; border-radius: 6px; object-fit: cover; }
+.notif-thumb { flex: none; width: 48px; height: 48px; border-radius: 8px; object-fit: cover; }
 .opts-menu { display: grid; gap: 12px; padding: 4px 0; }
 
 /* Elegir una de una lista */
@@ -326,12 +326,12 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 /* ---------- palabras ocultas ---------- */
 .word-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .word-list[hidden] { display: none; }
-.word { display: inline-flex; align-items: center; max-width: 100%; min-height: 40px; padding-left: 16px; border-radius: 20px; background: var(--surface); font-size: 15px; overflow-wrap: anywhere; }
+.word { display: inline-flex; align-items: center; max-width: 100%; min-height: 40px; padding-left: 16px; border-radius: 16px; background: var(--surface); font-size: 15px; overflow-wrap: anywhere; }
 .word button { flex: none; display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 
 /* ---------- dos pasos y sesiones ---------- */
 .tf-setup { display: grid; gap: 12px; }
-.tf-qr { justify-self: center; width: 200px; padding: 8px; border-radius: 20px; background: #fff; }
+.tf-qr { justify-self: center; width: 200px; padding: 8px; border-radius: 16px; background: #fff; }
 .tf-qr .qr { display: block; width: 100%; height: auto; }
 .opt.dev { cursor: default; }
 
@@ -354,7 +354,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .wk { display: grid; grid-template-rows: 20px 1fr 24px; justify-items: center; align-items: end; min-height: 0; color: var(--muted); font-size: 13px; }
 .wk small { font-size: 13px; font-variant-numeric: tabular-nums; }
 .wk { position: relative; }
-.wk i { align-self: end; width: 100%; max-width: 28px; border-radius: 6px; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.wk i { align-self: end; width: 100%; max-width: 28px; border-radius: 8px; background: color-mix(in srgb, var(--text) 26%, transparent); }
 .wk span { text-transform: uppercase; }
 .wk.now { color: var(--text); font-weight: 600; }
 .wk.now i { background: var(--act); }

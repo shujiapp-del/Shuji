@@ -41,7 +41,7 @@
 
 /* ---------- tres tamaños de esquina y nada más: cápsula, 14px las miniaturas y respuestas, 22px las tarjetas ---------- */
 :is(.follow-chip, .send-chip, .gcall-bar i, .panel-tabs button, .anon-act) { border-radius: 999px; }
-:is(.notif-thumb, .cr-thumb, .pd-pic, .ph-pic, .fq-pic, .sc-thumb, .bi-pic, .gf-covers .cover, .poll-opt, .ppoll-opt, .pollx-row input, .ev-answers button, .ttt-cell, .emoji-grid button, .chanrow, .mquote, .wl-note img) { border-radius: 14px; }
+:is(.notif-thumb, .cr-thumb, .pd-pic, .ph-pic, .fq-pic, .sc-thumb, .bi-pic, .gf-covers .cover, .poll-opt, .ppoll-opt, .pollx-row input, .ev-answers button, .ttt-cell, .emoji-grid button, .chanrow, .mquote, .wl-note img) { border-radius: 12px; }
 .cr-thumb[aria-pressed="true"] img { border-radius: 12px; }
 .ev-answers button { border-radius: 999px; }
 
@@ -90,7 +90,7 @@
 .feed:not(.single) .fpost:not(:has(> .fmediabox)) { margin-inline: 8px; border-radius: var(--r-card); background: var(--surface); padding-bottom: 2px; }
 .feed:not(.single) .fpost:not(:has(> .fmediabox)) .fhead { padding-inline: 14px 4px; }
 @media (max-width: 767px) { .vslide .fmediabox { margin: 0; border-radius: 0; } }
-@media (min-width: 768px) { .sview:not(.editor) { border-radius: 28px; } }
+@media (min-width: 768px) { .sview:not(.editor) { border-radius: 24px; } }
 @media (min-width: 1024px) { .feed.single .fpost > .fmediabox { margin: 0; border-radius: 0; } }
 
 /* encuestas: el mismo relleno en publicaciones y en chats */
@@ -139,14 +139,14 @@
 
 /* ---------- cuadrícula del perfil: cada foto, su propia pieza ---------- */
 .pgrid { gap: 4px; padding: 0 8px; }
-.gitem { border-radius: 14px; }
+.gitem { border-radius: 12px; }
 
 /* ---------- hojas a pantalla completa: la misma cabecera que el resto ---------- */
 .edit-top { border-bottom: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .edit-top::before { content: ""; position: absolute; z-index: -1; inset: 0 0 -14px; background: linear-gradient(var(--bg) 62%, transparent); pointer-events: none; }
 .vt .edit-top::before { display: none; }
 .arc-grid { gap: 4px; }
-.arc-tile { border-radius: 14px; }
+.arc-tile { border-radius: 12px; }
 
 /* ---------- entrar y crear cuenta: mismas formas, en blanco y negro ---------- */
 .au .btn.block { border-radius: 999px; }
@@ -189,10 +189,10 @@
 .ci-top { border-bottom: 0; }
 .ci-act { border-radius: var(--r-card); }
 .ci-pics { gap: 4px; border-radius: 0; overflow: visible; }
-.ci-pics button { border-radius: 14px; overflow: hidden; }
+.ci-pics button { border-radius: 12px; overflow: hidden; }
 
 /* ---------- avisos ---------- */
-.aw-won { border: 1px solid var(--glass-line); border-radius: 28px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+.aw-won { border: 1px solid var(--glass-line); border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
 .toast { border: 1px solid var(--glass-line); border-radius: 24px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
 
 /* ---------- mensajes propios: el color de verdad y el texto en blanco, igual en claro y en oscuro ---------- */
@@ -218,7 +218,7 @@
 @media (min-width: 768px) {
   .opts-page { max-width: 608px; }
   .gi { max-width: 608px; }
-  .view:has(> .ginfo-top) .cover:has(+ .gi-head) { width: calc(100% - 32px); margin: 16px 16px 0; border-radius: 28px; }
+  .view:has(> .ginfo-top) .cover:has(+ .gi-head) { width: calc(100% - 32px); margin: 16px 16px 0; border-radius: 24px; }
   /* los logros nuevos salen abajo a la derecha, sin tapar el título */
   .aw-won { top: auto; bottom: 24px; left: auto; right: 24px; transform: none; animation-name: awRise; }
   .aw-won.out { transform: translateY(24px); }

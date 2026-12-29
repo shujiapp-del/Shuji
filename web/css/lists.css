@@ -125,7 +125,7 @@
 .sh-row[hidden] { display: none; }
 
 /* ---------- comentarios ocultos por tus palabras ---------- */
-.cmt-hidden { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 14px; background: var(--surface-2); color: var(--act-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.cmt-hidden { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 16px; border: 0; border-radius: 12px; background: var(--surface-2); color: var(--act-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .cmt-hidden span { flex: 1; text-align: left; color: var(--text); font-weight: 400; }
 .cmt-hidden .icon { color: var(--muted); }
 .cmt-hids { display: grid; gap: 20px; padding: 16px 0 8px; }
@@ -160,7 +160,7 @@
 .sk-chat { display: flex; flex-direction: column; height: 100%; }
 .sk-name { margin-left: 10px; font-size: 17px; font-weight: 600; }
 .sk-msgs { flex: 1; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; padding: 16px 12px 84px; }
-.sk-msgs .sk { height: 40px; border-radius: 20px; }
+.sk-msgs .sk { height: 40px; border-radius: 16px; }
 .sk-msgs .mine { align-self: flex-end; }
 .sk-head { display: flex; align-items: center; justify-content: space-between; padding: 16px 24px 0 16px; }
 .sk-head > div { display: grid; justify-items: center; gap: 8px; }
@@ -169,13 +169,13 @@
 
 /* «Publicaciones nuevas», flotando sobre Inicio */
 .feed-new-at { position: sticky; top: 60px; z-index: 5; flex: none; display: flex; justify-content: center; height: 0; }
-.feed-new { display: inline-flex; align-items: center; gap: 6px; height: 40px; margin-top: 12px; padding: 0 16px 0 12px; border: 0; border-radius: 20px; background: var(--act); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); cursor: pointer; animation: toast-in .2s ease-out; }
+.feed-new { display: inline-flex; align-items: center; gap: 6px; height: 40px; margin-top: 12px; padding: 0 16px 0 12px; border: 0; border-radius: 16px; background: var(--act); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 4px 16px rgba(0, 0, 0, .35); cursor: pointer; animation: toast-in .2s ease-out; }
 @keyframes toast-in { from { opacity: 0; transform: translateY(-8px); } }
 
 /* Listas propias de chats */
 .chat-segments .seg-add { flex: none; display: grid; place-items: center; width: 36px; height: 36px; padding: 0; border: 0; border-radius: 50%; background: var(--surface-2); color: var(--text); cursor: pointer; }
 .cl { padding: 8px 16px 24px; }
-.cl-name input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: 14px; background: var(--surface-2); color: var(--text); font: 400 17px/1.3 var(--font); }
+.cl-name input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font: 400 17px/1.3 var(--font); }
 .cl-name input:focus { border-color: var(--text); outline: none; box-shadow: none; }
 .cl-ideas { display: flex; flex-wrap: wrap; gap: 8px; padding-top: 12px; }
 .cl-ideas[hidden] { display: none; }

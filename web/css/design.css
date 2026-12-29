@@ -74,7 +74,7 @@
 .btn {
   min-height: var(--btn-h);
   padding: 0 20px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: var(--surface-2);
   color: var(--text);
   border: 0;
@@ -135,7 +135,7 @@
 
 /* Campos de texto: contorno de 1px y el mismo radio que los controles. */
 input[type="text"], input[type="search"], input[type="email"], input[type="password"], textarea {
-  border-radius: 14px;
+  border-radius: 12px;
 }
 
 /* Chats (26-dic): cabecera, buscador, personas, segmentos y lista en un orden fijo y con aire.
