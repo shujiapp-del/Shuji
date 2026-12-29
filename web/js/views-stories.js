@@ -84,7 +84,8 @@ export function storiesRow({ withNotes = false } = {}) {
     const mine = data.mine;
     // Lo tuyo es una sola pieza: la foto abre tu historia (o crea la primera), el «+» añade otra y el globo es tu nota.
     const me = h('div', { class: `sitem me${mine.length ? ' has' : ''}` },
-      withNotes && noteLink('#/perfil/nota', notes.mine ? (notes.mine.text ? `Tu nota: ${notes.mine.text}` : 'Tu nota') : 'Crear una nota', notes.mine ? noteBubble(notes.mine, { compact: true }) : h('span', { class: 'note ghost', 'aria-hidden': 'true' }, 'Nota…')),
+      // Sin nota no hay globo vacío: crear una nota se hace desde Ajustes → Mi nota.
+      withNotes && notes.mine && noteLink('#/perfil/nota', notes.mine.text ? `Tu nota: ${notes.mine.text}` : 'Tu nota', noteBubble(notes.mine, { compact: true })),
       h('button', { class: 'sopen', type: 'button', 'aria-label': mine.length ? 'Ver tu historia' : 'Crear una historia', onClick: () => (mine.length ? openViewer([{ user: store.me, stories: mine }], 0, reload) : openCreator(reload)) },
         h('span', { class: 'ring' }, avatar(store.me, { size: 60 })),
         h('small', null, 'Tu historia')),
