@@ -5,7 +5,7 @@
 .mphoto-wrap { display: grid; width: min-content; max-width: 100%; }
 .mphoto { position: relative; display: block; max-width: 100%; padding: 0; border: 0; border-radius: 16px; overflow: hidden; background: var(--surface-2); cursor: pointer; }
 .mphoto img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
-.mphoto-gone { display: grid; justify-items: center; align-content: center; gap: 6px; height: 100%; font-size: 14px; color: var(--muted); }
+.mphoto-gone { display: grid; justify-items: center; align-content: center; gap: 6px; height: 100%; font-size: 13px; color: var(--muted); }
 .mcap { padding: 6px 8px 0; font-size: 17px; line-height: 1.35; white-space: pre-wrap; overflow-wrap: anywhere; }
 .msg.photo:has(.mcap) .mmeta { padding: 0 6px 2px; }
 /* Sin texto, la hora va sobre la foto, como en WhatsApp. */
@@ -36,7 +36,7 @@
 .ps-strip img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .ps-bar { flex: none; display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 640px; margin: 0 auto; padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 12px); }
 .ps-field { flex: 1; min-width: 0; display: flex; align-items: flex-end; border-radius: 24px; background: #262626; }
-.ps-field textarea { flex: 1; min-width: 0; min-height: 48px; padding: 13px 18px; border: 0; background: none; color: #fff; font: inherit; font-size: 16px; line-height: 22px; resize: none; outline: none; }
+.ps-field textarea { flex: 1; min-width: 0; min-height: 48px; padding: 13px 18px; border: 0; background: none; color: #fff; font: inherit; font-size: 15px; line-height: 22px; resize: none; outline: none; }
 .ps-field textarea::placeholder { color: #A8A8A8; }
 .ps-send { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--act); color: var(--on-act); cursor: pointer; }
 
@@ -48,7 +48,7 @@
 .pv-top { flex: none; display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px; }
 .pv-who { flex: 1; min-width: 0; display: grid; }
 .pv-who b { font-size: 17px; }
-.pv-who small { font-size: 14px; color: #A8A8A8; }
+.pv-who small { font-size: 13px; color: #A8A8A8; }
 .pv-cap { flex: none; max-height: 30vh; overflow-y: auto; margin: 0; padding: 14px 20px calc(env(safe-area-inset-bottom, 0px) + 18px); font-size: 17px; line-height: 1.4; text-align: center; white-space: pre-wrap; }
 .pv-cap[hidden], .pv-nav[hidden] { display: none; }
 .pv-nav { display: none; }
@@ -72,7 +72,7 @@
 .emoji-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); }
 .emoji-grid button { height: 44px; padding: 0; border: 0; border-radius: 12px; background: none; font-size: 27px; line-height: 1; cursor: pointer; }
 @media (hover: hover) { .emoji-grid button:hover { background: var(--surface-2); } }
-.emoji-grid .pack { grid-column: 1 / -1; margin: 8px 4px 4px; padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; color: var(--muted); }
+.emoji-grid .pack { grid-column: 1 / -1; margin: 8px 4px 4px; padding: 0; border: 0; background: none; font-size: 13px; font-weight: 600; color: var(--muted); }
 
 /* Varias fotos seguidas: una rejilla de dos columnas; si son impares, la primera ocupa todo el ancho. */
 .album { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; box-sizing: border-box; width: min(88%, 320px); margin-bottom: 12px; padding: 4px; border-radius: 20px; }
@@ -96,7 +96,7 @@
 /* Vídeos: el triángulo en el centro y la duración abajo a la izquierda */
 .mplay { position: absolute; inset: 0; display: grid; place-items: center; }
 .mplay svg { box-sizing: content-box; padding: 14px 13px 14px 15px; border-radius: 50%; background: rgba(0, 0, 0, .55); color: #fff; fill: currentColor; }
-.mdur { position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; background: rgba(0, 0, 0, .5); color: #fff; font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums; }
+.mdur { position: absolute; left: 6px; bottom: 6px; display: flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 12px; background: rgba(0, 0, 0, .5); color: #fff; font-size: 13px; line-height: 1.3; font-variant-numeric: tabular-nums; }
 .ps-stage video, .pv-stage video { max-width: 100%; max-height: 100%; min-height: 0; }
 .gal button { position: relative; }
 .gal i { position: absolute; right: 6px; top: 6px; color: #fff; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .7)); }
@@ -117,7 +117,7 @@
 .ct-t { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .ct-t small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 13px; }
 .ct-top { display: flex; align-items: baseline; gap: 8px; }
-.ct-t b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 16px; font-weight: 600; }
+.ct-t b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; }
 .ct-top time { margin-left: auto; flex: none; color: var(--muted); font-size: 13px; }
 .ct-body { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); font-size: 15px; }
 .ct-row > .icon-btn { flex: none; color: var(--muted); }
@@ -135,11 +135,11 @@
 .pet-mood { max-width: 300px; margin: 0; color: var(--muted); font-size: 15px; line-height: 1.4; }
 .pet-stats { display: flex; gap: 32px; margin-top: 12px; }
 .pet-stats div { display: grid; }
-.pet-stats b { font-size: 20px; font-weight: 700; }
+.pet-stats b { font-size: 22px; font-weight: 700; }
 .pet-stats span { color: var(--muted); font-size: 13px; }
 .pet-tabs { margin: 0 -20px; padding: 0 20px 12px; }
 .pet-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; min-height: 232px; align-content: start; }
-.pet-tile { display: grid; justify-items: center; gap: 4px; min-height: 112px; padding: 8px 4px; align-content: center; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 14px; cursor: pointer; }
+.pet-tile { display: grid; justify-items: center; gap: 4px; min-height: 112px; padding: 8px 4px; align-content: center; border: 0; border-radius: 16px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
 .pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--text); }
 .pet-tile:active { transform: scale(.97); }
 .pet-tile.locked { color: var(--muted); }
@@ -177,7 +177,7 @@
 .msg.once-msg .mmeta { margin-top: 10px; }
 .once-view { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
 .once-view .pv-top { justify-content: space-between; }
-.once-tag { display: inline-flex; align-items: center; gap: 6px; padding-right: 12px; font-size: 14px; color: #A8A8A8; }
+.once-tag { display: inline-flex; align-items: center; gap: 6px; padding-right: 12px; font-size: 13px; color: #A8A8A8; }
 
 /* Foto de Inicio levantada con dos dedos (zoom.js) */
 .peek-shade { position: fixed; inset: 0; z-index: 96; background: #000; opacity: 0; transition: opacity .1s linear; }

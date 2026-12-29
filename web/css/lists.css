@@ -22,7 +22,7 @@
 .nlink:focus-visible { outline: none; }
 .nlink:focus-visible .note { box-shadow: 0 0 0 2px var(--accent-text); }
 /* La nota se apoya sobre la foto, sin empujarla: así todas las caras quedan a la misma altura. */
-:is(.nitem, .nlink) .note { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 20px); width: max-content; max-width: 82px; box-sizing: border-box; text-align: center; padding: 6px 9px; border-radius: 16px; font-size: 12px; line-height: 1.25; overflow-wrap: break-word; transform: translateX(-50%); }
+:is(.nitem, .nlink) .note { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 20px); width: max-content; max-width: 82px; box-sizing: border-box; text-align: center; padding: 6px 9px; border-radius: 16px; font-size: 13px; line-height: 1.25; overflow-wrap: break-word; transform: translateX(-50%); }
 :is(.nitem, .nlink) .note .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 :is(.nitem, .nlink) .note .music { max-width: 100%; }
 :is(.nitem, .nlink) .note::before { display: block; width: 8px; height: 8px; bottom: -6px; margin-left: -10px; }
@@ -38,10 +38,10 @@
 .feed-tabs button[aria-selected="true"], .chat-segments [aria-pressed="true"], .search-scope button[aria-pressed="true"] { background: var(--text); color: var(--bg); }
 
 /* Buscador: el mismo campo en Chats (que lleva a Buscar) y en Buscar. */
-.search-field { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 24px; background: var(--surface-2); color: var(--muted); font-size: 16px; text-decoration: none; }
+.search-field { position: relative; display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-radius: 24px; background: var(--surface-2); color: var(--muted); font-size: 15px; text-decoration: none; }
 .search-field > .icon { flex: none; }
 .search-field:focus-within { box-shadow: inset 0 0 0 1px var(--muted); }
-.search-field input { flex: 1; min-width: 0; height: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none !important; outline: none !important; color: var(--text); font: inherit; font-size: 16px; -webkit-appearance: none; appearance: none; }
+.search-field input { flex: 1; min-width: 0; height: 100%; min-height: 0; padding: 0; border: 0; background: none; box-shadow: none !important; outline: none !important; color: var(--text); font: inherit; font-size: 15px; -webkit-appearance: none; appearance: none; }
 .search-field input::-webkit-search-cancel-button { -webkit-appearance: none; }
 .search-scope { margin: 4px -16px 16px; padding: 0 16px; }
 
@@ -88,7 +88,7 @@
 .adm-who { display: flex; align-items: center; gap: 12px; margin: 0 16px 16px; }
 .adm-who b { display: block; font-size: 17px; font-weight: 600; }
 .adm-who span { color: var(--muted); font-size: 15px; }
-.adm-quote { margin: 0 16px 16px; padding: 12px 16px; border-radius: 16px; background: var(--surface-2); font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.adm-quote { margin: 0 16px 16px; padding: 12px 16px; border-radius: 16px; background: var(--surface-2); font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .adm-evidence { display: block; width: calc(100% - 32px); max-height: 320px; margin: 0 16px 16px; object-fit: contain; border-radius: 12px; background: var(--surface); }
 .adm-detail { margin: 0 16px 16px; font-size: 15px; line-height: 1.4; }
 .adm-notice { margin: 0 16px 16px; }
@@ -107,7 +107,7 @@
 .notice .by time { margin-left: auto; color: var(--muted); }
 .notice .pin { display: flex; align-items: center; gap: 4px; margin-bottom: 4px; color: var(--muted); font-size: 13px; font-weight: 500; }
 .notice h2 { margin: 4px 0 0; font-size: 17px; font-weight: 600; line-height: 1.3; }
-.notice p { margin: 4px 0 0; font-size: 16px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice p { margin: 4px 0 0; font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; }
 .notice .link { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0; border: 0; background: none; color: var(--act-text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .typing-sub { color: var(--act-text); }
 
@@ -116,8 +116,8 @@
 .sh-what { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .sh-pics { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; height: 168px; border-radius: 16px; overflow: hidden; background: var(--surface); }
 .sh-pics > * { width: 100%; height: 100%; object-fit: cover; display: block; }
-.sh-text { margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--surface); font-size: 16px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 132px; overflow: hidden; }
-.sh-doc { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--surface); font-size: 16px; }
+.sh-text { margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--surface); font-size: 15px; line-height: 1.4; white-space: pre-wrap; overflow-wrap: anywhere; max-height: 132px; overflow: hidden; }
+.sh-doc { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 16px; border-radius: 16px; background: var(--surface); font-size: 15px; }
 .sh-body .notif-section { margin: 8px 0 0; padding: 0; }
 .sh-body .list { margin: 0 -16px; }
 .sh-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
@@ -131,7 +131,7 @@
 .cmt-hids { display: grid; gap: 20px; padding: 16px 0 8px; }
 .cmt-hid { display: flex; gap: 12px; }
 .cmt-hid .body { flex: 1; min-width: 0; }
-.cmt-hid p { margin: 2px 0 10px; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
+.cmt-hid p { margin: 2px 0 10px; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
 .cmt-hid .acts { display: flex; gap: 8px; }
 .btn.danger-text { color: var(--danger-text); }
 
@@ -186,7 +186,7 @@
 .cl-ck { flex: none; display: grid; place-items: center; width: 26px; height: 26px; box-sizing: border-box; border: 1.75px solid var(--line); border-radius: 50%; color: transparent; }
 .cl-row[aria-checked="true"] .cl-ck { border-color: var(--act); background: var(--act); color: #fff; }
 .cl-del { display: block; width: 100%; min-height: 48px; margin-top: 16px; border: 0; background: none; color: var(--danger-text); font: 600 16px/1 var(--font); cursor: pointer; }
-.hint.ask { max-width: 320px; margin: 4px auto 20px; font-size: 16px; line-height: 1.4; text-align: center; text-wrap: balance; }
+.hint.ask { max-width: 320px; margin: 4px auto 20px; font-size: 15px; line-height: 1.4; text-align: center; text-wrap: balance; }
 .chat-segments { margin: 0 -16px; padding: 0 16px; scroll-padding: 16px; }
 
 /* Publicaciones entre varias personas */
@@ -210,10 +210,10 @@ button.ppoll-opt { justify-content: center; font-weight: 600; cursor: pointer; }
 .ppoll-opt > span { min-width: 0; overflow-wrap: anywhere; }
 .ppoll-opt b { margin-left: auto; font-weight: 600; font-variant-numeric: tabular-nums; }
 .ppoll-opt svg { flex: none; }
-.ppoll-foot { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+.ppoll-foot { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
 .pollx { display: grid; gap: 8px; padding: 8px 12px 12px 16px; border-radius: 16px; background: var(--surface); }
 .pollx[hidden] { display: none; }
-.pollx-head { display: flex; align-items: center; justify-content: space-between; font-size: 16px; }
+.pollx-head { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
 .pollx-row { display: flex; align-items: center; gap: 4px; padding-right: 4px; }
 .pollx-row input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font: 400 16px/1.3 var(--font); }
 .pollx-row input:focus { border-color: var(--text); outline: none; box-shadow: none; }
@@ -230,7 +230,7 @@ button.ppoll-opt { justify-content: center; font-weight: 600; cursor: pointer; }
 .fq-t { flex: 1; min-width: 0; display: grid; align-content: start; gap: 6px; }
 .fq-who { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
 .fq-who b { min-width: 0; font-weight: 600; }
-.fq-who time { flex: none; color: var(--muted); font-size: 14px; }
+.fq-who time { flex: none; color: var(--muted); font-size: 13px; }
 .fq-cap { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; font-size: 15px; line-height: 1.4; white-space: pre-line; overflow-wrap: anywhere; }
 .fq-pic { flex: none; width: 76px; height: 76px; border-radius: 12px; overflow: hidden; background: var(--surface-2); }
 .fq-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -243,7 +243,7 @@ button.ppoll-opt { justify-content: center; font-weight: 600; cursor: pointer; }
 /* Buscar en publicaciones: quién, cuándo y dos líneas de lo que dice, con su foto al lado. */
 .post-hit { align-items: flex-start; }
 .post-hit .name { display: flex; align-items: center; gap: 6px; }
-.post-hit time { flex: none; color: var(--muted); font-size: 14px; font-weight: 400; }
+.post-hit time { flex: none; color: var(--muted); font-size: 13px; font-weight: 400; }
 .post-hit p { margin: 2px 0 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; color: var(--muted); font-size: 15px; line-height: 1.35; overflow-wrap: anywhere; }
 .post-hit mark { background: none; color: var(--text); font-weight: 700; }
 .ph-pic { flex: none; width: 56px; height: 56px; border-radius: 12px; overflow: hidden; background: var(--surface-2); }

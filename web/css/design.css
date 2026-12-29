@@ -97,7 +97,7 @@
   background: transparent;
   border: 1px solid var(--line);
   color: var(--muted);
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 .chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
@@ -130,7 +130,7 @@
   background: var(--surface-2);
 }
 .empty .art b { inset: 28px; background: var(--muted); }
-.empty h2 { font-size: 20px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
+.empty h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 8px; }
 .empty p { color: var(--muted); font-size: 15px; line-height: 1.45; }
 
 /* Campos de texto: contorno de 1px y el mismo radio que los controles. */
@@ -143,7 +143,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Las cinco pestañas comparten la misma cabecera: mismo alto, mismo título, mismo borde izquierdo. */
 /* Todas las cabeceras miden lo mismo (60px, como .edit-top y .chat-head): el título no salta al navegar. */
 .top { min-height: 60px; padding-top: calc(env(safe-area-inset-top, 0px) + 8px); padding-bottom: 8px; }
-.top:not(.has-back) h1 { font-size: 26px; letter-spacing: -0.02em; }
+.top:not(.has-back) h1 { font-size: 28px; letter-spacing: -0.02em; }
 
 .chats-search-wrap { padding: 8px 16px; }
 .chat-segments-wrap { padding: 8px 16px 8px; }
@@ -224,7 +224,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 }
 /* El código de invitación usaba una fuente monoespaciada con borde discontinuo (un aire de
    "código técnico"): ahora es la tipografía de la app, con un borde fino y continuo. */
-.code { font-family: inherit; font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .16em; }
+.code { font-family: inherit; font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; letter-spacing: .16em; }
 
 /* Contraste (26-dic). El gris secundario del modo claro pasa de 4,4 a 4,9 sobre la superficie 2,
    por encima de los 4,5 que pide WCAG AA para texto normal; sigue siendo más claro que el texto. */

@@ -9,7 +9,7 @@
 .photo-ed .ectl { flex: none; gap: 18px; padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px)); }
 .photo-ed .etools { justify-content: space-around; gap: 0; padding: 0; border: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
 .photo-ed .etool { flex: 0 1 96px; gap: 4px; }
-.photo-ed .etool .ti { width: 48px; height: 32px; border-radius: 0; background: none; font-size: 21px; }
+.photo-ed .etool .ti { width: 48px; height: 32px; border-radius: 0; background: none; font-size: 22px; }
 .photo-ed .etool.on .ti { background: none; box-shadow: none; }
 .photo-ed .etool small, .photo-ed .efilter small { font-size: 13px; opacity: 1; }
 .photo-ed .efilters { gap: 10px; padding: 3px; }
@@ -35,17 +35,17 @@
 .estart-row { display: flex; gap: 14px; pointer-events: auto; }
 .estart-btn { display: grid; justify-items: center; gap: 8px; width: 68px; padding: 0; border: 0; background: none; color: #fff; font: inherit; cursor: pointer; }
 .estart-btn .icon { box-sizing: border-box; width: 64px; height: 64px; padding: 19px; border-radius: 50%; background: rgba(0, 0, 0, .42); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.estart-btn small { font-size: 14px; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
+.estart-btn small { font-size: 13px; font-weight: 600; text-shadow: 0 1px 6px rgba(0, 0, 0, .5); }
 .epill { pointer-events: auto; flex: none; display: flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border: 0; border-radius: 20px; background: rgba(0, 0, 0, .42); color: #fff; font: inherit; cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
 .epill small { font-size: 15px; font-weight: 600; }
 .efab-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.efab { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 14px; background: rgba(0, 0, 0, .42); color: #fff; font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.efab-row .btn.primary.block { width: auto; min-width: 128px; min-height: 48px; font-size: 16px; }
+.efab { display: flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 20px 0 16px; border: 0; border-radius: 14px; background: rgba(0, 0, 0, .42); color: #fff; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
+.efab-row .btn.primary.block { width: auto; min-width: 128px; min-height: 48px; font-size: 15px; }
 .editor.story .ctop .icon-btn { pointer-events: auto; }
 
 /* Lo elegido sobre la foto: tamaño, editar, girar y quitar en una sola fila. */
 .editor .esel { display: flex; flex-wrap: nowrap; align-items: center; gap: 2px; padding: 4px 6px 4px 16px; border: 0; border-radius: 16px; background: rgba(0, 0, 0, .5); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); }
-.editor .esize { flex: 1; min-width: 0; font-size: 14px; }
+.editor .esize { flex: 1; min-width: 0; font-size: 13px; }
 .editor .esize input { min-width: 0; accent-color: #fff; }
 .editor .ecolors { padding: 4px; margin: -4px; }
 .sv-sheet .etool small, .sv-sheet .efilter small { font-size: 13px; opacity: 1; }

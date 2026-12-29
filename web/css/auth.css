@@ -11,7 +11,7 @@
 .au-brand.small .au-word { font-size: 28px; }
 .au-lead { margin: 16px auto 32px; max-width: 290px; font-family: var(--font); font-size: 17px; font-weight: 400; line-height: 1.4; letter-spacing: 0; text-align: center; color: var(--muted); text-wrap: balance; }
 .au-title { margin: 28px 0 4px; font-family: var(--font); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-.au-p { margin: 6px 0 8px; font-size: 16px; line-height: 1.45; color: var(--muted); }
+.au-p { margin: 6px 0 8px; font-size: 15px; line-height: 1.45; color: var(--muted); }
 .au form { display: grid; gap: 16px; }
 .au-title + form, .au-p + form { margin-top: 20px; }
 .au .field { margin: 0; }
@@ -36,8 +36,8 @@
 .au .btn.block { min-height: 52px; border-radius: 14px; font-size: 17px; font-weight: 700; }
 .au .btn.primary { background: var(--text); color: var(--bg); }
 .au .btn.line { background: none; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
-.au-link { align-self: center; margin-top: 8px; padding: 12px; font-size: 16px; font-weight: 600; color: var(--text); text-decoration: none; }
-.au-switch { margin: 20px 0 0; text-align: center; font-size: 16px; color: var(--muted); }
+.au-link { align-self: center; margin-top: 8px; padding: 12px; font-size: 15px; font-weight: 600; color: var(--text); text-decoration: none; }
+.au-switch { margin: 20px 0 0; text-align: center; font-size: 15px; color: var(--muted); }
 .au-switch a { text-decoration: none; padding: 12px 4px; }
 .au-back { margin: -8px 0 0 -12px; }
 .au-badge { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 1.75px solid var(--text); }
@@ -48,8 +48,8 @@
 .rec-code { display: block; padding: 22px 8px; border-radius: 16px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }
 
 /* Volver a la otra cuenta guardada en el aparato */
-.au-return { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 16px; font-weight: 600; cursor: pointer; }
-.au-digits { font-size: 24px; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }
+.au-return { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
+.au-digits { font-size: 22px; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Quién invita (crear cuenta) */
 .inv-by { display: grid; justify-items: center; gap: 12px; margin-top: 28px; }
@@ -74,7 +74,7 @@
 .wl-note + .wl-note { transform: scale(.94); opacity: .7; }
 .wl-note img { border-radius: 12px; }
 .wl-note span { flex: 1; display: grid; }
-.wl-note small, .wl-note time { font-size: 14px; color: var(--muted); }
+.wl-note small, .wl-note time { font-size: 13px; color: var(--muted); }
 .wl-note time { align-self: flex-start; }
 .wl-foot { position: sticky; bottom: calc(-24px - env(safe-area-inset-bottom, 0px)); display: grid; padding: 12px 0 calc(8px + env(safe-area-inset-bottom, 0px)); background: var(--bg); }
 .wl-foot .au-link { border: 0; background: none; cursor: pointer; }
@@ -86,7 +86,7 @@
 .inv .prof-actions { display: flex; gap: 8px; }
 .inv .prof-actions .btn { flex: 1; }
 .inv-joined { width: 100%; }
-.inv-joined h3 { margin: 8px 0 4px; font-size: 16px; font-weight: 600; }
+.inv-joined h3 { margin: 8px 0 4px; font-size: 15px; font-weight: 600; }
 .inv-joined .row { padding-inline: 0; }
 .inv-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .inv-pane { margin: auto; width: min(100%, 340px); padding: 24px 0; text-align: center; }

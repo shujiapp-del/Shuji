@@ -37,7 +37,7 @@
 /* ---------- cápsulas ---------- */
 :is(.btn, .btn.small, .btn.block, .ffollow, .mini-btn), .prof-actions .btn { border-radius: 999px; }
 .gi-acts button, .ci .acts button { border-radius: var(--r-card); }
-.btn.small, .ffollow { font-size: 14px; }
+.btn.small, .ffollow { font-size: 13px; }
 
 /* ---------- tres tamaños de esquina y nada más: cápsula, 14px las miniaturas y respuestas, 22px las tarjetas ---------- */
 :is(.follow-chip, .send-chip, .gcall-bar i, .panel-tabs button, .anon-act) { border-radius: 999px; }
@@ -176,7 +176,7 @@
 /* ---------- canales de un grupo ---------- */
 .chanside-head { padding: 10px 8px 6px 16px; border-bottom: 0; }
 .chanside-head b { font-size: 17px; }
-.chanrow { font-size: 16px; }
+.chanrow { font-size: 15px; }
 @media (max-width: 719px) {
   .chanside { inset: 8px auto 8px 8px; width: min(78vw, 280px); overflow: hidden; border: 1px solid var(--line-soft); border-radius: var(--r-sheet); background: var(--sheet); transform: translateX(calc(-100% - 16px)); transition: transform .34s cubic-bezier(.2, .9, .3, 1); }
   .chanside.open { box-shadow: var(--glass-shadow); }
@@ -232,13 +232,13 @@
 /* ---------- móviles muy estrechos ---------- */
 @media (max-width: 359px) {
   .edit-top { padding-inline: 2px; }
-  .edit-top h1 { font-size: 16px; white-space: nowrap; }
-  .edit-top .txt-btn { padding: 0 8px; font-size: 16px; }
+  .edit-top h1 { font-size: 15px; white-space: nowrap; }
+  .edit-top .txt-btn { padding: 0 8px; font-size: 15px; }
   .mmenu-bar button { width: 38px; font-size: 22px; }
   .ph-user { padding-inline: 12px; }
   .ph-top .avatar { --s: 64px !important; }
   .ph-top .soc-stats { justify-content: space-between; }
-  .soc span { font-size: 11.5px; letter-spacing: -.01em; }
+  .soc span { font-size: 11px; letter-spacing: -.01em; }
 }
 
 /* ---------- aire en la fila de historias y los filtros ---------- */
@@ -256,7 +256,7 @@
 .edit-top:has(+ .cr-body) h1 { padding-inline: 12px; }
 
 /* ---------- cabecera de crear publicación en móvil: título con aire ---------- */
-@media (max-width: 767px) { .edit-top:has(+ .cr-body) { gap: 8px; } .edit-top:has(+ .cr-body) h1 { flex: 1; min-width: 0; text-align: center; font-size: 16px; } }
+@media (max-width: 767px) { .edit-top:has(+ .cr-body) { gap: 8px; } .edit-top:has(+ .cr-body) h1 { flex: 1; min-width: 0; text-align: center; font-size: 15px; } }
 
 /* ---------- buscar: campo con relleno, sin borde ---------- */
 input[type="search"] { border: 0; background: var(--surface-2); box-shadow: none; }
@@ -295,7 +295,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 @media (max-width: 767px) {
   .chat-head:not(.dm) > .icon-btn { width: 36px; height: 36px; }
   .chat-head:not(.dm) .av, .chat-head:not(.dm) > .who > .av, .chat-head:not(.dm) .avatar { width: 36px; height: 36px; }
-  .chat-head:not(.dm) .who .t, .chat-head:not(.dm) .who h1, .chat-head:not(.dm) .who b { font-size: 16px; }
+  .chat-head:not(.dm) .who .t, .chat-head:not(.dm) .who h1, .chat-head:not(.dm) .who b { font-size: 15px; }
 }
 
 /* ---------- archivo de historias: la rejilla se alinea con la sangría de la página ---------- */
