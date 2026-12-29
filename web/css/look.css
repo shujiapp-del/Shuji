@@ -94,6 +94,8 @@
 @media (min-width: 1024px) { .feed.single .fpost > .fmediabox { margin: 0; border-radius: 0; } }
 /* publicación individual en móvil: foto de borde a borde (docs/especificacion-diseno.md) */
 .feed.single .fpost > .fmediabox { margin: 0; border-radius: 0; }
+/* y en el feed de móvil, igual que la publicación individual; las de solo texto mantienen su tarjeta */
+@media (max-width: 1023px) { .feed:not(.single) .fmediabox { margin: 0; border-radius: 0; } }
 
 /* encuestas: el mismo relleno en publicaciones y en chats */
 .ppoll-opt, .ppoll-opt.done { border: 0; box-shadow: none; background-color: var(--surface-2); min-height: 48px; padding: 0 16px; }
