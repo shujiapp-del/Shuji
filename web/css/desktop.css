@@ -18,7 +18,7 @@
   .shell > .nav > :is(a, button) { flex: none; position: relative; display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 16px; width: 100%; min-height: 52px; padding: 0 12px; box-sizing: border-box; border: 0; border-radius: 12px; background: none; color: var(--text); font: 400 16px/1.2 var(--font); text-align: left; cursor: pointer; }
   .shell > .nav .nicon { position: relative; flex: none; display: grid; place-items: center; width: 28px; min-height: 28px; }
   .shell > .nav .nlabel { display: none; white-space: nowrap; }
-  .shell > .nav a[aria-current="page"] { font-weight: 700; }
+  .shell > .nav a[aria-current="page"] { font-weight: 700; background: var(--press); }
   .shell > .nav .count { top: -7px; left: 15px; }
   .shell > .nav > .dk-logo { min-height: 56px; margin-bottom: 12px; }
   .dk-star { flex: none; width: 28px; height: 28px; }
