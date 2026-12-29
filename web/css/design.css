@@ -327,5 +327,5 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 @media (min-width: 768px) { .feedv > .stories-row { max-width: 520px; width: 100%; margin: 0 auto; } }
 
 /* Chats, al estilo de TikTok: la fila de actividad lleva su icono en el color de acento */
-.act-row .ar-ic { background: var(--act); color: var(--on-act); }
+.act-row .ar-ic { width: 64px; height: 64px; background: var(--act); color: var(--on-act); }
 .chat-row .avatar, .chat-row .av { width: 64px; height: 64px; }
