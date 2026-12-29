@@ -97,7 +97,7 @@ export function storiesRow({ withNotes = false } = {}) {
       const n = said.get(p.user.username);
       said.delete(p.user.username);
       return onHold(h('div', { class: `sitem${p.quiet ? ' quiet' : p.unseen ? ' unseen' : ''}${p.stories.some((x) => x.audience === 'close') ? ' close' : ''}` },
-        n && noteLink(chatOf(p.user), n.note?.text ? `Nota de ${p.user.name}: ${n.note.text}` : `Nota de ${p.user.name}`, bubbleOf(n)),
+        withNotes && n && noteLink(chatOf(p.user), n.note?.text ? `Nota de ${p.user.name}: ${n.note.text}` : `Nota de ${p.user.name}`, bubbleOf(n)),
         h('button', { class: 'sopen', type: 'button', 'aria-label': `Historia de ${p.user.name}`, onClick: () => (p.quiet ? openViewer([p], 0, reload) : openViewer(loud, loud.indexOf(p), reload)) },
           h('span', { class: 'ring' }, avatar(p.user, { size: 60 })),
           h('small', null, p.user.name))), () => import('./quiet.js').then((m) => m.openQuiet(el.closest('.view') ?? document.body, p.user)));

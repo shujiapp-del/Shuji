@@ -23,7 +23,7 @@ import { suggestionReason } from './suggestions.js';
 export async function chatsView(root) {
   const list = h('div', { class: 'list enter' });
   setTimeout(() => list.classList.remove('enter'), 900); // la entrada se anima una vez, no en cada repintado
-  const stories = storiesRow({ withNotes: true });
+  const stories = storiesRow();
   // Un solo control de segmentos, arriba de la lista: Todos · No leídos · Solicitudes. Así la lista
   // tiene una sola forma de filtrarse (antes eran dos filas de pestañas apiladas). Se recuerda la
   // última elección en la pestaña.
