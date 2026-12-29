@@ -335,3 +335,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 
 /* botones del perfil (Editar perfil, Compartir): rectángulo de esquinas suaves, como en Instagram */
 .prof-actions .btn.soft { border-radius: 8px; min-height: 36px; font-size: 14px; font-weight: 600; }
+
+/* destacadas: sin portada, el círculo se ve como una superficie, no como un agujero negro; un poco más grandes */
+.hl-ring { width: 72px; height: 72px; padding: 3px; border: 1px solid var(--line); background: var(--surface-2); }
+.hl-ring:empty { background: var(--surface-2); }
