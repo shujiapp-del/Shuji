@@ -201,6 +201,8 @@ export async function chatsView(root) {
     // Como WhatsApp: los archivados son una fila arriba de la lista, con su cuenta, no una pestaña más.
     const archivedCount = store.chats.filter(isArchived).length;
     const goTo = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); };
+    // Como TikTok: la actividad, arriba de la lista, con su icono de color (no hace falta buscarla en otra pantalla).
+    if (filter === 'all') list.append(h('a', { class: 'archived-row act-row', href: '#/actividad' }, h('span', { class: 'ar-ic' }, icon('bell', 20)), h('span', { class: 'ar-body' }, h('b', null, 'Actividad'), h('small', null, 'Reacciones, comentarios y nuevos seguidores'))));
     if (filter === 'archived') {
       list.append(h('button', { class: 'archived-row', type: 'button', onClick: () => goTo('all') }, h('span', { class: 'ar-ic' }, icon('back', 20)), h('span', { class: 'ar-body' }, h('b', null, 'Chats'), h('small', null, 'Volver a la lista'))));
     } else if (archivedCount > 0) {
