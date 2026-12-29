@@ -116,7 +116,7 @@
   .view:has(> .profile-card) .ph-top .soc { display: flex; align-items: baseline; gap: 8px; min-height: 40px; }
   .view:has(> .profile-card) .ph-info { grid-column: 2; grid-row: 3; margin-top: 4px; }
   .view:has(> .profile-card) .ph-name .name { font-size: 22px; }
-  .view:has(> .profile-card) .pgrid { grid-template-columns: repeat(4, 1fr); }
+  .view:has(> .profile-card) .pgrid { grid-template-columns: repeat(3, 1fr); }
   .view:has(> .profile-card) .hl-row { gap: 24px; padding: 32px 24px 8px; }
   .view:has(> .profile-card) .hl { width: 88px; }
   .view:has(> .profile-card) .hl-ring { width: 84px; height: 84px; }
