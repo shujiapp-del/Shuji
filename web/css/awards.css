@@ -14,15 +14,15 @@
 .aw.t4 { --r1: #FFD36E; --r2: #FF5D8F; --r3: #C77DFF; --r4: #3AB8FF; --f1: #57218F; --f2: #1B0E3D; --ink: #FFF; }
 .aw:is(.t2, .t3, .t4) > svg:first-child { filter: drop-shadow(0 calc(var(--s) * .03) calc(var(--s) * .07) color-mix(in srgb, var(--r2) 34%, transparent)); }
 
-.aw-board { display: grid; gap: 20px; padding: 20px 16px 8px; }
-.aw-streak { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: 16px; background: var(--surface); }
+.aw-board { display: grid; gap: 16px; padding: 16px 16px 8px; }
+.aw-streak { display: flex; align-items: center; gap: 16px; padding: 16px 16px; border-radius: 16px; background: var(--surface); }
 .aw-flame { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface-2); color: var(--muted); }
 .aw-streak.on .aw-flame { background: #FF7A1A; color: #fff; }
 .aw-streak b { display: block; font-size: 17px; font-weight: 600; }
 .aw-streak small { color: var(--muted); font-size: 13px; }
-.aw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 8px; }
+.aw-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px 8px; }
 .aw-item { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 8px 4px; border: 0; border-radius: 16px; background: none; color: var(--text); font: inherit; cursor: pointer; }
-.aw-item .aw { margin-bottom: 6px; transition: transform .18s cubic-bezier(.2, .9, .3, 1.3); }
+.aw-item .aw { margin-bottom: 8px; transition: transform .18s cubic-bezier(.2, .9, .3, 1.3); }
 .aw-item b { font-size: 15px; font-weight: 600; line-height: 1.25; text-align: center; }
 .aw-item small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .aw-item:active .aw { transform: scale(.94); }
@@ -45,7 +45,7 @@
 .aw-goal .aw-bar { width: 100%; height: 8px; border-radius: 8px; }
 .aw-goal .aw-bar i { border-radius: 8px; min-width: 8px; }
 .aw-goal p { margin: 0; color: var(--muted); font-size: 15px; font-variant-numeric: tabular-nums; }
-.aw-steps { width: 100%; box-sizing: border-box; margin: 20px 0 16px; padding: 4px 16px; border-radius: 16px; background: var(--surface); list-style: none; text-align: left; }
+.aw-steps { width: 100%; box-sizing: border-box; margin: 16px 0 16px; padding: 4px 16px; border-radius: 16px; background: var(--surface); list-style: none; text-align: left; }
 .aw-steps li { display: flex; align-items: center; gap: 12px; min-height: 60px; color: var(--muted); font-size: 15px; }
 .aw-steps li + li { border-top: 1px solid var(--line-soft); }
 .aw-steps li b { flex: 1; color: inherit; font-size: 15px; font-weight: 600; }
@@ -56,13 +56,13 @@
 .aw-strip button { position: relative; display: grid; place-items: center; width: 30px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
 .aw-strip button::after { content: ""; position: absolute; inset: -6px 0; }
 
-.aw-won { position: fixed; z-index: 80; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; display: flex; align-items: center; gap: 14px; min-width: 260px; max-width: calc(100vw - 32px); padding: 10px 20px 10px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 24px; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); color: var(--text); transform: translateX(-50%); animation: awDrop .45s cubic-bezier(.2, .9, .3, 1.15); }
+.aw-won { position: fixed; z-index: 80; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; display: flex; align-items: center; gap: 16px; min-width: 260px; max-width: calc(100vw - 32px); padding: 8px 16px 8px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 24px; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); color: var(--text); transform: translateX(-50%); animation: awDrop .45s cubic-bezier(.2, .9, .3, 1.15); }
 .aw-won.out { opacity: 0; transform: translate(-50%, -24px); transition: opacity .3s, transform .3s; }
 .aw-won > span:last-child { display: grid; gap: 1px; }
 .aw-won small { color: var(--muted); font-size: 13px; }
 .aw-won b { font-size: 17px; font-weight: 600; }
 @keyframes awDrop { from { opacity: 0; transform: translate(-50%, -48px) scale(.95); } }
-@media (min-width: 900px) { .aw-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 28px 12px; } .aw-board { padding: 28px 24px; } }
+@media (min-width: 900px) { .aw-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 24px 12px; } .aw-board { padding: 24px 24px; } }
 @media (hover: hover) { .aw-item:hover .aw { transform: translateY(-3px); } }
 @media (prefers-reduced-motion: reduce) { .aw-hero .aw, .aw-hero .glint, .aw-won, .aw-won .glint { animation: none; } }
 .cs-ic.bare { background: none; }

@@ -20,7 +20,7 @@
 .vslide .fpost > .fcap.open { max-height: 50%; overflow-y: auto; }
 .vslide .fcap .fcap-user { display: none; }
 .vslide a.at { color: #fff; font-weight: 600; }
-.vslide .facts { position: absolute; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); z-index: 5; flex-direction: column; gap: 10px; padding: 0; }
+.vslide .facts { position: absolute; right: 8px; bottom: calc(env(safe-area-inset-bottom, 0px) + 20px); z-index: 5; flex-direction: column; gap: 8px; padding: 0; }
 .vslide .fbtn { flex-direction: column; min-width: 56px; padding: 4px; gap: 4px; margin: 0; font-size: 13px; filter: drop-shadow(0 1px 3px rgba(0, 0, 0, .5)); }
 .vslide .fbtn > svg { width: 30px; height: 30px; }
 .vslide .freact-wrap { display: flex; flex-direction: column; align-items: center; }
@@ -46,7 +46,7 @@
   .vslide .fpost > .fcap { left: calc(50% - var(--vw) / 2 + 16px); right: auto; width: calc(var(--vw) - 32px); box-sizing: border-box; bottom: 44px; }
   .vslide .facts { left: calc(50% + var(--vw) / 2 + 16px); right: auto; bottom: 32px; gap: 16px; }
   .vslide .fbtn { min-width: 52px; }
-  .vslide .fbtn > svg { box-sizing: content-box; width: 24px; height: 24px; padding: 14px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
+  .vslide .fbtn > svg { box-sizing: content-box; width: 24px; height: 24px; padding: 16px; border-radius: 50%; background: rgba(255, 255, 255, .14); }
   .vnav { position: absolute; right: 24px; top: 50%; z-index: 6; display: grid; gap: 12px; transform: translateY(-50%); }
   .vnav button { display: grid; place-items: center; width: 52px; height: 52px; padding: 0; border: 0; border-radius: 50%; background: rgba(255, 255, 255, .14); color: #fff; cursor: pointer; }
   .vnav button:hover { background: rgba(255, 255, 255, .24); }

@@ -73,7 +73,7 @@
 /* Botones: uno primario relleno, uno secundario con fondo suave y el resto como texto. */
 .btn {
   min-height: var(--btn-h);
-  padding: 0 20px;
+  padding: 0 16px;
   border-radius: 12px;
   background: var(--surface-2);
   color: var(--text);
@@ -92,7 +92,7 @@
 /* Chips y filtros: píldora con contorno; el seleccionado se invierte (como los controles de Apple). */
 .chip {
   min-height: var(--chip-h);
-  padding: 0 14px;
+  padding: 0 16px;
   border-radius: 999px;
   background: transparent;
   border: 1px solid var(--line);
@@ -124,7 +124,7 @@
 .empty .art {
   width: 72px;
   height: 72px;
-  margin: 0 auto 20px;
+  margin: 0 auto 16px;
   border: none;
   border-radius: 50%;
   background: var(--surface-2);
@@ -154,7 +154,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-row + .chat-row { margin-top: 0; }
 .chat-row .name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
 .chat-row .sub { font-size: 15px; color: var(--muted); margin-top: 2px; }
-.chat-row .meta { gap: 6px; }
+.chat-row .meta { gap: 8px; }
 .chat-row .meta time, .chat-row .meta span:first-child { font-size: 13px; color: var(--muted); }
 .list { padding-bottom: 96px; }
 .empty { padding: 48px 24px; }

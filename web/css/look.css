@@ -22,7 +22,7 @@
 
 /* ---------- barra de abajo: una cápsula de cristal que flota ---------- */
 @media (max-width: 767px) {
-  .nav { inset: auto 16px calc(max(env(safe-area-inset-bottom, 0px) - 10px, 0px) + 12px); height: 62px; padding: 0 6px; box-sizing: border-box; align-items: center; border: 1px solid var(--glass-line); border-radius: 31px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
+  .nav { inset: auto 16px calc(max(env(safe-area-inset-bottom, 0px) - 10px, 0px) + 12px); height: 62px; padding: 0 8px; box-sizing: border-box; align-items: center; border: 1px solid var(--glass-line); border-radius: 31px; background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
   .nav a { min-height: 50px; height: 50px; border-radius: 25px; }
   .nav a::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--press); opacity: 0; transform: scale(.7); transition: opacity .2s, transform .32s cubic-bezier(.2, 1.3, .4, 1); }
   .nav a[aria-current="page"]::before { opacity: 1; transform: none; }
@@ -51,7 +51,7 @@
 
 /* ---------- hojas: flotan, no salen pegadas al borde ---------- */
 @media (max-width: 767px) {
-  .sheet-wrap:not(.full) .sheet { width: calc(100% - 16px); box-sizing: border-box; margin: 0 8px calc(max(env(safe-area-inset-bottom, 0px) - 14px, 0px) + 8px); padding-bottom: 20px; border: 1px solid var(--line-soft); border-radius: var(--r-sheet); background: var(--sheet); --bg: var(--sheet); }
+  .sheet-wrap:not(.full) .sheet { width: calc(100% - 16px); box-sizing: border-box; margin: 0 8px calc(max(env(safe-area-inset-bottom, 0px) - 16px, 0px) + 8px); padding-bottom: 16px; border: 1px solid var(--line-soft); border-radius: var(--r-sheet); background: var(--sheet); --bg: var(--sheet); }
 }
 :root:not([data-theme="light"]) .sheet { --surface: #1F1F21; --surface-2: #2C2C2E; --line-soft: #2A2A2C; }
 :root { --sheet: #121213; }
@@ -82,13 +82,13 @@
 .chat-bond { border: 0; border-radius: var(--r-card); background: var(--surface); }
 
 /* ---------- publicaciones ---------- */
-.fpost + .fpost { border-top: 0; margin-top: 14px; }
+.fpost + .fpost { border-top: 0; margin-top: 16px; }
 .feed:not(.single) .fmediabox, .fmediabox { width: auto; margin: 0 8px; border-radius: var(--r-photo); }
-.facts { padding: 8px 10px 6px; }
-.fhead { padding: 12px 10px 10px 16px; }
+.facts { padding: 8px 8px 8px; }
+.fhead { padding: 12px 8px 8px 16px; }
 /* solo texto: su propia tarjeta, para que no se confunda con la de arriba */
 .feed:not(.single) .fpost:not(:has(> .fmediabox)) { margin-inline: 8px; border-radius: var(--r-card); background: var(--surface); padding-bottom: 2px; }
-.feed:not(.single) .fpost:not(:has(> .fmediabox)) .fhead { padding-inline: 14px 4px; }
+.feed:not(.single) .fpost:not(:has(> .fmediabox)) .fhead { padding-inline: 16px 4px; }
 @media (max-width: 767px) { .vslide .fmediabox { margin: 0; border-radius: 0; } }
 @media (min-width: 768px) { .sview:not(.editor) { border-radius: 24px; } }
 @media (min-width: 1024px) { .feed.single .fpost > .fmediabox { margin: 0; border-radius: 0; } }
@@ -110,7 +110,7 @@
 /* ---------- comentar: el mismo cuadro que en los chats; enviar aparece al escribir ---------- */
 .cmt-compose { border-top: 0; }
 .cmt-field { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; border-radius: 999px; background: var(--surface-2); }
-.cmt-field .input { min-height: 46px; padding: 0 4px 0 18px; border: 0; background: none; text-overflow: ellipsis; }
+.cmt-field .input { min-height: 46px; padding: 0 4px 0 16px; border: 0; background: none; text-overflow: ellipsis; }
 .cmt-field .input:focus { box-shadow: none; outline: none; }
 .cmt-field:focus-within { box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--text) 30%, transparent); }
 .cmt-field > .icon-btn { flex: none; color: var(--muted); }
@@ -125,13 +125,13 @@
 /* ---------- menú de un mensaje: arriba lo de siempre en botones, debajo el resto ---------- */
 .mmenu-bar, .mmenu-list { border-color: var(--glass-line); background: var(--glass); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); box-shadow: var(--glass-shadow); }
 .mmenu-list { min-width: 260px; border-radius: var(--r-card); }
-.mmenu-top { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; padding: 8px 8px 6px; }
-.mmenu-top button, .mmenu-wrap.desk .mmenu-list .mmenu-top button { flex-direction: column; justify-content: center; gap: 6px; height: 60px; padding: 0 4px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 9%, transparent); font-size: 13px; font-weight: 500; }
+.mmenu-top { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; padding: 8px 8px 8px; }
+.mmenu-top button, .mmenu-wrap.desk .mmenu-list .mmenu-top button { flex-direction: column; justify-content: center; gap: 8px; height: 60px; padding: 0 4px; border: 0; border-radius: 16px; background: color-mix(in srgb, var(--text) 9%, transparent); font-size: 13px; font-weight: 500; }
 .mmenu-list button + button, .mmenu-top + button { border-top: 0; }
-.mmenu-list > button { height: 46px; padding: 0 18px; }
-.mmenu-list > button:last-child { margin-bottom: 6px; }
-.mmenu-list > button:first-child { margin-top: 6px; }
-.mmenu-list > button:not(.danger) + .danger { height: 53px; padding-top: 6px; border-top: 1px solid var(--glass-line); margin-top: 5px; }
+.mmenu-list > button { height: 46px; padding: 0 16px; }
+.mmenu-list > button:last-child { margin-bottom: 8px; }
+.mmenu-list > button:first-child { margin-top: 8px; }
+.mmenu-list > button:not(.danger) + .danger { height: 53px; padding-top: 8px; border-top: 1px solid var(--glass-line); margin-top: 4px; }
 
 /* ---------- la mascota ---------- */
 .pet-tile { border-radius: var(--r-card); }
@@ -150,7 +150,7 @@
 
 /* ---------- entrar y crear cuenta: mismas formas, en blanco y negro ---------- */
 .au .btn.block { border-radius: 999px; }
-.au .input { border-radius: 24px; padding-inline: 20px; font-family: inherit; }
+.au .input { border-radius: 24px; padding-inline: 16px; font-family: inherit; }
 .au-eye { border-radius: 50%; }
 
 /* al bajar por la información de un grupo, el nombre se queda arriba */
@@ -174,7 +174,7 @@
 }
 
 /* ---------- canales de un grupo ---------- */
-.chanside-head { padding: 10px 8px 6px 16px; border-bottom: 0; }
+.chanside-head { padding: 8px 8px 8px 16px; border-bottom: 0; }
 .chanside-head b { font-size: 17px; }
 .chanrow { font-size: 15px; }
 @media (max-width: 719px) {
@@ -183,7 +183,7 @@
   .chanrow { min-height: 48px; }
 }
 @media (min-width: 720px) { .chanside { background: none; } }
-.voice-bar { margin: 4px 12px 0; padding: 10px 10px 10px 12px; border: 0; border-radius: var(--r-card); background: var(--surface); }
+.voice-bar { margin: 4px 12px 0; padding: 8px 8px 8px 12px; border: 0; border-radius: var(--r-card); background: var(--surface); }
 
 /* ---------- información del chat ---------- */
 .ci-top { border-bottom: 0; }
@@ -245,10 +245,10 @@
 .stories-row { gap: 16px; padding-top: 44px; margin-top: -34px; }
 .stories-row :is(.sitem, .nitem) { width: 80px; }
 :is(.nitem, .nlink) .note { bottom: calc(100% + 6px); }
-.chips.row { gap: 10px; }
+.chips.row { gap: 8px; }
 
 /* ---------- Actividad: filas con respiro ---------- */
-.notif-row { padding-block: 13px; gap: 14px; }
+.notif-row { padding-block: 13px; gap: 16px; }
 .notif-text { line-height: 1.4; }
 
 /* ---------- crear publicación: cabecera alineada con el cuerpo ---------- */
@@ -299,7 +299,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 }
 
 /* ---------- archivo de historias: la rejilla se alinea con la sangría de la página ---------- */
-.arc-grid { margin: 16px 0 0; gap: 6px; }
+.arc-grid { margin: 16px 0 0; gap: 8px; }
 
 /* ---------- visor de historias: la cabecera se lee sobre fotos claras ---------- */
 .sview:not(.editor) .shead::before { content: ""; position: absolute; z-index: -1; left: -10px; right: -10px; top: -22px; height: 120px; background: linear-gradient(rgba(0, 0, 0, .42), rgba(0, 0, 0, 0)); pointer-events: none; }

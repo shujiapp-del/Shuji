@@ -10,12 +10,12 @@
 .au-brand.small img { width: 26px; height: 26px; }
 .au-brand.small .au-word { font-size: 28px; }
 .au-lead { margin: 16px auto 32px; max-width: 290px; font-family: var(--font); font-size: 17px; font-weight: 400; line-height: 1.4; letter-spacing: 0; text-align: center; color: var(--muted); text-wrap: balance; }
-.au-title { margin: 28px 0 4px; font-family: var(--font); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
-.au-p { margin: 6px 0 8px; font-size: 15px; line-height: 1.45; color: var(--muted); }
+.au-title { margin: 24px 0 4px; font-family: var(--font); font-size: 28px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.15; }
+.au-p { margin: 8px 0 8px; font-size: 15px; line-height: 1.45; color: var(--muted); }
 .au form { display: grid; gap: 16px; }
-.au-title + form, .au-p + form { margin-top: 20px; }
+.au-title + form, .au-p + form { margin-top: 16px; }
 .au .field { margin: 0; }
-.au .field > span { display: block; margin: 0 0 6px; font-size: 15px; font-weight: 600; color: var(--text); }
+.au .field > span { display: block; margin: 0 0 8px; font-size: 15px; font-weight: 600; color: var(--text); }
 .au-in { position: relative; }
 .au .input { width: 100%; height: 52px; padding: 0 16px; border: 1px solid transparent; border-radius: 12px; background: var(--surface-2); color: var(--text); font-size: 17px; box-shadow: none; }
 .au .input:focus { border-color: var(--text); box-shadow: none; outline: none; }
@@ -37,29 +37,29 @@
 .au .btn.primary { background: var(--text); color: var(--bg); }
 .au .btn.line { background: none; border: 1px solid var(--line); color: var(--text); font-weight: 600; }
 .au-link { align-self: center; margin-top: 8px; padding: 12px; font-size: 15px; font-weight: 600; color: var(--text); text-decoration: none; }
-.au-switch { margin: 20px 0 0; text-align: center; font-size: 15px; color: var(--muted); }
+.au-switch { margin: 16px 0 0; text-align: center; font-size: 15px; color: var(--muted); }
 .au-switch a { text-decoration: none; padding: 12px 4px; }
 .au-back { margin: -8px 0 0 -12px; }
 .au-badge { display: grid; place-items: center; width: 64px; height: 64px; border-radius: 50%; border: 1.75px solid var(--text); }
-.au.saved .rec-card { margin-top: 20px; }
+.au.saved .rec-card { margin-top: 16px; }
 
 /* Código de recuperación (registro y Ajustes) */
 .rec-card { display: grid; gap: 12px; }
-.rec-code { display: block; padding: 22px 8px; border-radius: 16px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }
+.rec-code { display: block; padding: 24px 8px; border-radius: 16px; background: var(--surface-2); font-size: clamp(18px, 5.6vw, 23px); font-weight: 700; letter-spacing: .04em; text-align: center; font-variant-numeric: tabular-nums; user-select: all; white-space: nowrap; }
 
 /* Volver a la otra cuenta guardada en el aparato */
 .au-return { position: absolute; left: 8px; top: calc(env(safe-area-inset-top, 0px) + 8px); display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px 0 8px; border: 0; background: none; color: var(--text); font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; }
 .au-digits { font-size: 22px; letter-spacing: .28em; text-align: center; font-variant-numeric: tabular-nums; }
 
 /* Quién invita (crear cuenta) */
-.inv-by { display: grid; justify-items: center; gap: 12px; margin-top: 28px; }
+.inv-by { display: grid; justify-items: center; gap: 12px; margin-top: 24px; }
 .inv-by[hidden] { display: none; }
 .inv-by p { margin: 0; font-size: 17px; }
 .inv-by + .au-title { text-align: center; }
 
 /* Bienvenida: un paso por pantalla, con el botón siempre abajo */
 .wl { position: relative; }
-.wl-bar { display: flex; gap: 6px; width: 100%; max-width: 400px; margin: 0 auto 8px; }
+.wl-bar { display: flex; gap: 8px; width: 100%; max-width: 400px; margin: 0 auto 8px; }
 .wl-bar i { flex: 1; height: 4px; border-radius: 2px; background: var(--surface-2); transition: background .3s; }
 .wl-bar i.on { background: var(--text); }
 .wl-step { flex: 1; display: flex; flex-direction: column; }
@@ -70,7 +70,7 @@
 .wl-list h2 { margin: 16px 16px 4px; font-size: 17px; font-weight: 600; }
 .wl-list .btn { min-width: 92px; }
 .wl-notes { gap: 12px; justify-items: stretch; }
-.wl-note { display: flex; align-items: center; gap: 12px; width: min(100vw - 48px, 360px); padding: 14px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
+.wl-note { display: flex; align-items: center; gap: 12px; width: min(100vw - 48px, 360px); padding: 16px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); }
 .wl-note + .wl-note { transform: scale(.94); opacity: .7; }
 .wl-note img { border-radius: 12px; }
 .wl-note span { flex: 1; display: grid; }
@@ -91,6 +91,6 @@
 .inv-row { width: 100%; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .inv-pane { margin: auto; width: min(100%, 340px); padding: 24px 0; text-align: center; }
 .inv-pane h2 { font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
-.inv-pane > p { margin: 6px 0 0; color: var(--muted); }
+.inv-pane > p { margin: 8px 0 0; color: var(--muted); }
 .inv-pane > p { text-wrap: balance; }
 .inv-pane .qr-card { margin-top: 48px; }
