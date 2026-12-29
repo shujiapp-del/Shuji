@@ -409,6 +409,7 @@ export async function profileView(root, username) {
         { class: 'actions prof-actions symmetric' },
         h('a', { class: 'btn soft', href: '#/perfil/editar' }, 'Editar perfil'),
         h('button', { class: 'btn soft', type: 'button', onClick: shareProfile }, 'Compartir perfil'),
+        h('a', { class: 'btn soft icon-only', href: '#/buscar', 'aria-label': 'Buscar personas' }, icon('user-plus', 20)),
       )
     : otherActions();
 
