@@ -8,7 +8,7 @@
 .aw .pips { fill: var(--ink); opacity: .92; }
 .aw .glint { fill: rgba(255, 255, 255, .0); }
 .aw.t0 { --r1: var(--surface-2); --r2: var(--surface-2); --r3: var(--surface-2); --r4: var(--surface-2); --f1: var(--surface); --f2: var(--surface); --ink: var(--muted); }
-.aw.t1 { --r1: #F7FAFC; --r2: #A9B4BF; --r3: #EDF1F5; --r4: #6F7B87; --f1: #56616C; --f2: #2D353D; --ink: #F1F5F9; }
+.aw.t1 { --r1: #F7FAFC; --r2: #A9B4BF; --r3: #EDF1F5; --r4: #6F7B87; --f1: #56616C; --f2: #2D353D; --ink: #F5F5F5; }
 .aw.t2 { --r1: #FFF3BF; --r2: #E8A90C; --r3: #FFE58A; --r4: #9A6200; --f1: #A86E05; --f2: #563400; --ink: #FFE9A3; }
 .aw.t3 { --r1: #F2FFFE; --r2: #63C6D8; --r3: #D6FBFF; --r4: #2C6E8E; --f1: #1F6E86; --f2: #0B2E44; --ink: #D9FAFF; }
 .aw.t4 { --r1: #FFD36E; --r2: #FF5D8F; --r3: #C77DFF; --r4: #3AB8FF; --f1: #57218F; --f2: #1B0E3D; --ink: #FFF; }

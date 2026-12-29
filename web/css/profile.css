@@ -173,7 +173,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .qr-sheet .hint { text-align: center; }
 .qr-sheet .prof-actions { width: 100%; }
 .qr-sheet .txt-btn { justify-self: center; color: var(--act-text); }
-.qr-card { display: grid; justify-items: center; gap: 8px; width: min(100%, 300px); padding: 0 16px 16px; margin-top: 36px; border-radius: 24px; background: #fff; border: 1px solid var(--line); color: #0F0F0F; }
+.qr-card { display: grid; justify-items: center; gap: 8px; width: min(100%, 300px); padding: 0 16px 16px; margin-top: 36px; border-radius: 24px; background: #fff; border: 1px solid var(--line); color: #0A0A0F; }
 .qr-card > :is(.avatar, .gicon) { margin-top: -32px; box-shadow: 0 0 0 5px #fff; }
 .qr-card .qr { width: 100%; height: auto; display: block; }
 .qr-card b { font-size: 17px; }

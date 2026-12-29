@@ -53,8 +53,8 @@
 @media (max-width: 767px) {
   .sheet-wrap:not(.full) .sheet { width: calc(100% - 16px); box-sizing: border-box; margin: 0 8px calc(max(env(safe-area-inset-bottom, 0px) - 16px, 0px) + 8px); padding-bottom: 16px; border: 1px solid var(--line-soft); border-radius: var(--r-sheet); background: var(--sheet); --bg: var(--sheet); }
 }
-:root:not([data-theme="light"]) .sheet { --surface: #1F1F21; --surface-2: #2C2C2E; --line-soft: #2A2A2C; }
-:root { --sheet: #121213; }
+:root:not([data-theme="light"]) .sheet { --surface: #1C1C1E; --surface-2: #2C2C2E; --line-soft: #262626; }
+:root { --sheet: #121218; }
 :root[data-theme="light"] { --sheet: #FFFFFF; }
 
 /* ---------- cabeceras y cuadro de escribir: sin rayas, el contenido se desvanece al llegar ---------- */

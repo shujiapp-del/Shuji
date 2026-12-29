@@ -18,7 +18,7 @@
 .photo-ed .efilter[aria-pressed="true"] small { color: #fff; }
 .photo-ed .chips { padding: 4px; margin: -4px; }
 .photo-ed .chip { background: rgba(255, 255, 255, .14); border-color: transparent; color: #fff; }
-.photo-ed .chip[aria-pressed="true"] { background: #fff; color: #0F0F0F; }
+.photo-ed .chip[aria-pressed="true"] { background: #fff; color: #0A0A0F; }
 .ecolors .swatch { flex: none; width: 34px; height: 34px; }
 
 /* Recortar: la sombra que oscurece lo de fuera no debe tapar los botones. */
@@ -114,5 +114,5 @@
 .vt-tabs button[aria-selected="true"] { background: #3A3A3C; color: #fff; }
 @media (min-width: 768px) {
   .vt { place-items: center; background: rgba(0, 0, 0, .7); }
-  .vt-box { width: min(640px, calc(100vw - 64px)); height: min(820px, calc(100vh - 64px)); border: 1px solid #2E2E2E; border-radius: 24px; background: #000; overflow: hidden; }
+  .vt-box { width: min(640px, calc(100vw - 64px)); height: min(820px, calc(100vh - 64px)); border: 1px solid #2C2C2E; border-radius: 24px; background: #000; overflow: hidden; }
 }
