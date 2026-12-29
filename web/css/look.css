@@ -240,7 +240,7 @@
   .ph-user { padding-inline: 12px; }
   .ph-top .avatar { --s: 64px !important; }
   .ph-top .soc-stats { justify-content: space-between; }
-  .soc span { font-size: 11px; letter-spacing: -.01em; }
+  .soc span { font-size: 12px; letter-spacing: -.01em; }
 }
 
 /* ---------- aire en la fila de historias y los filtros ---------- */
