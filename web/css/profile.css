@@ -27,6 +27,7 @@
 .soc span { font-size: 14px; line-height: 1.3; }
 a.soc:active { opacity: .6; }
 @media (max-width: 419px) { .ph-top { gap: 10px; } .soc span { font-size: 13px; } }
+@media (max-width: 419px) { .ph-top .soc-stats { gap: 10px; } .ph-top .soc span { font-size: 12px; } }
 @media (max-width: 359px) { .ph-top .avatar { --s: 72px !important; } .soc span { font-size: 12px; } }
 
 /* ---------- nombre, biografía y enlaces ---------- */
