@@ -213,8 +213,8 @@
 /* ---------- en un ordenador ---------- */
 @media (min-width: 768px) {
   .feed-tabbar { top: -24px; }
-  .view:has(> .profile-card) .ptabs { width: fit-content; margin: 24px auto 16px; }
-  .view:has(> .profile-card) .ptabs button { flex: none; width: 96px; }
+  .view:has(> .profile-card) .ptabs { width: 100%; margin: 24px 0 16px; }
+  .view:has(> .profile-card) .ptabs button { flex: 1 1 0; width: auto; }
   .pgrid { gap: 8px; padding: 0 16px; }
   .gitem { border-radius: 16px; }
 }
