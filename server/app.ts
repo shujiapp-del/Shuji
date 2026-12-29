@@ -26,6 +26,7 @@ import { createAnonSchema, registerAnon } from "./anon";
 import { neverReuseIds } from "./ids";
 import { createPostsSchema, registerPosts, REACH_TIERS, SHARE_RE } from "./posts";
 import { registerAdmin } from "./admin";
+import { iceServersFor } from "./rtc";
 import { ACCOUNT_TYPES, CHAT_BG_PRESETS, COVERS, CUSTOM_KEY_MAX, CUSTOM_PURPOSE_MAX, CUSTOM_STICKER_RE, CUSTOM_VALUE_MAX, FRAMES, PURPOSES, PURPOSE_IDS, STICKER_RE, STICKERS, THEME_COVERS, THEME_EFFECTS, THEME_IDS, THEMES, TIER_NAMES, byId, byPurpose, sortByTheme } from "./catalog";
 import { BG_IMAGE_MAX_BYTES, BG_VIDEO_MAX_BYTES, createBackgroundsSchema, registerBackgrounds } from "./backgrounds";
 import { registerPush } from "./push";
@@ -1931,6 +1932,8 @@ export function createApp(opts: AppOptions) {
     return json({ blocked: false });
   });
 
+  // Servidores para las llamadas (server/rtc.ts): sin TURN configurado solo hay STUN.
+  route("GET", "/api/rtc", true, ({ me }) => json({ iceServers: iceServersFor(process.env, me.id) }));
   route("GET", "/api/blocks", true, ({ me }) => {
     const rows = db.query("SELECT blocked_id, created_at FROM blocks WHERE blocker_id = ? ORDER BY created_at DESC").all(me.id) as Row[];
     const users = rows.flatMap((r) => {

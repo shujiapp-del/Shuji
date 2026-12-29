@@ -4,8 +4,8 @@
 // enciende o la pantalla se comparte en cualquier momento, sin volver a negociar.
 import { api, bus } from './core.js';
 import { avatar, h, icon, toast } from './dom.js';
+import { hasRelay, loadRtcConfig, rtcConfig } from './rtc-config.js';
 
-const RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }; // sin TURN: entre algunas redes no podrá conectar
 const RING_TIMEOUT_MS = 45_000;
 
 // { id, username, name, photo, video, role: 'caller'|'callee', status: 'out'|'in'|'active', since } — since: cuándo se oyeron
@@ -95,7 +95,7 @@ const tell = () => signal({ type: 'state', cam: !!mine.cam, screen: !!mine.scree
 
 function makePeer() {
   if (pc) return;
-  pc = new RTCPeerConnection(RTC_CONFIG);
+  pc = new RTCPeerConnection(rtcConfig());
   pc.onicecandidate = (e) => { if (e.candidate) signal({ type: 'candidate', candidate: e.candidate.toJSON() }); };
   pc.ontrack = (e) => {
     const kind = WAYS[pc.getTransceivers().indexOf(e.transceiver)];
@@ -113,7 +113,7 @@ function makePeer() {
     if (st === 'connected') { call.since ??= Date.now(); link = ''; retries = 0; tell(); } else if (st === 'disconnected') link = 'Reconectando…';
     else if (st === 'failed') {
       // Cambiar de wifi a datos corta la conexión: quien llamó la rehace antes de darla por perdida.
-      if (retries++ > 2) { toast('Se perdió la conexión de la llamada', true); return void hangup(); }
+      if (retries++ > 2) { toast(hasRelay() ? 'Se perdió la conexión de la llamada' : 'No se pudo conectar la llamada: la red de una de las dos personas bloquea la conexión directa', true); return void hangup(); }
       link = 'Reconectando…';
       if (call.role === 'caller') offer(true).catch(() => {});
     }
@@ -137,6 +137,7 @@ async function onSignal(ev) {
   const d = ev.data;
   try {
     if (d.type === 'offer') {
+      await loadRtcConfig();
       makePeer();
       await describe({ type: 'offer', sdp: d.sdp });
       await fill();
@@ -214,6 +215,7 @@ async function accepted() {
   stopTone();
   call.status = 'active';
   link = 'Conectando…';
+  await loadRtcConfig();
   makePeer();
   startClock();
   await offer();

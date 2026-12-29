@@ -5,8 +5,8 @@
 import { callTime, inCall } from './calls.js';
 import { api, bus, store } from './core.js';
 import { avatar, groupIcon, h, icon, toast } from './dom.js';
+import { loadRtcConfig, rtcConfig } from './rtc-config.js';
 
-const RTC_CONFIG = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] }; // sin TURN: entre algunas redes no podrá conectar
 const MIC = 0; const CAM = 1; const SCREEN = 2;
 
 // { gid, cid, channel, group, roster, since, muted, deaf, small, big }
@@ -81,7 +81,7 @@ const videoEl = (cls) => { const v = h('video', { class: cls, autoplay: true, pl
 function peer(id) {
   const old = peers.get(id);
   if (old) return old;
-  const pc = new RTCPeerConnection(RTC_CONFIG);
+  const pc = new RTCPeerConnection(rtcConfig());
   const p = { pc, audio: new Audio(), cam: videoEl('vr-v'), screen: videoEl('vr-v screen'), waiting: [], calls: false };
   p.audio.autoplay = true;
   peers.set(id, p);
@@ -158,6 +158,7 @@ export async function joinRoom(group, channel, withCam = false) {
   if (inRoom(group.id, channel.id)) { room.small = false; return void paint(); }
   if (inCall()) return void toast('Ya tienes una llamada en curso', true);
   if (room) await leaveRoom();
+  await loadRtcConfig();
   try {
     mine.mic = (await media({ audio: { echoCancellation: true, noiseSuppression: true } })).getAudioTracks()[0];
     if (withCam) mine.cam = await camTrack().catch((err) => { toast(err.message, true); return null; });
