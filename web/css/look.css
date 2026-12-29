@@ -326,3 +326,12 @@ input#q.input, input#q.input:focus { background: transparent; }
 /* ---------- listas largas: el navegador no dibuja las filas que no se ven ---------- */
 /* Solo las filas de chat (son planas); las publicaciones tienen menús que no deben recortarse. */
 .chat-row { content-visibility: auto; contain-intrinsic-size: auto 72px; }
+
+/* pestañas del perfil: línea fina bajo el icono activo, como en Instagram (sin píldora) */
+.ptabs { gap: 0; margin: 8px 0 0; padding: 0; border-radius: 0; background: none; border-top: 1px solid var(--line-soft); }
+.ptabs button { min-height: 48px; border-radius: 0; background: none; color: var(--muted); box-shadow: none; border-bottom: 1.5px solid transparent; }
+.ptabs button[aria-selected="true"] { color: var(--text); background: none; box-shadow: none; border-bottom-color: var(--text); }
+:root[data-theme="light"] .ptabs { background: none; }
+
+/* botones del perfil (Editar perfil, Compartir): rectángulo de esquinas suaves, como en Instagram */
+.prof-actions .btn.soft { border-radius: 8px; min-height: 36px; font-size: 14px; font-weight: 600; }
