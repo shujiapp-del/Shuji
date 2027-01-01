@@ -95,7 +95,9 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   const headWho = h('button', { class: 'who', type: 'button', 'aria-label': `Información de ${other.name}`, onClick: () => info.toggle() });
   const paintHead = () => {
     statusEl.className = `st${other.online ? ' on' : ''}${typingTimer ? ' typing-now' : ''}`;
-    statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other);
+    // Sin «En línea» ni última vez que contar, el usuario debajo del nombre, como en Instagram: la cabecera
+    // siempre dice con quién hablas y no cambia de alto.
+    statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other) || `@${other.username}`;
     headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks', role: 'heading', 'aria-level': '1' }, ...nameWithMarks(other.name, other), timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(timer)}` }, icon('clock', 16))), statusEl));
   };
 
