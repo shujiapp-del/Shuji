@@ -339,3 +339,5 @@ input#q.input, input#q.input:focus { background: transparent; }
 /* destacadas: sin portada, el círculo se ve como una superficie, no como un agujero negro; un poco más grandes */
 .hl-ring { width: 72px; height: 72px; padding: 3px; border: 1px solid var(--line); background: var(--surface-2); }
 .hl-ring:empty { background: var(--surface-2); }
+/* «Nueva destacada»: solo contorno fino y el más, sin disco macizo */
+.hl-ring.plain { background: transparent; border: 1px solid var(--line-strong, var(--line)); color: var(--text); }
