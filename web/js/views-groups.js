@@ -1905,7 +1905,8 @@ export async function groupInfoView(root, id) {
       h('div', { class: 'gi' },
         h('div', { class: 'gi-acts' },
           act('user-plus', 'Invitar', openInvite),
-          act(group.muted ? 'bell-off' : 'bell', group.muted ? 'Silenciado' : 'Con avisos', toggleMuted),
+          // Como «Invitar» y «Editar», dice lo que hace al tocarlo (antes decía el estado: «Con avisos»).
+          act(group.muted ? 'bell' : 'bell-off', group.muted ? 'Activar avisos' : 'Silenciar', toggleMuted),
           isOwner() && act('edit', 'Editar', editGroup)),
         ...eventsSection(),
         ...boardSection(),
