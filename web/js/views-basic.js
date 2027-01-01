@@ -18,6 +18,7 @@ import { groupRow } from './group-row.js';
 import { snippet } from './chat-tools.js';
 import { chatLists, loadLists, openInLists, openListEditor } from './chat-lists.js';
 import { suggestionReason } from './suggestions.js';
+import { TIERS } from './pet.js';
 
 // ---------- lista de chats ----------
 export async function chatsView(root) {
@@ -186,8 +187,18 @@ export async function chatsView(root) {
     const pinned = c.prefs?.pinnedAt != null;
     const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
     const unread = c.unread > 0 || markedOnly;
+    // La racha va junto al nombre, como la llama de TikTok, pero en el color de vuestro vínculo (el mismo
+    // de la mascota). Gris si hoy todavía no habéis escrito las dos: así se ve qué racha hay que salvar.
+    const link = c.link;
+    const streak = link?.streak > 0 && h('span', {
+      class: `streak${link.todayBoth ? '' : ' waiting'}`,
+      style: { '--tier': (TIERS[link.tier] ?? TIERS[0]).color },
+      title: link.todayBoth ? `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}` : `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}: escribíos hoy para no perderla`,
+      'aria-label': link.todayBoth ? `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}` : `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}, hoy todavía no`,
+    }, icon('flame', 15), String(link.streak));
     // Fijado y silenciado van junto al nombre, como la chincheta de Instagram.
     const marks = [
+      streak,
       pinned && h('span', { class: 'pin-mark', title: 'Fijado', 'aria-label': 'Fijado' }, icon('pin', 13)),
       c.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 14)),
     ].filter(Boolean);

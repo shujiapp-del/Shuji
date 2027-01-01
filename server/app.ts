@@ -1012,14 +1012,9 @@ export function createApp(opts: AppOptions) {
       set.add(r.sender as number);
       senders.set(r.d as number, set);
     }
-    const both = (d: number) => (senders.get(d)?.size ?? 0) === 2;
     const today = Math.floor(Date.now() / DAY);
-    let day = both(today) ? today : both(today - 1) ? today - 1 : null;
-    let streak = 0;
-    while (day !== null && both(day)) {
-      streak++;
-      day--;
-    }
+    const first = rows.length ? Math.min(...rows.map((r) => r.d as number)) : today;
+    const { both, streak, days, tier, todayBoth } = bondFrom(senders, first, today);
     // mejor racha de siempre (las mascotas y la ropa no se pierden al romper la racha)
     const bothDays = [...senders.keys()].filter(both).sort((p, q) => p - q);
     let best = 0;
@@ -1028,10 +1023,23 @@ export function createApp(opts: AppOptions) {
       run = i > 0 && d === bothDays[i - 1] + 1 ? run + 1 : 1;
       best = Math.max(best, run);
     });
-    const first = rows.length ? Math.min(...rows.map((r) => r.d as number)) : today;
+    return { ...levelInfo(xp, LINK_SCALE), streak, best, days, tier, todayBoth };
+  }
+
+  /** Racha y color del vínculo a partir de qué días escribió cada una (los usan el chat y la lista de chats).
+   *  `senders`: día → quién escribió ese día. La racha son los días seguidos en que escribieron las dos,
+   *  contando hasta hoy o hasta ayer (hoy todavía se puede salvar). */
+  function bondFrom(senders: Map<number, Set<number>>, first: number, today: number) {
+    const both = (d: number) => (senders.get(d)?.size ?? 0) === 2;
+    let day = both(today) ? today : both(today - 1) ? today - 1 : null;
+    let streak = 0;
+    while (day !== null && both(day)) {
+      streak++;
+      day--;
+    }
     const days = Math.max(0, today - first);
     const tier = TIER_DAYS.reduce((t, limit, i) => (days >= limit ? i : t), 0);
-    return { ...levelInfo(xp, LINK_SCALE), streak, best, days, tier, todayBoth: both(today) };
+    return { both, streak, days, tier, todayBoth: both(today) };
   }
 
   // ---------- mascota de la pareja ----------
@@ -2054,11 +2062,29 @@ export function createApp(opts: AppOptions) {
     const reqMap = new Map((db.query("SELECT * FROM chat_requests WHERE a = ?1 OR b = ?1").all(me.id) as Row[]).map((r) => [(r.a === me.id ? r.b : r.a) as number, r]));
     const nowMs = Date.now();
     const mutedSet = new Set((db.query("SELECT other_id FROM chat_mutes WHERE owner_id = ? AND (until IS NULL OR until > ?)").all(me.id, nowMs) as Row[]).map((r) => r.other_id as number));
+    // La racha de cada conversación, para verla junto al nombre (como en TikTok): una sola consulta
+    // para todas, en vez de una por chat. Es solo para las dos personas del chat, nunca del perfil.
+    const today = Math.floor(nowMs / DAY);
+    const dayMap = new Map<string, { senders: Map<number, Set<number>>; first: number }>();
+    for (const r of db.query("SELECT a, b, sender, created_at / 86400000 AS d FROM messages WHERE a = ?1 OR b = ?1 GROUP BY a, b, sender, d").all(me.id) as Row[]) {
+      const key = `${r.a}:${r.b}`;
+      const entry = dayMap.get(key) ?? { senders: new Map<number, Set<number>>(), first: today };
+      const d = r.d as number;
+      entry.senders.set(d, (entry.senders.get(d) ?? new Set<number>()).add(r.sender as number));
+      entry.first = Math.min(entry.first, d);
+      dayMap.set(key, entry);
+    }
+    const linkOf = (otherId: number) => {
+      const entry = dayMap.get(pair(me.id, otherId).join(":"));
+      if (!entry) return { streak: 0, tier: 0, todayBoth: false };
+      const { streak, tier, todayBoth } = bondFrom(entry.senders, entry.first, today);
+      return { streak, tier, todayBoth };
+    };
     const chats = last
       .map((m) => {
         const other = userById(m.a === me.id ? m.b : m.a)!;
         const req = reqMap.get(other.id) ?? null;
-        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), muted: mutedSet.has(other.id), req };
+        return { user: publicUser(other, me), last: messageView(m, me, other), unread: unread.get(other.id) ?? 0, prefs: chatPrefView(prefMap.get(other.id) ?? null), muted: mutedSet.has(other.id), link: linkOf(other.id), req };
       })
       // Una solicitud pendiente que ME mandaron a MÍ no aparece en la lista normal de chats — vive
       // aparte, en "Solicitudes de mensaje", hasta que la acepto o la rechazo. La que yo mandé SÍ

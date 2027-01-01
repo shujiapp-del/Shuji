@@ -1495,6 +1495,29 @@ describe("niveles, experiencia y rachas", () => {
     expect((await c.call("GET", "/api/chats/rac.d/messages")).body.link.streak).toBe(0);
   });
 
+  test("la lista de chats trae la racha de cada conversación y si hoy ya cuenta", async () => {
+    const a = await register("lrac.a");
+    const b = await register("lrac.b");
+    const c = await register("lrac.c");
+    const [ia, ib, ic] = [await idOf(a), await idOf(b), await idOf(c)];
+    for (const d of [3, 2, 1]) {
+      seedMessages(ia, ib, ia, 1, d);
+      seedMessages(ia, ib, ib, 1, d);
+    }
+    seedMessages(ia, ic, ia, 1, 0); // con c solo ha escrito a: no hay racha
+    const of = async (who: ReturnType<typeof client>, u: string) => (await who.call("GET", "/api/chats")).body.chats.find((x: any) => x.user.username === u).link;
+    expect(await of(a, "lrac.b")).toEqual({ streak: 3, tier: 0, todayBoth: false });
+    expect(await of(a, "lrac.c")).toEqual({ streak: 0, tier: 0, todayBoth: false });
+    // hoy hablan las dos: la racha sube y ya cuenta, igual para las dos personas
+    await a.call("POST", "/api/chats/lrac.b/messages", { body: "hola" });
+    await b.call("POST", "/api/chats/lrac.a/messages", { body: "hola" });
+    expect(await of(a, "lrac.b")).toEqual({ streak: 4, tier: 0, todayBoth: true });
+    expect(await of(b, "lrac.a")).toEqual({ streak: 4, tier: 0, todayBoth: true });
+    // el color del vínculo depende de cuánto tiempo lleváis hablando
+    seedMessages(ia, ic, ic, 1, 8);
+    expect((await of(a, "lrac.c")).tier).toBe(1);
+  });
+
   // 14-dic: se quitó el sistema de "se desbloquea con el nivel" (la persona pidió quitarlo, no
   // aportaba nada) — ahora un marco gratis como Órbita se puede poner desde el nivel 1.
   test("un marco gratis como Órbita se puede poner sin esperar ningún nivel", async () => {
