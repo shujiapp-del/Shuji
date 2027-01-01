@@ -207,7 +207,7 @@ export async function chatsView(root) {
     const when = !typing && !draft && h('span', { class: 'sub-time' }, ` · ${shortTime(c.last.at)}`);
     const row = h(
       'a',
-      { class: `row chat-row${unread ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null },
+      { class: `row chat-row inline-time${unread ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null },
       avatar(c.user, { size: 56, presence: true }),
       h('div', { class: 'body' },
         h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user, ...marks)),

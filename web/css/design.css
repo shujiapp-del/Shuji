@@ -332,12 +332,12 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 :root { --badge: #E41E3F; }
 .chat-row .avatar, .chat-row .av { width: 56px; height: 56px; }
 .chat-row.unread .name { font-weight: 700; }
-.chat-row .sub { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+.chat-row.inline-time .sub { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
 .chat-row .sub-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chat-row .sub-time { flex: none; white-space: pre; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
 .chat-row.unread .sub { color: var(--text); font-weight: 600; }
 .chat-row .name .pin-mark { margin-left: 2px; }
-.chat-row .meta { align-self: center; justify-content: center; }
+.chat-row.inline-time .meta { align-self: center; justify-content: center; }
 .chat-row .badge, .act-row .badge, .nav .count { background: var(--badge); color: #fff; }
 .chat-row .badge, .act-row .badge { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; font-weight: 700; }
 .chat-item { position: relative; }

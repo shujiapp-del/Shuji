@@ -127,7 +127,8 @@ export async function groupsView(root) {
       row('compass', 'Ver comunidades', () => { location.hash = '#/comunidades'; }))));
   };
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Grupos'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear o unirme a un grupo', onClick: openAdd }, icon('plus'))),
+    // La misma cabecera que Mensajes: título en el centro, comunidades a la izquierda y «+» a la derecha.
+    h('header', { class: 'top chats-top' }, h('a', { class: 'icon-btn', href: '#/comunidades', 'aria-label': 'Ver comunidades' }, icon('compass')), h('h1', null, 'Grupos'), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear o unirme a un grupo', onClick: openAdd }, icon('plus'))),
     search.el,
     sugg,
     list,
