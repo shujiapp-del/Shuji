@@ -808,7 +808,8 @@ export function feedView(root) {
   const memSlot = h('div');
   const stories = storiesRow();
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Inicio'), h('div', { class: 'top-actions' },
+    // Inicio lleva la marca, como el logo de Instagram arriba: es la portada de la app, no una pantalla más.
+    h('header', { class: 'top' }, h('h1', { class: 'home-brand' }, h('img', { src: '/logo.svg', alt: '', width: '24', height: '24' }), h('span', null, 'Shuji')), h('div', { class: 'top-actions' },
       bellLink,
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Crear', onClick: () => openCreateMenu(root) }, icon('plus')))),
     stories.el,

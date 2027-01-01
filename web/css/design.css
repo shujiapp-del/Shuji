@@ -362,3 +362,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .top.chats-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
 .top.chats-top h1 { text-align: center; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
 .top.chats-top .icon-btn { width: 44px; height: 44px; }
+
+/* Inicio con la marca (2-ene): la estrella y «Shuji» en cursiva, la misma letra que en la entrada y en escritorio. */
+.top h1.home-brand { display: inline-flex; align-items: center; gap: 8px; font: italic 800 26px/1 var(--font-display, var(--font)); letter-spacing: -.02em; }
+.home-brand img { width: 24px; height: 24px; flex: none; }
+:root[data-theme="light"] .home-brand img { filter: invert(1); }
