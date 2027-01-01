@@ -25,7 +25,8 @@ let uid = 0;
 /** La insignia: aro de metal, cara hundida con el dibujo y, abajo, un diamante por grado. `tier` 0: por conseguir. */
 export function awardBadge(id, tier, size = 72) {
   const n = ++uid;
-  const wrap = h('span', { class: `aw t${tier}`, style: { '--s': `${size}px` }, 'aria-hidden': 'true' });
+  // Hasta 44 px (junto al nombre, en Actividad, en la lista de grados) va como chapa de metal entera: con la cara oscura se veía como una mancha.
+  const wrap = h('span', { class: `aw t${tier}${size <= 44 ? ' pin' : ''}`, style: { '--s': `${size}px` }, 'aria-hidden': 'true' });
   const pips = Array.from({ length: tier }, (_, i) => `<path d="M${50 + (i - (tier - 1) / 2) * 13} 81.500l4.600 5.500-4.600 5.500-4.600-5.500z"/>`).join('');
   const small = size < 40;
   wrap.innerHTML = `<svg viewBox="0 0 100 110"><defs>
