@@ -376,3 +376,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Interruptores encendidos con el acento blanco y negro (2-ene): en oscuro el carril es blanco, así que la
    bola va negra; antes iba blanca sobre blanco y no se sabía si estaba encendido. */
 :root[data-accent="mono"] .switch[aria-checked="true"] i { background: var(--on-act); } /* negra en oscuro, blanca en claro (y en automático) */
+
+/* Ficha del chat: la mascota con su cara en la fila del vínculo. */
+.ci-pet-face { display: grid; place-items: center; flex: none; width: 24px; height: 24px; overflow: visible; }
+.ci-pet-face > * { width: 32px; height: 32px; flex: none; }

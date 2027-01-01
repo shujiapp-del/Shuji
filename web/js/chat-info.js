@@ -5,6 +5,7 @@ import { api } from './core.js';
 import { avatar, groupIcon, h, icon, lastSeenText, nameWithMarks } from './dom.js';
 import { pushLayer } from './layers.js';
 import { optGroup } from './options.js';
+import { petSvg } from './pet.js';
 
 const WIDE = matchMedia('(min-width: 1280px)');
 const KEY = 'chat-info';
@@ -40,7 +41,8 @@ export function chatInfo(root, other, state, act) {
         row('Mensajes destacados', 'star', act.starred),
         !s.blocked && row('Mensajes programados', 'calendar', act.scheduled),
         !s.blocked && row('Mensajes temporales', 'clock', act.timer, { value: s.timer })),
-      s.pet && optGroup(row(`${s.pet.name}, vuestra mascota`, 'heart', act.pet, { value: s.streak > 0 ? `${s.streak} ${s.streak === 1 ? 'día' : 'días'}` : '' })),
+      // La mascota con su cara, en el color del vínculo (no un corazón cualquiera): es lo propio de este chat.
+      s.pet && optGroup(h('button', { class: 'opt ci-pet', type: 'button', onClick: act.pet }, h('span', { class: 'ci-pet-face', 'aria-hidden': 'true' }, petSvg(s.pet, s.tier, 32)), h('span', { class: 'lb' }, `${s.pet.name}, vuestra mascota`), s.streak > 0 && h('span', { class: 'vl' }, `${s.streak} ${s.streak === 1 ? 'día' : 'días'}`))),
       optGroup(
         row('Vaciar chat', 'trash', act.clear, { danger: true }),
         row('Denunciar', 'flag', act.report, { danger: true }),

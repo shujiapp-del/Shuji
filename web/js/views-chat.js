@@ -272,7 +272,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
 
   // ---------- información del chat ----------
   const info = chatInfo(root, other,
-    () => ({ muted, blocked, pins: pinCount(), timer: timer ? timerText(timer) : '', pet, streak: link?.streak ?? 0 }),
+    () => ({ muted, blocked, pins: pinCount(), timer: timer ? timerText(timer) : '', pet, streak: link?.streak ?? 0, tier: link?.tier ?? 0 }),
     {
       find: () => openSearch(),
       mute: () => changeMute(),
