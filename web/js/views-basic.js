@@ -190,12 +190,15 @@ export async function chatsView(root) {
     // La racha va junto al nombre, como la llama de TikTok, pero en el color de vuestro vínculo (el mismo
     // de la mascota). Gris si hoy todavía no habéis escrito las dos: así se ve qué racha hay que salvar.
     const link = c.link;
+    // Los días de la racha cambian a medianoche UTC (así los cuenta el servidor): en las últimas cuatro
+    // horas, si aún no habéis escrito las dos, sale un reloj de arena, como en TikTok.
+    const ending = link?.streak > 0 && !link.todayBoth && 24 - new Date().getUTCHours() <= 4;
     const streak = link?.streak > 0 && h('span', {
       class: `streak${link.todayBoth ? '' : ' waiting'}`,
       style: { '--tier': (TIERS[link.tier] ?? TIERS[0]).color },
       title: link.todayBoth ? `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}` : `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}: escribíos hoy para no perderla`,
       'aria-label': link.todayBoth ? `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}` : `Racha de ${link.streak} ${link.streak === 1 ? 'día' : 'días'}, hoy todavía no`,
-    }, icon('flame', 15), String(link.streak));
+    }, icon('flame', 15), String(link.streak), ending && h('span', { class: 'streak-end', title: 'Se acaba pronto: escribíos antes de medianoche', 'aria-label': 'se acaba pronto' }, icon('hourglass', 13)));
     // Fijado y silenciado van junto al nombre, como la chincheta de Instagram.
     const marks = [
       streak,
