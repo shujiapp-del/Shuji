@@ -373,7 +373,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .wk { display: grid; grid-template-rows: 20px 1fr 24px; justify-items: center; align-items: end; min-height: 0; color: var(--muted); font-size: 13px; }
 .wk small { font-size: 13px; font-variant-numeric: tabular-nums; }
 .wk { position: relative; }
-.wk i { align-self: end; width: 100%; max-width: 28px; border-radius: 8px; background: color-mix(in srgb, var(--text) 26%, transparent); }
+.wk i { align-self: end; width: 100%; max-width: 28px; min-height: 4px; border-radius: 8px; background: color-mix(in srgb, var(--text) 26%, transparent); } /* un día sin uso deja una raya, no un hueco: se lee como gráfica */
 .wk span { text-transform: uppercase; }
 .wk.now { color: var(--text); font-weight: 600; }
 .wk.now i { background: var(--act); }

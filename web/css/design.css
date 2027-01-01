@@ -372,3 +372,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 
 /* La historia abierta recibe el foco entera: sin contorno alrededor de toda la pantalla. */
 .sview:focus { outline: none; }
+
+/* Interruptores encendidos con el acento blanco y negro (2-ene): en oscuro el carril es blanco, así que la
+   bola va negra; antes iba blanca sobre blanco y no se sabía si estaba encendido. */
+:root[data-accent="mono"] .switch[aria-checked="true"] i { background: var(--on-act); } /* negra en oscuro, blanca en claro (y en automático) */
