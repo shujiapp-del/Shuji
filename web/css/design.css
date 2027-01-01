@@ -345,6 +345,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-item > .row-cam { position: absolute; top: 50%; right: 8px; width: 44px; height: 44px; transform: translateY(-50%); color: var(--text); }
 .act-row .ar-ic { width: 56px; height: 56px; background: var(--badge); color: #fff; }
 .act-row .ar-body { flex: 1; }
+.act-row .ar-body small { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .act-row .ar-body b { font-weight: 500; }
 .act-row.unread .ar-body b { font-weight: 700; }
 .act-row .badge[hidden] { display: none; }

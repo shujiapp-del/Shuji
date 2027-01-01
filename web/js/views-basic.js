@@ -113,7 +113,7 @@ export async function chatsView(root) {
   const actBadge = h('span', { class: 'badge', hidden: true });
   const actRow = h('a', { class: 'archived-row act-row', href: '#/actividad' }, h('span', { class: 'ar-ic' }, icon('bell', 24)), h('span', { class: 'ar-body' }, h('b', null, 'Actividad'), actSub), actBadge);
   const paintAlerts = () => {
-    actSub.textContent = alerts > 0 ? (alerts === 1 ? '1 novedad sin ver' : `${count(alerts)} novedades sin ver`) : 'Reacciones, comentarios y quién te sigue';
+    actSub.textContent = alerts > 0 ? (alerts === 1 ? '1 novedad sin ver' : `${count(alerts)} novedades sin ver`) : 'Me gusta, comentarios y seguidores';
     actBadge.hidden = !(alerts > 0);
     actBadge.textContent = count(alerts);
     actBadge.setAttribute('aria-label', `${alerts} sin ver`);

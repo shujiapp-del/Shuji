@@ -55,6 +55,14 @@
 .aw-strip { display: inline-flex; gap: 2px; align-self: center; margin-block: -6px; }
 .aw-strip button { position: relative; display: grid; place-items: center; width: 30px; height: 32px; padding: 0; border: 0; background: none; cursor: pointer; }
 .aw-strip button::after { content: ""; position: absolute; inset: -6px 0; }
+/* Junto al nombre, la insignia es pequeña: con la cara oscura se veía como una mancha, sobre todo en
+   claro. Aquí va como una chapa de metal entera —cara del mismo metal y dibujo oscuro—, que se lee
+   de un vistazo como plata, oro, platino o diamante. */
+.aw-strip .aw.t1 { --f1: #F4F7FA; --f2: #B9C3CC; --ink: #2D353D; }
+.aw-strip .aw.t2 { --f1: #FFEDA6; --f2: #EDB22A; --ink: #563400; }
+.aw-strip .aw.t3 { --f1: #E4FCFF; --f2: #7FD2E1; --ink: #0B2E44; }
+.aw-strip .aw.t4 { --f1: #D9A8FF; --f2: #5CC4FF; --ink: #1B0E3D; }
+:root[data-theme="light"] .aw-strip .aw > svg:first-child { filter: drop-shadow(0 .5px 1px rgba(0, 0, 0, .28)); }
 
 .aw-won { position: fixed; z-index: 80; top: calc(env(safe-area-inset-top, 0px) + 12px); left: 50%; display: flex; align-items: center; gap: 16px; min-width: 260px; max-width: calc(100vw - 32px); padding: 8px 16px 8px 12px; box-sizing: border-box; border: 1px solid var(--line); border-radius: 24px; background: color-mix(in srgb, var(--surface) 90%, transparent); backdrop-filter: var(--blur); -webkit-backdrop-filter: var(--blur); box-shadow: 0 12px 40px rgba(0, 0, 0, .4); color: var(--text); transform: translateX(-50%); animation: awDrop .45s cubic-bezier(.2, .9, .3, 1.15); }
 .aw-won.out { opacity: 0; transform: translate(-50%, -24px); transition: opacity .3s, transform .3s; }
