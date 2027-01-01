@@ -338,7 +338,9 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-row.unread .sub { color: var(--text); font-weight: 600; }
 .chat-row .name .pin-mark { margin-left: 2px; }
 .chat-row.inline-time .meta { align-self: center; justify-content: center; }
-.chat-row .badge, .act-row .badge, .nav .count { background: var(--badge); color: #fff; }
+.chat-row .badge, .act-row .badge, .nav .count, .bell-count { background: var(--badge); color: #fff; }
+/* El de la campana de Inicio, arriba a la derecha y con un aro del fondo, como en la barra: que no tape la campana. */
+.bell-count { top: 3px; right: auto; left: calc(50% + 3px); box-shadow: 0 0 0 2px var(--bg); }
 .chat-row .badge, .act-row .badge { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; font-weight: 700; }
 .chat-item { position: relative; }
 .chat-item.has-cam > .chat-row { padding-right: 64px; }
