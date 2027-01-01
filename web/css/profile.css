@@ -394,7 +394,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .in-steps li + li { border-top: 1px solid var(--line-soft); }
 .in-steps li > span:nth-child(2) { flex: 1; }
 .in-steps b { font-weight: 600; }
-.in-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: #fff; font-size: 13px; font-weight: 700; }
+.in-n { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: var(--on-act); font-size: 13px; font-weight: 700; }
 .opts-note + .btn.block { margin-top: 12px; }
 :is(a, button).opt:active, .mmenu-list button:active { background: color-mix(in srgb, var(--text) 8%, transparent); }
 .notif-stk { display: inline-block; vertical-align: middle; }

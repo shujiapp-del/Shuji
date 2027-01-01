@@ -198,6 +198,6 @@ kbd { padding: 2px 8px; border: 1px solid var(--line); border-radius: 8px; font:
 .qk-row[aria-selected="true"], .qk-row:hover { background: var(--surface-2); }
 .qk-row > span:not(.qk-ic) { flex: 1; min-width: 0; display: grid; }
 .qk-row small { color: var(--muted); font-size: 13px; font-weight: 400; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.qk-row i { min-width: 22px; padding: 0 8px; border-radius: 12px; background: var(--act); color: #fff; font: 600 13px/22px var(--font); text-align: center; }
+.qk-row i { min-width: 22px; padding: 0 8px; border-radius: 12px; background: var(--act); color: var(--on-act); font: 600 13px/22px var(--font); text-align: center; }
 .qk-ic { display: grid; place-items: center; width: 36px; height: 36px; flex: none; }
 .qk-none { padding: 24px; text-align: center; color: var(--muted); }

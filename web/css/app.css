@@ -2549,7 +2549,7 @@ button.grole.big { cursor: pointer; }
 .jump-wrap { position: relative; z-index: 4; flex: none; height: 0; }
 .jump-down { position: absolute; right: 12px; bottom: 12px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: color-mix(in srgb, var(--bg) 82%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); color: var(--text); cursor: pointer; animation: pop .16s ease-out; }
 .jump-down[hidden], .jump-n[hidden] { display: none; }
-.jump-n { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); min-width: 20px; height: 20px; padding: 0 8px; box-sizing: border-box; border-radius: 12px; background: var(--act); color: #fff; font-size: 13px; font-weight: 600; line-height: 20px; text-align: center; }
+.jump-n { position: absolute; top: -8px; left: 50%; transform: translateX(-50%); min-width: 20px; height: 20px; padding: 0 8px; box-sizing: border-box; border-radius: 12px; background: var(--act); color: var(--on-act); font-size: 13px; font-weight: 600; line-height: 20px; text-align: center; }
 
 
 /* Al deslizar entre pestañas, la pantalla nueva entra desde el lado hacia el que se va. */
