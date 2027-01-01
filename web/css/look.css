@@ -141,9 +141,10 @@
 .pet-tile { border-radius: var(--r-card); }
 .pet-tile[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--act); }
 
-/* ---------- cuadrícula del perfil: cada foto, su propia pieza ---------- */
-.pgrid { gap: 4px; padding: 0 16px; }
-.gitem { border-radius: 12px; }
+/* ---------- cuadrícula del perfil, como pide la especificación (15-dic) y la referencia de Instagram:
+   3 columnas de borde a borde, 2 px entre fotos y sin esquinas redondas ---------- */
+.pgrid { gap: 2px; padding: 0; }
+.gitem { border-radius: 0; }
 
 /* ---------- hojas a pantalla completa: la misma cabecera que el resto ---------- */
 .edit-top { border-bottom: 0; background: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
@@ -207,16 +208,27 @@
 :root:not([data-accent="mono"]) .msg.mine .mquote { background: rgba(0, 0, 0, .16); }
 :root:not([data-accent="mono"]) .msg.mine:not(.sticker, .to-story) .mquote b { color: #FFFFFF; }
 :root:not([data-accent="mono"]) .msg.mine .vn-play { background: #FFFFFF; color: var(--act); }
+/* Blanco y negro (el acento por defecto), 29-dic: lo tuyo va en el color principal —blanco en oscuro,
+   negro en claro— para que se distinga de un vistazo de lo que recibes, como el degradado de Instagram. */
+:root[data-accent="mono"] { --bub-mine: #F5F5F5; --bub-ink: #0F0F0F; --bub-ink-meta: rgba(0, 0, 0, .58); --bub-ink-line: rgba(0, 0, 0, .16); }
+:root[data-accent="mono"][data-theme="light"] { --bub-mine: #0F0F0F; --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .78); --bub-ink-line: rgba(255, 255, 255, .24); }
+:root[data-accent="mono"] .msg.mine:not(.deleted, .sticker, .to-story, .failed, .jumbo),
+:root[data-accent="mono"] .msg.mine .sr-bub { --text: var(--bub-ink); --muted: var(--bub-ink-meta); --act-text: var(--bub-ink); --bub-meta: var(--bub-ink-meta); --bub-read: var(--bub-ink); --line: var(--bub-ink-line); color: var(--bub-ink); }
+:root[data-accent="mono"] .msg.mine .mquote { background: color-mix(in srgb, var(--bub-ink) 8%, transparent); }
+:root[data-accent="mono"] .msg.mine:not(.sticker, .to-story) .mquote b { color: var(--bub-ink); }
+:root[data-accent="mono"] .msg.mine .vn-play { background: var(--bub-ink); color: var(--bub-mine); }
 /* lo que va encima de la burbuja con fondo propio conserva sus colores */
 .msg.mine :is(.mreacts, .sharecard, .ttt-card, .ev-card, .poll-card) { --text: var(--text-0); --muted: var(--muted-0); --act-text: var(--act-text-0); --bub-meta: var(--bub-meta-0); --line: var(--line-0); color: var(--text-0); }
 
 /* ---------- en un ordenador ---------- */
 @media (min-width: 768px) {
   .feed-tabbar { top: -24px; }
-  .view:has(> .profile-card) .ptabs { width: 100%; margin: 24px 0 16px; }
+  /* En escritorio, pestañas y cuadrícula con el mismo margen que el nombre y los botones. */
+  .view:has(> .profile-card) .ptabs { width: auto; margin: 24px 16px 16px; }
+  .view:has(> .profile-card) .pgrid { margin-inline: 16px; }
   .view:has(> .profile-card) .ptabs button { flex: 1 1 0; width: auto; }
-  .pgrid { gap: 8px; padding: 0 16px; }
-  .gitem { border-radius: 16px; }
+  .pgrid { gap: 4px; padding: 0; }
+  .gitem { border-radius: 0; }
 }
 .fback { display: none; }
 @media (min-width: 768px) {
