@@ -268,7 +268,7 @@ export async function profileView(root, username) {
     }
   }
 
-  const head = h('div');
+  const head = h('div', { class: 'phead' });
   const purposeBox = h('div');
   let story = null;
   const steps = self ? firstSteps(user) : null;

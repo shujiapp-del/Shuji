@@ -14,6 +14,24 @@
 .ph-top-actions { flex: none; display: flex; gap: 4px; }
 .pplate.bare > :is(.cover-photo, .cover-video) ~ .ph-bar { position: absolute; inset: 0 0 auto; z-index: 2; color: #fff; background: linear-gradient(rgba(0, 0, 0, .55), transparent); }
 .pplate.bare > :is(.cover-photo, .cover-video) ~ .ph-bar .icon-btn { color: #fff; }
+/* 2-ene. Lo que se elige tiene que verse: antes solo se pintaba una portada con foto o vídeo propios, y
+   una portada del catálogo («Más fondos») o un efecto elegidos no salían en ninguna parte del perfil.
+   - Se sigue sin pintar la portada de color por defecto (aurora): es la que se pidió quitar.
+   - Cualquier otra portada del catálogo va arriba, igual que una foto.
+   - Con la portada por defecto, el efecto (destellos, nieve…) flota detrás de la cabecera, sin fondo. */
+.pplate.bare > .cover:not(.cover-aurora) { display: block; height: 150px; border-radius: 0; }
+.pplate.bare > .cover:not(.cover-aurora) ~ .ph-bar { position: absolute; inset: 0 0 auto; z-index: 2; color: #fff; background: linear-gradient(rgba(0, 0, 0, .55), transparent); }
+.pplate.bare > .cover:not(.cover-aurora) ~ .ph-bar .icon-btn { color: #fff; }
+.phead { position: relative; }
+.phead > .ph-user { position: relative; z-index: 1; }
+.pplate.bare > .cover.cover-aurora:has(> .fxp) { display: block; position: absolute; inset: 0; height: auto; border-radius: 0; background: none !important; pointer-events: none; z-index: 0; overflow: hidden; }
+.phead:has(> .pplate.bare > .cover.cover-aurora > .fxp) > .pplate { position: static; }
+.pplate.bare > .cover.cover-aurora:has(> .fxp) > :not(.fxp) { display: none; }
+.pplate.bare > .cover.cover-aurora:has(> .fxp) ~ .ph-bar { position: relative; z-index: 2; }
+/* En claro, sin portada detrás, las partículas blancas no se veían: van en un gris azulado. */
+:root[data-theme="light"] .pplate.bare > .cover.cover-aurora .fxp:is(.fxp-sparkles, .fxp-snow, .fxp-galaxy, .fxp-aurora) i { background: #9AA6BE; }
+:root[data-theme="light"] .pplate.bare > .cover.cover-aurora .fxp-bubbles i { border-color: rgba(110, 124, 150, .55); background: radial-gradient(circle at 30% 28%, rgba(110, 124, 150, .3), rgba(110, 124, 150, .04) 62%); }
+:root[data-theme="light"] .pplate.bare > .cover.cover-aurora .fxp-lightning i { background: linear-gradient(180deg, #9DB4FF, #5C6FD6); }
 
 /* ---------- foto y tres cifras centradas ---------- */
 .ph-user { padding: 8px 16px 0; }
