@@ -338,6 +338,10 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-row.unread .sub { color: var(--text); font-weight: 600; }
 .chat-row .name .pin-mark { margin-left: 2px; }
 .chat-row.inline-time .meta { align-self: center; justify-content: center; }
+/* En la lista, el nombre va en una sola línea: si es largo se corta con puntos y la racha, las marcas y la
+   chincheta se quedan a su lado (antes bajaban a otra línea y la fila crecía a tres). */
+.chat-row.inline-time .name.with-marks { flex-wrap: nowrap; column-gap: 4px; }
+.chat-row.inline-time .name.with-marks > :not(.nm-text) { flex: none; }
 .chat-row .badge, .act-row .badge, .nav .count, .bell-count { background: var(--badge); color: #fff; }
 /* El de la campana de Inicio, arriba a la derecha y con un aro del fondo, como en la barra: que no tape la campana. */
 .bell-count { top: 3px; right: auto; left: calc(50% + 3px); box-shadow: 0 0 0 2px var(--bg); }
@@ -352,9 +356,9 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .act-row.unread .ar-body b { font-weight: 700; }
 .act-row .badge[hidden] { display: none; }
 /* Racha de cada chat junto al nombre: la llama en el color del vínculo; gris si hoy aún no cuenta. */
-.chat-row .streak { display: inline-flex; align-items: center; gap: 2px; margin-left: 4px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
+.chat-row .streak { display: inline-flex; align-items: center; gap: 2px; margin-left: 2px; font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text); }
 .chat-row .streak .icon { width: 16px; height: 16px; color: var(--tier); fill: color-mix(in srgb, currentColor 32%, transparent); stroke-width: 2; }
-:root[data-theme="light"] .chat-row .streak .icon { color: color-mix(in srgb, var(--tier) 78%, #000); }
+:root[data-theme="light"] .chat-row .streak:not(.waiting) > .icon { color: color-mix(in srgb, var(--tier) 78%, #000); } /* ni la llama gris ni el reloj se tiñen */
 .chat-row .streak.waiting { color: var(--muted); font-weight: 500; }
 .chat-row .streak.waiting .icon { color: var(--muted); fill: none; }
 .chat-row .streak .streak-end { display: inline-grid; margin-left: 2px; }
