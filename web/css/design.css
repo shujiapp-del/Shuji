@@ -151,9 +151,9 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 
 /* Aire general (26-dic): nada va pegado. Filas con respiro, bloques separados por 24px y textos con jerarquía. */
 .row, .chat-row { min-height: 72px; padding: 12px 16px; gap: 12px; }
-.chat-row { min-height: 84px; padding: 10px 16px; gap: 14px; }
+.chat-row { min-height: 72px; padding: 8px 16px; gap: 12px; }
 .chat-row + .chat-row { margin-top: 0; }
-.chat-row .name { font-size: 17px; font-weight: 600; letter-spacing: -0.01em; }
+.chat-row .name { font-size: 16px; font-weight: 500; letter-spacing: -0.01em; }
 .chat-row .sub { font-size: 15px; color: var(--muted); margin-top: 2px; }
 .chat-row .meta { gap: 8px; }
 .chat-row .meta time, .chat-row .meta span:first-child { font-size: 13px; color: var(--muted); }
@@ -173,7 +173,7 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .chat-row { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
 .chat-row .time-line { display: inline-flex; align-items: center; gap: 4px; }
 .chat-row .pin-mark { display: inline-grid; place-items: center; color: var(--muted); }
-.chat-row .dot-unread { width: 10px; height: 10px; border-radius: 50%; background: var(--text); }
+.chat-row .dot-unread { width: 10px; height: 10px; border-radius: 50%; background: var(--badge); }
 .archived-row { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 72px; padding: 8px 16px; border: 0; background: transparent; color: var(--text); text-align: left; }
 .archived-row:focus-visible { background: var(--surface); }
 @media (hover: hover) { .archived-row:hover { background: var(--surface); } }
@@ -327,9 +327,27 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .feedv > .stories-row { padding: 4px 16px 16px; }
 @media (min-width: 768px) { .feedv > .stories-row { max-width: 520px; width: 100%; margin: 0 auto; } }
 
-/* Chats, al estilo de TikTok: la fila de actividad lleva su icono en el color de acento */
-.act-row .ar-ic { width: 64px; height: 64px; background: var(--act); color: var(--on-act); }
-.chat-row .avatar, .chat-row .av { width: 64px; height: 64px; }
+/* Chats, al estilo de TikTok (referencia del 29-dic). Un solo rojo para todo lo que está sin ver:
+   contadores de Chats, de Actividad y de la barra. #E41E3F deja el número blanco a 4,6:1. */
+:root { --badge: #E41E3F; }
+.chat-row .avatar, .chat-row .av { width: 56px; height: 56px; }
+.chat-row.unread .name { font-weight: 700; }
+.chat-row .sub { display: flex; align-items: baseline; min-width: 0; white-space: nowrap; }
+.chat-row .sub-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.chat-row .sub-time { flex: none; white-space: pre; color: var(--muted); font-weight: 400; font-variant-numeric: tabular-nums; }
+.chat-row.unread .sub { color: var(--text); font-weight: 600; }
+.chat-row .name .pin-mark { margin-left: 2px; }
+.chat-row .meta { align-self: center; justify-content: center; }
+.chat-row .badge, .act-row .badge, .nav .count { background: var(--badge); color: #fff; }
+.chat-row .badge, .act-row .badge { min-width: 22px; height: 22px; padding: 0 7px; border-radius: 11px; font-size: 12px; font-weight: 700; }
+.chat-item { position: relative; }
+.chat-item.has-cam > .chat-row { padding-right: 64px; }
+.chat-item > .row-cam { position: absolute; top: 50%; right: 8px; width: 44px; height: 44px; transform: translateY(-50%); color: var(--text); }
+.act-row .ar-ic { width: 56px; height: 56px; background: var(--badge); color: #fff; }
+.act-row .ar-body { flex: 1; }
+.act-row .ar-body b { font-weight: 500; }
+.act-row.unread .ar-body b { font-weight: 700; }
+.act-row .badge[hidden] { display: none; }
 
 /* Mensajes (como en TikTok): título centrado, acciones a los lados */
 .top.chats-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }

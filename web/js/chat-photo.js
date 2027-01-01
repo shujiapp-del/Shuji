@@ -72,6 +72,7 @@ export function attachButton(root, { extra = [], onSend, onFile }) {
     const tile = ([ic, label, run]) => h('button', { type: 'button', onClick: () => { close(); run(); } }, h('i', { 'aria-hidden': 'true' }, icon(ic, 26)), h('span', null, label));
     const close = openSheet(root, 'Enviar', h('div', { class: 'att-tray' }, ...[['image', 'Galería', () => gallery.click()], ['camera', 'Cámara', () => camera.click()], ['file', 'Documento', () => docs.click()], ...extra].map(tile)));
   } }, icon('plus', 26), gallery, camera, docs);
+  btn.openCamera = () => camera.click(); // la cámara de una fila de Chats abre esto al entrar
   return btn;
 }
 

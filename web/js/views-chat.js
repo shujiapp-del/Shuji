@@ -215,6 +215,14 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     );
   }
   paintComposer();
+  // Desde la cámara de una fila de Chats (como en TikTok): se abre la cámara al entrar. Si el
+  // navegador ya no cuenta el toque (algunos lo piden para abrir la cámara), se abre la bandeja de «+».
+  try {
+    const want = JSON.parse(sessionStorage.getItem('openCamera') || 'null');
+    sessionStorage.removeItem('openCamera');
+    const plus = !blocked && want?.u === other.username && Date.now() - want.at < 15_000 && composerEl.querySelector('.plus-btn');
+    if (plus) { if (navigator.userActivation && !navigator.userActivation.isActive) plus.click(); else plus.openCamera?.(); }
+  } catch {}
   wirePasteAndDrop(input, root, (shots, caption, once) => sendPhotos(shots, caption, once), () => !blocked, sendFile);
 
   // Barra de solicitud de mensaje: se ve ARRIBA del cuadro de escribir, no en lugar de él — responder

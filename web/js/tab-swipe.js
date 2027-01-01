@@ -3,7 +3,7 @@
 /** ¿El gesto empieza sobre algo que ya se desliza de lado (historias, carrusel, filtros…)? */
 function ownsSwipe(el, stop) {
   for (let n = el; n && n !== stop; n = n.parentElement) {
-    if (n.matches?.('input, textarea, video, .sheet-wrap, .sview, .chat-row, .stories-row, .hl-row, [data-noswipe]')) return true;
+    if (n.matches?.('input, textarea, video, .sheet-wrap, .sview, .chat-row, .chat-item, .stories-row, .hl-row, [data-noswipe]')) return true;
     if (n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX)) return true;
   }
   return false;

@@ -105,6 +105,28 @@ export async function chatsView(root) {
   loadNotes();
   const offNotes = [bus.on('shown', ({ view }) => { if (view.contains(rail)) loadNotes(); }), bus.on('mention', loadNotes), bus.on('reconnected', loadNotes)];
 
+  // Actividad arriba de la lista, como en TikTok: cuántas novedades hay sin ver, con el mismo
+  // contador rojo que los chats. Se reutiliza la misma fila en cada repintado.
+  let alerts = 0;
+  const actSub = h('small');
+  const actBadge = h('span', { class: 'badge', hidden: true });
+  const actRow = h('a', { class: 'archived-row act-row', href: '#/actividad' }, h('span', { class: 'ar-ic' }, icon('bell', 24)), h('span', { class: 'ar-body' }, h('b', null, 'Actividad'), actSub), actBadge);
+  const paintAlerts = () => {
+    actSub.textContent = alerts > 0 ? (alerts === 1 ? '1 novedad sin ver' : `${count(alerts)} novedades sin ver`) : 'Reacciones, comentarios y quién te sigue';
+    actBadge.hidden = !(alerts > 0);
+    actBadge.textContent = count(alerts);
+    actBadge.setAttribute('aria-label', `${alerts} sin ver`);
+    actRow.classList.toggle('unread', alerts > 0);
+  };
+  paintAlerts();
+  const readAlerts = () => api('GET', '/api/notifications/unread-count').then((d) => { alerts = Number(d.count) || 0; paintAlerts(); }).catch(() => {});
+  readAlerts();
+  offNotes.push(
+    bus.on('shown', ({ view }) => { if (view.contains(rail)) readAlerts(); }),
+    bus.on('notifications-read', () => { alerts = 0; paintAlerts(); }),
+    ...['follow', 'visit', 'postcomment', 'mention', 'postreact', 'reconnected'].map((ev) => bus.on(ev, readAlerts)),
+  );
+
   // Mantener pulsada una fila (o clic derecho) abre sus acciones; deslizarla archiva o cambia si está leída.
   const setPrefs = async (c, body, okText, undo) => {
     try {
@@ -159,24 +181,38 @@ export async function chatsView(root) {
   const chatRow = (c) => {
     const href = `#/chat/${encodeURIComponent(c.user.username)}`;
     const draft = draftOf(`u:${c.user.username}`);
-    const lastText = typingIn(`u:${c.user.username}`) ? h('span', { class: 'typing-sub' }, 'Escribiendo…') : draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : [c.last.mine && statusMark(c.last), ...previewEl(c.last.body)];
+    const typing = typingIn(`u:${c.user.username}`);
+    const lastText = typing ? h('span', { class: 'typing-sub' }, 'Escribiendo…') : draft ? [h('span', { class: 'draft' }, 'Borrador: '), draft] : c.requestSentByMe ? 'Solicitud de mensaje enviada' : c.last.deleted ? deletedLabel(c.last.mine ? 'me' : 'sender') : [c.last.mine && statusMark(c.last), ...previewEl(c.last.body)];
     const pinned = c.prefs?.pinnedAt != null;
     const markedOnly = !!c.prefs?.markedUnread && !(c.unread > 0);
+    const unread = c.unread > 0 || markedOnly;
+    // Fijado y silenciado van junto al nombre, como la chincheta de Instagram.
+    const marks = [
+      pinned && h('span', { class: 'pin-mark', title: 'Fijado', 'aria-label': 'Fijado' }, icon('pin', 13)),
+      c.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 14)),
+    ].filter(Boolean);
+    // Como TikTok: la hora cierra la segunda línea («Perfecto, sin prisa · Ayer») y la derecha queda
+    // para lo que pide un toque: el contador rojo si hay algo sin leer, y si no, la cámara.
+    const when = !typing && !draft && h('span', { class: 'sub-time' }, ` · ${shortTime(c.last.at)}`);
     const row = h(
       'a',
-      { class: `row chat-row${c.unread > 0 ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null },
-      avatar(c.user, { size: 52, presence: true }),
-      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user)), h('div', { class: `sub${c.unread ? ' strong' : ''}${c.requestSentByMe ? ' muted-italic' : ''}` }, lastText)),
-      h(
-        'div',
-        { class: 'meta' },
-        h('span', { class: 'time-line' }, pinned && h('span', { class: 'pin-mark', title: 'Fijado', 'aria-label': 'Fijado' }, icon('pin', 13)), c.muted && h('span', { class: 'pin-mark', title: 'Silenciado', 'aria-label': 'Silenciado' }, icon('bell-off', 15)), h('span', null, shortTime(c.last.at))),
+      { class: `row chat-row${unread ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null },
+      avatar(c.user, { size: 56, presence: true }),
+      h('div', { class: 'body' },
+        h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user, ...marks)),
+        h('div', { class: `sub${unread ? ' strong' : ''}${c.requestSentByMe ? ' muted-italic' : ''}` }, h('span', { class: 'sub-text' }, lastText), when)),
+      unread && h('div', { class: 'meta' },
         c.unread > 0 && h('span', { class: 'badge', 'aria-label': `${c.unread} sin leer` }, c.unread > 99 ? '99+' : c.unread),
-        markedOnly && h('span', { class: 'dot-unread', 'aria-label': 'Marcado como no leído' }),
-      ),
+        markedOnly && h('span', { class: 'dot-unread', 'aria-label': 'Marcado como no leído' })),
     );
-    attachRowActions(row, c);
-    return row;
+    // La cámara es un botón aparte (no cabe un botón dentro de un enlace): abre el chat con la cámara lista.
+    const cam = !unread && !c.requestSentByMe && h('button', {
+      class: 'icon-btn row-cam', type: 'button', 'aria-label': `Enviar una foto a ${c.user.name}`,
+      onClick: () => { try { sessionStorage.setItem('openCamera', JSON.stringify({ u: c.user.username, at: Date.now() })); } catch {} location.hash = href; },
+    }, icon('camera', 24));
+    const item = h('div', { class: `chat-item${cam ? ' has-cam' : ''}` }, row, cam);
+    attachRowActions(item, c);
+    return item;
   };
 
   const paint = () => {
@@ -202,7 +238,7 @@ export async function chatsView(root) {
     const archivedCount = store.chats.filter(isArchived).length;
     const goTo = (id) => { filter = id; try { sessionStorage.setItem('chatsFilter', id); } catch {} paint(); };
     // Como TikTok: la actividad, arriba de la lista, con su icono de color (no hace falta buscarla en otra pantalla).
-    if (filter === 'all') list.append(h('a', { class: 'archived-row act-row', href: '#/actividad' }, h('span', { class: 'ar-ic' }, icon('bell', 20)), h('span', { class: 'ar-body' }, h('b', null, 'Actividad'), h('small', null, 'Reacciones, comentarios y nuevos seguidores'))));
+    if (filter === 'all') list.append(actRow);
     if (filter === 'archived') {
       list.append(h('button', { class: 'archived-row', type: 'button', onClick: () => goTo('all') }, h('span', { class: 'ar-ic' }, icon('back', 20)), h('span', { class: 'ar-body' }, h('b', null, 'Chats'), h('small', null, 'Volver a la lista'))));
     } else if (archivedCount > 0) {
