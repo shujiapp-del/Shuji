@@ -1,6 +1,8 @@
 /* Editor de fotos (publicación, portadas e iconos): foto centrada, herramientas abajo. El de historias va en app.css (.editor.story). */
 .photo-ed .pe-top { flex: none; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 56px; padding: calc(env(safe-area-inset-top, 0px) + 8px) 8px 8px; }
 .photo-ed .pe-top > :last-child { justify-self: end; color: #5EA8FF; }
+/* Con el acento blanco y negro, «Listo» en blanco y negrita, como el resto de la app (el editor siempre es oscuro). */
+:root[data-accent="mono"] .photo-ed .pe-top > :last-child { color: #fff; font-weight: 700; }
 .photo-ed .pe-top > div { display: flex; gap: 4px; }
 .photo-ed .pe-top[hidden] { display: none; }
 .photo-ed .icon-btn[disabled] { opacity: .35; }

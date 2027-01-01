@@ -384,3 +384,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 /* Ficha del chat: la mascota con su cara en la fila del vínculo. */
 .ci-pet-face { display: grid; place-items: center; flex: none; width: 24px; height: 24px; overflow: visible; }
 .ci-pet-face > * { width: 32px; height: 32px; flex: none; }
+
+/* @menciones y #etiquetas en azul sutil, como pide la especificación y como Instagram (2-ene). Con el acento
+   blanco y negro salían del color del texto y no se notaba que se podían tocar. */
+:root[data-accent="mono"] a.at { color: #E0F1FF; }
+:root[data-accent="mono"][data-theme="light"] a.at { color: #00376B; }
