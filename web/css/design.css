@@ -367,3 +367,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .top h1.home-brand { display: inline-flex; align-items: center; gap: 8px; font: italic 800 26px/1 var(--font-display, var(--font)); letter-spacing: -.02em; }
 .home-brand img { width: 24px; height: 24px; flex: none; }
 :root[data-theme="light"] .home-brand img { filter: invert(1); }
+
+/* La historia abierta recibe el foco entera: sin contorno alrededor de toda la pantalla. */
+.sview:focus { outline: none; }

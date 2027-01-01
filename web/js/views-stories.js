@@ -142,7 +142,7 @@ export function openViewer(groups, startGroup, onClose) {
   let elapsed = 0;
   let paused = false;
   const previous = document.activeElement;
-  const layer = h('div', { class: 'sview', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Historia' });
+  const layer = h('div', { class: 'sview', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Historia', tabindex: '-1' });
   const bars = h('div', { class: 'sbars' });
   const head = h('div', { class: 'shead' });
   const stage = h('div', { class: 'sstage' });
@@ -515,7 +515,9 @@ export function openViewer(groups, startGroup, onClose) {
   const free = pushLayer(layer, close);
   i = isMine() ? 0 : firstUnseen(g);
   show();
-  layer.querySelector('.x')?.focus();
+  // El foco va a la propia historia (como en cualquier ventana): con el teclado se llega a Cerrar con Tab,
+  // y al abrirla con el dedo ya no sale un aro alrededor de la X.
+  layer.focus({ preventScroll: true });
 }
 
 async function openViewers(story, done) {
