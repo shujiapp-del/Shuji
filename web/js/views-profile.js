@@ -1030,7 +1030,7 @@ export function themeView(root) {
   const preview = h('div', { class: 'theme-preview', 'aria-hidden': 'true' },
     h('div', { class: 'msg them more' }, '¿Quedamos hoy?'),
     h('div', { class: 'msg them cont' }, 'He visto un sitio que te va a gustar'),
-    h('div', { class: 'msg mine' }, '¡Hecho! A las nueve'));
+    h('div', { class: 'msg mine', 'data-bond': '1' }, '¡Hecho! A las nueve'));
 
   const modes = h('div', { class: 'theme-modes', role: 'group', 'aria-label': 'Modo' });
   const paintMode = () => modes.replaceChildren(
@@ -1059,6 +1059,7 @@ export function themeView(root) {
     h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: '#/perfil/ajustes', 'aria-label': 'Volver' }, icon('back')), h('h1', null, 'Aspecto')),
     h('div', { class: 'pad theme-page' }, preview, modes,
       h('div', { class: 'theme-row' }, h('b', null, 'Color'), accentName), accentRow,
+      h('p', { class: 'hint theme-note' }, 'Con «Cada chat con su color», lo que envías lleva el color de vuestro vínculo y cambia con el tiempo. Con otro color, todos tus mensajes van en ese.'),
       h('div', { class: 'theme-row' }, h('b', null, 'Tamaño del texto'), sizeName),
       h('div', { class: 'text-size' }, h('span', { 'aria-hidden': 'true' }, 'A'), slider, h('span', { 'aria-hidden': 'true' }, 'A')),
       h('p', { class: 'hint' }, 'El tamaño vale para mensajes, publicaciones y comentarios. Todo esto solo cambia en este aparato.')),

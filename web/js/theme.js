@@ -15,7 +15,8 @@ export const ACCENTS = [
   { id: 'rosa', label: 'Rosa', color: '#C73480' },
   { id: 'verde', label: 'Verde', color: '#1E7F49' },
   { id: 'naranja', label: 'Naranja', color: '#B4551A' },
-  { id: 'mono', label: 'Blanco y negro', color: 'var(--text)' },
+  // 2-ene, tarde: el de siempre, la app en blanco y negro; lo que envías, en el color de cada conversación (look.css).
+  { id: 'mono', label: 'Cada chat con su color', color: 'conic-gradient(#C2410C, #0B6E99, #0F7A4A, #4F46E5, #7E22CE, #BE185D, #C2410C)' },
 ];
 
 /** Tamaño de lo que se lee: mensajes, publicaciones y comentarios. Los botones y los menús no cambian. */
