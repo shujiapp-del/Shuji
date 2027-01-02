@@ -16,7 +16,7 @@ import { sharedStoryEl, storyReplyEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
 import { confirmSheet, openSheet } from './sheet.js';
-import { openPetPanel, petSvg, playAction } from './pet.js';
+import { openPetPanel, petSvg, playAction, streakChip } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
 import { pickOne } from './options.js';
@@ -98,7 +98,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     // Sin «En línea» ni última vez que contar, el usuario debajo del nombre, como en Instagram: la cabecera
     // siempre dice con quién hablas y no cambia de alto.
     statusEl.textContent = typingTimer ? 'Escribiendo…' : lastSeenText(other) || `@${other.username}`;
-    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks', role: 'heading', 'aria-level': '1' }, ...nameWithMarks(other.name, other), timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(timer)}` }, icon('clock', 16))), statusEl));
+    headWho.replaceChildren(avatar(other, { size: 40, presence: true }), h('div', { class: 't' }, h('b', { class: 'with-marks', role: 'heading', 'aria-level': '1' }, ...nameWithMarks(other.name, other), streakChip(link), timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(timer)}` }, icon('clock', 16))), statusEl));
   };
 
   // Mensajes fijados (23-dic): mismo mecanismo ya probado en los grupos (ver views-groups.js), aquí sin
@@ -124,6 +124,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.streak > 1 ? `${link.streak} días seguidos hablando` : 'Crece si habláis cada día')),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
   const paintLink = () => {
+    paintHead(); // 2-ene: la racha también va en la cabecera, junto al nombre, como en la lista de chats
     const old = list.querySelector('.chat-intro');
     if (!old) return;
     const before = list.scrollHeight;
