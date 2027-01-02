@@ -662,7 +662,7 @@ export function searchView(root) {
   (async () => {
     try {
       const { posts } = await api('GET', `/api/feed?tab=foryou&seed=${Math.random().toString(36).slice(2)}`);
-      const media = (posts ?? []).filter((p) => p.media && (p.kind === 'image' || p.kind === 'video')).slice(0, 30);
+      const media = (posts ?? []).filter((p) => !p.mine && p.media && (p.kind === 'image' || p.kind === 'video')).slice(0, 30); // lo propio ya está en tu perfil
       if (!media.length) return;
       const { thumb } = await import('./views-feed.js');
       explore.replaceChildren(h('h2', { class: 'list-title pad' }, 'Explorar'), h('div', { class: 'pgrid' }, ...media.map(thumb)));

@@ -293,6 +293,11 @@ input#q.input, input#q.input:focus { background: transparent; }
   .sview.editor .ectl { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); }
 }
 @media (min-width: 700px) { .sview.editor .ctop { width: calc(min(74vh, 780px) * 9 / 16); max-width: calc(100% - 48px); } }
+/* 2-ene: en escritorio la barra mide lo que el lienzo (unos 330 px) y «Nueva historia» se cortaba en «Nueva hi…».
+   Como en el móvil y en Instagram, la historia no lleva título: la X a un lado y a quién se muestra al otro. */
+@media (min-width: 700px) { .sview.editor.story .ctop { justify-content: space-between; } .sview.editor.story .ctop h2 { display: none; } }
+.estart-row { gap: 12px; }
+.estart-btn { width: 64px; }
 
 /* ---------- cabecera de grupo en móvil: el nombre tiene sitio ---------- */
 @media (max-width: 767px) {
@@ -353,3 +358,6 @@ input#q.input, input#q.input:focus { background: transparent; }
 .hl-ring:empty { background: var(--surface-2); }
 /* «Nueva destacada»: solo contorno fino y el más, sin disco macizo */
 .hl-ring.plain { background: transparent; border: 1px solid var(--line-strong, var(--line)); color: var(--text); }
+/* 2-ene: el editor de historias es siempre oscuro (foto o paisaje debajo): en tema claro, «Publicar» salía negro sobre
+   negro. Como en Instagram, blanco con texto negro en cualquier tema. */
+.sview.editor .ectl .btn.primary { background: #fff; color: #0F0F0F; }
