@@ -1167,6 +1167,8 @@ export function createPostView(root, quoteId = null, startText = '') {
     count.textContent = text.value.length > maxLen() - 60 ? `${text.value.length}/${maxLen()}` : '';
     count.classList.toggle('over', text.value.length > maxLen());
     publish.disabled = busy || (!media && !len) || !poll.ok() || text.value.length > maxLen();
+    // 2-ene: con foto o vídeo, el texto es un pie de foto (como Instagram); sin nada, la pregunta de siempre.
+    if (!quoteId) text.placeholder = media ? 'Escribe un pie de foto…' : '¿Qué quieres contar?';
   };
   text.addEventListener('input', () => { error.textContent = ''; paintState(); autoGrow(); });
   function autoGrow() { text.style.height = 'auto'; text.style.height = Math.min(text.scrollHeight, 320) + 'px'; }
