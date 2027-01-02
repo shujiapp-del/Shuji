@@ -6108,6 +6108,30 @@ describe("gente que quizás conozcas (por amigos o grupos en común)", () => {
     expect(porGrupoRow.sharedGroups).toBe(1);
     expect(porGrupoRow.sampleGroup).toBe("Grupo en común");
   });
+
+  test("cuenta nueva sin nada en común: sugiere las cuentas más seguidas, marcadas como populares", async () => {
+    const estrella = await register("pop.estrella");
+    const suspendida = await register("pop.susp");
+    const fans = await Promise.all([1, 2, 3, 4, 5, 6].map((i) => register(`pop.fan${i}`)));
+    for (const f of fans) {
+      await f.call("POST", "/api/follow/pop.estrella", { on: true });
+      await f.call("POST", "/api/follow/pop.susp", { on: true });
+    }
+    app.db.query("UPDATE users SET suspended = 1 WHERE username = ?").run("pop.susp");
+    const nueva = await register("pop.nueva");
+    const sugg = (await nueva.call("GET", "/api/users/suggestions")).body.suggestions;
+    const row = sugg.find((x: any) => x.user.username === "pop.estrella");
+    expect(row).toBeTruthy();
+    expect(row.popular).toBe(true);
+    expect(row.followers).toBeGreaterThanOrEqual(6);
+    const names = sugg.map((x: any) => x.user.username);
+    expect(names).not.toContain("pop.susp"); // suspendida, nunca
+    expect(names).not.toContain("pop.nueva");
+    // al seguirla deja de salir
+    await nueva.call("POST", "/api/follow/pop.estrella", { on: true });
+    expect((await nueva.call("GET", "/api/users/suggestions")).body.suggestions.map((x: any) => x.user.username)).not.toContain("pop.estrella");
+    void estrella; void suspendida;
+  });
 });
 
 describe("primera persona administradora (con la cuenta oficial 'shuji' ya sembrada de fábrica)", () => {

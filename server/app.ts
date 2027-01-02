@@ -1840,6 +1840,23 @@ export function createApp(opts: AppOptions) {
          ORDER BY promoted_until DESC LIMIT 3`,
       )
       .all(me.id, Date.now()) as Row[]).filter((r) => !alreadyShown.has(r.id as number));
+    // 2-ene: una cuenta nueva no tiene a nadie en común, y la lista salía vacía justo cuando más falta hace.
+    // Como Instagram, se completa hasta 8 con las cuentas más seguidas (al menos 2 seguidores, nunca suspendidas).
+    const need = 8 - (rows.length + (host ? 1 : 0) + sponsoredRows.length);
+    const shown = new Set([...alreadyShown, ...sponsoredRows.map((r) => r.id as number)]);
+    const popularRows = need > 0
+      ? (db
+          .query(
+            `SELECT u.*, COUNT(*) AS followers_n FROM users u JOIN follows f ON f.followed_id = u.id
+             WHERE u.id != ?1 AND u.suspended = 0
+               AND u.id NOT IN (SELECT followed_id FROM follows WHERE follower_id = ?1)
+               AND u.id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1)
+               AND u.id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
+             GROUP BY u.id HAVING followers_n >= 2
+             ORDER BY followers_n DESC, u.id DESC LIMIT 40`,
+          )
+          .all(me.id) as Row[]).filter((r) => !shown.has(r.id as number)).slice(0, need)
+      : [];
     return json({
       suggestions: [
         ...(host ? [{ user: publicUser(host, me), mutualFollows: 0, sharedGroups: 0, sampleMutual: null, sampleGroup: null, invitedYou: true }] : []),
@@ -1851,6 +1868,7 @@ export function createApp(opts: AppOptions) {
           sampleMutual: (r.mutual_follows as number) > 0 ? (sampleMutual(r.id as number) ?? null) : null,
           sampleGroup: (r.shared_groups as number) > 0 ? (sampleGroup(r.id as number) ?? null) : null,
         })),
+        ...popularRows.map((r) => ({ user: publicUser(r, me), mutualFollows: 0, sharedGroups: 0, sampleMutual: null, sampleGroup: null, popular: true, followers: r.followers_n as number })),
       ],
     });
   });

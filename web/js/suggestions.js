@@ -12,5 +12,7 @@ export function suggestionReason(s) {
     const extra = s.sharedGroups - 1;
     return `También está en ${s.sampleGroup ?? 'un grupo tuyo'}${extra > 0 ? ` y ${extra} más` : ''}`;
   }
+  // Cuenta nueva sin nada en común: las más seguidas (2-ene). Corto, como Instagram, para que no se corte al lado de «Seguir».
+  if (s.popular) return 'Popular en Shuji';
   return '';
 }
