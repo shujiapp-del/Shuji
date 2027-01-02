@@ -4099,6 +4099,8 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     // si la autora oculta el número, tampoco se dice quién
     await autora.call("PATCH", `/api/posts/${p.id}`, { hideReacts: true });
     expect((await yo.call("GET", `/api/posts/${p.id}`)).body.post.reactions.friend ?? null).toBeNull();
+    // se borra al terminar: con tres reacciones subiría en «Para ti» y desplazaría las publicaciones de otras pruebas
+    expect((await autora.call("DELETE", `/api/posts/${p.id}`)).status).toBe(200);
   });
 
   test("reaccionar con sticker (sin corazón aparte), guardar y ocultar el número de reacciones", async () => {
