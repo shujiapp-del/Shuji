@@ -271,6 +271,19 @@ const label = { top: 'Destacados', new: 'Recientes' };
   input.addEventListener('input', () => { sendBtn.disabled = input.value.trim() === ''; });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
   sendBtn.addEventListener('click', () => send());
+  // 2-ene: fila de emojis rápidos encima del campo, como en Instagram: un toque añade el emoji donde está el
+  // cursor (no lo envía solo, para poder acompañarlo de texto). Con el teclado del móvil no hace falta buscarlos.
+  const addEmoji = (e) => {
+    const at = input.selectionStart ?? input.value.length;
+    const end = input.selectionEnd ?? at;
+    if (input.value.length - (end - at) + e.length > 300) return;
+    input.value = input.value.slice(0, at) + e + input.value.slice(end);
+    input.setSelectionRange(at + e.length, at + e.length);
+    input.focus();
+    sendBtn.disabled = false;
+  };
+  composer.append(h('div', { class: 'cmt-quick', role: 'group', 'aria-label': 'Emojis rápidos' },
+    ...['❤️', '🙌', '🔥', '👏', '😢', '😍', '😮', '😂'].map((e) => h('button', { type: 'button', 'aria-label': `Añadir ${e}`, onPointerdown: (ev) => ev.preventDefault(), onClick: () => addEmoji(e) }, e))));
   composer.append(h('div', { class: 'cmt-row' }, avatar(store.me, { size: 34 }), h('div', { class: 'cmt-field' }, input, stickerButton(composer, (st) => send(st.custom ? `:cs:${st.token}:` : `:stk:${st.id}:`))), sendBtn));
 
   let close = () => {};

@@ -395,3 +395,9 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .list:has(+ .explore:not([hidden])) { padding-bottom: 8px; }
 .explore { padding-bottom: 96px; }
 .explore > .list-title { margin: 8px 0 12px; }
+
+/* Comentarios: fila de emojis rápidos encima del campo (2-ene). Ocho huecos iguales de borde a borde. */
+.cmt-quick { display: flex; justify-content: space-between; padding: 4px 8px 8px; }
+.cmt-quick button { flex: 1 1 0; min-width: 0; height: 40px; border: 0; background: none; font-size: 24px; line-height: 1; border-radius: 12px; cursor: pointer; }
+.cmt-quick button:active { transform: scale(.88); }
+@media (hover: hover) { .cmt-quick button:hover { background: var(--surface-2, rgba(127,127,127,.12)); } }
