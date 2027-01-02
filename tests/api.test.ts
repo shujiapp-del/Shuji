@@ -258,6 +258,22 @@ describe("perfil", () => {
     expect((await c.call("PATCH", "/api/me", { name: "   " })).status).toBe(400);
   });
 
+  test("canción del perfil: un enlace de una plataforma de música, visible en el perfil y que se puede quitar", async () => {
+    const c = await register("musica1");
+    const v = await register("musica2");
+    const r = await c.call("PATCH", "/api/me", { song: { url: "https://open.spotify.com/track/abc123?si=x", label: "Canción · Artista" } });
+    expect(r.status).toBe(200);
+    expect(r.body.user.song).toEqual({ url: "https://open.spotify.com/track/abc123?si=x", label: "Canción · Artista", service: "Spotify" });
+    expect((await v.call("GET", "/api/users/musica1")).body.user.song).toMatchObject({ label: "Canción · Artista", service: "Spotify" });
+    // solo plataformas de música, y siempre con un título
+    expect((await c.call("PATCH", "/api/me", { song: { url: "https://ejemplo.es/cancion", label: "x" } })).status).toBe(400);
+    expect((await c.call("PATCH", "/api/me", { song: { url: "javascript:alert(1)", label: "x" } })).status).toBe(400);
+    expect((await c.call("PATCH", "/api/me", { song: { url: "https://open.spotify.com/track/abc123", label: "   " } })).status).toBe(400);
+    // cambiar otra cosa no la borra; null sí
+    expect((await c.call("PATCH", "/api/me", { bio: "Hola" })).body.user.song).toMatchObject({ service: "Spotify" });
+    expect((await c.call("PATCH", "/api/me", { song: null })).body.user.song).toBeNull();
+  });
+
   test("busca personas y ve su perfil sin datos privados", async () => {
     await register("ana.lopez", "Ana López");
     const c = await register("buscador");

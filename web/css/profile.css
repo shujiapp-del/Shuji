@@ -61,6 +61,12 @@ a.soc:active { opacity: .6; }
 .ph-link { display: inline-flex; align-items: center; gap: 8px; width: fit-content; max-width: 100%; min-height: 36px; margin-top: 2px; padding: 0; border: 0; background: none; font: inherit; font-size: 15px; font-weight: 600; color: var(--act-text); text-decoration: none; cursor: pointer; }
 .ph-link svg { flex: none; }
 .ph-link span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Canción del perfil (2-ene): píldora fina, como la de Instagram, con la nota en un cuadradito y la plataforma. */
+.ph-song { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; width: fit-content; min-height: 32px; margin-top: 8px; padding: 4px 12px 4px 4px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); text-decoration: none; font-size: 14px; font-weight: 600; }
+.ph-song-ic { display: grid; place-items: center; flex: none; width: 24px; height: 24px; border-radius: 50%; background: var(--surface-2); }
+.ph-song-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ph-song small { flex: none; color: var(--muted); font-size: 12px; font-weight: 500; }
+@media (hover: hover) { .ph-song:hover { background: var(--surface); } }
 .ph-user .status { font-size: 15px; color: var(--muted); }
 .ph-user .status.on { color: var(--act-text); }
 .note-above { display: flex; margin-bottom: 12px; }

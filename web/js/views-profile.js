@@ -90,8 +90,16 @@ function headCard(root, user, self, extras = {}, statsEl) {
       extras.category && h('span', { class: 'ph-cat' }, extras.category),
       user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, 'Añadir biografía'),
       profileLinks(root, user.links ?? []),
+      songPill(user.song),
       status, extras.newFollowersHint, extras.stickerRow,
       user.limited && h('p', { class: 'hint' }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.')));
+}
+
+/** La canción del perfil: una píldora con la nota y el título que abre la canción en su plataforma. */
+function songPill(song) {
+  if (!song?.url) return null;
+  return h('a', { class: 'ph-song', href: song.url, target: '_blank', rel: 'noopener noreferrer nofollow', 'aria-label': `Escuchar ${song.label} en ${song.service}` },
+    h('span', { class: 'ph-song-ic', 'aria-hidden': 'true' }, icon('music', 14)), h('span', { class: 'ph-song-t' }, song.label), h('small', null, song.service));
 }
 
 /** Enlaces del perfil: uno se abre directamente; si hay más, «ejemplo.es y 2 más» abre la lista. */
@@ -454,6 +462,7 @@ export function editView(root) {
     username: store.me.username,
     pronouns: store.me.pronouns ?? '',
     links: (store.me.links ?? []).map((l) => ({ ...l })),
+    song: store.me.song ? { url: store.me.song.url, label: store.me.song.label } : null,
   };
   // 25-dic: antes, tocar la flecha de volver con cambios sin guardar los perdía en silencio.
   // Ahora se compara el borrador con cómo estaba al abrir y, si cambió, se pide confirmar antes de salir.
@@ -889,6 +898,42 @@ export function editView(root) {
     paint();
     sheet('Enlaces', box, h('p', { class: 'opts-note' }, 'Hasta cinco. El primero es el que más se ve.'));
   };
+  // Canción del perfil (especificación del perfil, 2-ene): se pega el enlace, se comprueba que es de una
+  // plataforma de música y se pone el título. Se escucha allí: la app no guarda ni reproduce ningún audio.
+  const openSongSheet = () => {
+    let okUrl = draft.song?.url ?? '';
+    let seq = 0; let timer = 0;
+    const HINT = 'Spotify, YouTube, SoundCloud, Deezer o Apple Music. Quien visite tu perfil la escucha allí.';
+    const note = h('p', { class: 'opts-note' }, HINT);
+    let okService = draft.song ? (store.me.song?.service ?? '') : '';
+    const sync = () => {
+      const l = title.value.trim();
+      draft.song = okUrl && l ? { url: okUrl, label: l } : null;
+      if (okUrl && !note.classList.contains('error')) note.textContent = `Se escucha en ${okService}.${l ? '' : ' Escribe el título.'}`;
+      paintSave();
+    };
+    const check = async () => {
+      const my = ++seq; const v = url.value.trim();
+      note.classList.remove('error');
+      if (!v) { okUrl = ''; note.textContent = HINT; sync(); return; }
+      try {
+        const { song } = await api('GET', `/api/song-link?url=${encodeURIComponent(v)}`);
+        if (my !== seq) return;
+        okUrl = song.url; okService = song.label;
+        if (!title.value.trim()) title.value = [song.title, song.artist].filter(Boolean).join(' · ');
+      } catch (err) {
+        if (my !== seq) return;
+        okUrl = ''; note.textContent = err.message; note.classList.add('error');
+      }
+      sync();
+    };
+    const url = h('input', { type: 'url', inputmode: 'url', placeholder: 'Pega el enlace', autocapitalize: 'none', autocomplete: 'off', value: draft.song?.url ?? '', onInput: () => { clearTimeout(timer); timer = setTimeout(check, 350); } });
+    const title = h('input', { maxlength: '100', placeholder: 'Canción · Artista', autocomplete: 'off', value: draft.song?.label ?? '', onInput: sync });
+    const close = sheet('Música del perfil',
+      optGroup(h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Enlace'), url), h('label', { class: 'opt field' }, h('span', { class: 'lb' }, 'Título'), title)),
+      note,
+      draft.song && optGroup(line('trash', 'Quitar la canción', () => { url.value = ''; title.value = ''; okUrl = ''; sync(); close(); }, true)));
+  };
   const openAccountTypeSheet = () => pickOne(root, 'Tipo de cuenta', [
     { id: 'personal', label: 'Personal' },
     { id: 'business', label: 'Negocio', sub: 'Añade la etiqueta «Negocio» junto a tu nombre' },
@@ -911,11 +956,13 @@ export function editView(root) {
   const labelOf = (list, id, none) => list?.find((x) => x.id === id)?.label ?? none;
   const field = (id, label, input, extra) => h('label', { class: 'opt field', for: id }, h('span', { class: 'lb' }, label), input, extra);
   const row = (ic, label, value, onClick) => optRow({ ic, label, value, onClick });
+  let purposeDataRow = null;
   const about = [
     row(null, 'Pronombres', () => draft.pronouns || 'No se muestran', openPronouns),
     row(null, 'Enlaces', () => (draft.links.length ? (draft.links.length === 1 ? '1 enlace' : `${draft.links.length} enlaces`) : 'Añadir'), openLinks),
+    row(null, 'Música', () => draft.song?.label || 'Añadir', openSongSheet),
     row(null, 'Categoría', () => labelOf(catalog.purposes, draft.purpose, 'Ninguna'), openPurposeSheet),
-    row(null, 'Datos de tu categoría', () => { const n = Array.isArray(draft.purposeData.items) ? draft.purposeData.items.filter((x) => x.value).length : Object.values(draft.purposeData).filter(Boolean).length; return n ? `${n} ${n === 1 ? 'dato' : 'datos'}` : 'Añadir'; }, openPurposeData),
+    purposeDataRow = row(null, 'Datos de tu categoría', () => { const n = Array.isArray(draft.purposeData.items) ? draft.purposeData.items.filter((x) => x.value).length : Object.values(draft.purposeData).filter(Boolean).length; return n ? `${n} ${n === 1 ? 'dato' : 'datos'}` : 'Añadir'; }, openPurposeData),
     row(null, 'Tipo de cuenta', () => (draft.accountType === 'business' ? 'Negocio' : 'Personal'), openAccountTypeSheet),
   ];
   const look = [
@@ -926,7 +973,8 @@ export function editView(root) {
     row('theme', 'Temática', () => labelOf(catalog.themes, draft.theme, 'Sin temática'), openThemeSheet),
     row('sticker', 'Stickers en tu perfil', () => `${draft.stickers.length} de ${catalog.maxStickers}`, openStickersSheet),
   ];
-  paintRows = () => { for (const x of [...about, ...look]) x.paint(); about[3].hidden = !draft.purpose; paintSave(); };
+  // por nombre, no por posición: al añadir la fila de Música, about[3] pasó a ser Categoría y se ocultaba la que no era
+  paintRows = () => { for (const x of [...about, ...look]) x.paint(); purposeDataRow.hidden = !draft.purpose; paintSave(); };
   // Los interruptores se guardan al tocarlos, como en los ajustes del teléfono.
   const privacy = async (change) => {
     try { ({ user: store.me } = await api('PATCH', '/api/me', { privacy: change })); } catch (err) { toast(err.message, true); }

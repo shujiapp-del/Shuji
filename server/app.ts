@@ -1,6 +1,7 @@
 // Servidor de la app: cuentas, perfil básico y chat 1 a 1 en tiempo real.
 // Sin dependencias externas: solo Bun (servidor, SQLite, WebSocket y hash de contraseñas).
 import { KIND_OF, PUSH_TEXT, changeOff, offList, type NoticeKind } from "./notices";
+import { parseSongUrl } from "./songlinks";
 import { Database } from "bun:sqlite";
 import { mkdirSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -547,6 +548,9 @@ export function openDb(path: string): Database {
   // el comportamiento de siempre, para no romper ninguna conversación existente sin que nadie lo pida.
   if (!cols.includes("tag_policy")) db.exec("ALTER TABLE users ADD COLUMN tag_policy TEXT NOT NULL DEFAULT 'everyone'"); // quién puede etiquetarle y mencionarle
   if (!cols.includes("message_policy")) db.exec("ALTER TABLE users ADD COLUMN message_policy TEXT NOT NULL DEFAULT 'everyone'");
+  // Canción del perfil (2-ene, especificación del perfil): un enlace de una plataforma de música y su título.
+  if (!cols.includes("song_url")) db.exec("ALTER TABLE users ADD COLUMN song_url TEXT");
+  if (!cols.includes("song_label")) db.exec("ALTER TABLE users ADD COLUMN song_label TEXT");
   db.exec(`
     CREATE TABLE IF NOT EXISTS chat_requests (
       a INTEGER NOT NULL,
@@ -875,6 +879,12 @@ export function createApp(opts: AppOptions) {
     return REACH_TIERS.filter((t) => count >= t).length;
   }
 
+  /** La canción del perfil: se escucha en su plataforma (no se guarda ningún audio). */
+  function songOf(u: Row) {
+    const ref = u.song_url ? parseSongUrl(u.song_url) : null;
+    return ref ? { url: ref.url, label: (u.song_label as string) ?? "", service: ref.label } : null;
+  }
+
   /** Datos que una persona registrada puede ver de otra, según la privacidad de esa otra. */
   function publicUser(u: Row, viewer: Row | null) {
     const full = canSeeProfile(u, viewer);
@@ -886,6 +896,7 @@ export function createApp(opts: AppOptions) {
       bio: full ? u.bio : "",
       pronouns: full ? u.pronouns : "",
       links: full ? linksOf(u) : [],
+      song: full ? songOf(u) : null,
       premium: isPremium(u),
       sponsored: isPromoted(u),
       official: u.is_official === 1,
@@ -1553,6 +1564,16 @@ export function createApp(opts: AppOptions) {
       if (!ACCOUNT_TYPES.includes(b.accountType)) throw new HttpError(400, "Tipo de cuenta no válido");
       accountType = b.accountType;
     }
+    if (b.song !== undefined) {
+      if (b.song === null) db.query("UPDATE users SET song_url = NULL, song_label = NULL WHERE id = ?").run(me.id);
+      else {
+        const ref = parseSongUrl((b.song as Row)?.url);
+        if (!ref) throw new HttpError(400, "Ese enlace no es de una plataforma de música admitida (Spotify, YouTube, SoundCloud, Deezer o Apple Music)");
+        const label = text((b.song as Row)?.label, 100);
+        if (!label) throw new HttpError(400, "Escribe el título de la canción");
+        db.query("UPDATE users SET song_url = ?, song_label = ? WHERE id = ?").run(ref.url, label, me.id);
+      }
+    }
     const pronouns = b.pronouns === undefined ? me.pronouns : text(b.pronouns, 20);
     const links = b.links === undefined ? linksOf(me) : parseLinks(b.links, text);
     if (!links) throw new HttpError(400, "Revisa los enlaces: hasta 5, y con una dirección web válida (por ejemplo, miweb.es)");
@@ -1607,7 +1628,7 @@ export function createApp(opts: AppOptions) {
     const followers = (db.query("SELECT u.username FROM follows f JOIN users u ON u.id = f.follower_id WHERE f.followed_id = ? ORDER BY u.username").all(me.id) as Row[]).map((r) => r.username);
     const exported = {
       exportedAt: new Date().toISOString(),
-      profile: { username: me.username, name: me.name, bio: me.bio ?? "", pronouns: me.pronouns, links: linksOf(me), createdAt: new Date(me.created_at as number).toISOString() },
+      profile: { username: me.username, name: me.name, bio: me.bio ?? "", pronouns: me.pronouns, links: linksOf(me), song: songOf(me), createdAt: new Date(me.created_at as number).toISOString() },
       posts,
       highlights,
       following,
