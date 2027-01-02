@@ -205,6 +205,7 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
   const preview = h('div', { class: 'pet-big' });
   const stats = h('div', { class: 'pet-stats' });
   const mood = h('p', { class: 'pet-mood' });
+  const road = h('div', { class: 'bond-road' });
   const tabs = h('div', { class: 'feed-tabs pet-tabs', role: 'tablist', 'aria-label': 'Mascota' });
   const grid = h('div', { class: 'pet-grid' });
   const name = h('input', { class: 'pet-name', maxlength: '16', 'aria-label': 'Nombre de la mascota', autocomplete: 'off', enterkeyhint: 'done', value: current.name });
@@ -233,6 +234,13 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
     preview.replaceChildren(petSvg(current, link.tier, 150));
     stats.replaceChildren(stat(link.level, 'nivel'), stat(link.streak, link.streak === 1 ? 'día seguido' : 'días seguidos'), stat(link.best, 'récord'));
     mood.textContent = current.stage === 'egg' ? MOODS.egg : `${STAGE_TEXT[current.stage]} ${MOODS[current.mood]}`;
+    // 2-ene, tarde: el camino de vuestro color, los seis tonos en fila: los que ya pasasteis, el de ahora y los que
+    // vendrán. Cambia solo con el tiempo desde el primer mensaje, así que no hay nada que perder.
+    const next = TIER_DAYS[link.tier + 1];
+    const left = next != null ? Math.max(1, next - (link.days ?? 0)) : 0;
+    road.replaceChildren(
+      h('div', { class: 'br-dots', 'aria-hidden': 'true' }, ...TIERS.map((_, i) => h('i', { 'data-bond': i, class: i < link.tier ? 'past' : i === link.tier ? 'now' : 'later' }))),
+      h('p', { class: 'br-text' }, `${TIERS[link.tier].name}${link.tier > 0 ? ' hablando' : ''}. `, next != null ? `En ${left} ${left === 1 ? 'día' : 'días'}, vuestro color cambia.` : 'Ya tenéis el último color.'));
     tabs.replaceChildren(...[['play', 'Jugar'], ...SLOTS].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: (e) => { tab = id; const at = tabs.scrollLeft; paint(); tabs.scrollLeft = at; [...tabs.children].find((b) => b.getAttribute('aria-selected') === 'true')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.preventDefault(); } }, label)));
     grid.replaceChildren(...(tab === 'play'
       ? current.actions.map((ac) => tile(ac, null, h('span', { class: 'pet-tile-art' }, petSvg(current, link.tier, 72)), () => act(ac.id)))
@@ -241,7 +249,7 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
   name.addEventListener('keydown', (e) => { if (e.key === 'Enter') name.blur(); });
   name.addEventListener('change', () => { if (name.value.trim() && name.value.trim() !== current.name) save({ name: name.value.trim() }); else name.value = current.name; });
   paint();
-  return openSheet(root, 'Vuestra mascota', h('div', { class: 'pet-panel' }, h('div', { class: 'pet-top' }, preview, name, mood, stats), tabs, grid));
+  return openSheet(root, 'Vuestra mascota', h('div', { class: 'pet-panel' }, h('div', { class: 'pet-top' }, preview, name, mood, stats, road), tabs, grid));
 }
 
 /** La racha de un chat: llama en el color del vínculo y los días; gris si hoy todavía no habéis escrito las dos.
