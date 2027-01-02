@@ -471,3 +471,7 @@ button.opt, a.opt, label.opt { cursor: pointer; }
   .avatar-wrap > .note-above .note::before { left: min(50%, 52px); margin-left: -8px; }
   .avatar-wrap > .note-above .note::after { left: min(50%, 52px); margin-left: -10px; }
 }
+/* El aro de la historia sobresale 6 px de la foto: se aparta lo mismo para que su borde de fuera quede en la misma
+   línea que el nombre y la biografía, en vez de asomar por la izquierda (2-ene). */
+.ph-top .avatar-wrap:has(> .story-ring) { margin-left: 6px; }
+.ph-top .avatar-wrap:has(> .story-ring:has(.avatar:not(.f-ring) .ring, .ring-img)) { margin-left: 11px; }
