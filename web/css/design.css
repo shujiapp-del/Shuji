@@ -389,3 +389,9 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
    blanco y negro salían del color del texto y no se notaba que se podían tocar. */
 :root[data-accent="mono"] a.at { color: #E0F1FF; }
 :root[data-accent="mono"][data-theme="light"] a.at { color: #00376B; }
+
+/* Buscar: la cuadrícula de Explorar va de borde a borde al final; el hueco de 96 px del final de la lista
+   (para que la barra no tape lo último) pasa a la cuadrícula. */
+.list:has(+ .explore:not([hidden])) { padding-bottom: 8px; }
+.explore { padding-bottom: 96px; }
+.explore > .list-title { margin: 8px 0 12px; }

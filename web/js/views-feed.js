@@ -1456,7 +1456,8 @@ function backfillThumbs(list) {
   }
 }
 
-function thumb(p) {
+/** Miniatura de una publicación para una cuadrícula (perfil, Buscar). */
+export function thumb(p) {
   const isVideo = p.kind === 'video';
   // Un único badge en la esquina superior derecha, como en Instagram: solo iconos (nunca texto),
   // apilados si hace falta más de uno (fijada + privada + vídeo a la vez son poco frecuentes, pero caben).

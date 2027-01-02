@@ -582,6 +582,7 @@ export function searchView(root) {
     const raw = input.value.trim();
     // El bloque de tendencias se ve con el campo vacío en «Personas» y «Etiquetas»; en «Comunidades» no aplica.
     trending.style.display = raw || scope === 'groups' || scope === 'posts' ? 'none' : '';
+    explore.style.display = raw || scope !== 'people' ? 'none' : '';
     // «Recientes» solo se ve en la vista de sugerencias de «Personas»: paintSuggestions lo muestra si hay.
     recentsBox.style.display = 'none';
     if (scope === 'groups') return runGroups(raw);
@@ -654,6 +655,21 @@ export function searchView(root) {
     run();
   }
 
+  // Explorar (2-ene), como en Instagram y como pide la especificación para la pestaña de la lupa: debajo de
+  // las tendencias y la gente, una cuadrícula de publicaciones de «Para ti» para descubrir sin saber qué
+  // buscar. Se carga una vez y solo se ve con el campo vacío en «Personas».
+  const explore = h('div', { class: 'explore', hidden: true });
+  (async () => {
+    try {
+      const { posts } = await api('GET', `/api/feed?tab=foryou&seed=${Math.random().toString(36).slice(2)}`);
+      const media = (posts ?? []).filter((p) => p.media && (p.kind === 'image' || p.kind === 'video')).slice(0, 30);
+      if (!media.length) return;
+      const { thumb } = await import('./views-feed.js');
+      explore.replaceChildren(h('h2', { class: 'list-title pad' }, 'Explorar'), h('div', { class: 'pgrid' }, ...media.map(thumb)));
+      explore.hidden = false;
+    } catch { /* sin conexión o sin publicaciones: la pantalla sigue sin esta parte */ }
+  })();
+
   root.append(
     h('header', { class: 'top' }, h('h1', null, 'Buscar')),
     // 21-dic, tarde: se quita la lupa de dentro del campo (pedido de la persona: "ya está lo de
@@ -664,6 +680,7 @@ export function searchView(root) {
     recentsBox,
     trending,
     results,
+    explore,
   );
   run();
   if (matchMedia('(pointer: fine)').matches) input.focus(); // en un móvil taparía las tendencias con el teclado
