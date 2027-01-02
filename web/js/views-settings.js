@@ -38,7 +38,7 @@ export function settingsView(root) {
       h('a', { class: 'opts-me', href: '#/perfil/editar' }, avatar(store.me, { size: 60 }), h('span', { class: 'tx' }, h('b', null, store.me.name), h('small', null, `@${store.me.username}`)), h('span', { class: 'chev' }, icon('back', 18))),
       title('Tu contenido'),
       optGroup(
-        go('clock', 'Mi nota', '#/perfil/nota'),
+        go('chat', 'Mi nota', '#/perfil/nota'),
         go('archive', 'Archivo y destacadas', '#/perfil/archivo'),
         go('user', 'Visitas a tu perfil', '#/perfil/visitas'),
         anonRow),
@@ -49,7 +49,8 @@ export function settingsView(root) {
         go('download', 'Tus datos', '#/perfil/datos')),
       title('Aplicación'),
       optGroup(...[
-        go('theme', 'Aspecto', '#/perfil/tema', `${THEMES.find((t) => t.id === getTheme())?.label ?? ''}, ${(ACCENTS.find((a) => a.id === getAccent())?.label ?? '').toLowerCase()}`),
+        // 2-ene: el acento se nombra solo si no es el de siempre (blanco y negro); «Oscuro, blanco y ne…» no cabía.
+        go('theme', 'Aspecto', '#/perfil/tema', [THEMES.find((t) => t.id === getTheme())?.label ?? '', getAccent() === 'mono' ? '' : (ACCENTS.find((a) => a.id === getAccent())?.label ?? '').toLowerCase()].filter(Boolean).join(', ')),
         go('bell', 'Avisos', '#/perfil/avisos'),
         canInstall() && h('button', { class: 'opt', type: 'button', onClick: () => openInstall(root) }, icon('download', 24), h('span', { class: 'lb' }, 'Instalar la app')),
         optRow({ ic: 'hourglass', label: 'Tiempo de uso', href: '#/perfil/tiempo', value: `Hoy ${usageToday()} min` })].filter(Boolean)),

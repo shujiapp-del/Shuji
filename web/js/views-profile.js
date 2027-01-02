@@ -1081,6 +1081,8 @@ export async function visitsView(root) {
       ),
     );
   }
+  // 2-ene: qué cuenta como visita y cómo no dejar la tuya, para que la lista no parezca un espía sin reglas.
+  list.append(h('p', { class: 'hint pad visits-note' }, 'Se muestran las últimas 50 personas que entraron a tu perfil. Quien visita en modo fantasma no aparece; puedes activarlo en ', h('a', { href: '#/perfil/privacidad' }, 'Privacidad'), '.'));
 }
 
 // ---------- personas bloqueadas ----------
