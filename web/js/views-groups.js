@@ -157,6 +157,15 @@ export async function groupsView(root) {
       swipeRow(row, { left: { ic: g.muted ? 'bell' : 'bell-off', label: g.muted ? 'Activar' : 'Silenciar', run: () => muteGroup(g) }, right: g.unread > 0 ? { ic: 'check', label: 'Leído', run: () => readGroup(g) } : null });
       list.append(row);
     }
+    // 2-ene, tarde: con pocos grupos, la pantalla quedaba negra de la mitad para abajo. Debajo, lo siguiente que se
+    // puede hacer, con nombre: crear uno o entrar con el código que te pasaron.
+    if (store.groups.length < 4) {
+      list.append(h('div', { class: 'groups-next' },
+        h('p', null, 'Un grupo es para hablar con varias personas a la vez: una quedada, un viaje, el equipo.'),
+        h('div', { class: 'gn-btns' },
+          h('button', { class: 'btn line', type: 'button', onClick: () => openCreateSheet(root) }, icon('group', 18), 'Crear grupo'),
+          h('button', { class: 'btn line', type: 'button', onClick: () => openJoinSheet(root) }, icon('link', 18), 'Tengo un código'))));
+    }
   };
   paint();
   const offs = [bus.on('groups', paint), bus.on('draft', paint), bus.on('typers', paint)];
@@ -446,6 +455,7 @@ export async function groupChatView(root, id, { focusMessageId = null } = {}) {
   };
   const paintHead = () => {
     root.style.setProperty('--g', group.color);
+    root.dataset.group = '1'; // 2-ene, tarde: lo que escribes en el grupo va en su color, más hondo (look.css)
     headIcon.replaceChildren(groupIcon(group, 40));
     headTitle.classList.toggle('with-marks', group.timer > 0);
     headTitle.replaceChildren(...[group.timer > 0 ? h('span', { class: 'nm-text' }, group.name) : group.name, verifiedMark(group), group.timer > 0 && h('span', { class: 'timer-mark', title: `Mensajes temporales: ${timerText(group.timer)}`, role: 'img', 'aria-label': `Mensajes temporales: ${timerText(group.timer)}` }, icon('clock', 16))].filter(Boolean));

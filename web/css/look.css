@@ -215,7 +215,7 @@
 /* 2-ene, tarde: cada conversación tiene su color, el del vínculo con esa persona (data-bond lo pone la conversación).
    Lo que os escribís va en ese color, el mismo para los dos y en claro y en oscuro, y cambia al crecer el vínculo:
    brasa (recién llegados), mar (una semana), bosque (un mes), añil (tres meses), violeta (medio año) y rosa (un año).
-   Tonos hondos para que el texto blanco quede a 5:1 o más. En grupos, sin vínculo, el añil de Shuji. Con otro acento
+   Tonos hondos para que el texto blanco quede a 5:1 o más. En grupos, el color del grupo. Con otro acento
    elegido en Aspecto, manda ese acento. */
 :root[data-accent="mono"] { --bub-c: #4F46E5; }
 [data-bond="0"] { --bub-c: #C2410C; }
@@ -224,6 +224,8 @@
 [data-bond="3"] { --bub-c: #4F46E5; }
 [data-bond="4"] { --bub-c: #7E22CE; }
 [data-bond="5"] { --bub-c: #BE185D; }
+/* En un grupo, el color que eligió quien lo creó, un tercio más oscuro para que el texto blanco quede a 4,7:1 o más. */
+[data-group] { --bub-c: color-mix(in srgb, var(--g, #4F5DF0) 66%, #000000); }
 :root[data-accent="mono"] :is(.msg.mine, .album.mine) { --bub-mine: var(--bub-c); --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .8); --bub-ink-line: rgba(255, 255, 255, .26); }
 :root[data-accent="mono"] .msg.mine:not(.deleted, .sticker, .to-story, .failed, .jumbo),
 :root[data-accent="mono"] .msg.mine .sr-bub { --text: var(--bub-ink); --muted: var(--bub-ink-meta); --act-text: var(--bub-ink); --bub-meta: var(--bub-ink-meta); --bub-read: var(--bub-ink); --line: var(--bub-ink-line); color: var(--bub-ink); }
@@ -380,7 +382,7 @@ input#q.input, input#q.input:focus { background: transparent; }
    botón de enviar sale en el color de la conversación, el mismo que llevarán tus mensajes. */
 :root[data-accent="mono"] :is(.composer.dm, .composer.voice-composer):not(.recording) .mic-hold { background: none; color: var(--text); box-shadow: none; }
 :root[data-accent="mono"] :is(.composer.dm, .composer.voice-composer) .send { background: var(--bub-c); color: #FFFFFF; }
-:root[data-accent="mono"] .chat-row[data-bond] :is(.badge, .dot-unread) { background: var(--bub-c); color: #FFFFFF; }
+:root[data-accent="mono"] .chat-row:is([data-bond], [data-group]) :is(.badge, .dot-unread) { background: var(--bub-c); color: #FFFFFF; }
 /* La fila de Actividad era un círculo rojo lleno, lo más llamativo de Mensajes sin ser un mensaje. Ahora es un círculo
    neutro como los de las fotos; el rojo se queda solo en el contador cuando hay algo nuevo (2-ene, tarde). */
 .act-row .ar-ic { background: var(--surface-2); color: var(--text); }

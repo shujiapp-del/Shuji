@@ -164,3 +164,8 @@
 .gm-log-row small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
 
 .cover.from-icon img { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(22px) saturate(1.25); }
+/* Debajo de pocos grupos (2-ene, tarde). */
+.groups-next { display: grid; justify-items: center; gap: 16px; margin: 32px 16px 24px; text-align: center; }
+.groups-next p { max-width: 300px; margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.gn-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.gn-btns .btn { display: inline-flex; align-items: center; gap: 6px; padding-inline: 14px; }

@@ -12,7 +12,7 @@ export function groupRow(g) {
   // Igual que las personas en Chats (29-dic): la hora cierra la segunda línea y la derecha queda para
   // lo que pide atención: la llamada en curso y el contador rojo.
   const when = !who && !draft && g.last && h('span', { class: 'sub-time' }, ` · ${shortTime(g.last.at)}`);
-  return h('a', { class: `row chat-row inline-time${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color } },
+  return h('a', { class: `row chat-row inline-time${g.unread > 0 ? ' unread' : ''}`, href: `#/grupo/${g.id}`, style: { '--g': g.color }, 'data-group': '1' }, // el contador, en el color del grupo (look.css)
     groupIcon(g, 56), // la misma medida que las personas en Chats
     h('div', { class: 'body' },
       h('div', { class: 'name with-marks' }, h('span', { class: 'nm-text' }, g.name), verifiedMark(g), g.muted && mark('bell-off', 'Silenciado')),
