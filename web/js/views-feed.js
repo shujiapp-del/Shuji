@@ -534,6 +534,11 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       });
     } catch (e) { toast(e.message, true); }
   };
+  // 2-ene: «Copiar enlace» en el menú, como en Instagram; antes solo estaba dentro de «Enviar».
+  const copyLink = { ic: 'link', label: 'Copiar enlace', run: async () => {
+    const link = `${location.origin}/#/post/${post.id}`;
+    try { await navigator.clipboard.writeText(link); toast('Enlace copiado'); } catch { toast('No se pudo copiar. Mantén pulsado para copiar: ' + link, true); }
+  } };
   // se construyen al abrir el menú, para que las etiquetas reflejen el estado actual de la publicación
   const ownerActions = () => [
     { ic: 'edit', label: 'Editar publicación', run: editPost },
@@ -554,6 +559,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       onGone('refresh');
     } },
     { ic: 'stats', label: 'Ver estadísticas', run: openStats },
+    copyLink,
     { ic: post.hideReacts ? 'eye' : 'eyeoff', label: post.hideReacts ? 'Mostrar el número de reacciones' : 'Ocultar el número de reacciones', run: async () => {
       const r = await patchPost({ hideReacts: !post.hideReacts });
       post.hideReacts = r.post.hideReacts;
@@ -577,6 +583,13 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
       await api('POST', `/api/posts/${post.id}/not-interested`);
       toast('No verás más esta publicación');
       onGone(post);
+    } },
+    copyLink,
+    // Dejar de seguir sin tener que ir al perfil (solo si se le sigue y la publicación es solo suya).
+    following === true && !post.coauthors?.length && { ic: 'user-minus', label: `Dejar de seguir a ${post.user.name}`, run: async () => {
+      await api('POST', `/api/follow/${enc(post.user.username)}`, { on: false });
+      updateFollow(post.user.username, false);
+      toast(`Ya no sigues a ${post.user.name}`);
     } },
     { ic: 'bell-off', label: `Silenciar a ${post.user.name}`, run: () => import('./quiet.js').then((m) => m.openQuiet(root, post.user, (n) => bus.emit('quiet', { username: post.user.username, posts: n.posts }))) },
     // 21-dic: igual que en comentarios, ahora pasa por el panel completo (motivo + detalle) en vez
