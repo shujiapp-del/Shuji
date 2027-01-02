@@ -411,3 +411,10 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .tag-info b { font-size: 20px; font-weight: 700; line-height: 24px; overflow-wrap: anywhere; }
 .tag-info span { color: var(--muted); font-size: 14px; }
 .tag-info .tag-post { margin-top: 8px; gap: 4px; }
+
+/* «Reaccionaron Noa Prieto y 4 más» debajo de las acciones (2-ene), como el «Le gusta a…» de Instagram. */
+.ffriend { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 32px; margin: -4px 0 4px; padding: 0 16px; border: 0; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: left; cursor: pointer; }
+.ffriend[hidden] { display: none; }
+.ffriend > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ffriend b { font-weight: 600; }
+.vslide .ffriend { display: none; }

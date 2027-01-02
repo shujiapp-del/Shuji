@@ -373,7 +373,17 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
 
   // Un toque es «me gusta» (corazón rojo); mantener pulsado enseña más reacciones y los stickers.
   const reactSummary = h('button', { class: 'freact', type: 'button', hidden: true });
+  // 2-ene: «Reaccionaron Noa Prieto y 4 más», como el «Le gusta a…» de Instagram: alguien que sigues, con su foto.
+  const friendLine = h('button', { class: 'ffriend', type: 'button', hidden: true, onClick: () => openReactions(root, post, reactions, () => setReaction(null)) });
+  const paintFriend = () => {
+    const f = reactions.friend;
+    friendLine.hidden = !f || !reactions.total;
+    if (friendLine.hidden) return;
+    const rest = reactions.total - 1;
+    friendLine.replaceChildren(avatar(f, { size: 20 }), h('span', null, rest > 0 ? 'Reaccionaron ' : 'Reaccionó ', h('b', null, f.name), rest > 0 ? ' y ' : '', rest > 0 ? h('b', null, `${num(rest)} más`) : ''));
+  };
   const paintReact = () => {
+    paintFriend();
     const mine = reactions.mine;
     const liked = mine === DEFAULT_REACT;
     reactSummary.hidden = !reactions.total;
@@ -737,6 +747,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     isText ? [cap, post.poll && postPollEl(post), post.quote && quotedEl(post.quote), taggedBtn, editedTag] : null,
     isText ? null : h('div', { class: 'fmediabox', style: { 'aspect-ratio': String(ratio) } }, media, !carousel && tap, burstLayer, paused, soundBtn, taggedBtn, isVideo ? h('div', { class: 'fbar', 'aria-hidden': 'true' }, bar) : null),
     factsRow,
+    friendLine,
     isText ? null : [cap, post.poll && postPollEl(post), post.quote && quotedEl(post.quote), editedTag],
     allComments,
     info);

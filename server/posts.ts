@@ -422,10 +422,17 @@ export function registerPosts(c: PostsContext) {
     const mine = db.query("SELECT sticker FROM post_reactions WHERE post_id = ? AND user_id = ?").get(postId, me.id) as Row | null;
     // el autor puede ocultar cuántas reacciones tiene (y de qué tipo) para los demás; su propia
     // reacción elegida se sigue mostrando siempre, para que ella misma sepa con qué reaccionó.
-    if (hideReacts && ownerId !== me.id) return { top: [], total: null as number | null, mine: mine ? (mine.sticker as string) : null };
+    if (hideReacts && ownerId !== me.id) return { top: [], total: null as number | null, mine: mine ? (mine.sticker as string) : null, friend: null };
     const top = (db.query("SELECT sticker, COUNT(*) AS n FROM post_reactions WHERE post_id = ? GROUP BY sticker ORDER BY n DESC, MIN(created_at) ASC LIMIT 3").all(postId) as Row[]).map((r) => ({ sticker: r.sticker as string, count: r.n as number }));
     const total = num("SELECT COUNT(*) AS n FROM post_reactions WHERE post_id = ?", postId);
-    return { top, total, mine: mine ? (mine.sticker as string) : null };
+    // 2-ene: «Noa Prieto y 4 más», como el «Le gusta a…» de Instagram: la persona más reciente que sigues y reaccionó.
+    const f = total
+      ? (db.query(
+          `SELECT u.* FROM post_reactions r JOIN follows f ON f.followed_id = r.user_id AND f.follower_id = ?2
+           JOIN users u ON u.id = r.user_id WHERE r.post_id = ?1 AND r.user_id != ?2 ORDER BY r.created_at DESC LIMIT 1`,
+        ).get(postId, me.id) as Row | null)
+      : null;
+    return { top, total, mine: mine ? (mine.sticker as string) : null, friend: f ? c.publicUser(f, me) : null };
   }
 
   /** @menciones y #etiquetas del pie de foto: se guardan aparte (para avisar y para buscar por

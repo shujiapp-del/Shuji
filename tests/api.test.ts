@@ -4080,6 +4080,27 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect(list[0].body).toBe("relleno 2"); // lo que se va son los más antiguos
   });
 
+  test("reacciones: dice quién de la gente que sigues reaccionó (la más reciente), nunca tú", async () => {
+    const autora = await register("rf.autora");
+    const yo = await register("rf.yo");
+    const amiga = await register("rf.amiga", "Amiga RF");
+    const otra = await register("rf.otra");
+    const p = await publish(autora);
+    await follow(yo, "rf.amiga");
+    await follow(yo, "rf.autora");
+    // sin nadie que siga: sin nombre
+    await otra.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
+    expect((await yo.call("GET", `/api/posts/${p.id}`)).body.post.reactions.friend).toBeNull();
+    await amiga.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
+    await yo.call("POST", `/api/posts/${p.id}/react`, { sticker: ":stk:heart:" });
+    const r = (await yo.call("GET", `/api/posts/${p.id}`)).body.post.reactions;
+    expect(r.friend).toMatchObject({ username: "rf.amiga", name: "Amiga RF" });
+    expect(r.friend.pass).toBeUndefined();
+    // si la autora oculta el número, tampoco se dice quién
+    await autora.call("PATCH", `/api/posts/${p.id}`, { hideReacts: true });
+    expect((await yo.call("GET", `/api/posts/${p.id}`)).body.post.reactions.friend ?? null).toBeNull();
+  });
+
   test("reaccionar con sticker (sin corazón aparte), guardar y ocultar el número de reacciones", async () => {
     const a = await register("pst.a5");
     const b = await register("pst.b5");
