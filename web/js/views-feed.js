@@ -989,6 +989,8 @@ export function feedView(root) {
       st.items = d.posts; st.next = d.next; st.loading = false; st.at = Date.now();
       if (!d.posts.length) return showEmpty();
       addCards(d.posts);
+      // 2-ene: después de la segunda publicación de «Para ti», las sugerencias de gente a quien seguir (como Instagram).
+      if (tab === 'foryou' && feed.children.length >= 2) import('./feed-suggest.js').then((m) => { if (token === st.token) feed.children[1]?.after(m.feedSuggestions({ onFollow: updateFollow })); }).catch(() => {});
     } catch (e) {
       if (token !== st.token) return;
       st.loading = false;
