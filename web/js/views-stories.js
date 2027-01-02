@@ -19,6 +19,16 @@ import { confirmSheet, openSheet } from './sheet.js';
 import { videoBackdrop } from './video-backdrop.js';
 import { openExternal } from './external-link.js';
 
+// 2-ene: como en Instagram y como las publicaciones, «5 h» y no «Ayer» o «14:32»: una historia dura 24 h y lo que
+// importa es cuánto hace. Lo más antiguo (destacadas, archivo) sigue con la fecha corta.
+const storyAge = (ts) => {
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'ahora';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  return shortTime(ts);
+};
+
 const SECONDS = { text: 6, image: 7, post: 8, video: 7 }; // el vídeo dura lo que dure (esto es solo si no carga)
 /** Una historia en vídeo nunca se reproduce más de esto, aunque el archivo sea más largo (lo comprueba la app al subirlo). */
 const VIDEO_MAX_SECS = 60;
@@ -252,7 +262,7 @@ export function openViewer(groups, startGroup, onClose) {
     bars.replaceChildren(...groups[g].stories.map((_, k) => h('i', { class: 'sbar' }, h('b', { style: { width: k < i ? '100%' : '0%' } }))));
     head.replaceChildren(
       avatar(u, { size: 38 }),
-      h('div', { class: 'who' }, h('b', null, isMine() ? 'Tu historia' : u.name), h('small', null, shortTime(s.at), s.repostOf && h('span', { class: 'repostbadge' }, icon('repost', 14), `de @${s.repostOf}`), s.audience === 'close' && h('span', { class: 'closebadge' }, icon('star', 14), 'Mejores amigos'))),
+      h('div', { class: 'who' }, h('b', null, isMine() ? 'Tu historia' : u.name), h('small', null, storyAge(s.at), s.repostOf && h('span', { class: 'repostbadge' }, icon('repost', 14), `de @${s.repostOf}`), s.audience === 'close' && h('span', { class: 'closebadge' }, icon('star', 14), 'Mejores amigos'))),
       (s.audio || s.music || s.kind === 'video') && h('button', { class: 'icon-btn snd', type: 'button', 'aria-label': muted ? 'Activar el sonido' : 'Silenciar', onClick: () => setMuted(!muted) }, icon(muted ? 'mute' : 'volume', 20)),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Más opciones', onClick: () => openMenu(s) }, icon('more', 20)),
       h('button', { class: 'icon-btn x', type: 'button', 'aria-label': 'Cerrar', onClick: close }, icon('close', 22)),
