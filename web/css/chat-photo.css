@@ -182,3 +182,8 @@
 /* Foto de Inicio levantada con dos dedos (zoom.js) */
 .peek-shade { position: fixed; inset: 0; z-index: 96; background: #000; opacity: 0; transition: opacity .1s linear; }
 .peek-img { position: fixed; z-index: 97; will-change: transform; pointer-events: none; }
+/* 2-ene, tarde: una foto sin texto ya no lleva marco del color de la burbuja; la foto es la burbuja, con las mismas
+   esquinas (y las de la unión recogidas si van seguidas). Con texto o cita, el marco se queda para que se lean. */
+.msg.photo:not(:has(.mcap, .mquote, .gm-name-btn)) { padding: 0; background: none !important; }
+.msg.photo:not(:has(.mcap, .mquote, .gm-name-btn)) .mphoto { border-radius: inherit; }
+.msg.photo:not(:has(.mcap, .mquote, .gm-name-btn)) .mphoto-wrap { border-radius: inherit; }
