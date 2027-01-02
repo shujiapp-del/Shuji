@@ -49,6 +49,10 @@ function goBack() {
   else location.hash = '#/inicio';
 }
 
+/** 2-ene: respuesta al toque, como Instagram: el icono da un pequeño salto solo cuando lo pulsas tú (no al pintar
+ *  una publicación ya guardada o con tu reacción). El CSS (.just) respeta «reducir movimiento». */
+const pop = (btn) => { btn.classList.remove('just'); void btn.offsetWidth; btn.classList.add('just'); setTimeout(() => btn.classList.remove('just'), 450); };
+
 // ---------- estado compartido entre tarjetas ----------
 let soundOn = false; // el sonido empieza apagado, como en las apps grandes; se enciende una vez y vale para todo
 const cards = new Set();
@@ -426,6 +430,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
     const prev = reactions;
     reactions = { ...reactions, mine: code }; // apunte optimista; el total/top real llega del servidor
     paintReact();
+    if (code != null) pop(reactBtn);
     try { reactions = (await api('POST', `/api/posts/${post.id}/react`, { sticker: code })).reactions; tell({ reactions }); }
     catch (e) { reactions = prev; toast(e.message, true); }
     paintReact();
@@ -464,6 +469,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   saveBtn.addEventListener('click', async () => {
     const on = !saved;
     saved = on; paintSave();
+    if (on) pop(saveBtn);
     try { await api('POST', `/api/posts/${post.id}/save`, { on }); tell({ saved: on }); toast(on ? 'Guardado' : 'Quitado de guardados', false, on ? { label: 'Guardar en…', run: () => import('./saved-dirs.js').then((m) => m.openSaveTo(root, post)) } : null); } catch (e) { saved = !on; paintSave(); toast(e.message, true); }
   });
 

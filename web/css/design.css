@@ -471,3 +471,18 @@ html:root[data-accent] :is(.vslide, .sview) a.at { color: #fff; font-weight: 600
 /* Tarjeta de la mascota al principio del chat: el punto con el color del vínculo (2-ene). */
 .bond-line { display: inline-flex; align-items: center; gap: 6px; }
 .bond-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }
+
+/* Micro-animaciones (2-ene): respuestas pequeñas a lo que toca la persona, nada que se mueva solo.
+   «reducir movimiento» las apaga todas (regla global en app.css). */
+@keyframes tapPop { 0% { transform: scale(.78); } 55% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.fbtn.just > svg, .fbtn.just > .stk, .fbtn.just > img { animation: tapPop .42s cubic-bezier(.3, 1.5, .5, 1); }
+/* Seguir / Siguiendo, pastillas de filtros y de colecciones: el cambio de estado se funde en vez de saltar. */
+.follow-chip, .chat-segments [aria-pressed], .feed-tabs button, .search-scope button, .fsugg-follow {
+  transition: background-color .2s, color .2s, transform .14s cubic-bezier(.3, 1.4, .5, 1);
+}
+:is(.follow-chip, .chat-segments [aria-pressed], .feed-tabs button, .search-scope button, .fsugg-follow, .send-chip):active { transform: scale(.95); }
+/* Pestañas del perfil: la raya y el color del activo se funden en vez de saltar. */
+.psec .ptabs button { transition: color .2s, border-color .2s; }
+/* Filas de opciones de las hojas: se hunden un poco al tocarlas, como en iOS. */
+.opt:active { transform: scale(.985); }
+.opt { transition: background-color .15s, transform .12s; }
