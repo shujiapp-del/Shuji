@@ -16,7 +16,7 @@ import { sharedStoryEl, storyReplyEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
 import { confirmSheet, openSheet } from './sheet.js';
-import { openPetPanel, petSvg, playAction, streakChip } from './pet.js';
+import { openPetPanel, petSvg, playAction, streakChip, TIERS } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
 import { pickOne } from './options.js';
@@ -77,6 +77,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   more = data.more;
   unreadSep = data.unread?.count > 0 ? data.unread : null;
   link = data.link;
+  if (link?.tier > 0 && TIERS[link.tier]) root.style.setProperty('--bond', TIERS[link.tier].color); // lo tuyo sale ya con su color
   blocked = !!data.blocked;
   muted = !!data.muted;
   timer = data.timer ?? 0;
@@ -125,6 +126,9 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
   const paintLink = () => {
     paintHead(); // 2-ene: la racha también va en la cabecera, junto al nombre, como en la lista de chats
+    // el color del vínculo tiñe lo que envías (ver look.css); mientras es nuevo (grado 0), sin color
+    if (link?.tier > 0 && TIERS[link.tier]) root.style.setProperty('--bond', TIERS[link.tier].color);
+    else root.style.removeProperty('--bond');
     const old = list.querySelector('.chat-intro');
     if (!old) return;
     const before = list.scrollHeight;

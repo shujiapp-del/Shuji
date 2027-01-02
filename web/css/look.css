@@ -212,6 +212,12 @@
    negro en claro— para que se distinga de un vistazo de lo que recibes, como el degradado de Instagram. */
 :root[data-accent="mono"] { --bub-mine: #F5F5F5; --bub-ink: #0F0F0F; --bub-ink-meta: rgba(0, 0, 0, .58); --bub-ink-line: rgba(0, 0, 0, .16); }
 :root[data-accent="mono"][data-theme="light"] { --bub-mine: #0F0F0F; --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .78); --bub-ink-line: rgba(255, 255, 255, .24); }
+/* 2-ene: en oscuro, lo tuyo eran bloques blancos que cansaban la vista. Ahora lo tuyo va en un tono oscuro con el
+   color del vínculo con esa persona (--bond, lo pone la conversación): gris mientras el vínculo es nuevo y con color
+   a partir de la primera semana, así el chat «coge color» con el tiempo. Texto blanco siempre (≥ 5,7:1). En grupos,
+   sin vínculo, el gris. */
+:root[data-accent="mono"] :is(.msg.mine, .album.mine) { --bub-mine: color-mix(in srgb, var(--bond, #8E8E93) 32%, #262626); --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .72); --bub-ink-line: rgba(255, 255, 255, .22); }
+:root[data-accent="mono"][data-theme="light"] :is(.msg.mine, .album.mine) { --bub-mine: color-mix(in srgb, var(--bond, #8E8E93) 42%, #1C1C1E); }
 :root[data-accent="mono"] .msg.mine:not(.deleted, .sticker, .to-story, .failed, .jumbo),
 :root[data-accent="mono"] .msg.mine .sr-bub { --text: var(--bub-ink); --muted: var(--bub-ink-meta); --act-text: var(--bub-ink); --bub-meta: var(--bub-ink-meta); --bub-read: var(--bub-ink); --line: var(--bub-ink-line); color: var(--bub-ink); }
 :root[data-accent="mono"] .msg.mine .mquote { background: color-mix(in srgb, var(--bub-ink) 8%, transparent); }
