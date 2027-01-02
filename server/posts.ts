@@ -604,12 +604,17 @@ export function registerPosts(c: PostsContext) {
 
   const peopleList = (ids: number[], me: Row) =>
     ids.map((id) => c.userById(id)).filter((u): u is Row => !!u && (u.id === me.id || !c.blockedEither(u.id, me.id))).map((u) => ({ ...c.publicUser(u, me), iFollow: u.id === me.id ? null : iFollow(me.id, u.id) }));
-  for (const [kind, sql] of [["followers", "SELECT follower_id AS id FROM follows WHERE followed_id = ? ORDER BY created_at DESC, follower_id DESC LIMIT 101 OFFSET ?"], ["following", "SELECT followed_id AS id FROM follows WHERE follower_id = ? ORDER BY created_at DESC, followed_id DESC LIMIT 101 OFFSET ?"]] as const) {
+  // 2-ene: en la lista de otra persona, primero la gente que tú también sigues (como los «en común» de Instagram);
+  // en la propia, el orden de siempre (?3 = tu id o 0, que no coincide con nadie). El orden es estable entre páginas.
+  for (const [kind, sql] of [
+    ["followers", "SELECT follower_id AS id FROM follows WHERE followed_id = ?1 ORDER BY (follower_id IN (SELECT followed_id FROM follows WHERE follower_id = ?3)) DESC, created_at DESC, follower_id DESC LIMIT 101 OFFSET ?2"],
+    ["following", "SELECT followed_id AS id FROM follows WHERE follower_id = ?1 ORDER BY (followed_id IN (SELECT followed_id FROM follows WHERE follower_id = ?3)) DESC, created_at DESC, followed_id DESC LIMIT 101 OFFSET ?2"],
+  ] as const) {
     route("GET", `/api/users/:username/${kind}`, true, ({ params, url, me }) => {
       const u = c.userByName(decodeURIComponent(params[0]));
       if (!u || (u.id !== me.id && c.blockedEither(u.id, me.id))) throw new HttpError(404, "No encontramos a esa persona");
       const offset = Math.max(0, Math.floor(Number(url.searchParams.get("offset") ?? 0)) || 0);
-      const ids = (db.query(sql).all(u.id, offset) as Row[]).map((r) => r.id as number);
+      const ids = (db.query(sql).all(u.id, offset, u.id === me.id ? 0 : me.id) as Row[]).map((r) => r.id as number);
       return json({ people: peopleList(ids.slice(0, 100), me), next: ids.length > 100 ? offset + 100 : null });
     });
   }

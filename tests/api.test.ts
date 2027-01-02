@@ -293,6 +293,23 @@ describe("perfil", () => {
     expect((await yo.call("GET", "/api/users/mut.yo")).body.user.followedBy).toBeUndefined();
   });
 
+  test("seguidores de otra persona: primero los que tú también sigues (en tu propia lista, por fecha)", async () => {
+    const yo = await register("sgc.yo");
+    const ella = await register("sgc.ella");
+    const amiga = await register("sgc.amiga");
+    const otro1 = await register("sgc.otro1");
+    const otro2 = await register("sgc.otro2");
+    await yo.call("POST", "/api/follow/sgc.amiga", { on: true });
+    // la amiga la sigue primero; los otros dos después (salen antes por fecha)
+    for (const f of [amiga, otro1, otro2]) await f.call("POST", "/api/follow/sgc.ella", { on: true });
+    const list = (await yo.call("GET", "/api/users/sgc.ella/followers")).body.people.map((u: any) => u.username);
+    expect(list[0]).toBe("sgc.amiga");
+    expect(list.slice(1).sort()).toEqual(["sgc.otro1", "sgc.otro2"]);
+    // la propia lista sigue por fecha: lo último primero
+    const mine = (await ella.call("GET", "/api/users/sgc.ella/followers")).body.people.map((u: any) => u.username);
+    expect(mine[mine.length - 1]).toBe("sgc.amiga");
+  });
+
   test("buscar personas: primero a quien sigues y luego a quien te sigue, con iFollow", async () => {
     const yo = await register("orden.yo");
     await register("orden.aaa");
