@@ -3,13 +3,14 @@ import { api } from './core.js';
 import { h, icon, toast } from './dom.js';
 import { openSheet } from './sheet.js';
 
+// `hue`: el nombre del color de los mensajes en ese grado (look.css, [data-bond]).
 export const TIERS = [
-  { name: 'Recién llegados', color: '#FFC27A' },
-  { name: 'Una semana', color: '#4FD1FF' },
-  { name: 'Un mes', color: '#3DDC84' },
-  { name: 'Tres meses', color: '#7C86FF' },
-  { name: 'Medio año', color: '#B07CFF' },
-  { name: 'Un año', color: '#FF8FC8' },
+  { name: 'Recién llegados', color: '#FFC27A', hue: 'brasa' },
+  { name: 'Una semana', color: '#4FD1FF', hue: 'mar' },
+  { name: 'Un mes', color: '#3DDC84', hue: 'bosque' },
+  { name: 'Tres meses', color: '#7C86FF', hue: 'añil' },
+  { name: 'Medio año', color: '#B07CFF', hue: 'violeta' },
+  { name: 'Un año', color: '#FF8FC8', hue: 'rosa' },
 ];
 
 /** Días desde el primer mensaje a partir de los que empieza cada grado (los mismos que usa el servidor en bondFrom). */
@@ -240,7 +241,7 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
     const left = next != null ? Math.max(1, next - (link.days ?? 0)) : 0;
     road.replaceChildren(
       h('div', { class: 'br-dots', 'aria-hidden': 'true' }, ...TIERS.map((_, i) => h('i', { 'data-bond': i, class: i < link.tier ? 'past' : i === link.tier ? 'now' : 'later' }))),
-      h('p', { class: 'br-text' }, `${TIERS[link.tier].name}${link.tier > 0 ? ' hablando' : ''}. `, next != null ? `En ${left} ${left === 1 ? 'día' : 'días'}, vuestro color cambia.` : 'Ya tenéis el último color.'));
+      h('p', { class: 'br-text' }, `${TIERS[link.tier].name}${link.tier > 0 ? ' hablando' : ''}: vuestro color es ${TIERS[link.tier].hue}. `, next != null ? `En ${left} ${left === 1 ? 'día' : 'días'}, ${TIERS[link.tier + 1].hue}.` : 'Es el último color.'));
     tabs.replaceChildren(...[['play', 'Jugar'], ...SLOTS].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(tab === id), onClick: (e) => { tab = id; const at = tabs.scrollLeft; paint(); tabs.scrollLeft = at; [...tabs.children].find((b) => b.getAttribute('aria-selected') === 'true')?.scrollIntoView({ block: 'nearest', inline: 'nearest' }); e.preventDefault(); } }, label)));
     grid.replaceChildren(...(tab === 'play'
       ? current.actions.map((ac) => tile(ac, null, h('span', { class: 'pet-tile-art' }, petSvg(current, link.tier, 72)), () => act(ac.id)))

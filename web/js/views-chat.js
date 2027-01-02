@@ -132,7 +132,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       // el mismo color que llevan vuestros mensajes.
       h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', { class: 'bond-line' },
         h('i', { class: 'bond-dot', style: { background: 'var(--bub-c)' }, 'aria-hidden': 'true' }),
-        link.tier > 0 ? `${TIERS[link.tier].name} hablando. Este es vuestro color` : 'Este es vuestro color. Cambia a la semana')),
+        link.tier > 0 ? `${TIERS[link.tier].name} hablando. Vuestro color es ${TIERS[link.tier].hue}` : 'Vuestro color es brasa. A la semana, mar')),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
   const paintLink = () => {
     paintHead(); // 2-ene: la racha también va en la cabecera, junto al nombre, como en la lista de chats
@@ -271,11 +271,27 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   }
   paintRequestBar();
 
+  // 2-ene, tarde: la primera vez que abres el chat después de que el vínculo suba de grado, un aviso breve con el color
+  // nuevo. Solo una vez por grado y solo en este aparato; no hay aviso por lo contrario, porque el color no baja nunca.
+  const newsEl = (() => {
+    if (!link || !TIERS[link.tier]) return null;
+    const key = `bond-seen:${other.username}`;
+    let seen = null;
+    try { seen = localStorage.getItem(key); localStorage.setItem(key, String(link.tier)); } catch {}
+    if (seen == null || !(link.tier > Number(seen))) return null;
+    const el = h('button', { class: 'bond-news', type: 'button', role: 'status', 'data-bond': link.tier, onClick: () => { el.remove(); if (pet) openBond(); } },
+      h('i', { 'aria-hidden': 'true' }), h('span', null, h('b', null, `${TIERS[link.tier].name} hablando:`), ` vuestro color, ${TIERS[link.tier].hue}`));
+    setTimeout(() => el.classList.add('out'), 5200);
+    setTimeout(() => el.remove(), 5600);
+    return el;
+  })();
+
   root.classList.add('fixed');
   root.append(
     bgSlot,
     h('header', { class: 'chat-head dm' }, h('a', { class: 'icon-btn', href: '#/', 'aria-label': 'Volver a los chats' }, icon('back')), headWho, !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Videollamada', onClick: () => callOther(true) }, icon('video', 24)), !blocked && h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Llamada de voz', onClick: () => callOther(false) }, icon('phone', 22)), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Información del chat', onClick: () => info.toggle() }, icon('info', 24))),
     pinBanner,
+    newsEl,
     list,
     bottom.el,
     requestBar,
@@ -720,7 +736,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       // El día en que el vínculo cambia de grado queda marcado donde pasó, con el color nuevo.
       const grew = link && i > 0 ? tierAt(m.at, link) : null;
       if (grew != null && grew > tierAt(messages[i - 1].at, link) && TIERS[grew]) {
-        list.append(h('div', { class: 'bond-mark', role: 'note', 'data-bond': grew }, h('i', { 'aria-hidden': 'true' }), `${TIERS[grew].name} hablando: vuestro nuevo color`));
+        list.append(h('div', { class: 'bond-mark', role: 'note', 'data-bond': grew }, h('i', { 'aria-hidden': 'true' }), `${TIERS[grew].name} hablando: vuestro color pasa a ${TIERS[grew].hue}`));
       }
       if (sepHere) {
         sepEl = h('div', { class: 'unread-sep', role: 'separator' }, unreadSep.count === 1 ? '1 mensaje sin leer' : `${unreadSep.count} mensajes sin leer`);

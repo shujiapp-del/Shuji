@@ -44,7 +44,7 @@ export function chatInfo(root, other, state, act) {
       // La mascota con su cara, en el color del vínculo (no un corazón cualquiera): es lo propio de este chat.
       s.pet && optGroup(h('button', { class: 'opt ci-pet', type: 'button', onClick: act.pet }, h('span', { class: 'ci-pet-face', 'aria-hidden': 'true' }, petSvg(s.pet, s.tier, 32)), h('span', { class: 'lb' }, `${s.pet.name}, vuestra mascota`), s.streak > 0 && h('span', { class: 'vl' }, `${s.streak} ${s.streak === 1 ? 'día' : 'días'}`)),
         // 2-ene, tarde: el color de vuestros mensajes, con el punto de ese color y en qué grado va.
-        TIERS[s.tier] && h('button', { class: 'opt ci-color', type: 'button', 'data-bond': s.tier, onClick: act.pet }, h('span', { class: 'ci-swatch', 'aria-hidden': 'true' }), h('span', { class: 'lb' }, 'Vuestro color'), h('span', { class: 'vl' }, TIERS[s.tier].name))),
+        TIERS[s.tier] && h('button', { class: 'opt ci-color', type: 'button', 'data-bond': s.tier, onClick: act.pet }, h('span', { class: 'ci-swatch', 'aria-hidden': 'true' }), h('span', { class: 'lb' }, 'Vuestro color'), h('span', { class: 'vl' }, `${TIERS[s.tier].hue[0].toUpperCase()}${TIERS[s.tier].hue.slice(1)}`))),
       optGroup(
         row('Vaciar chat', 'trash', act.clear, { danger: true }),
         row('Denunciar', 'flag', act.report, { danger: true }),
