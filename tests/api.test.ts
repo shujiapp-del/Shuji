@@ -274,6 +274,25 @@ describe("perfil", () => {
     expect((await c.call("PATCH", "/api/me", { song: null })).body.user.song).toBeNull();
   });
 
+  test("perfil ajeno: dice qué personas que sigues le siguen (hasta tres, con el total)", async () => {
+    const yo = await register("mut.yo");
+    const a = await register("mut.a", "Ana Mut");
+    const b = await register("mut.b", "Beto Mut");
+    const c = await register("mut.c", "Carla Mut");
+    await register("mut.d");
+    const otro = await register("mut.otro");
+    for (const u of ["mut.a", "mut.b", "mut.c"]) await yo.call("POST", `/api/follow/${u}`, { on: true });
+    // a, b y c siguen a «mut.d»; «mut.otro» también, pero yo no le sigo
+    for (const f of [a, b, c, otro]) await f.call("POST", "/api/follow/mut.d", { on: true });
+    const p = (await yo.call("GET", "/api/users/mut.d")).body.user;
+    expect(p.followedBy.count).toBe(3);
+    expect(p.followedBy.sample.map((u: any) => u.username).sort()).toEqual(["mut.a", "mut.b", "mut.c"]);
+    expect(p.followedBy.sample[0].pass).toBeUndefined();
+    // nadie en común: cero y sin muestra; en el perfil propio no hace falta
+    expect((await yo.call("GET", "/api/users/mut.otro")).body.user.followedBy).toEqual({ count: 0, sample: [] });
+    expect((await yo.call("GET", "/api/users/mut.yo")).body.user.followedBy).toBeUndefined();
+  });
+
   test("busca personas y ve su perfil sin datos privados", async () => {
     await register("ana.lopez", "Ana López");
     const c = await register("buscador");

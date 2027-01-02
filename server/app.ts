@@ -1873,7 +1873,15 @@ export function createApp(opts: AppOptions) {
         notify(u.id, "visit", me.id);
       }
     }
-    return json({ user: { ...publicUser(u, me), level: personLevel(u.id), blocked: blockedByMe } });
+    // 2-ene: «Le siguen Ana, Beto y 3 más», como en Instagram: personas que sigues y que siguen a esta cuenta.
+    let followedBy: { count: number; sample: unknown[] } | undefined;
+    if (u.id !== me.id) {
+      const FROM = "FROM follows f1 JOIN follows f2 ON f2.follower_id = f1.followed_id AND f2.followed_id = ?2 WHERE f1.follower_id = ?1";
+      const count = (db.query(`SELECT COUNT(*) AS n ${FROM}`).get(me.id, u.id) as { n: number }).n;
+      const rows = count ? (db.query(`SELECT u2.* ${FROM.replace("WHERE", "JOIN users u2 ON u2.id = f1.followed_id WHERE")} ORDER BY f1.rowid DESC LIMIT 3`).all(me.id, u.id) as Row[]) : [];
+      followedBy = { count, sample: rows.map((r) => publicUser(r, me)) };
+    }
+    return json({ user: { ...publicUser(u, me), level: personLevel(u.id), blocked: blockedByMe, ...(followedBy ? { followedBy } : {}) } });
   });
 
   // ---------- vitrina de logros: junta insignias y roles de todos los grupos en un solo sitio ----------

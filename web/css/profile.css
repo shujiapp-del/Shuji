@@ -425,3 +425,11 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .steps.one .step-ic { flex: none; width: 40px; height: 40px; margin: 0; }
 .steps.one b { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; }
 .steps.one .btn { flex: none; }
+
+/* «Le siguen Ana, Beto y 3 más» (2-ene): avatares de 20 px solapados y el texto en gris, como Instagram. */
+.ph-mutual { display: flex; align-items: center; gap: 8px; margin-top: 8px; color: var(--muted); font-size: 13px; line-height: 18px; text-decoration: none; }
+.ph-mutual b { color: var(--text); font-weight: 600; }
+.ph-mutual-av { display: flex; flex: none; }
+.ph-mutual-av > * { box-shadow: 0 0 0 2px var(--bg); border-radius: 50%; }
+.ph-mutual-av > * + * { margin-left: -6px; }
+.ph-mutual-t { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }

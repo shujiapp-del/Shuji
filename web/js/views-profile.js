@@ -91,8 +91,23 @@ function headCard(root, user, self, extras = {}, statsEl) {
       user.bio ? bioBlock(user.bio) : self && h('a', { class: 'bio-add', href: '#/perfil/editar' }, 'Añadir biografía'),
       profileLinks(root, user.links ?? []),
       songPill(user.song),
-      status, extras.newFollowersHint, extras.stickerRow,
+      status, followedByLine(user), extras.newFollowersHint, extras.stickerRow,
       user.limited && h('p', { class: 'hint' }, 'Esta persona solo muestra su perfil completo a quien ya habla con ella.')));
+}
+
+/** «Le siguen Ana, Beto y 3 más» (2-ene), como el «Seguido por» de Instagram: quién de la gente que sigues
+ *  sigue también a esta cuenta. Da confianza antes de seguir a alguien y lleva a su lista de seguidores. */
+function followedByLine(user) {
+  const f = user.followedBy;
+  if (!f?.count || !f.sample?.length) return null;
+  const names = f.sample.slice(0, 2).map((u) => u.name);
+  const rest = f.count - names.length;
+  const parts = [];
+  names.forEach((n, i) => { if (i) parts.push(rest > 0 || i < names.length - 1 ? ', ' : ' y '); parts.push(h('b', null, n)); });
+  if (rest > 0) parts.push(` y ${rest} más`);
+  return h('a', { class: 'ph-mutual', href: `#/u/${encodeURIComponent(user.username)}/seguidores` },
+    h('span', { class: 'ph-mutual-av', 'aria-hidden': 'true' }, ...f.sample.slice(0, 3).map((u) => avatar(u, { size: 20 }))),
+    h('span', { class: 'ph-mutual-t' }, f.count === 1 ? 'Le sigue ' : 'Le siguen ', ...parts));
 }
 
 /** La canción del perfil: una píldora con la nota y el título que abre la canción en su plataforma. */
