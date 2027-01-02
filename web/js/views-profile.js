@@ -313,7 +313,20 @@ export async function profileView(root, username) {
   const paint = () => {
     head.replaceChildren(plate(styledCover(user), bar(), true), headCard(root, user, self, { awards: awardData && awardStrip(root, awardData, user, self, paintAwards), note, story, category: purposes.find((x) => x.id === user.purpose && !x.custom)?.label ?? (user.accountType === 'business' ? 'Negocio' : null), stickerRow: stickerRow(user.stickers ?? [], catalog), newFollowersHint: social.newFollowersHint }, social.stats));
     purposeBox.replaceChildren(purposeCard(root, user, purposes) ?? '');
+    requestAnimationFrame(aura);
   };
+  // 2-ene: el efecto (destellos, nieve…) sin portada propia ya no cae sobre las cifras, el nombre y la bio: se queda
+  // como un halo alrededor de la foto. El CSS dibuja una máscara redonda centrada en la foto con estas medidas.
+  const aura = () => {
+    const box = head.querySelector('.pplate.bare > .cover.cover-aurora');
+    const av = head.querySelector('.avatar-wrap');
+    if (!box || !av || !box.querySelector('.fxp')) return;
+    const a = av.getBoundingClientRect(), b = box.getBoundingClientRect();
+    box.style.setProperty('--fx-x', `${Math.round(a.left - b.left + a.width / 2)}px`);
+    box.style.setProperty('--fx-y', `${Math.round(a.top - b.top + a.height / 2)}px`);
+    box.style.setProperty('--fx-r', `${Math.round(a.width / 2)}px`);
+  };
+  new ResizeObserver(() => aura()).observe(head);
   paint();
   // nota, stickers, propósito y logros llegan un instante después (no frenan la pantalla)
   const achBox = h('div');

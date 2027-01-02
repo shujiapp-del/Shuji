@@ -437,3 +437,16 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 /* Visitas: la nota del final, con el enlace a Privacidad en el color del texto (2-ene). */
 .visits-note { margin-top: 8px; line-height: 18px; }
 .visits-note a { color: var(--text); font-weight: 600; text-decoration: none; }
+
+/* Perfil más tranquilo (2-ene). El efecto sin portada propia es un halo alrededor de la foto: la máscara deja verlo
+   desde el borde de la foto hasta un radio más allá y se apaga antes de las cifras, el nombre y la bio. */
+.pplate.bare > .cover.cover-aurora:has(> .fxp) {
+  -webkit-mask-image: radial-gradient(circle at var(--fx-x, 60px) var(--fx-y, 150px), #000 calc(var(--fx-r, 44px) * 1.05), transparent calc(var(--fx-r, 44px) * 2.1));
+  mask-image: radial-gradient(circle at var(--fx-x, 60px) var(--fx-y, 150px), #000 calc(var(--fx-r, 44px) * 1.05), transparent calc(var(--fx-r, 44px) * 2.1));
+}
+/* La canción, una línea fina bajo la bio (como la música del perfil de Instagram), no otra caja más. */
+.ph-song { gap: 6px; min-height: 32px; margin-top: 4px; padding: 0; border: 0; border-radius: 0; background: none; font-size: 14px; }
+.ph-song-ic { width: auto; height: auto; background: none; color: var(--text); }
+@media (hover: hover) { .ph-song:hover { background: none; text-decoration: underline; } }
+/* «Tu panel»: borde fino en vez de relleno, para que los únicos bloques rellenos sean los botones (la acción principal). */
+.ph-new { background: none; box-shadow: inset 0 0 0 1px var(--line); }
