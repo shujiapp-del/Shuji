@@ -201,7 +201,8 @@ export async function chatsView(root) {
     const when = !typing && !draft && h('span', { class: 'sub-time' }, ` · ${shortTime(c.last.at)}`);
     const row = h(
       'a',
-      { class: `row chat-row inline-time${unread ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null },
+      // 2-ene, tarde: el contador de sin leer va en el color de esa conversación (look.css), el mismo que sus mensajes.
+      { class: `row chat-row inline-time${unread ? ' unread' : ''}${pinned ? ' pinned' : ''}`, href, 'aria-current': location.hash === href ? 'page' : null, 'data-bond': c.link?.tier ?? null },
       avatar(c.user, { size: 56, presence: true }),
       h('div', { class: 'body' },
         h('div', { class: 'name with-marks' }, ...nameWithMarks(c.user.name, c.user, ...marks)),

@@ -16,7 +16,7 @@ import { sharedStoryEl, storyReplyEl } from './views-stories.js';
 // Reenviar un mensaje (23-dic): mismas dos piezas ya probadas para compartir una publicación
 // (hoja "Enviar a…" con chats y grupos) — ver openForward más abajo.
 import { confirmSheet, openSheet } from './sheet.js';
-import { openPetPanel, petSvg, playAction, streakChip, TIERS } from './pet.js';
+import { openPetPanel, petSvg, playAction, streakChip, tierAt, TIERS } from './pet.js';
 import { levelUpFx } from './fx.js';
 import { openReport, setBlocked } from './safety.js';
 import { pickOne } from './options.js';
@@ -64,6 +64,12 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   let editingMessage = null; // mensaje propio que se está editando (24-dic): mismo cuadro de escribir,
   // el botón de enviar guarda el cambio en vez de mandar uno nuevo — nunca a la vez que "Responder".
 
+  // 2-ene: cada conversación tiene su color, el del vínculo (data-bond, ver look.css): lo que os escribís va en su
+  // degradado y cambia al crecer el vínculo. Recién llegados empieza ya con el suyo.
+  const paintBondColor = () => {
+    if (link && TIERS[link.tier]) { root.dataset.bond = String(link.tier); root.style.setProperty('--bond', TIERS[link.tier].color); }
+    else { delete root.dataset.bond; root.style.removeProperty('--bond'); }
+  };
   let data;
   try {
     data = await api('GET', `/api/chats/${encodeURIComponent(username)}/messages`);
@@ -77,7 +83,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
   more = data.more;
   unreadSep = data.unread?.count > 0 ? data.unread : null;
   link = data.link;
-  if (link?.tier > 0 && TIERS[link.tier]) root.style.setProperty('--bond', TIERS[link.tier].color); // lo tuyo sale ya con su color
+  paintBondColor(); // lo tuyo sale ya con su color
   blocked = !!data.blocked;
   muted = !!data.muted;
   timer = data.timer ?? 0;
@@ -122,16 +128,16 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     h('a', { class: 'btn', href: `#/u/${encodeURIComponent(other.username)}` }, 'Ver perfil'),
     pet && link && h('button', { class: 'chat-bond', type: 'button', onClick: openBond },
       petSvg(pet, link.tier, 64),
-      // 2-ene: explica el color de los mensajes (ver look.css), que si no parece un tema elegido al azar.
-      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.tier > 0
-        ? h('span', { class: 'bond-line' }, h('i', { class: 'bond-dot', style: { background: TIERS[link.tier].color }, 'aria-hidden': 'true' }), `${TIERS[link.tier].name} hablando · lo vuestro ya tiene su color`)
-        : 'Crece si habláis. A la semana, lo que os escribís coge color')),
+      // 2-ene: explica el color de los mensajes (ver look.css), que si no parece un tema elegido al azar. El punto es
+      // el mismo color que llevan vuestros mensajes.
+      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', { class: 'bond-line' },
+        h('i', { class: 'bond-dot', style: { background: 'var(--bub-c)' }, 'aria-hidden': 'true' }),
+        link.tier > 0 ? `${TIERS[link.tier].name} hablando. Este es vuestro color` : 'Este es vuestro color. Cambia a la semana')),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
   const paintLink = () => {
     paintHead(); // 2-ene: la racha también va en la cabecera, junto al nombre, como en la lista de chats
     // el color del vínculo tiñe lo que envías (ver look.css); mientras es nuevo (grado 0), sin color
-    if (link?.tier > 0 && TIERS[link.tier]) root.style.setProperty('--bond', TIERS[link.tier].color);
-    else root.style.removeProperty('--bond');
+    paintBondColor();
     const old = list.querySelector('.chat-intro');
     if (!old) return;
     const before = list.scrollHeight;
@@ -659,11 +665,13 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
       !m.pending && linkCardEl(m.body),
       once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : callEl(m.body, m.mine, other) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? rich(m.body),
-      metaLine(m, { status: true }),
+      metaLine(m, { status: true, time: !cls.includes(' more') }),
     ];
+    // 2-ene, tarde: cada mensaje tuyo lleva el color que tenía el vínculo el día que lo enviaste; al subir, el historial
+    // enseña cómo fue cambiando, como los anillos de un árbol.
     const el = h(
       'div',
-      { class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${m.story ? ' to-story' : ''}${once ? ' once-msg' : voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo && !m.story ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
+      { 'data-bond': m.mine && link ? tierAt(m.at, link) : null, class: `msg ${m.mine ? 'mine' : 'them'}${cls}${m.failed ? ' failed' : ''}${m.pending ? ' pending' : ''}${total ? ' has-reacts' : ''}${m.story ? ' to-story' : ''}${once ? ' once-msg' : voice ? ' voice-msg' : photo ? ' photo' : file ? ' file' : isCard(m.body) ? ' sticker' : onlyEmoji(m.body) && !m.replyTo && !m.story ? ' sticker jumbo' : ''}`, 'data-id': typeof m.id === 'number' ? m.id : null, 'data-temp': typeof m.id === 'number' ? null : m.id, ...(m.failed ? { role: 'button', tabindex: '0', 'aria-label': 'No se envió. Toca para reintentar', onClick: () => retry(m), onKeydown: (e) => e.key === 'Enter' && retry(m) } : {}) },
       m.story && storyReplyEl(m.story, m.mine),
       ...(m.story ? [h('div', { class: 'sr-bub' }, ...inside)] : inside),
       reactsEl(reacts.map((x) => ({ thumb: reactionThumb(x.emoji, stickers) ?? x.emoji, label: stickerOf(x.emoji, stickers)?.label ?? x.emoji, count: x.count, mine: x.mine })), { pop: poppedReact === m.id, onClick: () => (myReact ? react(m, myReact.emoji) : openReactionList(m)) }),
@@ -705,6 +713,11 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       if (label !== lastDay) {
         list.append(h('div', { class: 'day' }, label));
         lastDay = label;
+      }
+      // El día en que el vínculo cambia de grado queda marcado donde pasó, con el color nuevo.
+      const grew = link && i > 0 ? tierAt(m.at, link) : null;
+      if (grew != null && grew > tierAt(messages[i - 1].at, link) && TIERS[grew]) {
+        list.append(h('div', { class: 'bond-mark', role: 'note', 'data-bond': grew }, h('i', { 'aria-hidden': 'true' }), `${TIERS[grew].name} hablando: vuestro nuevo color`));
       }
       if (sepHere) {
         sepEl = h('div', { class: 'unread-sep', role: 'separator' }, unreadSep.count === 1 ? '1 mensaje sin leer' : `${unreadSep.count} mensajes sin leer`);

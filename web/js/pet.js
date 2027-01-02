@@ -12,6 +12,16 @@ export const TIERS = [
   { name: 'Un año', color: '#FF8FC8' },
 ];
 
+/** Días desde el primer mensaje a partir de los que empieza cada grado (los mismos que usa el servidor en bondFrom). */
+export const TIER_DAYS = [0, 7, 30, 90, 180, 365];
+/** Grado del vínculo el día `at` (ms), sabiendo cuántos días lleva hoy (`link.days`). Días en UTC, como el servidor. */
+export function tierAt(at, link) {
+  if (!link) return null;
+  const first = Math.floor(Date.now() / 86400000) - link.days;
+  const days = Math.floor(at / 86400000) - first;
+  return TIER_DAYS.reduce((t, limit, i) => (days >= limit ? i : t), 0);
+}
+
 const DARK = '#0B0B0F';
 const STAGES = {
   egg: null,

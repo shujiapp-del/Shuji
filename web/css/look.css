@@ -212,12 +212,19 @@
    negro en claro— para que se distinga de un vistazo de lo que recibes, como el degradado de Instagram. */
 :root[data-accent="mono"] { --bub-mine: #F5F5F5; --bub-ink: #0F0F0F; --bub-ink-meta: rgba(0, 0, 0, .58); --bub-ink-line: rgba(0, 0, 0, .16); }
 :root[data-accent="mono"][data-theme="light"] { --bub-mine: #0F0F0F; --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .78); --bub-ink-line: rgba(255, 255, 255, .24); }
-/* 2-ene: en oscuro, lo tuyo eran bloques blancos que cansaban la vista. Ahora lo tuyo va en un tono oscuro con el
-   color del vínculo con esa persona (--bond, lo pone la conversación): gris mientras el vínculo es nuevo y con color
-   a partir de la primera semana, así el chat «coge color» con el tiempo. Texto blanco siempre (≥ 5,7:1). En grupos,
-   sin vínculo, el gris. */
-:root[data-accent="mono"] :is(.msg.mine, .album.mine) { --bub-mine: color-mix(in srgb, var(--bond, #8E8E93) 32%, #262626); --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .72); --bub-ink-line: rgba(255, 255, 255, .22); }
-:root[data-accent="mono"][data-theme="light"] :is(.msg.mine, .album.mine) { --bub-mine: color-mix(in srgb, var(--bond, #8E8E93) 42%, #1C1C1E); }
+/* 2-ene, tarde: cada conversación tiene su color, el del vínculo con esa persona (data-bond lo pone la conversación).
+   Lo que os escribís va en ese color, el mismo para los dos y en claro y en oscuro, y cambia al crecer el vínculo:
+   brasa (recién llegados), mar (una semana), bosque (un mes), añil (tres meses), violeta (medio año) y rosa (un año).
+   Tonos hondos para que el texto blanco quede a 5:1 o más. En grupos, sin vínculo, el añil de Shuji. Con otro acento
+   elegido en Aspecto, manda ese acento. */
+:root[data-accent="mono"] { --bub-c: #4F46E5; }
+[data-bond="0"] { --bub-c: #C2410C; }
+[data-bond="1"] { --bub-c: #0B6E99; }
+[data-bond="2"] { --bub-c: #0F7A4A; }
+[data-bond="3"] { --bub-c: #4F46E5; }
+[data-bond="4"] { --bub-c: #7E22CE; }
+[data-bond="5"] { --bub-c: #BE185D; }
+:root[data-accent="mono"] :is(.msg.mine, .album.mine) { --bub-mine: var(--bub-c); --bub-ink: #FFFFFF; --bub-ink-meta: rgba(255, 255, 255, .8); --bub-ink-line: rgba(255, 255, 255, .26); }
 :root[data-accent="mono"] .msg.mine:not(.deleted, .sticker, .to-story, .failed, .jumbo),
 :root[data-accent="mono"] .msg.mine .sr-bub { --text: var(--bub-ink); --muted: var(--bub-ink-meta); --act-text: var(--bub-ink); --bub-meta: var(--bub-ink-meta); --bub-read: var(--bub-ink); --line: var(--bub-ink-line); color: var(--bub-ink); }
 :root[data-accent="mono"] .msg.mine .mquote { background: color-mix(in srgb, var(--bub-ink) 8%, transparent); }
@@ -367,3 +374,13 @@ input#q.input, input#q.input:focus { background: transparent; }
 /* 2-ene: el editor de historias es siempre oscuro (foto o paisaje debajo): en tema claro, «Publicar» salía negro sobre
    negro. Como en Instagram, blanco con texto negro en cualquier tema. */
 .sview.editor .ectl .btn.primary { background: #fff; color: #0F0F0F; }
+
+/* ---------- cuadro de escribir del chat (2-ene, tarde) ----------
+   El micrófono ya no es un círculo blanco que pesa más que los mensajes: un icono como los demás. Al escribir, el
+   botón de enviar sale en el color de la conversación, el mismo que llevarán tus mensajes. */
+:root[data-accent="mono"] :is(.composer.dm, .composer.voice-composer):not(.recording) .mic-hold { background: none; color: var(--text); box-shadow: none; }
+:root[data-accent="mono"] :is(.composer.dm, .composer.voice-composer) .send { background: var(--bub-c); color: #FFFFFF; }
+:root[data-accent="mono"] .chat-row[data-bond] :is(.badge, .dot-unread) { background: var(--bub-c); color: #FFFFFF; }
+/* La fila de Actividad era un círculo rojo lleno, lo más llamativo de Mensajes sin ser un mensaje. Ahora es un círculo
+   neutro como los de las fotos; el rojo se queda solo en el contador cuando hay algo nuevo (2-ene, tarde). */
+.act-row .ar-ic { background: var(--surface-2); color: var(--text); }

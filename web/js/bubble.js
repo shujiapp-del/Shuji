@@ -15,12 +15,16 @@ export function statusMark(m, { status = true } = {}) {
 }
 
 /** Fijado, editado, hora y, en lo que envías tú a una persona, el estado: ✓ enviado, ✓✓ entregado, ✓✓ azul leído. */
-export function metaLine(m, { status = false } = {}) {
+// 2-ene, tarde: `time: false` en los mensajes de una racha que no son el último: la hora y el visto van solo en el
+// último del bloque, como en Instagram, y no en cada burbuja. Lo que está saliendo conserva su reloj.
+export function metaLine(m, { status = false, time = true } = {}) {
+  const show = time || m.pending;
+  if (!show && !m.pinned && !m.edited) return null;
   return h('span', { class: 'mmeta' },
     m.pinned && h('span', { class: 'mpin', title: 'Mensaje fijado' }, icon('pin', 13)),
     m.edited && 'Editado',
-    h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
-    m.mine && !m.deleted && !m.failed && statusMark(m, { status }));
+    show && h('time', { datetime: new Date(m.at).toISOString() }, hour(m.at)),
+    show && m.mine && !m.deleted && !m.failed && statusMark(m, { status }));
 }
 
 /** Lo citado: quién, qué decía y, si era una foto o un vídeo, su miniatura. */

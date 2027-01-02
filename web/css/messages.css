@@ -11,10 +11,14 @@
 .msg { position: relative; max-width: min(88%, 560px); margin-bottom: 12px; padding: 8px 12px; border-radius: 16px; font-size: calc(17px * var(--read, 1)); line-height: 1.35; color: var(--text); white-space: pre-wrap; overflow-wrap: anywhere; touch-action: pan-y; -webkit-touch-callout: none; }
 .msg.them { align-self: flex-start; background: var(--bub-them); }
 .msg.mine { align-self: flex-end; background: var(--bub-mine); }
-.msg.more { margin-bottom: 4px; }
-/* La última de cada racha lleva la esquina recogida hacia quien habla. */
-.msg.them:not(.more) { border-bottom-left-radius: 6px; }
-.msg.mine:not(.more) { border-bottom-right-radius: 6px; }
+.msg.more { margin-bottom: 2px; }
+/* 2-ene, tarde: los mensajes seguidos de la misma persona se juntan en un solo bloque, como en Instagram: 2 px entre
+   ellos y las esquinas de la unión recogidas hacia quien habla. Uno suelto va redondo del todo. */
+.msg { border-radius: 20px; }
+.msg.them.more { border-bottom-left-radius: 6px; }
+.msg.them.cont { border-top-left-radius: 6px; }
+.msg.mine.more { border-bottom-right-radius: 6px; }
+.msg.mine.cont { border-top-right-radius: 6px; }
 .msg.failed { background: color-mix(in srgb, var(--danger) 26%, var(--bg)); }
 .msg.pending { opacity: .7; }
 .msg.flash { animation: msgFlash 1.3s ease-out; }
@@ -99,6 +103,11 @@
 .sys { margin: 0 0 12px; }
 .sys b { color: var(--text); font-weight: 600; }
 .unread-sep { color: var(--act-text); font-weight: 600; background: color-mix(in srgb, var(--act) 14%, var(--bg)); }
+/* 2-ene, tarde: el día va como texto suelto, sin pastilla, y «sin leer» es una línea fina de lado a lado: dos marcas
+   que orientan sin parecer mensajes. */
+.day { margin: 20px 0 12px; padding: 0; border-radius: 0; background: none; font-size: 12px; font-weight: 600; color: var(--muted); }
+.unread-sep { align-self: stretch; max-width: none; display: flex; align-items: center; gap: 12px; margin: 8px 0 16px; padding: 0; border-radius: 0; background: none; color: var(--muted); font-size: 12px; font-weight: 600; }
+.unread-sep::before, .unread-sep::after { content: ""; flex: 1; height: 1px; background: var(--line); }
 .mfail { align-self: flex-end; margin: -6px 4px 12px; font-size: 13px; color: var(--danger-text); }
 .typing { align-self: flex-start; display: flex; gap: 4px; margin-top: 2px; padding: 15px 16px; border-radius: 16px 20px 20px 6px; background: var(--bub-them); }
 .typing i { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); animation: dot 1.1s ease-in-out infinite; }
@@ -310,3 +319,9 @@ button.ci-head svg { transform: rotate(180deg); color: var(--muted); }
 @media (hover: hover) { .fmt-bar button:hover { background: var(--surface-2); } }
 .drop-veil { position: absolute; inset: 8px; z-index: 30; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; border: 2px dashed var(--act-text); border-radius: 24px; background: color-mix(in srgb, var(--bg) 86%, transparent); color: var(--text); font-size: 17px; pointer-events: none; }
 .drop-veil[hidden] { display: none; }
+
+/* 2-ene, tarde: el día en que el vínculo sube de grado, una marca con el color nuevo entre los mensajes. */
+.bond-mark { align-self: center; display: inline-flex; align-items: center; gap: 8px; max-width: 88%; margin: 12px 0 16px; font-size: 12px; font-weight: 600; line-height: 1.4; color: var(--muted); text-align: center; }
+.bond-mark > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--bub-c); }
+:root:not([data-accent="mono"]) .bond-mark { display: none; } /* con un acento elegido, los mensajes no cambian de color */
+.day + .bond-mark { margin-top: -4px; }
