@@ -165,7 +165,7 @@
 
 .cover.from-icon img { position: absolute; inset: -30px; width: calc(100% + 60px); height: calc(100% + 60px); object-fit: cover; filter: blur(22px) saturate(1.25); }
 /* Debajo de pocos grupos (2-ene, tarde). */
-.groups-next { display: grid; justify-items: center; gap: 16px; margin: 32px 16px 24px; text-align: center; }
+.groups-next { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 16px; margin: 32px 16px 24px; text-align: center; }
 .groups-next p { max-width: 300px; margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
-.gn-btns { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.gn-btns .btn { display: inline-flex; align-items: center; gap: 6px; padding-inline: 14px; }
+.gn-btns { display: grid; grid-template-columns: repeat(auto-fit, minmax(172px, 1fr)); gap: 8px; width: 100%; max-width: 360px; } /* dos iguales en fila o, si no caben, uno encima de otro del mismo ancho */
+.gn-btns .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 14px; white-space: nowrap; }
