@@ -3,7 +3,10 @@ export function suggestionReason(s) {
   if (s.invitedYou) return 'Te ha invitado';
   if (s.mutualFollows > 0) {
     const extra = s.mutualFollows - 1;
-    return `${s.sampleMutual ?? 'Alguien que sigues'}${extra > 0 ? ` y ${extra} más` : ''} ${s.mutualFollows === 1 ? 'sigue' : 'siguen'} a esta persona`;
+    // 2-ene: «Le sigue Noa Prieto» (como el perfil y el «Seguido por» de Instagram): el nombre va delante y cabe
+    // en la columna de escritorio; antes «Noa Prieto sigue a esta per…» se cortaba justo en lo que importa.
+    if (!s.sampleMutual) return s.mutualFollows === 1 ? 'Le sigue alguien que sigues' : `Le siguen ${s.mutualFollows} personas que sigues`;
+    return `${s.mutualFollows === 1 ? 'Le sigue' : 'Le siguen'} ${s.sampleMutual}${extra > 0 ? ` y ${extra} más` : ''}`;
   }
   if (s.sharedGroups > 0) {
     const extra = s.sharedGroups - 1;
