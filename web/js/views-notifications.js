@@ -118,14 +118,15 @@ function collabBtn(n) {
   return btn;
 }
 
-/** Lo que avisa la propia app, no una persona: lleva un icono en vez de una cara. */
+/** Lo que avisa la propia app, no una persona: lleva un icono en vez de una cara. Los logros también van dentro del
+ *  mismo círculo de 48 que las caras (2-ene), para que la columna de la izquierda sea una sola fila de redondos. */
 const ICON_OF = { eventsoon: 'calendar', reminder: 'clock', pollend: 'poll' };
 
 function row(n) {
   const media = n.post || n.story;
   const side = n.type === 'follow' || n.type === 'joined' ? followBtn(n) : n.type === 'collab' && n.pending && n.post ? collabBtn(n) : media?.media ? thumbOf(n) : null;
   return h('a', { class: 'row notif-row', href: hrefFor(n) },
-    n.type === 'award' && n.group ? h('span', { class: 'cs-ic bare' }, awardBadge(n.group.award, n.group.tier, 44)) : ICON_OF[n.type] ? h('span', { class: 'cs-ic' }, icon(ICON_OF[n.type], 24)) : avatar(n.actor, { size: 48 }),
+    n.type === 'award' && n.group ? h('span', { class: 'cs-ic' }, awardBadge(n.group.award, n.group.tier, 32)) : ICON_OF[n.type] ? h('span', { class: 'cs-ic' }, icon(ICON_OF[n.type], 24)) : avatar(n.actor, { size: 48 }),
     h('div', { class: 'body notif-text' }, ICON_OF[n.type] || n.type === 'award' ? lineFor(n) : [h('b', { class: 'with-marks' }, ...nameWithMarks(n.actor.name, n.actor)), ' ', lineFor(n)], ' ', h('span', { class: 'notif-ago' }, ago(n.at))),
     side);
 }

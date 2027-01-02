@@ -238,7 +238,9 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
  *  2-ene: sin el reloj de arena de «se acaba pronto»: el proyecto prohíbe las rachas que castigan y los contadores
  *  de culpa (esquema-de-diseno.md); la racha informa, no presiona. La usan la lista de chats y la cabecera. */
 export function streakChip(link) {
-  if (!(link?.streak > 0)) return null;
+  // 2-ene: una «racha» de un día no es racha, y con ella salía una llama en casi todos los chats. La llama aparece a
+  // partir del tercer día seguido, cuando ya dice algo; los días siguen contándose desde el primero.
+  if (!(link?.streak >= 3)) return null;
   const days = `${link.streak} ${link.streak === 1 ? 'día' : 'días'}`;
   return h('span', {
     class: `streak${link.todayBoth ? '' : ' waiting'}`,

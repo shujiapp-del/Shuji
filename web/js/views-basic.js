@@ -668,7 +668,7 @@ export function searchView(root) {
     // 21-dic, tarde: se quita la lupa de dentro del campo (pedido de la persona: "ya está lo de
     // buscar afuera" — la pestaña "Buscar" de abajo ya lleva su propio icono de lupa, así que
     // repetirla dentro del campo era redundante).
-    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, publicaciones, comunidades o etiquetas'), h('div', { class: 'search-field' }, input)),
+    h('div', { class: 'pad search-wrap' }, h('label', { class: 'sr-only', for: 'q' }, 'Buscar personas, publicaciones, comunidades o etiquetas'), h('div', { class: 'search-field' }, icon('search', 18), input)), // 2-ene: con lupa, como el buscador de Mensajes y Grupos
     h('div', { class: 'pad' }, h('div', { class: 'search-scope', role: 'group', 'aria-label': 'Qué buscar' }, ...scopeBtns)),
     recentsBox,
     trending,

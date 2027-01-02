@@ -75,12 +75,3 @@
 @media (prefers-reduced-motion: reduce) { .aw-hero .aw, .aw-hero .glint, .aw-won, .aw-won .glint { animation: none; } }
 .cs-ic.bare { background: none; }
 
-/* Insignia pequeña (2-ene): círculo plano, icono en el color del texto y aro fino en el color del grado. */
-.awp { display: inline-grid; place-items: center; flex: none; width: var(--s); height: var(--s); border-radius: 50%; background: var(--surface-2); color: var(--text); box-shadow: inset 0 0 0 1.5px var(--tier-c, transparent); }
-.awp > .icon { stroke-width: 2; }
-.awp.t0 { color: var(--muted); }
-.awp.t1 { --tier-c: #A9B4BF; }
-.awp.t2 { --tier-c: #E0A21A; }
-.awp.t3 { --tier-c: #4FB8CC; }
-.awp.t4 { --tier-c: #B07CFF; }
-:root[data-theme="light"] .awp.t1 { --tier-c: #8A96A3; }
