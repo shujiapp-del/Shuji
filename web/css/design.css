@@ -486,3 +486,10 @@ html:root[data-accent] :is(.vslide, .sview) a.at { color: #fff; font-weight: 600
 /* Filas de opciones de las hojas: se hunden un poco al tocarlas, como en iOS. */
 .opt:active { transform: scale(.985); }
 .opt { transition: background-color .15s, transform .12s; }
+/* Explorar en mosaico (2-ene, tarde): cada diez, dos piezas altas, una a la derecha y otra a la izquierda, para que la
+   cuadrícula tenga ritmo y no sea una rejilla de perfil. El resto, como en el perfil. */
+.explore-grid { grid-auto-flow: row; }
+/* Bloques de diez en cuatro filas: el 3.º alto a la derecha (filas 1-2) y el 6.º alto a la izquierda (filas 3-4). Solo
+   si quedan piezas detrás para llenar su segunda fila; si no, se queda como las demás. */
+.explore-grid > .gitem:nth-child(10n + 3):not(:last-child) { grid-column: 3; grid-row: span 2; aspect-ratio: auto; }
+.explore-grid > .gitem:nth-child(10n + 6):not(:nth-last-child(-n + 3)) { grid-column: 1; grid-row: span 2; aspect-ratio: auto; }

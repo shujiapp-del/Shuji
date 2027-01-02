@@ -658,7 +658,7 @@ export function searchView(root) {
       const media = (posts ?? []).filter((p) => !p.mine && p.media && (p.kind === 'image' || p.kind === 'video')).slice(0, 30); // lo propio ya está en tu perfil
       if (!media.length) return;
       const { thumb } = await import('./views-feed.js');
-      explore.replaceChildren(h('h2', { class: 'list-title pad' }, 'Explorar'), h('div', { class: 'pgrid' }, ...media.map(thumb)));
+      explore.replaceChildren(h('h2', { class: 'list-title pad' }, 'Explorar'), h('div', { class: 'pgrid explore-grid' }, ...media.map(thumb)));
       explore.hidden = false;
     } catch { /* sin conexión o sin publicaciones: la pantalla sigue sin esta parte */ }
   })();
