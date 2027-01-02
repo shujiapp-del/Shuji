@@ -574,7 +574,7 @@ export function editView(root) {
       if (draft.username !== name) return;
       userOk = res.ok;
       userMsg.className = `opt-msg ${res.ok ? 'ok' : 'bad'}`;
-      userMsg.textContent = res.ok ? 'Está libre. Quien tenga tu enlace antiguo ya no te encontrará con él' : res.reason;
+      userMsg.textContent = res.ok ? 'Está libre. Quien tenga tu enlace antiguo ya no te encontrará con él.' : res.reason;
       paintSave();
     }, 350);
   } });

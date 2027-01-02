@@ -143,7 +143,10 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 .opt.field:focus-within { background: var(--surface-2); }
 .opt.field .cnt { flex: none; align-self: flex-end; padding: 0 0 12px 8px; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .opt-msg { box-sizing: border-box; padding: 0 16px 12px 128px; font-size: 13px; color: var(--muted); }
-.opt-msg.ok { color: var(--act-text); }
+/* Usuario libre en verde con su marca, como pide la especificación (verde de texto legible: 7:1 en oscuro, 5:1 en claro). */
+.opt-msg.ok { color: #3FB950; }
+.opt-msg.ok::before { content: "✓ "; font-weight: 700; }
+:root[data-theme="light"] .opt-msg.ok { color: #1A7F37; }
 .opt-msg.bad { color: var(--danger-text); }
 
 /* ---------- editar perfil ---------- */
