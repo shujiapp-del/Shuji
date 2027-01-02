@@ -1181,7 +1181,7 @@ export function registerPosts(c: PostsContext) {
        ORDER BY id DESC LIMIT 500`
     ).all(tag, tag) as Row[];
     const all = rows.filter((p) => canSee(p, me));
-    return json({ tag, label: hashtagLabel(tag, all.map((p) => String(p.caption ?? ""))), posts: all.slice(offset, offset + PAGE).map((p) => view(p, me)), next: offset + PAGE < all.length ? offset + PAGE : null });
+    return json({ tag, label: hashtagLabel(tag, all.map((p) => String(p.caption ?? ""))), total: all.length, posts: all.slice(offset, offset + PAGE).map((p) => view(p, me)), next: offset + PAGE < all.length ? offset + PAGE : null });
   });
 
   /** "Guardados": sin ?collection=, la lista general (solo lo que no está en ninguna carpeta); con

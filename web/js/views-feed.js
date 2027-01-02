@@ -1078,14 +1078,26 @@ export async function hashtagView(root, tag) {
   const title = h('h1', null, `#${tag}`);
   root.classList.add('feedv');
   root.append(h('header', { class: 'top has-back' }, h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Volver', onClick: goBack }, icon('back')), title));
+  // 2-ene: cabecera como la de Instagram: la foto de la publicación más reciente en un círculo, la etiqueta, cuántas
+  // publicaciones hay y un botón para publicar con ella (abre Crear con «#etiqueta » ya escrito).
+  const head = h('div', { class: 'tag-head', hidden: true });
+  root.append(head);
+  const paintHead = (label, total, posts) => {
+    const pic = posts.find((p) => (p.kind === 'image' && p.media) || p.cover);
+    head.replaceChildren(
+      h('span', { class: 'tag-pic', 'aria-hidden': 'true' }, pic ? h('img', { src: pic.kind === 'image' ? `${pic.media}?thumb=1&v=${pic.thumbV ?? 0}` : pic.cover, alt: '' }) : '#'),
+      h('div', { class: 'tag-info' }, h('b', null, `#${label}`), h('span', null, `${num(total)} ${plural(total, 'publicación', 'publicaciones')}`),
+        h('a', { class: 'btn soft small tag-post', href: `#/crear/etiqueta/${enc(label)}` }, icon('plus', 16), 'Publicar')));
+    head.hidden = false;
+  };
   const list = h('div', { class: 'feed' });
   const more = h('button', { class: 'btn soft block', type: 'button', hidden: true }, 'Cargar más');
   root.append(h('div', { class: 'feed-list' }, list), more);
   const cards = [];
   let next = 0;
   const loadPage = async () => {
-    const { posts, label, next: n } = await api('GET', `/api/hashtags/${enc(tag)}?offset=${next}`);
-    if (next === 0) title.textContent = `#${label}`;
+    const { posts, label, total, next: n } = await api('GET', `/api/hashtags/${enc(tag)}?offset=${next}`);
+    if (next === 0) { title.textContent = `#${label}`; if (posts.length) paintHead(label, total ?? posts.length, posts); }
     for (const post of posts) { const c = postCard(post, { root }); cards.push(c); list.append(c.el); }
     next = n;
     more.hidden = next == null;
@@ -1117,7 +1129,7 @@ function videoDims(blob) {
 
 const POST_IMAGES_MAX = 10; // como el servidor: la portada + hasta 9 fotos más en el mismo carrusel
 
-export function createPostView(root, quoteId = null) {
+export function createPostView(root, quoteId = null, startText = '') {
   let media = null; // { kind: 'image'|'video', blob, url, w, h } — foto o vídeo, opcional (portada del carrusel si hay varias fotos)
   let extra = []; // { blob, url } — fotos extra del carrusel (solo tiene sentido si media.kind === 'image')
   let audience = 'everyone';
@@ -1377,7 +1389,11 @@ export function createPostView(root, quoteId = null) {
     autoGrow();
     paintState();
     if (shared.files.length) onPick(shared.files);
-  } else setTimeout(() => text.focus(), 60);
+  } else {
+    // 2-ene: desde la página de una etiqueta, «Publicar» abre esto con «#etiqueta » ya escrito; sin cambios, salir no pregunta.
+    if (startText) { text.value = startText.slice(0, TXT_MAX); autoGrow(); paintState(); before = snapshot(); }
+    setTimeout(() => { text.focus(); text.setSelectionRange(text.value.length, text.value.length); }, 60);
+  }
 }
 
 // ---------- perfil: números, seguir y cuadrícula ----------

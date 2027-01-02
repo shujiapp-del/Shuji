@@ -4361,6 +4361,9 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     expect((await a.call("GET", "/api/hashtags/musica")).body.posts.map((x: any) => x.id)).toContain(p.id);
     // x no tiene acceso por el bloqueo, así que ni siquiera ve la publicación en la lista de la etiqueta
     expect((await x.call("GET", "/api/hashtags/musica")).body.posts.map((x: any) => x.id)).not.toContain(p.id);
+    // la cabecera de la etiqueta dice cuántas publicaciones puede ver cada cual (la bloqueada, ninguna)
+    expect(byTag.body.total).toBe(byTag.body.posts.length);
+    expect((await x.call("GET", "/api/hashtags/musica")).body.total).toBe(0);
     // editar el pie de foto recalcula las menciones y etiquetas desde cero
     const edited = await a.call("PATCH", `/api/posts/${p.id}`, { caption: "ahora sin nada de eso" });
     expect(edited.body.post.mentions).toEqual([]);

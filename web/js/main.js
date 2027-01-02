@@ -172,7 +172,7 @@ function resolve(hash) {
   if (a === 'inicio') return { tab: 'inicio', nav: true, mount: (root) => feedMod().then((m) => m.feedView(root)) };
   if (a === 'informacion') return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.informationView(root)) };
   if (a === 'actividad') return { tab: 'actividad', nav: false, mount: (root) => import('./views-notifications.js').then((m) => m.notificationsView(root)) };
-  if (a === 'crear') return { tab: 'crear', nav: false, mount: (root) => feedMod().then((m) => m.createPostView(root, b === 'cita' ? Number(parts[2]) : null)) };
+  if (a === 'crear') return { tab: 'crear', nav: false, mount: (root) => feedMod().then((m) => m.createPostView(root, b === 'cita' ? Number(parts[2]) : null, b === 'etiqueta' && parts[2] ? `#${decodeURIComponent(parts[2])} ` : '')) };
   // 24-dic: enlace directo a un comentario concreto (desde el panel de denuncias) — mismo postView
   // de siempre, pero le pasa qué comentario abrir y enfocar en cuanto cargue.
   if (a === 'post' && b && parts[2] === 'comentario' && parts[3]) return { tab: 'inicio', nav: false, mount: (root) => feedMod().then((m) => m.postView(root, b, { focusCommentId: Number(parts[3]) })) };
