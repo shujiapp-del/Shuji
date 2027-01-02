@@ -265,9 +265,10 @@ export async function chatsView(root) {
     const visible = store.chats.filter((c) => (filter === 'archived' ? isArchived(c) : !isArchived(c) && (filter !== 'unread' || isUnread(c))));
     if (visible.length === 0) {
       list.append(
+        // 2-ene: el mismo vacío que «Llamadas» (icono en círculo, título y frase), para que las tres pestañas se lean igual.
         filter === 'archived'
-          ? h('div', { class: 'list-note' }, h('b', null, 'Nada archivado'), h('span', null, 'Aquí aparecen los chats que archivas. Vuelven solos cuando te escriben.'))
-          : h('div', { class: 'list-note' }, h('b', null, 'Estás al día'), h('span', null, 'No tienes mensajes sin leer.')),
+          ? h('div', { class: 'empty' }, emptyArt('archive'), h('h2', null, 'Nada archivado'), h('p', null, 'Aquí aparecen los chats que archivas. Vuelven solos cuando te escriben.'))
+          : h('div', { class: 'empty' }, emptyArt('check'), h('h2', null, 'Estás al día'), h('p', null, 'No tienes mensajes sin leer.')),
       );
       return;
     }
