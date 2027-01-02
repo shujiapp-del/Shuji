@@ -405,11 +405,19 @@ export function openViewer(groups, startGroup, onClose) {
     }
     if (isMine()) {
       const label = h('span', null, `${s.views ?? 0} ${s.views === 1 ? 'vista' : 'vistas'}`);
+      const faces = h('span', { class: 'sv-faces', hidden: true, 'aria-hidden': 'true' });
       foot.replaceChildren(h('div', { class: 'sreply-row own' }, h('button', { class: 'chip views', type: 'button', onClick: async () => {
         paused = true;
         await openViewers(s, () => { paused = false; });
-      } }, icon('eye', 18), label), shareBtn(s)));
-      api('GET', `/api/stories/${s.id}/viewers`).then(({ viewers }) => { s.views = viewers.length; label.textContent = `${viewers.length} ${viewers.length === 1 ? 'vista' : 'vistas'}`; }).catch(() => {});
+      } }, faces, icon('eye', 18), label), shareBtn(s)));
+      // 2-ene: como la «Actividad» de Instagram, las caras de quien la vio primero, solapadas, antes del número.
+      api('GET', `/api/stories/${s.id}/viewers`).then(({ viewers }) => {
+        s.views = viewers.length;
+        label.textContent = `${viewers.length} ${viewers.length === 1 ? 'vista' : 'vistas'}`;
+        faces.replaceChildren(...viewers.slice(0, 3).map((v) => avatar(v.user, { size: 20 })));
+        faces.hidden = !viewers.length;
+        faces.nextElementSibling?.toggleAttribute('hidden', viewers.length > 0); // con caras, el ojo sobra (un SVG no tiene .hidden)
+      }).catch(() => {});
       return;
     }
     const emojis = ['❤️', '🔥', '😂', '😮', '👏', '😢'];

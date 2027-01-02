@@ -440,3 +440,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .fsugg-follow { width: 100%; margin-top: 8px; }
 .fsugg-x { position: absolute; top: 4px; right: 4px; display: grid; place-items: center; width: 32px; height: 32px; border: 0; border-radius: 50%; background: none; color: var(--muted); cursor: pointer; }
 @media (min-width: 1160px) { .view.home .fsugg { display: none; } }
+/* Tu historia: las caras de quien la vio, solapadas, en la píldora de vistas (2-ene). */
+.sv-faces { display: inline-flex; }
+.sv-faces[hidden], .chip.views > .icon[hidden] { display: none; }
+.sv-faces > * { box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .6); border-radius: 50%; }
+.sv-faces > * + * { margin-left: -6px; }
