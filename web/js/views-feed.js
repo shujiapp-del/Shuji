@@ -167,7 +167,9 @@ export async function openComments(root, post, onCount = () => {}, focusCommentI
       // denunciar a una persona (motivo + qué pasó), con el comentario como prueba.
       !c.mine && { ic: 'flag', danger: true, label: 'Denunciar comentario', run: () => openReport(root, c.user ?? { username: '', name: 'esta cuenta' }, null, () => {}, { kind: 'comment', id: c.id }) },
     ]) }, icon('more', 18));
-    return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}`, 'data-id': String(c.id) },
+    // 2-ene: doble toque en un comentario le da «me gusta», como en las publicaciones e Instagram (quitarlo, con el corazón).
+    const onDouble = (e) => { if (pending || c.liked || e.target.closest('a, button')) return; like.click(); };
+    return h('div', { class: `cmt${reply ? ' reply' : ''}${pending ? ' pending' : ''}`, 'data-id': String(c.id), onDblclick: onDouble },
       h('a', { href: `#/u/${enc(c.user?.username ?? '')}`, 'aria-label': `Perfil de ${c.user?.name ?? ''}`, onClick: () => close() }, avatar(c.user ?? { username: 'x', name: '?' }, { size: reply ? 28 : 34 })),
       h('div', { class: 'cbody' },
         h('div', { class: 'chead' }, h('b', null, c.user?.name ?? 'Cuenta eliminada'), c.byAuthor && h('span', { class: 'cauthor' }, 'Autor/a'), h('span', { class: 'ctime' }, pending ? 'Enviando…' : ago(c.at))),
