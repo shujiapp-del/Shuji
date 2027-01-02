@@ -1377,7 +1377,8 @@ export function profileSocial(user, self, onLoad = () => {}) {
   const paint = () => {
     stats.replaceChildren(item(s.posts, plural(s.posts, 'publicación', 'publicaciones')), item(s.followers, plural(s.followers, 'seguidor', 'seguidores'),`#/u/${enc(user.username)}/seguidores`), item(s.following, 'siguiendo', `#/u/${enc(user.username)}/siguiendo`));
     newFollowersHint.hidden = !s.newFollowers7d;
-    if (s.newFollowers7d) newFollowersHint.textContent = `+${s.newFollowers7d} ${plural(s.newFollowers7d, 'seguidor nuevo', 'seguidores nuevos')} esta semana`;
+    // 2-ene: como el «Tu panel» de Instagram (referencia que pasó la persona): una tarjeta fina con el resumen.
+    if (s.newFollowers7d) newFollowersHint.replaceChildren(h('b', null, 'Tu panel'), h('span', null, h('i', { 'aria-hidden': 'true' }, '↗'), `${s.newFollowers7d} ${plural(s.newFollowers7d, 'seguidor nuevo', 'seguidores nuevos')} esta semana`));
     reachHint.hidden = !s.reachNext;
     if (s.reachNext) reachHint.textContent = `${plural(s.reachNext.missing, 'Te falta 1 seguidor', `Te faltan ${s.reachNext.missing} seguidores`)} para ${s.reachNext.tier ? 'tu próxima' : 'la'} insignia de alcance`;
     if (!self) {

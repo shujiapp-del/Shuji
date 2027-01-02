@@ -192,7 +192,12 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 [hidden].cr-preview, [hidden].cr-extra, [hidden].cr-pick, [hidden].ptext-list, [hidden].pempty { display: none; }
 
 .edit-body .error:empty, .cr-body .error:empty { display: none; }
-.ph-new { min-height: 44px; font-size: 13px; font-weight: 600; color: var(--act-text); text-decoration: none; padding: 12px 0; margin: -8px 0; }
+.ph-new { display: grid; gap: 2px; margin-top: 12px; padding: 12px 16px; border-radius: 12px; background: var(--surface-2); color: var(--text); text-decoration: none; }
+.ph-new b { font-size: 15px; font-weight: 700; }
+.ph-new span { font-size: 13px; color: var(--muted); }
+.ph-new i { margin-right: 6px; font-style: normal; font-weight: 700; color: #3FB950; }
+:root[data-theme="light"] .ph-new i { color: #1A7F37; }
+@media (hover: hover) { .ph-new:hover { background: color-mix(in srgb, var(--text) 8%, var(--surface-2)); } }
 [hidden].ph-new { display: none; }
 
 /* Compartir perfil: tarjeta blanca siempre (el QR necesita fondo claro para leerse). */
