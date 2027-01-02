@@ -134,7 +134,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
       // el mismo color que llevan vuestros mensajes.
       h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', { class: 'bond-line' },
         h('i', { class: 'bond-dot', style: { background: 'var(--bub-c)' }, 'aria-hidden': 'true' }),
-        link.tier > 0 ? `${TIERS[link.tier].name} hablando. Vuestro color es ${TIERS[link.tier].hue}` : 'Vuestro color es brasa. A la semana, mar')),
+        `${TIERS[link.tier].name}${link.tier > 0 ? ' hablando' : ''}. Vuestro color es ${TIERS[link.tier].hue}`)),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
   const paintLink = () => {
     paintHead(); // 2-ene: la racha también va en la cabecera, junto al nombre, como en la lista de chats

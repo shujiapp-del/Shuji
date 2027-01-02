@@ -348,3 +348,4 @@ button.ci-head svg { transform: rotate(180deg); color: var(--muted); }
 .chat-intro > .bond-first { display: inline-flex; align-items: center; gap: 8px; margin-top: 16px; font-size: 13px; color: var(--muted); }
 .bond-first > i { flex: none; width: 10px; height: 10px; border-radius: 50%; background: var(--bub-c); }
 :root:not([data-accent="mono"]) .bond-first { display: none; }
+.chat-bond small { text-wrap: pretty; }
