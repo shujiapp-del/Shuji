@@ -386,3 +386,5 @@ input#q.input, input#q.input:focus { background: transparent; }
 /* La fila de Actividad era un círculo rojo lleno, lo más llamativo de Mensajes sin ser un mensaje. Ahora es un círculo
    neutro como los de las fotos; el rojo se queda solo en el contador cuando hay algo nuevo (2-ene, tarde). */
 .act-row .ar-ic { background: var(--surface-2); color: var(--text); }
+:root[data-accent="mono"] .prof-actions .btn.has-bond > .icon { color: var(--bub-c); stroke-width: 2.2; }
+:root[data-accent="mono"]:not([data-theme="light"]) .prof-actions .btn.has-bond > .icon { color: color-mix(in srgb, var(--bub-c) 55%, #FFFFFF); }

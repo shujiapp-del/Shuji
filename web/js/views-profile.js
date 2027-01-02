@@ -410,17 +410,20 @@ export async function profileView(root, username) {
           item(storyHidden ? 'eye' : 'eyeoff', storyHidden ? 'Volver a enseñarle tu historia' : 'Ocultarle tu historia', toggleStoryHide)].filter(Boolean))]),
         optGroup(item('flag', 'Denunciar', () => openReport(root, user), true), item('block', user.blocked ? 'Desbloquear' : 'Bloquear', toggleBlock, !user.blocked))));
     };
+    let bondTier = null;
     const paint = () => {
       box.replaceChildren(
         h('div', { class: 'actions prof-actions' },
           user.blocked ? h('button', { class: 'btn primary', type: 'button', onClick: toggleBlock }, icon('block', 18), 'Desbloquear') : social.followBtn,
-          h('a', { class: 'btn soft', href: `#/chat/${encodeURIComponent(user.username)}` }, icon('chat', 18), user.blocked ? 'Ver chat' : 'Mensaje'),
+          // 2-ene, tarde: si ya habéis hablado, el icono del botón va en el color de vuestro chat (look.css, [data-bond]).
+          h('a', { class: `btn soft${bondTier != null ? ' has-bond' : ''}`, href: `#/chat/${encodeURIComponent(user.username)}`, 'data-bond': bondTier }, icon('chat', 18), user.blocked ? 'Ver chat' : 'Mensaje'),
           h('button', { class: 'btn soft icon-only', type: 'button', 'aria-label': 'Más opciones', title: 'Más opciones', onClick: openMore }, icon('more', 20)),
         ),
       );
     };
     paint();
     anonOpenFor(user.username).then((o) => { if (o) { anonOpen = true; paint(); } });
+    api('GET', `/api/chats/${encodeURIComponent(user.username)}/pet`).then((r) => { if (r.pet?.link?.xp > 0) { bondTier = r.pet.link.tier; paint(); } }).catch(() => {});
     api('GET', `/api/stories/hidden/${encodeURIComponent(user.username)}`).then((r) => { storyHidden = !!r.hidden; }).catch(() => {});
     return box;
   }
