@@ -937,6 +937,17 @@ export function feedView(root) {
   // al silenciar a alguien desde aquí, lo suyo desaparece del inicio al momento
   const offQuiet = bus.on('quiet', ({ username, posts }) => { if (posts) for (const c of [...ctls.values()]) if (c.post.user.username === username || c.post.repostedBy?.username === username) remove(c.post.id); });
   const offVideos = bus.on('videosclosed', () => root.isConnected && current?.play());
+  // 2-ene: al llegar al final, como Instagram, «Estás al día» en vez de un hueco sin más. En Siguiendo lleva a Para ti.
+  function markEnd() {
+    feed.querySelector(':scope > .feed-end')?.remove();
+    if (st.next != null || !st.items.length) return;
+    const people = tab === 'people';
+    feed.append(h('div', { class: 'feed-end' },
+      h('span', { class: 'feed-end-ic', 'aria-hidden': 'true' }, icon('check', 26)),
+      h('b', null, 'Estás al día'),
+      h('span', null, people ? 'Has visto todo lo nuevo de la gente que sigues.' : 'Has visto todo lo de ahora. Desliza hacia abajo desde arriba para buscar más.'),
+      people && h('button', { class: 'text-btn', type: 'button', onClick: () => selectTab('foryou') }, 'Ver «Para ti»')));
+  }
   function addCards(posts) {
     for (const p of posts) {
       const c = postCard(p, { root, onVideo: watch, onGone: (what) => { if (what === 'refresh') return reload(); remove(p.id); } });
@@ -996,6 +1007,7 @@ export function feedView(root) {
       st.items = d.posts; st.next = d.next; st.loading = false; st.at = Date.now();
       if (!d.posts.length) return showEmpty();
       addCards(d.posts);
+      markEnd();
       // 2-ene: después de la segunda publicación de «Para ti», las sugerencias de gente a quien seguir (como Instagram).
       if (tab === 'foryou' && feed.children.length >= 2) import('./feed-suggest.js').then((m) => { if (token === st.token) feed.children[1]?.after(m.feedSuggestions({ onFollow: updateFollow })); }).catch(() => {});
     } catch (e) {
@@ -1015,7 +1027,9 @@ export function feedView(root) {
       const known = new Set(st.items.map((p) => p.id));
       const fresh = d.posts.filter((p) => !known.has(p.id));
       st.items.push(...fresh); st.next = d.next;
+      feed.querySelector(':scope > .feed-end')?.remove();
       addCards(fresh);
+      markEnd();
     } catch { /* se reintenta al seguir bajando */ } finally { if (token === st.token) st.loading = false; }
   }
 

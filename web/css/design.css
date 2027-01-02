@@ -463,3 +463,9 @@ html:root[data-accent] :is(.vslide, .sview) a.at { color: #fff; font-weight: 600
 /* Guardados: la fila de colecciones encima de la cuadrícula (2-ene), con las mismas pastillas que los filtros de Mensajes. */
 .savedirs-wrap { padding: 12px 16px 12px; }
 .savedirs-wrap[hidden] { display: none; }
+
+/* Final de Inicio (2-ene): «Estás al día», centrado, con el check en un círculo fino como los vacíos. */
+.feed-end { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 32px 24px 48px; text-align: center; color: var(--muted); font-size: 14px; }
+.feed-end-ic { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); }
+.feed-end b { color: var(--text); font-size: 17px; font-weight: 600; }
+.feed-end .text-btn { margin-top: 8px; min-height: 36px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
