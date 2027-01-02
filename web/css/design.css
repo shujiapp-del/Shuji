@@ -447,3 +447,15 @@ html:root[data-accent] :is(.vslide, .sview) a.at { color: #fff; font-weight: 600
 .sv-faces[hidden], .chip.views > .icon[hidden] { display: none; }
 .sv-faces > * { box-shadow: 0 0 0 1.5px rgba(0, 0, 0, .6); border-radius: 50%; }
 .sv-faces > * + * { margin-left: -6px; }
+
+/* Pie de foto cortado: «… más» al final de la tercera línea, en gris, sobre el fondo (2-ene). Se corta por altura
+   (tres líneas) y no con -webkit-line-clamp, que ponía sus propios puntos («de…  … más») y dejaba asomar la cuarta
+   línea por el relleno de abajo; el aire de debajo pasa a ser margen. */
+.fpost > .fcap { position: relative; display: block; -webkit-line-clamp: unset; max-height: calc(1.4em * 3); padding: 0 16px; margin-bottom: 8px; }
+.fpost > .fcap.open { max-height: none; }
+.fcap-more { position: absolute; right: 16px; bottom: 0; padding-left: 40px; background: linear-gradient(to right, transparent, var(--bg) 32px); color: var(--muted); line-height: 1.4; }
+.fcap-more[hidden], .fcap.open .fcap-more, .vslide .fcap-more { display: none; }
+.vslide .fpost > .fcap { display: -webkit-box; max-height: none; margin: 0; }
+/* En la publicación abierta el pie se lee entero, como en Instagram (en escritorio lo limita su columna, que ya tiene scroll). */
+.feed.single .fpost > .fcap { max-height: none; }
+.feed.single .fcap-more { display: none; }

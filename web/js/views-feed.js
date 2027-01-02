@@ -643,6 +643,13 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
         : h('p', { class: 'fcap' }, capText));
   cap.hidden = !post.caption;
   cap.addEventListener('click', () => cap.classList.toggle('open'));
+  // 2-ene: con el pie cortado a tres líneas no se sabía que había más. Como Instagram, «… más» al final en gris
+  // (solo si de verdad se corta; se recalcula si cambia el ancho).
+  if (!isText && post.caption) {
+    const more = h('span', { class: 'fcap-more', 'aria-hidden': 'true', hidden: true }, '… más');
+    cap.append(more);
+    new ResizeObserver(() => { more.hidden = cap.classList.contains('open') || cap.scrollHeight <= cap.clientHeight + 1; }).observe(cap);
+  }
   const editedTag = h('span', { class: 'fedited' }, 'Editado');
   editedTag.hidden = !post.edited;
   const paintEdited = () => { editedTag.hidden = !post.edited; };
