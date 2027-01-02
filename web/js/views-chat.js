@@ -646,6 +646,9 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     }
   }
 
+  // Lo citado de un mensaje tuyo, en la burbuja de la otra persona, lleva la raya en vuestro color: se ve a la primera
+  // que te está contestando a ti (2-ene, tarde).
+  const mineQuote = (q, m) => { if (m.replyTo.mine && !m.mine) q.classList.add('of-mine'); return q; };
   function msgEl(m, cls) {
     const timed = timerOf(m.body);
     if (timed != null) return h('div', { class: 'sys', role: 'status', 'data-id': m.id }, h('b', null, m.mine ? 'Tú' : other.name), timed ? ` ${m.mine ? 'activaste' : 'activó'} los mensajes temporales: ${timerText(timed)}` : ` ${m.mine ? 'desactivaste' : 'desactivó'} los mensajes temporales`);
@@ -662,7 +665,7 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     const total = reacts.reduce((n, r) => n + r.count, 0);
     const myReact = reacts.find((r) => r.mine);
     const inside = [
-      m.replyTo && quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo),
+      m.replyTo && mineQuote(quoteEl(m.replyTo, m.replyTo.mine ? 'Tú' : other.name, m.replyTo.body, jumpTo), m),
       !m.pending && linkCardEl(m.body),
       once ? onceEl(m, once, (state) => { m.once = state; paint(); }) : photo ? photoEl(photo, { onOpen: () => openPhotos(m) }) : file ? fileEl(file) : voice ? voiceNoteEl(voiceSrc, voice.ms, !!m.voicePreview && m.pending) : stickerOf(m.body, stickers) ? stickerEl(stickerOf(m.body, stickers), { big: true }) : callEl(m.body, m.mine, other) ?? customStickerEl(m.body) ?? sharedPostEl(m.body, { big: true }) ?? sharedStoryEl(m.body, { big: true }) ?? sharedUserEl(m.body, { big: true }) ?? placeEl(m.body, { big: true }) ?? tttCardEl(m.body) ?? rich(m.body),
       metaLine(m, { status: true, time: !cls.includes(' more') }),
