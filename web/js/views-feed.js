@@ -1662,8 +1662,13 @@ export function postsSection(user, self, awards) {
 export async function peopleView(root, username, kind) {
   const self = username === store.me.username;
   const followers = kind === 'seguidores';
+  const tabsEl = h('div', { class: 'txt-tabs', role: 'tablist' }, ...[['seguidores', 'Seguidores'], ['siguiendo', 'Siguiendo']].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === kind), onClick: () => location.replace(`#/u/${enc(username)}/${id}`) }, label)));
   root.append(h('header', { class: 'top has-back' }, h('a', { class: 'icon-btn', href: `#/u/${enc(username)}`, 'aria-label': 'Volver al perfil' }, icon('back')), h('h1', null, username)),
-    h('div', { class: 'txt-tabs', role: 'tablist' }, ...[['seguidores', 'Seguidores'], ['siguiendo', 'Siguiendo']].map(([id, label]) => h('button', { type: 'button', role: 'tab', 'aria-selected': String(id === kind), onClick: () => location.replace(`#/u/${enc(username)}/${id}`) }, label))));
+    tabsEl);
+  // 2-ene: como Instagram, las pestañas llevan la cifra («5 seguidores», «4 siguiendo»): al momento si ya se vio el perfil.
+  const paintTabs = (d) => tabsEl.querySelectorAll('button').forEach((b, i) => { b.textContent = d && !d.unknown ? (i ? `${num(d.following)} siguiendo` : `${num(d.followers)} ${plural(d.followers, 'seguidor', 'seguidores')}`) : (i ? 'Siguiendo' : 'Seguidores'); });
+  paintTabs(seenSocial.get(username));
+  api('GET', `/api/users/${enc(username)}/social`).then((d) => { seenSocial.set(username, d); paintTabs(d); }).catch(() => {});
   const list = h('div', { class: 'list' });
   const more = h('button', { class: 'btn soft', type: 'button', hidden: true, style: { margin: '8px auto 24px', display: 'block' } }, 'Ver más');
   const none = h('div', { class: 'list-note', hidden: true }, h('b', null, 'Nadie con ese nombre'));
