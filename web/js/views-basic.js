@@ -2,7 +2,7 @@
 import { skelRows } from './skeleton.js';
 import { paintCalls } from './call-log.js';
 import { api, bus, refreshChats, store, typingIn } from './core.js';
-import { emptyArt, avatar, foldText, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, sponsoredPill, toast } from './dom.js';
+import { emptyArt, avatar, foldText, h, icon, nameWithMarks, onHold, deletedLabel, shortTime, agoShort, sponsoredPill, toast } from './dom.js';
 import { statusMark } from './bubble.js';
 import { previewEl } from './msg-kinds.js';
 import { draftOf } from './drafts.js';
@@ -556,7 +556,7 @@ export function searchView(root) {
     const text = p.caption.replace(/\s+/g, ' ');
     return h('a', { class: 'row post-hit', href: `#/post/${p.id}` },
       avatar(p.user, { size: 44 }),
-      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(p.user.name, p.user), h('time', null, shortTime(p.at))), h('p', null, ...(text ? snippet(text, q.split(/\s+/)[0], 60) : [p.location]))),
+      h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(p.user.name, p.user), h('time', null, agoShort(p.at))), h('p', null, ...(text ? snippet(text, q.split(/\s+/)[0], 60) : [p.location]))),
       pic && h('span', { class: 'ph-pic' }, pic));
   }
   async function runPosts(raw, before = null) {

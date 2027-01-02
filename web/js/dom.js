@@ -298,6 +298,15 @@ export function shortTime(ts) {
   if (d < 7) return fmtWeekday.format(ts);
   return dayFmt(ts);
 }
+/** Cuánto hace, como en las publicaciones: «ahora», «12 min», «5 h», «3 d»; a partir de una semana, la fecha corta. */
+export function agoShort(ts) {
+  const s = (Date.now() - ts) / 1000;
+  if (s < 60) return 'ahora';
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h`;
+  if (s < 604800) return `${Math.floor(s / 86400)} d`;
+  return shortTime(ts);
+}
 export function dayLabel(ts) {
   const d = daysAgo(ts);
   if (d <= 0) return 'Hoy';

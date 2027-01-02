@@ -2,7 +2,7 @@
 import { onlyClip } from './video-clip.js';
 import { api, bus, store, wantsNotice } from './core.js';
 import { openReport } from './safety.js';
-import { avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';
+import { agoShort, avatar, emptyArt, foldText, h, icon, nameWithMarks, onHold, shortTime, toast } from './dom.js';
 import { noteBubble } from './decor.js';
 import { pushLayer } from './layers.js';
 import { lastAudience } from './story-audience.js';
@@ -21,13 +21,7 @@ import { openExternal } from './external-link.js';
 
 // 2-ene: como en Instagram y como las publicaciones, «5 h» y no «Ayer» o «14:32»: una historia dura 24 h y lo que
 // importa es cuánto hace. Lo más antiguo (destacadas, archivo) sigue con la fecha corta.
-const storyAge = (ts) => {
-  const s = (Date.now() - ts) / 1000;
-  if (s < 60) return 'ahora';
-  if (s < 3600) return `${Math.floor(s / 60)} min`;
-  if (s < 86400) return `${Math.floor(s / 3600)} h`;
-  return shortTime(ts);
-};
+const storyAge = (ts) => (Date.now() - ts < 86_400_000 ? agoShort(ts) : shortTime(ts));
 
 const SECONDS = { text: 6, image: 7, post: 8, video: 7 }; // el vídeo dura lo que dure (esto es solo si no carga)
 /** Una historia en vídeo nunca se reproduce más de esto, aunque el archivo sea más largo (lo comprueba la app al subirlo). */
