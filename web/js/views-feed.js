@@ -111,7 +111,20 @@ async function openReactions(root, post, reactions, onClear) {
   const catalog = await loadStickerCatalog();
   let list;
   try { list = (await api('GET', `/api/posts/${post.id}/reactions`)).reactions; } catch (e) { toast(e.message, true); return; }
-  const rows = list.map((r) => personRow(avatar(r.user, { size: 40 }), r.user.name, `@${r.user.username}`, reactionIcon(r.sticker, catalog)));
+  // 2-ene: como la lista de «Me gusta» de Instagram, se puede seguir desde aquí; el sticker va a la derecha del todo.
+  const followChip = (u) => {
+    if (u.iFollow == null) return null;
+    const btn = h('button', { class: 'follow-chip', type: 'button' });
+    const paint = () => { btn.textContent = u.iFollow ? 'Siguiendo' : 'Seguir'; btn.classList.toggle('on', !!u.iFollow); };
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try { u.iFollow = (await api('POST', `/api/follow/${enc(u.username)}`, { on: !u.iFollow })).following; updateFollow(u.username, u.iFollow); paint(); }
+      catch (e) { toast(e.message, true); } finally { btn.disabled = false; }
+    });
+    paint();
+    return btn;
+  };
+  const rows = list.map((r) => personRow(avatar(r.user, { size: 40 }), r.user.name, `@${r.user.username}`, h('span', { class: 'react-trail' }, followChip(r.user), reactionIcon(r.sticker, catalog))));
   const clear = reactions.mine ? h('button', { class: 'btn line block', type: 'button', onClick: async () => { await onClear(); close(); } }, 'Quitar tu reacción') : null;
   const close = openSheet(root, 'Reacciones', h('div', { class: 'stack' }, clear, rows.length ? h('div', { class: 'list' }, ...rows) : h('p', { class: 'hint' }, 'Aún no hay reacciones.')));
 }

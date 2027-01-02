@@ -4096,6 +4096,10 @@ describe("publicaciones, seguir, reacciones y comentarios", () => {
     const r = (await yo.call("GET", `/api/posts/${p.id}`)).body.post.reactions;
     expect(r.friend).toMatchObject({ username: "rf.amiga", name: "Amiga RF" });
     expect(r.friend.pass).toBeUndefined();
+    // la lista de reacciones dice a quién sigues, para poder seguir desde ahí (tú: null)
+    const list = (await yo.call("GET", `/api/posts/${p.id}/reactions`)).body.reactions;
+    const by = (u: string) => list.find((x: any) => x.user.username === u).user.iFollow;
+    expect([by("rf.amiga"), by("rf.otra"), by("rf.yo")]).toEqual([true, false, null]);
     // si la autora oculta el número, tampoco se dice quién
     await autora.call("PATCH", `/api/posts/${p.id}`, { hideReacts: true });
     expect((await yo.call("GET", `/api/posts/${p.id}`)).body.post.reactions.friend ?? null).toBeNull();

@@ -1327,7 +1327,8 @@ export function registerPosts(c: PostsContext) {
     const p = postById(Number(params[0]));
     if (!p || !canSee(p, me)) throw new HttpError(404, "No encontramos esa publicación");
     const rows = (db.query("SELECT * FROM post_reactions WHERE post_id = ? ORDER BY created_at DESC LIMIT 200").all(p.id) as Row[]).filter((r) => r.user_id === me.id || !c.blockedEither(r.user_id, me.id));
-    return json({ reactions: rows.map((r) => ({ user: c.publicUser(c.userById(r.user_id)!, me), sticker: r.sticker as string })) });
+    // con iFollow, para poder seguir desde la lista (como en Instagram); null en la fila propia
+    return json({ reactions: rows.map((r) => ({ user: { ...c.publicUser(c.userById(r.user_id)!, me), iFollow: r.user_id === me.id ? null : iFollow(me.id, r.user_id as number) }, sticker: r.sticker as string })) });
   });
 
   // ---------- comentarios ----------

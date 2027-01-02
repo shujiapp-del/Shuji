@@ -418,3 +418,8 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 .ffriend > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ffriend b { font-weight: 600; }
 .vslide .ffriend { display: none; }
+/* Lista de reacciones: «Seguir» y el sticker a la derecha de cada persona (2-ene). */
+.react-trail { display: flex; align-items: center; gap: 8px; flex: none; }
+.react-trail .follow-chip { min-width: 0; height: 32px; padding: 0 14px; font-size: 14px; }
+.react-trail .stk { width: 32px; height: 32px; font-size: 18px; border: 0; background: none; }
+.react-trail .stk img { max-width: 28px; max-height: 28px; }
