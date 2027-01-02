@@ -663,7 +663,8 @@ export function searchView(root) {
   })();
 
   root.append(
-    h('header', { class: 'top' }, h('h1', null, 'Buscar')),
+    // 2-ene: la misma cabecera que Mensajes y Grupos (título centrado de 17 px en 60 px de alto); el título grande de 28 px era la única pantalla principal distinta.
+    h('header', { class: 'top chats-top' }, h('span', { 'aria-hidden': 'true' }), h('h1', null, 'Buscar'), h('span', { 'aria-hidden': 'true' })),
     // 21-dic, tarde: se quita la lupa de dentro del campo (pedido de la persona: "ya está lo de
     // buscar afuera" — la pestaña "Buscar" de abajo ya lleva su propio icono de lupa, así que
     // repetirla dentro del campo era redundante).
