@@ -256,7 +256,7 @@ export async function chatsView(root) {
           'div',
           { class: 'empty' },
           h('div', { class: 'art art-icon', 'aria-hidden': 'true' }, icon('chat', 28)),
-          h('h2', null, 'Aún no hay conversaciones'),
+          h('h2', null, 'Todavía no hay chats'),
           h('p', null, 'Busca a alguien por su nombre o usuario y escríbele el primer mensaje.'),
           h('div', { class: 'empty-actions' }, h('a', { class: 'btn primary', href: '#/buscar' }, 'Buscar a alguien'), h('button', { class: 'btn line', type: 'button', onClick: () => openInvite(root) }, 'Invitar a amigos')),
         ),

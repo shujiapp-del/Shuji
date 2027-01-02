@@ -126,6 +126,8 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     h('h2', { class: 'with-marks' }, ...nameWithMarks(other.name, other)),
     h('p', null, `@${other.username}`),
     h('a', { class: 'btn', href: `#/u/${encodeURIComponent(other.username)}` }, 'Ver perfil'),
+    // Antes del primer mensaje todavía no hay mascota: una línea dice que este chat tendrá su color.
+    !messages.length && !blocked && h('p', { class: 'bond-first', 'data-bond': '0' }, h('i', { 'aria-hidden': 'true' }), 'Cuando os escribáis, este chat tendrá su color'),
     pet && link && h('button', { class: 'chat-bond', type: 'button', onClick: openBond },
       petSvg(pet, link.tier, 64),
       // 2-ene: explica el color de los mensajes (ver look.css), que si no parece un tema elegido al azar. El punto es
