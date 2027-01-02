@@ -450,3 +450,24 @@ button.opt, a.opt, label.opt { cursor: pointer; }
 @media (hover: hover) { .ph-song:hover { background: none; text-decoration: underline; } }
 /* «Tu panel»: borde fino en vez de relleno, para que los únicos bloques rellenos sean los botones (la acción principal). */
 .ph-new { background: none; box-shadow: inset 0 0 0 1px var(--line); }
+
+/* Aros con significado (2-ene), los mismos que en la bandeja de historias y que en Instagram:
+   degradado = historia sin ver, gris fino = historia ya vista, nada = sin historia. Sin marco elegido, sin aro. */
+.story-ring::before { inset: -5px; background: conic-gradient(from 0deg, #F58529, #FEDA77, #DD2A7B, #8134AF, #515BD4, #F58529); }
+.story-ring.seen::before { background: var(--line); -webkit-mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px)); mask: radial-gradient(farthest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1.5px)); }
+.ph-top .story-ring::before { inset: -6px; }
+.ph-top .story-ring.seen::before { inset: -5px; }
+
+/* Nota del perfil centrada sobre la foto (2-ene). La fila deja 44 px arriba para que quepa sin tapar la barra. */
+.ph-top.has-note { padding-top: 44px; }
+.avatar-wrap > .note-above { position: absolute; z-index: 3; left: 50%; bottom: calc(100% - 18px); width: max-content; max-width: 150px; margin: 0; transform: translateX(-50%); pointer-events: auto; }
+.avatar-wrap > .note-above .note { max-width: 150px; padding: 6px 12px; font-size: 12px; line-height: 16px; box-shadow: 0 2px 8px rgba(0, 0, 0, .18); }
+.avatar-wrap > .note-above .note .t { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.avatar-wrap > .note-above .note .gif { max-height: 56px; margin-bottom: 4px; border-radius: 8px; }
+/* En el móvil la foto está pegada a la izquierda: la nota se centra sobre ella mientras cabe y, si es larga, se
+   desliza a la derecha sin salirse de la pantalla; la colita sigue apuntando al centro de la foto. */
+@media (max-width: 767px) {
+  .avatar-wrap > .note-above { transform: translateX(max(-50%, -52px)); }
+  .avatar-wrap > .note-above .note::before { left: min(50%, 52px); margin-left: -8px; }
+  .avatar-wrap > .note-above .note::after { left: min(50%, 52px); margin-left: -10px; }
+}

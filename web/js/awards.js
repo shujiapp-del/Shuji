@@ -24,6 +24,10 @@ const HEX = 'M44 4.5a12 12 0 0 1 12 0l33 19a12 12 0 0 1 6 10.4v42.2a12 12 0 0 1-
 let uid = 0;
 /** La insignia: aro de metal, cara hundida con el dibujo y, abajo, un diamante por grado. `tier` 0: por conseguir. */
 export function awardBadge(id, tier, size = 72) {
+  // 2-ene: en pequeño (junto al nombre, en Actividad, en los grados) la chapa de metal hexagonal con brillos parecía
+  // de otra época y, al lado de las fotos redondas, rompía la fila. Ahora es un círculo plano con el icono y un aro
+  // fino en el color del grado (plata, oro, platino, diamante); la medalla grande se queda en Logros.
+  if (size <= 44) return h('span', { class: `awp t${tier}`, style: { '--s': `${size}px` }, 'aria-hidden': 'true' }, icon(INFO[id].ic, Math.round(size * 0.5)));
   const n = ++uid;
   // Hasta 44 px (junto al nombre, en Actividad, en la lista de grados) va como chapa de metal entera: con la cara oscura se veía como una mancha.
   const wrap = h('span', { class: `aw t${tier}${size <= 44 ? ' pin' : ''}`, style: { '--s': `${size}px` }, 'aria-hidden': 'true' });

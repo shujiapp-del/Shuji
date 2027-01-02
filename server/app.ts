@@ -205,7 +205,7 @@ export function openDb(path: string): Database {
       name TEXT NOT NULL,
       pass TEXT NOT NULL,
       bio TEXT NOT NULL DEFAULT '',
-      frame TEXT NOT NULL DEFAULT 'ring',
+      frame TEXT NOT NULL DEFAULT 'none',
       cover_style TEXT NOT NULL DEFAULT 'aurora',
       cover_color TEXT NOT NULL DEFAULT '#9AA3C4',
       created_at INTEGER NOT NULL,
@@ -484,6 +484,11 @@ export function openDb(path: string): Database {
   createBackgroundsSchema(db);
   // Bases creadas antes de existir los ajustes de privacidad.
   const cols = (db.query("PRAGMA table_info(users)").all() as Row[]).map((c) => c.name);
+  // 2-ene, una sola vez (PRAGMA user_version 0 → 1): «Anillo» era el marco de fábrica de todas las cuentas, un aro gris
+  // alrededor de la foto que no significaba nada. Pasa a «Sin marco»; quien quiera el anillo lo elige en Editar perfil.
+  if (((db.query("PRAGMA user_version").get() as { user_version: number }).user_version ?? 0) < 1) {
+    db.exec("UPDATE users SET frame = 'none' WHERE frame = 'ring'; PRAGMA user_version = 1");
+  }
   if (!cols.includes("show_online")) db.exec("ALTER TABLE users ADD COLUMN show_online INTEGER NOT NULL DEFAULT 1");
   if (!cols.includes("read_receipts")) db.exec("ALTER TABLE users ADD COLUMN read_receipts INTEGER NOT NULL DEFAULT 1");
   const petCols = (db.query("PRAGMA table_info(pair_pets)").all() as Row[]).map((c) => c.name);
@@ -836,9 +841,9 @@ export function createApp(opts: AppOptions) {
   function frameOf(u: Row) {
     const raw = byId(FRAMES, u.frame);
     // una pieza comprada suelta no caduca con la suscripción, así que no se puede clampar solo por nivel
-    const id = raw && (raw.tier <= premiumTier(u) || ownsItem(db, u.id, "frame", raw.id)) ? raw.id : FRAMES[2].id;
+    const id = raw && (raw.tier <= premiumTier(u) || ownsItem(db, u.id, "frame", raw.id)) ? raw.id : FRAMES[0].id; // sin marco válido: ninguno
     const ver = id === "photo" ? frameVersion(u.id) : null;
-    if (id === "photo" && !ver) return { id: "ring", image: null };
+    if (id === "photo" && !ver) return { id: "none", image: null };
     return { id, image: ver ? `/api/frame-image/${u.username}?v=${ver}` : null };
   }
 
@@ -1267,7 +1272,7 @@ export function createApp(opts: AppOptions) {
     // base ya migrada, ALTER TABLE no cambia el default de una columna que ya existía — cambiar el
     // DEFAULT en el CREATE TABLE del código no mueve nada en una base real que ya pasó por ahí).
     const info = db
-      .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date, cover_color, cover_color2) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .query("INSERT INTO users (username, name, pass, created_at, terms_accepted_at, is_admin, birth_date, cover_color, cover_color2, frame) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'none')")
       .run(username, name, hash, Date.now(), Date.now(), isFirst ? 1 : 0, birthDate, "#9AA3C4", "#17151F");
     const user = userById(Number(info.lastInsertRowid))!;
     const by = invites.ownerOf(b.invite);
@@ -1742,7 +1747,7 @@ export function createApp(opts: AppOptions) {
 
   route("DELETE", "/api/me/frame-image", true, ({ me }) => {
     db.query("DELETE FROM frame_images WHERE user_id = ?").run(me.id);
-    db.query("UPDATE users SET frame = 'ring' WHERE id = ? AND frame = 'photo'").run(me.id);
+    db.query("UPDATE users SET frame = 'none' WHERE id = ? AND frame = 'photo'").run(me.id);
     return json({ user: selfUser(userById(me.id)!) });
   });
 

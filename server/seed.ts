@@ -9,7 +9,7 @@ const now = Date.now();
 
 const people = [
   { username: "marcos.vidal", name: "Marcos Vidal", bio: "Música, bici y café.", cover_style: "waves", cover_color: "#4FD1FF", frame: "pulse" },
-  { username: "ana.lopez", name: "Ana López", bio: "Fotos, viajes y listas de reproducción.", cover_style: "particles", cover_color: "#FF6FA8", frame: "ring" },
+  { username: "ana.lopez", name: "Ana López", bio: "Fotos, viajes y listas de reproducción.", cover_style: "particles", cover_color: "#FF6FA8", frame: "none" },
   { username: "daniel.r", name: "Daniel R.", bio: "", cover_style: "aurora", cover_color: "#3DDC84", frame: "none" },
 ];
 

@@ -2588,7 +2588,7 @@ describe("premium", () => {
     expect((await o.call("GET", "/api/users/pre.b")).body.user).toMatchObject({ premium: true, frame: "aura", cover: { style: "nebula" } });
     app.db.query("UPDATE users SET premium_until = ? WHERE username = 'pre.b'").run(Date.now() - 1000);
     const seen = (await o.call("GET", "/api/users/pre.b")).body.user;
-    expect(seen).toMatchObject({ premium: false, frame: "ring", cover: { style: "aurora" } });
+    expect(seen).toMatchObject({ premium: false, frame: "none", cover: { style: "aurora" } });
     expect((await a.call("GET", "/api/me")).body.user.premiumUntil).toBeNull();
     await a.call("POST", "/api/premium/activate", { plan: "year" });
     expect((await o.call("GET", "/api/users/pre.b")).body.user).toMatchObject({ premium: true, frame: "aura" });
@@ -2814,7 +2814,7 @@ describe("suscripciones: Premium y Premium Plus", () => {
     const u = (await a.call("GET", "/api/me")).body.user;
     app.db.query("UPDATE users SET premium_until = ? WHERE username = ?").run(Date.now() - 1000, u.username);
     const old = (await a.call("GET", "/api/me")).body.user;
-    expect(old).toMatchObject({ tier: 0, effect: "none", nameStyle: "none", stickers: [], frame: "ring" });
+    expect(old).toMatchObject({ tier: 0, effect: "none", nameStyle: "none", stickers: [], frame: "none" });
   });
 
   test("nombre brillante con color a elección: solo Premium Plus puede elegir un color exacto, independiente de la portada", async () => {
@@ -3664,7 +3664,7 @@ describe("marco de la foto con imagen propia", () => {
     expect(img.status).toBe(200);
     expect(img.headers.get("content-type")).toBe("image/png");
     expect((await fetch(base + me.frameImage)).status).toBe(401);
-    expect((await a.call("DELETE", "/api/me/frame-image")).body.user.frame).toBe("ring");
+    expect((await a.call("DELETE", "/api/me/frame-image")).body.user.frame).toBe("none");
     expect((await fetch(base + me.frameImage, { headers: { cookie: b.cookie() } })).status).toBe(404);
   });
 
@@ -3688,10 +3688,16 @@ describe("marco de la foto con imagen propia", () => {
     expect(bImg).toMatch(/^\/api\/frame-image\/marco\.e\?v=1$/);
   });
 
+  test("sin marco elegido no hay aro: una cuenta nueva sale con «Sin marco», y quien eligió Anillo lo conserva", async () => {
+    const a = await register("marco.nuevo");
+    expect((await a.call("GET", "/api/me")).body.user.frame).toBe("none");
+    expect((await a.call("PATCH", "/api/me", { frame: "ring" })).body.user.frame).toBe("ring");
+  });
+
   test("quitar el marco sin haber subido nada no falla (no-op)", async () => {
     const a = await register("marco.f");
     expect((await a.call("DELETE", "/api/me/frame-image")).status).toBe(200);
-    expect((await a.call("GET", "/api/me")).body.user.frame).toBe("ring");
+    expect((await a.call("GET", "/api/me")).body.user.frame).toBe("none");
   });
 
   test("con perfil privado o bloqueo no se ve la imagen del marco", async () => {

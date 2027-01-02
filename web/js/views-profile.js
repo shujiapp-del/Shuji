@@ -78,9 +78,10 @@ function bioBlock(text) {
 function headCard(root, user, self, extras = {}, statsEl) {
   const status = self || user.limited || !lastSeenText(user) ? null : h('span', { class: `status${user.online ? ' on' : ''}` }, lastSeenText(user));
   return h('div', { class: 'ph-user' },
-    extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })),
-    h('div', { class: 'ph-top' },
-      h('div', { class: 'avatar-wrap' }, storyRing(avatar(user, { size: 88, framed: true }), user, extras.story),
+    // 2-ene: la nota va centrada encima de la foto, tocándola, como en Instagram; antes ocupaba su propia fila a la
+    // izquierda y dejaba la foto y las cifras descolgadas.
+    h('div', { class: `ph-top${extras.note ? ' has-note' : ''}` },
+      h('div', { class: 'avatar-wrap' }, extras.note && h('div', { class: 'note-above' }, noteBubble(extras.note, { big: false })), storyRing(avatar(user, { size: 88, framed: true }), user, extras.story),
         self && h('button', { class: 'ph-plus', type: 'button', 'aria-label': 'Añadir a tu historia', onClick: () => import('./views-stories.js').then((m) => m.openCreator()) }, icon('plus', 18))),
       statsEl),
     h('div', { class: 'ph-info' },

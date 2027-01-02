@@ -28,7 +28,7 @@
   .nav a[aria-current="page"]::before { opacity: 1; transform: none; }
   .nav a > * { position: relative; }
   .nav .count { position: absolute; top: 5px; left: calc(50% + 5px); box-shadow: none; }
-  .nav a[aria-current="page"] .nicon .avatar { box-shadow: 0 0 0 2px var(--text); }
+  .nav a[aria-current="page"] .nicon .avatar { box-shadow: none; } /* 2-ene: la pastilla ya marca la pestaña activa; el aro alrededor de la foto sobraba */
   .shell:not(.no-nav) > .view::after { height: calc(92px + max(env(safe-area-inset-bottom, 0px) - 10px, 0px)); }
   /* lo que pasa por debajo se apaga poco a poco: la barra no pelea con el texto */
   .shell:not(.no-nav)::after { content: ""; position: absolute; z-index: 9; inset: auto 0 0; height: 96px; background: linear-gradient(transparent, color-mix(in srgb, var(--bg) 86%, transparent) 78%); pointer-events: none; }
