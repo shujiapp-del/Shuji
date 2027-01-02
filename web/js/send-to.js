@@ -8,13 +8,14 @@ export function personRow(lead, name, sub, trailing) {
   return h('div', { class: 'row', style: { cursor: 'default' } }, lead, h('div', { class: 'body' }, h('div', { class: 'name' }, name), h('div', { class: 'sub' }, sub)), trailing);
 }
 
-/** Botón «Enviar»: `send` devuelve true si se envió (false = se canceló). */
-function sendChip(send) {
-  const btn = h('button', { class: 'send-chip', type: 'button' }, 'Enviar');
+/** Botón «Enviar»: `send` devuelve true si se envió (false = se canceló). `attrs`: el color de esa conversación
+ *  (data-bond o el color del grupo); 2-ene, tarde: el botón es neutro y, al enviar, «Enviado» se llena de ese color. */
+function sendChip(send, attrs = {}) {
+  const btn = h('button', { class: 'send-chip', type: 'button', ...attrs }, 'Enviar');
   btn.addEventListener('click', async () => {
     btn.disabled = true;
     try {
-      if (await send()) btn.textContent = 'Enviado'; else btn.disabled = false;
+      if (await send()) { btn.textContent = 'Enviado'; btn.classList.add('sent'); } else btn.disabled = false;
     } catch (e) { toast(e.message, true); btn.disabled = false; }
   });
   return btn;
@@ -27,13 +28,13 @@ export function openSendTo(root, title, bodies, { extra, empty = 'Aún no tienes
   // 2-ene: un mensaje opcional que va detrás de lo compartido («mira esto»), como en Instagram.
   const note = h('input', { class: 'share-note', type: 'text', maxlength: '500', placeholder: 'Escribe un mensaje…', 'aria-label': 'Mensaje para acompañarlo (opcional)', autocomplete: 'off', enterkeyhint: 'done' });
   const withNote = () => { const t = note.value.trim(); return t ? [...all, t] : all; };
-  const toPerson = (u) => sendChip(async () => {
+  const toPerson = (u, link) => sendChip(async () => {
     for (const body of withNote()) await api('POST', `/api/chats/${encodeURIComponent(u.username)}/messages`, { body });
     return done(true);
-  });
+  }, { 'data-bond': link?.tier ?? 0 });
   const rows = [
-    ...store.chats.map((c) => personRow(avatar(c.user, { size: 48 }), c.user.name, `@${c.user.username}`, toPerson(c.user))),
-    ...store.groups.map((g) => personRow(groupIcon(g, 48), g.name, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`, sendChip(async () => done(await sendToGroupChannel(root, g, withNote()))))),
+    ...store.chats.map((c) => personRow(avatar(c.user, { size: 48 }), c.user.name, `@${c.user.username}`, toPerson(c.user, c.link))),
+    ...store.groups.map((g) => personRow(groupIcon(g, 48), g.name, `${g.members} ${g.members === 1 ? 'miembro' : 'miembros'}`, sendChip(async () => done(await sendToGroupChannel(root, g, withNote())), { 'data-group': '1', style: { '--g': g.color } }))),
   ];
   // Antes solo se podía mandar a quien ya tenía un chat abierto: al escribir, también sale cualquier cuenta.
   const known = new Set([store.me.username, ...store.chats.map((c) => c.user.username)]);

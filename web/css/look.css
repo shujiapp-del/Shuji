@@ -388,3 +388,7 @@ input#q.input, input#q.input:focus { background: transparent; }
 .act-row .ar-ic { background: var(--surface-2); color: var(--text); }
 :root[data-accent="mono"] .prof-actions .btn.has-bond > .icon { color: var(--bub-c); stroke-width: 2.2; }
 :root[data-accent="mono"]:not([data-theme="light"]) .prof-actions .btn.has-bond > .icon { color: color-mix(in srgb, var(--bub-c) 55%, #FFFFFF); }
+/* «Enviar» en la hoja de compartir (2-ene, tarde): cinco pastillas blancas seguidas pesaban más que las caras. Neutras,
+   y al enviar, «Enviado» se llena del color de esa conversación. */
+.send-chip { background: var(--surface-2); color: var(--text); }
+:root[data-accent="mono"] .send-chip.sent, :root[data-accent="mono"] .send-chip.sent:disabled { background: var(--bub-c); color: #FFFFFF; }
