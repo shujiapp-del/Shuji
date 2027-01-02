@@ -362,8 +362,6 @@ input[type="text"], input[type="search"], input[type="email"], input[type="passw
 :root[data-theme="light"] :is(.chat-row, .chat-head) .streak:not(.waiting) > .icon { color: color-mix(in srgb, var(--tier) 78%, #000); } /* ni la llama gris ni el reloj se tiñen */
 :is(.chat-row, .chat-head) .streak.waiting { color: var(--muted); font-weight: 500; }
 :is(.chat-row, .chat-head) .streak.waiting .icon { color: var(--muted); fill: none; }
-:is(.chat-row, .chat-head) .streak .streak-end { display: inline-grid; margin-left: 2px; }
-:is(.chat-row, .chat-head) .streak .streak-end .icon { width: 13px; height: 13px; color: var(--text); fill: none; }
 
 /* Mensajes (como en TikTok): título centrado, acciones a los lados */
 .top.chats-top { display: grid; grid-template-columns: 44px minmax(0, 1fr) 44px; align-items: center; }
@@ -469,3 +467,7 @@ html:root[data-accent] :is(.vslide, .sview) a.at { color: #fff; font-weight: 600
 .feed-end-ic { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 8px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--text); color: var(--text); }
 .feed-end b { color: var(--text); font-size: 17px; font-weight: 600; }
 .feed-end .text-btn { margin-top: 8px; min-height: 36px; padding: 0 12px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+
+/* Tarjeta de la mascota al principio del chat: el punto con el color del vínculo (2-ene). */
+.bond-line { display: inline-flex; align-items: center; gap: 6px; }
+.bond-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; }

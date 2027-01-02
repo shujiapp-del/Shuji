@@ -234,17 +234,16 @@ export function openPetPanel(root, username, pet, onChange, onAction) {
   return openSheet(root, 'Vuestra mascota', h('div', { class: 'pet-panel' }, h('div', { class: 'pet-top' }, preview, name, mood, stats), tabs, grid));
 }
 
-/** La racha de un chat: llama en el color del vínculo y los días; gris si hoy todavía no habéis escrito las dos, y
- *  con reloj de arena en las últimas cuatro horas del día (los días cambian a medianoche UTC, como en el servidor).
- *  La usan la lista de chats y la cabecera de la conversación. */
+/** La racha de un chat: llama en el color del vínculo y los días; gris si hoy todavía no habéis escrito las dos.
+ *  2-ene: sin el reloj de arena de «se acaba pronto»: el proyecto prohíbe las rachas que castigan y los contadores
+ *  de culpa (esquema-de-diseno.md); la racha informa, no presiona. La usan la lista de chats y la cabecera. */
 export function streakChip(link) {
   if (!(link?.streak > 0)) return null;
   const days = `${link.streak} ${link.streak === 1 ? 'día' : 'días'}`;
-  const ending = !link.todayBoth && 24 - new Date().getUTCHours() <= 4;
   return h('span', {
     class: `streak${link.todayBoth ? '' : ' waiting'}`,
     style: { '--tier': (TIERS[link.tier] ?? TIERS[0]).color },
-    title: link.todayBoth ? `Racha de ${days}` : `Racha de ${days}: escribíos hoy para no perderla`,
+    title: link.todayBoth ? `Racha de ${days}` : `Racha de ${days}; hoy todavía no habéis escrito las dos`,
     'aria-label': link.todayBoth ? `Racha de ${days}` : `Racha de ${days}, hoy todavía no`,
-  }, icon('flame', 15), String(link.streak), ending && h('span', { class: 'streak-end', title: 'Se acaba pronto: escribíos antes de medianoche', 'aria-label': 'se acaba pronto' }, icon('hourglass', 13)));
+  }, icon('flame', 15), String(link.streak));
 }

@@ -122,7 +122,10 @@ export async function chatView(root, username, { focusMessageId = null } = {}) {
     h('a', { class: 'btn', href: `#/u/${encodeURIComponent(other.username)}` }, 'Ver perfil'),
     pet && link && h('button', { class: 'chat-bond', type: 'button', onClick: openBond },
       petSvg(pet, link.tier, 64),
-      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.streak > 1 ? `${link.streak} días seguidos hablando` : 'Crece si habláis cada día')),
+      // 2-ene: explica el color de los mensajes (ver look.css), que si no parece un tema elegido al azar.
+      h('span', null, h('b', null, `${pet.name}, vuestra mascota`), h('small', null, link.tier > 0
+        ? h('span', { class: 'bond-line' }, h('i', { class: 'bond-dot', style: { background: TIERS[link.tier].color }, 'aria-hidden': 'true' }), `${TIERS[link.tier].name} hablando · lo vuestro ya tiene su color`)
+        : 'Crece si habláis. A la semana, lo que os escribís coge color')),
       h('span', { class: 'chev', 'aria-hidden': 'true' }, icon('back', 18))));
   const paintLink = () => {
     paintHead(); // 2-ene: la racha también va en la cabecera, junto al nombre, como en la lista de chats
