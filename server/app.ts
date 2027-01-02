@@ -1772,10 +1772,14 @@ export function createApp(opts: AppOptions) {
       .query(
         `SELECT * FROM users WHERE id != ?1 AND (username LIKE ?2 ESCAPE '\\' OR ${foldSql("name")} LIKE ?3 ESCAPE '\\')
          AND id NOT IN (SELECT blocked_id FROM blocks WHERE blocker_id = ?1) AND id NOT IN (SELECT blocker_id FROM blocks WHERE blocked_id = ?1)
-         ORDER BY (promoted_until IS NOT NULL AND promoted_until > ?4) DESC, username LIMIT 12`,
+         ORDER BY (promoted_until IS NOT NULL AND promoted_until > ?4) DESC,
+           (id IN (SELECT followed_id FROM follows WHERE follower_id = ?1)) DESC,
+           (id IN (SELECT follower_id FROM follows WHERE followed_id = ?1)) DESC,
+           username LIMIT 12`,
       )
       .all(me.id, q + "%", "%" + q + "%", Date.now()) as Row[];
-    return json({ users: rows.map((r) => publicUser(r, me)) });
+    // 2-ene: como Instagram, primero la gente que sigues y la que te sigue; iFollow y followsMe para decir «Siguiendo» o «Te sigue».
+    return json({ users: rows.map((r) => ({ ...publicUser(r, me), iFollow: isFollowing(me.id, r.id as number), followsMe: isFollowing(r.id as number, me.id) })) });
   });
 
   // ---------- gente que quizás conozcas: por amigos en común o grupos en común (gratis, sin nada externo) ----------

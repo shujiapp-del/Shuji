@@ -619,7 +619,7 @@ export function searchView(root) {
             'a',
             { class: 'row', href: `#/u/${encodeURIComponent(u.username)}`, onClick: () => pushRecent(u) },
             avatar(u, { size: 52, presence: true }),
-            h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u), sponsoredPill(u)), h('div', { class: 'sub' }, `@${u.username}`)),
+            h('div', { class: 'body' }, h('div', { class: 'name with-marks' }, ...nameWithMarks(u.name, u), sponsoredPill(u)), h('div', { class: 'sub' }, `@${u.username}${u.iFollow ? ' · Siguiendo' : u.followsMe ? ' · Te sigue' : ''}`)),
             h('span', { class: 'row-chev', 'aria-hidden': 'true' }, icon('back', 18)),
           ),
         );

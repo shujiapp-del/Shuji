@@ -293,6 +293,22 @@ describe("perfil", () => {
     expect((await yo.call("GET", "/api/users/mut.yo")).body.user.followedBy).toBeUndefined();
   });
 
+  test("buscar personas: primero a quien sigues y luego a quien te sigue, con iFollow", async () => {
+    const yo = await register("orden.yo");
+    await register("orden.aaa");
+    await register("orden.mmm");
+    const zzz = await register("orden.zzz");
+    await yo.call("POST", "/api/follow/orden.zzz", { on: true });
+    await (await register("orden.fan")).call("POST", "/api/follow/orden.yo", { on: true });
+    const users = (await yo.call("GET", "/api/users?q=orden.")).body.users;
+    expect(users.map((u: any) => u.username).slice(0, 2)).toEqual(["orden.zzz", "orden.fan"]);
+    expect(users[0].iFollow).toBe(true);
+    expect(users.find((u: any) => u.username === "orden.aaa").iFollow).toBe(false);
+    expect(users.find((u: any) => u.username === "orden.fan").followsMe).toBe(true);
+    expect(users[0].followsMe).toBe(false);
+    void zzz;
+  });
+
   test("busca personas y ve su perfil sin datos privados", async () => {
     await register("ana.lopez", "Ana López");
     const c = await register("buscador");
