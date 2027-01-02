@@ -4815,6 +4815,8 @@ describe("edición avanzada desde el perfil: ubicación, etiquetas, fijar, archi
     expect((await a.call("GET", "/api/collections")).body.collections[0]).toMatchObject({ name: "Recetas", count: 1 });
     expect((await a.call("GET", `/api/saved?collection=${col.id}`)).body.posts.map((x: any) => x.id)).toEqual([p1.id]);
     expect((await a.call("GET", "/api/saved")).body.posts.map((x: any) => x.id)).toEqual([p2.id]);
+    // «Todo»: lo de todas las carpetas junto, lo último guardado primero
+    expect((await a.call("GET", "/api/saved?collection=all")).body.posts.map((x: any) => x.id)).toEqual([p2.id, p1.id]);
     await a.call("DELETE", `/api/collections/${col.id}`);
     expect((await a.call("GET", "/api/saved")).body.posts.map((x: any) => x.id).sort()).toEqual([p1.id, p2.id].sort()); // vuelve a la general
   });

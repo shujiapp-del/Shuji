@@ -1195,6 +1195,11 @@ export function registerPosts(c: PostsContext) {
    *  ?collection=<id>, el contenido de esa carpeta. */
   route("GET", "/api/saved", true, ({ url, me }) => {
     const col = url.searchParams.get("collection");
+    // 2-ene: ?collection=all, «Todo»: lo guardado de todas las carpetas y de la lista general, lo último primero.
+    if (col === "all") {
+      const all = db.query("SELECT p.* FROM post_saves s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? ORDER BY s.created_at DESC, s.rowid DESC LIMIT 100").all(me.id) as Row[];
+      return json({ posts: all.filter((p) => canSee(p, me)).map((p) => view(p, me)) });
+    }
     const sql = col
       ? "SELECT p.* FROM post_saves s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? AND s.collection_id = ? ORDER BY s.created_at DESC LIMIT 100"
       : "SELECT p.* FROM post_saves s JOIN posts p ON p.id = s.post_id WHERE s.user_id = ? AND s.collection_id IS NULL ORDER BY s.created_at DESC LIMIT 100";

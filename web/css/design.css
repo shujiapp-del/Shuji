@@ -459,3 +459,7 @@ html:root[data-accent] :is(.vslide, .sview) a.at { color: #fff; font-weight: 600
 /* En la publicación abierta el pie se lee entero, como en Instagram (en escritorio lo limita su columna, que ya tiene scroll). */
 .feed.single .fpost > .fcap { max-height: none; }
 .feed.single .fcap-more { display: none; }
+
+/* Guardados: la fila de colecciones encima de la cuadrícula (2-ene), con las mismas pastillas que los filtros de Mensajes. */
+.savedirs-wrap { padding: 12px 16px 12px; }
+.savedirs-wrap[hidden] { display: none; }

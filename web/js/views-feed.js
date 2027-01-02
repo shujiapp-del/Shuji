@@ -462,7 +462,7 @@ export function postCard(post, { root = mount(), onGone = () => {}, onSeen = () 
   saveBtn.addEventListener('click', async () => {
     const on = !saved;
     saved = on; paintSave();
-    try { await api('POST', `/api/posts/${post.id}/save`, { on }); tell({ saved: on }); toast(on ? 'Guardado. Lo ves en tu perfil → Guardados' : 'Quitado de guardados'); } catch (e) { saved = !on; paintSave(); toast(e.message, true); }
+    try { await api('POST', `/api/posts/${post.id}/save`, { on }); tell({ saved: on }); toast(on ? 'Guardado' : 'Quitado de guardados', false, on ? { label: 'Guardar en…', run: () => import('./saved-dirs.js').then((m) => m.openSaveTo(root, post)) } : null); } catch (e) { saved = !on; paintSave(); toast(e.message, true); }
   });
 
   const shareBtn = h('button', { class: 'fbtn share', type: 'button', 'aria-label': 'Enviar a alguien', onClick: () => openShare(root, post) }, icon('share', 23));
@@ -1570,7 +1570,20 @@ export function postsSection(user, self, awards) {
   const moreBtn = h('button', { class: 'btn line block', type: 'button', hidden: true, onClick: () => load(true) }, 'Ver más');
   const empty = h('div', { class: 'pempty', hidden: true });
   awards.hidden = true;
-  box.append(tabsEl, grid, textRow, awards, empty, moreBtn);
+  // 2-ene: colecciones de Guardados (solo en el perfil propio): «Todo», «Sin carpeta» y cada carpeta.
+  let savedDir = 'all';
+  const dirsSlot = h('div', { class: 'savedirs-wrap', hidden: true });
+  let dirsCtl = null;
+  const showDirs = async () => {
+    dirsSlot.hidden = tab !== 'saved';
+    if (tab !== 'saved' || dirsCtl) return;
+    const { savedDirs } = await import('./saved-dirs.js');
+    dirsCtl = savedDirs(document.querySelector('.view') ?? document.body, (id) => { savedDir = id; load(false); });
+    dirsSlot.append(dirsCtl.el);
+    dirsCtl.el.hidden = false;
+    dirsCtl.refresh();
+  };
+  box.append(tabsEl, dirsSlot, grid, textRow, awards, empty, moreBtn);
 
   // 24-dic, pedido directo tras seguir viendo fotos y texto en la misma pantalla: "para no ligar
   // cosas se pueden hacer pestañas especiales para cada cosa" / "que queden bien con todo lo que
@@ -1590,6 +1603,7 @@ export function postsSection(user, self, awards) {
   new MutationObserver(() => { if (won() !== !!tabsEl.querySelector('[aria-label="Logros"]')) paintTabs(); }).observe(awards, { childList: true, subtree: true });
   async function load(more) {
     awards.hidden = tab !== 'awards';
+    if (self) showDirs();
     if (tab === 'awards') {
       for (const el of [grid, textRow, empty, moreBtn]) el.hidden = true;
       // Al entrar directamente aquí todavía no se sabe qué otras pestañas hay.
@@ -1607,7 +1621,7 @@ export function postsSection(user, self, awards) {
       if (!more && !Object.keys(has).length && tab === 'saved') api('GET', `/api/users/${enc(user.username)}/posts?kind=media`).then((x) => { if (x.has) { has = x.has; paintTabs(); } }).catch(() => {}); // al entrar aquí directamente no se sabe qué otras pestañas hay
       const kindParam = { reposts: 'kind=reposts', texts: 'kind=text', posts: 'kind=media', videos: 'kind=video', tagged: 'kind=tagged' }[tab] ?? '';
       const path = tab === 'saved'
-        ? `/api/saved${more && next != null ? `?offset=${next}` : ''}`
+        ? `/api/saved${savedDir === 'none' ? '' : `?collection=${savedDir}`}`
         : `/api/users/${enc(user.username)}/posts?${[kindParam, more && next != null ? `offset=${next}` : ''].filter(Boolean).join('&')}`;
       const d = await api('GET', path);
       stop();
@@ -1651,7 +1665,9 @@ export function postsSection(user, self, awards) {
         reposts: ['repost', self ? 'Aún no has compartido nada' : 'Nada compartido', self ? 'Toca las dos flechas de una publicación para enseñarla aquí.' : 'Lo que comparta de otras personas saldrá aquí.'],
         videos: ['video', 'Sin vídeos', ''],
         tagged: ['user', 'Nada por aquí', 'Aquí salen las publicaciones donde te etiquetan.'],
-        saved: ['bookmark', 'Aún no has guardado nada', 'Toca el marcador de una publicación para tenerla aquí. Solo lo ves tú.'],
+        saved: savedDir === 'all' ? ['bookmark', 'Aún no has guardado nada', 'Toca el marcador de una publicación para tenerla aquí. Solo lo ves tú.']
+          : savedDir === 'none' ? ['bookmark', 'Todo está en carpetas', 'Aquí sale lo que guardas sin elegir colección.']
+            : ['folder', 'Esta colección está vacía', 'Al guardar algo, toca «Guardar en…» y elígela.'],
       }[tab];
       // Como Instagram: el icono va en un círculo de borde fino y la acción es un enlace de texto, no un botón grande.
       empty.replaceChildren(h('span', { class: 'pempty-ic', 'aria-hidden': 'true' }, icon(ic, 26)), h('b', null, title), h('span', null, sub),

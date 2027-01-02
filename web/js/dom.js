@@ -66,6 +66,7 @@ const ICONS = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="7.8" r=".6"/>',
   crown: '<path d="m4 8 4 4 4-7 4 7 4-4-2 11H6Z"/>',
   check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
   checks: '<path d="m2 12.5 4.5 4.5L16 7.5"/><path d="m11.5 16.2.8.8L22 7.5"/>',
   gem: '<path d="M6 4h12l3 5-9 11L3 9Z"/><path d="M3 9h18M9 4l-2 5 5 11 5-11-2-5"/>',
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5Z"/>',
